@@ -6,7 +6,8 @@ import { trySpawnCommandLine } from './utils.js';
 
 // import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
-import { Dash } from 'resource:///org/gnome/shell/ui/dash.js';
+import { AppIcon } from 'resource:///org/gnome/shell/ui/appDisplay.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
 import Shell from 'gi://Shell';
 import Gio from 'gi://Gio';
@@ -16,7 +17,6 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
 import {
-  DashIcon,
   DashItemContainer,
 } from 'resource:///org/gnome/shell/ui/dash.js';
 
@@ -151,18 +151,34 @@ export const DockItemBadgeOverlay = GObject.registerClass(
 
 export const DockIcon = GObject.registerClass(
   {},
-  class DockIcon extends DashIcon {
+  class DockIcon extends AppIcon {
     _init(app) {
-      super._init(app);
+      // Utility launchers use Gio.DesktopAppInfo, not Shell.App. GNOME 51
+      // starts DND with a gesture, so overriding the old button/touch handlers
+      // does not prevent a grab followed by getDragActor() calling a missing
+      // create_icon_texture(). Opt out before any drag gesture is registered.
+      // DashIcon does not forward these options to AppIcon.
+      super._init(app, {
+        isDraggable: false,
+        setSizeManually: true,
+        showLabel: false,
+        popupMenuSide: St.Side.BOTTOM,
+      });
       this._dot.visible = false;
+    }
 
-      this._draggable._onButtonPress = () => {
-        return Clutter.EVENT_PROPAGATE;
-      };
-      this._draggable._onTouchEvent = () => {
-        return Clutter.EVENT_PROPAGATE;
-      };
-      this._draggable._grabActor = () => {};
+    // Retain DashIcon's behavior as a stationary dock item, not an app-grid
+    // folder/drop target. Regular application icons still use native DashIcon.
+    scaleAndFade() {}
+
+    undoScaleAndFade() {}
+
+    handleDragOver() {
+      return DND.DragMotionResult.CONTINUE;
+    }
+
+    acceptDrop() {
+      return false;
     }
 
     _createIcon(size) {
@@ -276,7 +292,7 @@ export const DockItemContainer = GObject.registerClass(
         const gicon = desktopApp.get_icon();
         dashIcon._default_gicon = gicon;
         dashIcon._default_icon_name = gicon.get_names?.()[0];
-        // DashIcon may have created its St.Icon during construction.
+        // AppIcon may have created its St.Icon during construction.
         for (const icon of [
           dashIcon._iconActor,
           dashIcon.icon?.icon,

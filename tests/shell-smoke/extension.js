@@ -12,6 +12,8 @@ import UserTray from '../wack-shell@rinzler69-wastaken.github.com/userTray.js';
 import AppDashboard from '../wack-shell@rinzler69-wastaken.github.com/appDashboard.js';
 import TerminalController from '../ghostty@infinityos.org/extension.js';
 import Shell from 'gi://Shell';
+import {DashIcon} from 'resource:///org/gnome/shell/ui/dash.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import {TerminalPullHandle} from '../ghostty@infinityos.org/pull-handle.js';
 import {PanelBackdrop} from '../ghostty@infinityos.org/panel-backdrop.js';
 import {HardwareMonitor} from '../ghostty@infinityos.org/hardware-monitor.js';
@@ -24,7 +26,7 @@ import {createDockBlurProxy, Dock} from '../dash2dock-animated@infinityos.org/do
 import {Integrations} from '../dash2dock-animated@infinityos.org/integrations.js';
 import {DashBlur} from '../blur-my-shell@aunetx/components/dash_to_dock.js';
 import {Connections} from '../blur-my-shell@aunetx/conveniences/connections.js';
-import {DockBackground, DockItemDotsOverlay} from '../dash2dock-animated@infinityos.org/dockItems.js';
+import {DockIcon, DockBackground, DockItemDotsOverlay} from '../dash2dock-animated@infinityos.org/dockItems.js';
 import {Animator} from '../dash2dock-animated@infinityos.org/animator.js';
 import {Dot} from '../dash2dock-animated@infinityos.org/apps/dot.js';
 import {PanelBlur} from '../blur-my-shell@aunetx/components/panel.js';
@@ -69,6 +71,29 @@ export default class Smoke extends Extension {
         const appInfo = Gio.DesktopAppInfo.new_from_filename(GLib.getenv('INFINITY_SMOKE_TERMINAL_DESKTOP'));
         check(appInfo, 'terminal desktop entry is unavailable');
         const terminalApp = new Shell.App({app_info: appInfo});
+        // DesktopAppInfo has no Shell.App.create_icon_texture(). A tiny drag
+        // used to enter native DND and throw only after taking a modal grab.
+        check(typeof appInfo.create_icon_texture === 'undefined', 'drag fixture must be DesktopAppInfo');
+        const utilityIcon = new DockIcon(appInfo);
+        const nativeAppIcon = new DashIcon(terminalApp);
+        try {
+            check(!utilityIcon.get_actions().some(action => action instanceof St.DndStartGesture),
+                'utility launcher registers a drag gesture that can retain Shell input');
+            check(!utilityIcon._draggable, 'utility launcher still owns a native draggable');
+            check(utilityIcon.get_actions().some(action => action instanceof Clutter.ClickGesture),
+                'disabling utility drag removed its context-menu gesture');
+            check(utilityIcon.handleDragOver() === DND.DragMotionResult.CONTINUE && !utilityIcon.acceptDrop(),
+                'utility launcher became an application folder/drop target');
+            check(nativeAppIcon.get_actions().some(action => action instanceof St.DndStartGesture),
+                'regular application drag was disabled globally');
+            const dragActor = nativeAppIcon.getDragActor();
+            check(dragActor instanceof Clutter.Actor, 'regular app cannot create a drag actor');
+            dragActor.destroy();
+        } finally {
+            utilityIcon.destroy();
+            nativeAppIcon.destroy();
+        }
+
         let appRequests = 0;
         terminalController._launchFromApp = () => { appRequests++; };
         const originalAppActivate = Shell.App.prototype.activate;
