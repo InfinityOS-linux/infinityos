@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-11-29-rpm-tweaks-multimedia-and-android",
+    "date": "2026-11-29",
+    "title": "RPM update: desktop tweaks, multimedia and Android setup",
+    "summary": "InfinityConfig adds DisplayLink, HDMI-CEC and virtual headphone surround setup. InfinityApps gains a Multimedia tab and an Android support section with Waydroid.",
+    "buildSha": "08d1eeda748d7917992a2990f2268302befd2e2b",
+    "changes": [
+      {
+        "title": "Available through InfinityUpdater",
+        "text": "This RPM update is available for ARM64 and x64 in package release 10000579.fc45. Install the update to receive the new options in InfinityConfig and InfinityApps. The installer images published on November 25 do not include these later changes."
+      },
+      {
+        "title": "InfinityConfig and hardware tweaks",
+        "text": "The application now uses the name InfinityConfig throughout its header and removes the MAKE IT YOURS line. Tweaks can install the DisplayLink driver and enable HDMI-CEC synchronization so a compatible TV sleeps and wakes with the computer. DisplayLink setup checks that its kernel module loads; Secure Boot may require signing-key enrollment. CEC requires compatible hardware or a USB adapter."
+      },
+      {
+        "title": "Virtual headphone surround",
+        "text": "Tweaks can create a virtual 7.1 output for stereo headphones using a SOFA spatializer and the SADIE HRTF profile. Sign out and back in, then select Virtual Headphone Surround in Sound settings. The option can be disabled without removing unrelated audio settings."
+      },
+      {
+        "title": "Multimedia applications",
+        "text": "The new Multimedia tab includes the 20 active entries from Bazzite Portal, including YouTube, Jellyfin, Plex HTPC, Crunchyroll and streaming-service launchers. VLC, mpv and the existing Spotify client move here too. YouTube, Jellyfin and Plex use Flathub; Crunchyroll and the shared streaming launcher use verified AppImages. AppImage entries and Plex HTPC are limited to x64. Applications are installed only when selected and applied."
+      },
+      {
+        "title": "Android support",
+        "text": "Waydroid appears at the end of the System tab in InfinityApps. Setup installs the Fedora package, initializes Android images, configures networking and enables the container before creating an application-menu launcher. Fresh setup uses Android without Google Play services and selects software rendering when a supported graphics driver is unavailable. Existing Android data is retained, and incomplete setup can be retried. Launching Android requires a Wayland session and kernel Binder support."
+      }
+    ]
+  },
+  {
     "id": "2026-11-25-media-controls-and-update-recovery-isos",
     "date": "2026-11-25",
     "title": "New installers with Media Controls and update recovery",
