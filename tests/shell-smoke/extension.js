@@ -12,6 +12,8 @@ import UserTray from '../wack-shell@rinzler69-wastaken.github.com/userTray.js';
 import AppDashboard from '../wack-shell@rinzler69-wastaken.github.com/appDashboard.js';
 import TerminalController from '../ghostty@infinityos.org/extension.js';
 import Shell from 'gi://Shell';
+import {DashIcon} from 'resource:///org/gnome/shell/ui/dash.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import {TerminalPullHandle} from '../ghostty@infinityos.org/pull-handle.js';
 import {PanelBackdrop} from '../ghostty@infinityos.org/panel-backdrop.js';
 import {HardwareMonitor} from '../ghostty@infinityos.org/hardware-monitor.js';
@@ -24,7 +26,7 @@ import {createDockBlurProxy, Dock} from '../dash2dock-animated@infinityos.org/do
 import {Integrations} from '../dash2dock-animated@infinityos.org/integrations.js';
 import {DashBlur} from '../blur-my-shell@aunetx/components/dash_to_dock.js';
 import {Connections} from '../blur-my-shell@aunetx/conveniences/connections.js';
-import {DockBackground, DockItemDotsOverlay} from '../dash2dock-animated@infinityos.org/dockItems.js';
+import {DockIcon, DockBackground, DockItemDotsOverlay} from '../dash2dock-animated@infinityos.org/dockItems.js';
 import {Animator} from '../dash2dock-animated@infinityos.org/animator.js';
 import {Dot} from '../dash2dock-animated@infinityos.org/apps/dot.js';
 import {PanelBlur} from '../blur-my-shell@aunetx/components/panel.js';
@@ -69,6 +71,29 @@ export default class Smoke extends Extension {
         const appInfo = Gio.DesktopAppInfo.new_from_filename(GLib.getenv('INFINITY_SMOKE_TERMINAL_DESKTOP'));
         check(appInfo, 'terminal desktop entry is unavailable');
         const terminalApp = new Shell.App({app_info: appInfo});
+        // DesktopAppInfo has no Shell.App.create_icon_texture(). A tiny drag
+        // used to enter native DND and throw only after taking a modal grab.
+        check(typeof appInfo.create_icon_texture === 'undefined', 'drag fixture must be DesktopAppInfo');
+        const utilityIcon = new DockIcon(appInfo);
+        const nativeAppIcon = new DashIcon(terminalApp);
+        try {
+            check(!utilityIcon.get_actions().some(action => action instanceof St.DndStartGesture),
+                'utility launcher registers a drag gesture that can retain Shell input');
+            check(!utilityIcon._draggable, 'utility launcher still owns a native draggable');
+            check(utilityIcon.get_actions().some(action => action instanceof Clutter.ClickGesture),
+                'disabling utility drag removed its context-menu gesture');
+            check(utilityIcon.handleDragOver() === DND.DragMotionResult.CONTINUE && !utilityIcon.acceptDrop(),
+                'utility launcher became an application folder/drop target');
+            check(nativeAppIcon.get_actions().some(action => action instanceof St.DndStartGesture),
+                'regular application drag was disabled globally');
+            const dragActor = nativeAppIcon.getDragActor();
+            check(dragActor instanceof Clutter.Actor, 'regular app cannot create a drag actor');
+            dragActor.destroy();
+        } finally {
+            utilityIcon.destroy();
+            nativeAppIcon.destroy();
+        }
+
         let appRequests = 0;
         terminalController._launchFromApp = () => { appRequests++; };
         const originalAppActivate = Shell.App.prototype.activate;
@@ -719,10 +744,10 @@ export default class Smoke extends Extension {
         output.visible = outputVisible;
         tray.destroy(); tray = null;
         check(trayApp.container.get_parent() === Main.panel._rightBox, 'tray disable lost app');
-        await this._checkMediaControls(wait);
         const updater = new Updater(metadata('infinity-updater@infinityos.org'));
         this._objects.push(updater); updater.enable();
         check(Main.panel.statusArea['infinity-updater'], 'updater indicator failed');
+        await this._checkMediaControls(wait);
         const updaterTray = new UserTray();
         this._objects.push({disable: () => updaterTray.destroy()});
         updaterTray._preferences['infinity-updater'] = 'hidden';
@@ -983,7 +1008,7 @@ export default class Smoke extends Extension {
         const tray = new UserTray();
         tray._preferences['infinity-media-controls'] = 'hidden';
 
-        let playback = 'Playing';
+        let playback = 'Stopped';
         const service = Gio.DBusExportedObject.wrapJSObject(
             `<node><interface name="org.mpris.MediaPlayer2.Player">
                 <method name="PlayPause"/>
@@ -1020,13 +1045,33 @@ export default class Smoke extends Extension {
             check(!settings.get_boolean('hide-shell-media-controls'), 'native media controls hidden by default');
             const indicator = Main.panel.statusArea['infinity-media-controls'];
             const player = media._quickSettingsPlayer;
+            const checkOrder = () => {
+                const children = Main.panel._rightBox.get_children();
+                const updater = Main.panel.statusArea['infinity-updater'].container;
+                check(children.indexOf(indicator.container) < children.indexOf(updater) &&
+                    children.indexOf(updater) === children.indexOf(quick.container) - 1,
+                    'updater is not between media and system controls');
+            };
+            checkOrder();
+            // Re-enable the updater after media to cover both startup orders.
+            const updaterExtension = this._objects.find(object => object instanceof Updater);
+            updaterExtension.disable();
+            updaterExtension.enable();
+            checkOrder();
             check(!player.actor.visible, 'Quick Settings showed a player with no media');
+
+            check(!indicator.container.visible, 'media panel visible without a player after enable');
 
             service.export(Gio.DBus.session, '/org/mpris/MediaPlayer2');
             exported = true;
             nameId = Gio.bus_own_name_on_connection(Gio.DBus.session,
                 'org.mpris.MediaPlayer2.infinitySmoke', Gio.BusNameOwnerFlags.NONE, null, null);
             for (let attempt = 0; attempt < 8 && !player.actor.visible; attempt++)
+                await wait();
+            check(!indicator.container.visible, 'stopped startup player left the media panel visible');
+            playback = 'Playing';
+            service.emit_property_changed('PlaybackStatus', new GLib.Variant('s', playback));
+            for (let attempt = 0; attempt < 8 && !indicator.container.visible; attempt++)
                 await wait();
             check(player._label.text === 'InfinityOS test · CI', 'Quick Settings media metadata did not load');
             check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
@@ -1041,6 +1086,11 @@ export default class Smoke extends Extension {
                 await wait();
             check(playback === 'Paused' && player._playPause.child.icon_name === 'media-playback-start-symbolic',
                 'Quick Settings play/pause did not control the active player');
+            check(!indicator.container.visible, 'paused player left the media panel visible');
+            player._playPause.emit('clicked', 1);
+            for (let attempt = 0; attempt < 8 && !indicator.container.visible; attempt++)
+                await wait();
+            check(indicator.container.visible, 'resuming playback did not restore the media panel');
             settings.set_string('panel-position', 'far-right');
             await wait();
             check(player.actor.mapped && indicator.container.get_parent() === Main.panel._rightBox,

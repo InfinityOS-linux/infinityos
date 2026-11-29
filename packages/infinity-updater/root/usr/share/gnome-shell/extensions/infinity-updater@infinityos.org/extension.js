@@ -99,7 +99,11 @@ export default class InfinityUpdater extends Extension {
             }
             return Clutter.EVENT_PROPAGATE;
         });
-        Main.panel.addToStatusArea('infinity-updater', this._indicator);
+        // Keep updates beside system controls, after media and application icons.
+        const rightChildren = Main.panel._rightBox.get_children();
+        const quickIndex = rightChildren.indexOf(Main.panel.statusArea.quickSettings?.container);
+        Main.panel.addToStatusArea('infinity-updater', this._indicator,
+            quickIndex >= 0 ? quickIndex : rightChildren.length, 'right');
 
         const directory = Gio.File.new_for_path(this._directory);
         this._monitor = directory.monitor_directory(Gio.FileMonitorFlags.NONE, null);
