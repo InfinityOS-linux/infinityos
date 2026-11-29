@@ -20,6 +20,7 @@ from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
 from config_proton_page import ProtonPage
 from config_backups_page import BackupsPage
+from config_tweaks_page import TweaksControls
 from config_backups_i18n import tr as backups_tr
 
 try:
@@ -126,7 +127,7 @@ class InfinityConfig(Gtk.Application):
             self.window.present()
             return
 
-        self.window = Gtk.ApplicationWindow(application=self, title="Infinity Config")
+        self.window = Gtk.ApplicationWindow(application=self, title="InfinityConfig")
         self.window.set_decorated(False)
         self.window.add_css_class("infinity-window")
         if PanelBackdrop:
@@ -165,12 +166,11 @@ class InfinityConfig(Gtk.Application):
         header.append(icon)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         titles.set_hexpand(True)
-        titles.append(label("MAKE IT YOURS", "infinity-eyebrow"))
-        titles.append(label("Infinity Config", "infinity-title"))
+        titles.append(label("InfinityConfig", "infinity-title"))
         titles.append(label("Adjust your Infinity OS desktop.", "infinity-subtitle"))
         header.append(titles)
         close = Gtk.Button(icon_name="window-close-symbolic")
-        close.set_tooltip_text(tr("Close Infinity Config"))
+        close.set_tooltip_text(tr("Close InfinityConfig"))
         close.add_css_class("infinity-close")
         close.set_valign(Gtk.Align.START)
         close.connect("clicked", lambda _button: self.window.close())
@@ -227,7 +227,11 @@ class InfinityConfig(Gtk.Application):
                                       dock_percent, dock_size, "double")
                 self._add_scroll_direction(page)
             else:
-                self.stack.add_named(page, name)
+                scroll = Gtk.ScrolledWindow()
+                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+                scroll.set_child(page)
+                self.stack.add_named(scroll, name)
+                self.tweaks = TweaksControls(self, page)
                 self._add_shortcut(page, "Extensions", "Enable or disable GNOME extensions.",
                                    "application-x-addon-symbolic", ["gnome-extensions-app"])
                 self._add_shortcut(page, "System settings", "Open GNOME system settings.",
@@ -255,6 +259,9 @@ class InfinityConfig(Gtk.Application):
         self.window.present()
 
     def _close_requested(self, *_args):
+        if self.tweaks.busy:
+            self.status.set_text(tr("Wait for the current tweak to finish."))
+            return True
         if self.backups_page.busy:
             self.status.set_text(backups_tr("Wait for the current backup operation to finish."))
             return True

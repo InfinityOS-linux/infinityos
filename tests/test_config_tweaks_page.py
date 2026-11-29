@@ -1,0 +1,49 @@
+"""GTK integration checks run in the existing Fedora/Xvfb gate."""
+
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+try:
+    import gi
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gtk
+except (ImportError, ValueError):
+    Gtk = None
+
+
+@unittest.skipUnless(Gtk, "GTK requires Fedora and Xvfb")
+class TweaksPageTests(unittest.TestCase):
+    def setUp(self):
+        if not Gtk.init_check():
+            self.skipTest("GTK needs a display")
+        root = Path(__file__).resolve().parents[1]
+        for package in ("infinity-setup", "infinity-config"):
+            sys.path.insert(0, str(root / "packages" / package / "root/usr/share/infinityos"))
+        import config_tweaks_page
+        self.ui = config_tweaks_page
+        self.owner = SimpleNamespace(status=Gtk.Label())
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        with patch.object(self.ui.threading, "Thread"):
+            self.controls = self.ui.TweaksControls(self.owner, self.body)
+
+    def test_busy_and_error_states_keep_retry_available(self):
+        self.assertTrue(self.controls.busy)
+        self.assertTrue(all(not button.get_sensitive() for button in self.controls.buttons.values()))
+        self.controls._finished({"cec": True, "surround": False}, None)
+        self.assertEqual(self.controls.buttons["cec"].get_label(), self.ui.tr("Disable"))
+        with patch.object(self.ui.threading, "Thread") as thread:
+            self.controls.buttons["cec"].emit("clicked")
+            self.assertEqual(thread.call_args.kwargs["args"], ("cec", False))
+        self.assertTrue(self.controls.busy)
+        self.controls._finished({"cec": True}, "Authorization cancelled")
+        self.assertEqual(self.owner.status.get_text(), "Authorization cancelled")
+        self.assertFalse(self.controls.busy)
+        self.assertTrue(all(button.get_sensitive() for button in self.controls.buttons.values()))
+
+    def test_in_progress_tweak_blocks_window_close(self):
+        from config import InfinityConfig
+        self.owner.tweaks = self.controls
+        self.assertTrue(InfinityConfig._close_requested(self.owner))

@@ -86,6 +86,8 @@ fi
 /usr/share/infinityos/launcher_i18n.py
 /usr/share/infinityos/launcher_backend.py
 /usr/share/infinityos/launcher_tv.py
+/usr/share/infinityos/launcher_media.py
+/usr/share/infinityos/launcher_android.py
 /usr/share/infinityos/__pycache__/launcher*.pyc
 /usr/share/infinityos/launcher-icons/
 /usr/share/infinityos/refind-theme/theme.conf
