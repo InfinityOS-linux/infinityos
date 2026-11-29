@@ -54,6 +54,7 @@ LOCAL_MODELS = {
 }
 
 GITHUB_APPIMAGES = {
+    "aarron-lee/crunchyroll-linux": ("Crunchyroll.AppImage", "org.infinityos.Crunchyroll.desktop", "applications-multimedia-symbolic"),
     "domsvoboda/nexus-launcher": ("Xodus-Nexus.AppImage", "org.infinityos.NexusLauncher.desktop",
                               "/usr/share/infinityos/launcher-icons/nexus-launcher.png"),
     "cyb3rl00m/safe-disk-cleaner": ("SafeDiskCleaner.AppImage", "io.github.cyb3rl00m.SafeDiskCleaner.desktop",
@@ -88,9 +89,9 @@ APPS = (
     App("System", "Opera", "flatpak", "com.opera.Opera", "Browse the web with a built-in sidebar.", True, group="Web browsers", icon="web-browser-symbolic"),
     App("System", "Opera GX", "flatpak", "com.opera.opera-gx", "Browse the web with tools for gaming.", True, group="Web browsers", icon="web-browser-symbolic"),
     App("System", "Brave", "flatpak", "com.brave.Browser", "Browse the web with built-in ad blocking.", group="Web browsers", icon="web-browser-symbolic"),
-    App("System", "VLC", "flatpak", "org.videolan.VLC", "Play videos, music and online streams.", group="Media players", icon="applications-multimedia-symbolic"),
-    App("System", "Spotify", "flatpak", "com.spotify.Client", "Listen to music and podcasts online.", True, group="Media players", icon="com.spotify.Client"),
-    App("System", "mpv", "dnf", "mpv", "Play videos with a lightweight player.", group="Media players", icon="io.mpv.Mpv"),
+    App("Multimedia", "VLC", "flatpak", "org.videolan.VLC", "Play videos, music and online streams.", group="Media players", icon="applications-multimedia-symbolic"),
+    App("Multimedia", "Spotify", "flatpak", "com.spotify.Client", "Listen to music and podcasts online.", True, group="Media players", icon="com.spotify.Client"),
+    App("Multimedia", "mpv", "dnf", "mpv", "Play videos with a lightweight player.", group="Media players", icon="io.mpv.Mpv"),
     App("System", "qBittorrent", "flatpak", "org.qbittorrent.qBittorrent", "Download and manage torrents.", group="Download managers", icon="folder-download-symbolic"),
     App("System", "Transmission", "flatpak", "com.transmissionbt.Transmission", "Download torrents with a simple app.", group="Download managers", icon="folder-download-symbolic"),
     App("System", "JDownloader 2", "flatpak", "org.jdownloader.JDownloader", "Download files from many websites.", group="Download managers", icon="folder-download-symbolic"),
@@ -103,6 +104,27 @@ APPS = (
     App("System", "OpenLogi", "github-rpm", "AprilNEA/OpenLogi", "Set up Logitech mouse buttons and sensitivity.", website="https://github.com/AprilNEA/OpenLogi", group="Device tools", icon="openlogi"),
     App("System", "OpenRazer", "dnf", "openrazer-meta", "Enable and configure Razer gaming devices.", website="https://github.com/openrazer/openrazer", group="Device tools", icon="openrazer"),
     App("System", "WinBoat", "winboat-rpm", "winboat-org/winboat", "Run Windows easily on this system.", True, website="https://github.com/winboat-org/winboat", group="Windows apps", icon="winboat", package="winboat"),
+    App("System", "Waydroid", "waydroid", "waydroid", "Install Android with its system image, networking and an app-menu launcher. Requires Wayland. No Google Play services.", website="https://waydro.id/", group="Android support", icon="phone-symbolic"),
+    App("Multimedia", 'Amazon Luna', "streaming", 'amazonLuna', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Amazon Prime Video', "streaming", 'amazonPrimeVideo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Apple TV', "streaming", 'appleTv', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Curiosity Stream', "streaming", 'curiosityStream', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Disney Plus', "streaming", 'disneyPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'HBO Max', "streaming", 'hboMax', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Hulu', "streaming", 'hulu', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Netflix', "streaming", 'netflix', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Paramount Plus', "streaming", 'paramountPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Peacock', "streaming", 'peacock', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Sling TV', "streaming", 'slingTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Spotify (TV)', "streaming", 'spotify', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Vimeo', "streaming", 'vimeo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Xbox Cloud Gaming', "streaming", 'xboxGamePassStreaming', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'YouTube Music', "streaming", 'youtubeMusic', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'YouTube TV', "streaming", 'youTubeTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'YouTube', "flatpak", 'rocks.shy.VacuumTube', 'Watch YouTube with a TV-friendly interface.', False, group="TV players", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Jellyfin', "flatpak", 'org.jellyfin.JellyfinDesktop', 'Watch media from your Jellyfin server.', False, group="TV players", icon="applications-multimedia-symbolic"),
+    App("Multimedia", 'Plex HTPC', "flatpak", 'tv.plex.PlexHTPC', 'Watch media from your Plex server with a TV interface.', True, group="TV players", icon="applications-multimedia-symbolic"),
+    App("Multimedia", "Crunchyroll", "github-appimage", "aarron-lee/crunchyroll-linux", "Watch Crunchyroll with a TV-friendly interface. A subscription may be required.", True, website="https://github.com/aarron-lee/crunchyroll-linux", group="TV players", icon="applications-multimedia-symbolic"),
     App("Gaming", "Steam", "dnf", "com.valvesoftware.Steam", "Buy, install and play games from Steam.", group="Game launchers", icon="applications-games-symbolic", package="steam"),
     App("Gaming", "Epic Games Launcher", "epic-native", "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb", "Install the new native Epic Games Launcher Preview.", True, website="https://launcher.epicgames.com/", group="Game launchers", icon="epic-games-launcher"),
     App("Gaming", "Blizzard Battle.net", "lutris-installer", "battlenet-standard", "Install and play Blizzard games through Lutris.", True, website="https://download.battle.net/", group="Game launchers", icon="battle-net"),
@@ -232,6 +254,8 @@ def removable(app, home=None, known_installed=None):
         return installed(app, home) if known_installed is None else known_installed
     if app.source == "com.valvesoftware.Steam" or app.kind == "discord-rpm":
         return installed(app, home) if known_installed is None else known_installed
+    if app.kind == "streaming":
+        return installed(app, home) if known_installed is None else known_installed
     if app.kind == "npm":
         command = "claude" if "anthropic" in app.source else "codex"
         return (Path(home or Path.home()) / ".local/bin" / command).exists()
@@ -256,6 +280,10 @@ def uninstall(app, home=None):
     if not removable(app, home):
         raise ValueError(f"No removable installation for {app.name}.")
     home = Path(home or Path.home())
+    if app.kind == "streaming":
+        from launcher_media import uninstall as remove_service
+        remove_service(app.source, home)
+        return
     if app.kind == "discord-rpm":
         _run(["pkexec", "rpm", "-e", "--", "discord"])
         (home / ".local/share/applications/discord.desktop").unlink(missing_ok=True)
@@ -305,6 +333,12 @@ def installed_flatpaks():
 
 def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None):
     home = Path(home or Path.home())
+    if app.kind == "waydroid":
+        from launcher_android import installed as android_installed
+        return android_installed(home)
+    if app.kind == "streaming":
+        from launcher_media import installed as media_installed
+        return media_installed(app.source, home)
     if app.source == "com.valvesoftware.Steam" and os.uname().machine == "aarch64":
         return (os.access(home / ".local/share/Steam/steamrtarm64/steam", os.X_OK) and
                 (home / ".local/share/applications/steam-arm64.desktop").is_file())
@@ -724,6 +758,12 @@ def latest_appimage_asset(app, arch, timeout=30):
     assets = [asset for asset in release.get("assets", ())
               if asset["name"].endswith(tuple(f"-{name}.AppImage" for name in
                   (("aarch64", "arm64") if arch == "aarch64" else (arch,))))]
+    # These two upstream projects publish a single x64 binary without an arch suffix.
+    # Still verify the ELF architecture after downloading; never offer it on ARM.
+    if arch == "x86_64" and app.source in {
+            "aarron-lee/crunchyroll-linux", "aarron-lee/StreamingServiceLauncher"}:
+        assets = [asset for asset in release.get("assets", ())
+                  if asset["name"].endswith("_linux.AppImage")]
     if len(assets) != 1:
         raise RuntimeError(f"No unique {arch} AppImage in the latest {app.name} release.")
     asset = assets[0]
@@ -880,7 +920,15 @@ def _install_steam_rpm(app):
 def install(app, home=None, *, defer_system_dependencies=False):
     """Install one selected app. Calling this is the only installation trigger."""
     home = Path(home or Path.home())
-    if app.source == "com.valvesoftware.Steam" and os.uname().machine == "aarch64":
+    if (app.kind == "streaming" or app.source == "aarron-lee/crunchyroll-linux") and not available(app):
+        raise RuntimeError(f"{app.name} is not available for this architecture.")
+    if app.kind == "waydroid":
+        from launcher_android import install as install_android
+        install_android(home, _run)
+    elif app.kind == "streaming":
+        from launcher_media import install as install_media
+        install_media(app.source, home, _run, _latest_appimage)
+    elif app.source == "com.valvesoftware.Steam" and os.uname().machine == "aarch64":
         _install_arm_steam(home, install_dependencies=not defer_system_dependencies)
     elif app.source == "com.valvesoftware.Steam":
         _install_steam_rpm(app)
@@ -914,6 +962,8 @@ def install(app, home=None, *, defer_system_dependencies=False):
         if app.source == "domsvoboda/nexus-launcher":
             _run(["pkexec", "dnf", "-y", "install", "curl", "tar", "xz", "fuse",
                   "webkit2gtk4.1", "gtk3", "nss", "libXtst", "alsa-lib", "desktop-file-utils"])
+        if app.source == "aarron-lee/crunchyroll-linux":
+            _run(["pkexec", "dnf", "-y", "install", "gtk3", "nss", "alsa-lib", "libXtst"])
         _install_github_appimage(app, home)
     elif app.kind == "flatpak":
         _run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",

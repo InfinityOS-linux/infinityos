@@ -29,6 +29,7 @@ MARKER = Path.home() / ".config/infinityos/launcher-complete"
 ICON_DIR = Path("/usr/share/infinityos/launcher-icons")
 SECTIONS = (
     ("System", "preferences-system-symbolic", "Everyday essentials"),
+    ("Multimedia", "applications-multimedia-symbolic", "Streaming, music and video"),
     ("Gaming", "applications-games-symbolic", "Games, launchers and friends"),
     ("TV Mode", "video-display-symbolic",
      "Selecting a TV boot entry signs in to your account automatically."),

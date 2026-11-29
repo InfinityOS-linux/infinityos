@@ -1,0 +1,15 @@
+[Unit]
+Description=Synchronize the TV with InfinityOS sleep and wake
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/python3 /usr/share/infinityos/config_tweaks.py cec-sleep
+ExecStop=-/usr/bin/python3 /usr/share/infinityos/config_tweaks.py cec-wake
+TimeoutStartSec=20
+TimeoutStopSec=20
+
+[Install]
+WantedBy=sleep.target

@@ -53,6 +53,8 @@ def allowed(command):
                 args[4] in ('com.valvesoftware.Steam', 'com.discordapp.Discord')) or args == [
                     'update', '--system', '--noninteractive', '--assumeyes']
     if program == '/usr/bin/python3':
+        if args == ['/usr/share/infinityos/launcher_android.py', '--initialize']:
+            return True
         return args[:2] == ['/usr/share/infinityos/launcher_backend.py', '--install-driver'] and args[2:] in (['xone'], ['xpadneo'])
     if program == 'systemctl':
         return args in (['enable', '--now', 'docker.service'], ['enable', '--now', 'ollama.service'])

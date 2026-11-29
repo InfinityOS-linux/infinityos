@@ -62,5 +62,6 @@ class BackupsPageTests(unittest.TestCase):
         from config import InfinityConfig
         self.page.busy = True
         self.app.backups_page = self.page
+        self.app.tweaks = SimpleNamespace(busy=False)
         self.assertTrue(InfinityConfig._close_requested(self.app))
         self.assertTrue(self.page.alive)

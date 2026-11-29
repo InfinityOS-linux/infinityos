@@ -6,6 +6,7 @@ License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-config-%{version}.tar.gz
 BuildArch:      noarch
+Requires:       systemd
 Requires:       python3-gobject
 Requires:       gtk4
 Requires:       gsettings-desktop-schemas
@@ -16,7 +17,7 @@ Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions
 
 %description
-Infinity Config adjusts Infinity OS desktop and dock settings.
+InfinityConfig adjusts Infinity OS desktop and dock settings.
 
 %prep
 %setup -q
@@ -25,7 +26,18 @@ Infinity Config adjusts Infinity OS desktop and dock settings.
 
 %install
 cp -a usr %{buildroot}/
-python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
+python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
+
+%post
+systemctl daemon-reload >/dev/null 2>&1 || :
+
+%preun
+if [ "$1" -eq 0 ]; then
+    systemctl disable --now infinityos-cec-sleep.service >/dev/null 2>&1 || :
+fi
+
+%postun
+systemctl daemon-reload >/dev/null 2>&1 || :
 
 %files
 %license /usr/share/licenses/infinity-config/COPYING
@@ -33,6 +45,9 @@ python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/
 /usr/bin/infinity-config
 /usr/share/infinityos/config.py
 /usr/share/infinityos/config_backend.py
+/usr/share/infinityos/config_tweaks*.py
+/usr/share/infinityos/__pycache__/config_tweaks*.pyc
+/usr/lib/systemd/system/infinityos-cec-sleep.service
 /usr/share/infinityos/config_ai*.py
 /usr/share/infinityos/config_proton*.py
 /usr/share/infinityos/config_backups*.py
