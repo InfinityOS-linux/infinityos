@@ -90,7 +90,9 @@ def initialize():
         with temporary.open("w", encoding="utf-8") as output:
             cfg.write(output)
         temporary.replace(path)
-        run(["waydroid", "upgrade", "-o"])
+    # Reapply saved properties on retries too, including an interrupted first
+    # SwiftShader setup. Offline mode preserves the installed image variant.
+    run(["waydroid", "upgrade", "-o"])
     if shutil.which("restorecon"):
         run(["restorecon", "-R", str(STATE)])
     if shutil.which("firewall-cmd") and subprocess.run(

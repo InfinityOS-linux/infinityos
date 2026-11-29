@@ -160,7 +160,8 @@ class PortalTests(unittest.TestCase):
              patch.object(android, "run") as run:
             android.initialize()
             commands = [call.args[0] for call in run.call_args_list]
-            self.assertFalse(any(command[0] == "waydroid" for command in commands))
+            self.assertEqual([command for command in commands if command[0] == "waydroid"],
+                             [["waydroid", "upgrade", "-o"]])
             self.assertIn(["systemctl", "enable", "--now", "waydroid-container.service"], commands)
             self.assertTrue(android.READY.exists())
 
