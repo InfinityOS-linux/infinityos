@@ -116,7 +116,7 @@ export default class MediaControlsPreferences extends ExtensionPreferences {
             _('Place the playback buttons to the left of the player icon and text.')));
         placement.add(this._switchRow(settings, 'hide-when-inactive',
             _('Hide when nothing is playing'),
-            _('Remove the indicator from the panel while no media player is running.')));
+            _('Remove the indicator from the panel while playback is paused or stopped.')));
         page.add(placement);
 
         const shellControls = new Adw.PreferencesGroup({

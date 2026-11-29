@@ -376,16 +376,18 @@ class MediaIndicator extends PanelMenu.Button {
          * controlled. */
         this._card.setPlayers(this._manager.controllablePlayers, player);
 
-        if (!player) {
-            /* Cleared first, so no scroll is left pending on a hidden label. */
+        // A running MPRIS service may be stopped or restored paused at login.
+        // Keep it available in Quick Settings, but only show active playback here.
+        if (prefs.hideWhenInactive && !player?.isPlaying) {
             this._label.setText('');
+            if (this.menu.isOpen)
+                this.menu.close();
+            this.container.visible = false;
+            return;
+        }
 
-            if (prefs.hideWhenInactive) {
-                if (this.menu.isOpen)
-                    this.menu.close();
-                this.container.visible = false;
-                return;
-            }
+        if (!player) {
+            this._label.setText('');
 
             /* Idle placeholder: the generic media icon, no controls. */
             this.container.visible = true;
