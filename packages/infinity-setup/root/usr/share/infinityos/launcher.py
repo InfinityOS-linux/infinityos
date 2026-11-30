@@ -131,7 +131,8 @@ window.infinity-review .review-removal .review-group-icon,
 window.infinity-review .review-removal label.review-group-title { color: #ffb9be; }
 window.infinity-review .review-row { border-top: 1px solid #392d49; padding: 8px 12px; }
 window.infinity-review .review-note { color: #d4c5e3; background: #2a2136; border-radius: 10px; padding: 10px 12px; }
-window.infinity-review .dialog-action-area { border-top: 1px solid #392d49; padding: 12px 18px; }
+window.infinity-review .dialog-action-box { border-top: 1px solid #392d49; }
+window.infinity-review .dialog-action-area { border-top: none; padding: 12px 18px; }
 window.infinity-review button.review-confirm { min-width: 100px; border-radius: 10px; background: #745aa4; color: white; }
 window.infinity-review button.review-confirm:hover { background: #8569b8; }
 window.infinity-review button.review-confirm label { color: white; }
@@ -148,7 +149,7 @@ window.infinity-review.light-mode label.review-group-title { color: #603d84; }
 window.infinity-review.light-mode .review-removal .review-group-icon,
 window.infinity-review.light-mode .review-removal label.review-group-title { color: #8e3549; }
 window.infinity-review.light-mode .review-row,
-window.infinity-review.light-mode .dialog-action-area { border-color: #e0d6ea; }
+window.infinity-review.light-mode .dialog-action-box { border-color: #e0d6ea; }
 window.infinity-review.light-mode .review-note { color: #51445f; background: #f0eaf7; }
 window.infinity-review.light-mode button.review-confirm { background: #604583; }
 window.infinity-review.light-mode button.review-confirm:hover { background: #4d356e; }
@@ -266,9 +267,11 @@ class InfinityApps(Gtk.Application):
         self.loading_label.set_xalign(0.5)
         self.loading_label.set_justify(Gtk.Justification.CENTER)
         self.loading_label.set_wrap(True)
+        self.loading_label.set_width_chars(1)
         self.loading_label.set_max_width_chars(72)
         self.loading_label.set_lines(6)
         if Pango:
+            self.loading_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
             self.loading_label.set_ellipsize(Pango.EllipsizeMode.END)
         backdrop.append(self.loading_label)
         self.retry_catalog = Gtk.Button(label=tr("Retry"))
@@ -369,10 +372,10 @@ class InfinityApps(Gtk.Application):
         footer.set_margin_top(10)
         footer.set_margin_bottom(16)
         self.status = label(tr("Your changes take effect when you click Apply."), "infinity-muted")
-        self.status.set_wrap(True)
-        self.status.set_lines(2)
+        self.status.set_single_line_mode(True)
+        self.status.set_width_chars(1)
+        self.status.set_max_width_chars(44)
         if Pango:
-            self.status.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
             self.status.set_ellipsize(Pango.EllipsizeMode.END)
         self.status.set_valign(Gtk.Align.CENTER)
         self.status.set_hexpand(True)
@@ -529,8 +532,14 @@ class InfinityApps(Gtk.Application):
             details.append(label(app.name, "infinity-app-name"))
             note = label(tr(app.description), "infinity-muted")
             note.set_wrap(True)
+            note.set_max_width_chars(68)
             details.append(note)
             status = label("", "infinity-app-status")
+            status.set_single_line_mode(True)
+            status.set_width_chars(1)
+            status.set_max_width_chars(60)
+            if Pango:
+                status.set_ellipsize(Pango.EllipsizeMode.END)
             status.set_visible(False)
             details.append(status)
             if app.website.startswith("https://github.com/storytold/"):
@@ -606,8 +615,14 @@ class InfinityApps(Gtk.Application):
                 details.append(label(tr(name), "infinity-app-name"))
                 note = label(tr(description), "infinity-muted")
                 note.set_wrap(True)
+                note.set_max_width_chars(68)
                 details.append(note)
                 status = label(tr("Enabled") if tv_enabled(mode) else "", "infinity-app-status")
+                status.set_single_line_mode(True)
+                status.set_width_chars(1)
+                status.set_max_width_chars(60)
+                if Pango:
+                    status.set_ellipsize(Pango.EllipsizeMode.END)
                 details.append(status)
                 row.append(details)
                 switch = Gtk.Switch()
@@ -696,6 +711,7 @@ class InfinityApps(Gtk.Application):
         details.append(label("CraftSuite", "infinity-app-name"))
         description = label(tr("Install the complete CraftSuite office suite."), "infinity-muted")
         description.set_wrap(True)
+        description.set_max_width_chars(68)
         details.append(description)
         row.append(details)
         self.suite_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -952,7 +968,8 @@ class InfinityApps(Gtk.Application):
 
     def _set_operation_status(self, message):
         if not self.close_when_idle:
-            self.status.set_text(message)
+            compact = " — ".join(line.strip() for line in str(message).splitlines() if line.strip())
+            self.status.set_text(compact)
         return False
 
     def _install_work(self, changes, tv_changes):
@@ -1079,10 +1096,10 @@ class InfinityApps(Gtk.Application):
                 lines = [line.strip() for line in str(entry).splitlines() if line.strip()]
                 if not lines:
                     continue
-                prefix = lines[0].split(":", 1)[0]
-                tail = lines[-1]
-                if len(lines) > 1 and not tail.startswith(prefix + ":"):
-                    summaries.append(f"{prefix}: {tail}")
+                prefix, sep, first_rest = lines[0].partition(":")
+                tail = first_rest.strip() if len(lines) == 1 and sep else lines[-1]
+                if sep and not tail.casefold().startswith(prefix.strip().casefold()):
+                    summaries.append(f"{prefix.strip()}: {tail}")
                 else:
                     summaries.append(tail)
             summary_text = "; ".join(summaries) if summaries else str(errors[0]).strip()
@@ -1101,7 +1118,7 @@ class InfinityApps(Gtk.Application):
             self.save_button.set_label(tr("Apply"))
         message = tr("Installation complete.")
         if steam_tv_installed:
-            message += "\n" + tr("TV Mode is installed. Open Steam from the desktop to finish its first update.")
+            message += " " + tr("TV Mode is installed. Open Steam from the desktop to finish its first update.")
         self.status.set_text(message)
 
     def _animate(self, opening):

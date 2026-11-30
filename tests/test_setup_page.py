@@ -67,7 +67,9 @@ class SetupPageTests(unittest.TestCase):
         app = launcher.InfinityApps()
         app.window = Gtk.Window()
         self.addCleanup(app.window.destroy)
-        app.stack, app.card, app.shade = Gtk.Stack(), Gtk.Box(), Gtk.Box()
+        app.stack = Gtk.Stack()
+        app.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        app.shade = Gtk.Box()
         app.window.set_child(app.card)
         app._build_toolbar()
         self.assertEqual(app.navigation.get_parent().get_last_child().get_icon_name(),
@@ -117,20 +119,39 @@ class SetupPageTests(unittest.TestCase):
         app.switches[droidloom].set_active(False)
         self.assertFalse(app.switches[gapps].get_active())
 
+        app.card.set_size_request(1020, 640)
+        initial_min, initial_nat, _, _ = app.card.measure(Gtk.Orientation.HORIZONTAL, -1)
+        self.assertEqual((initial_min, initial_nat), (1020, 1020))
+
+        app._set_operation_status('Applying 1/2: Droidloom…\n' + 'x' * 400)
+        self.assertNotIn('\n', app.status.get_text())
+        progress_min, progress_nat, _, _ = app.card.measure(Gtk.Orientation.HORIZONTAL, -1)
+        self.assertEqual((progress_min, progress_nat), (1020, 1020))
+
         long_error = 'Droidloom: ' + '\n'.join(
             [f'[{index}/30] Installing package-step-{index}' for index in range(1, 31)]
-            + ['The running kernel lacks Android Binderfs support.']
+            + ['Droidloom requires an AMD, Intel, NVIDIA, Qualcomm Adreno or Arm Mali GPU.']
         )
-        app._finished([long_error])
+        second_error = 'Google Play for Droidloom: Droidloom installation did not complete.'
+        app._finished([long_error, second_error])
+        error_min, error_nat, _, _ = app.card.measure(Gtk.Orientation.HORIZONTAL, -1)
+        self.assertEqual((error_min, error_nat), (1020, 1020))
         self.assertIsNotNone(app.error_dialog)
         self.addCleanup(lambda: app.error_dialog.destroy() if app.error_dialog else None)
         self.assertFalse(app.error_dialog.get_resizable())
-        self.assertEqual(app.status.get_lines(), 2)
+        self.assertTrue(app.status.get_single_line_mode())
+        self.assertEqual(app.status.get_max_width_chars(), 44)
         self.assertEqual(app.save_button.get_valign(), Gtk.Align.CENTER)
         self.assertTrue(app.details_button.get_visible())
-        self.assertIn('Droidloom: The running kernel lacks Android Binderfs support.',
-                      app.status.get_text())
+        self.assertTrue(app.status.get_text().startswith(
+            'Could not apply changes: Droidloom requires'))
         self.assertNotIn('[1/30]', app.status.get_text())
+
+        close_btn = app.error_dialog.get_widget_for_response(Gtk.ResponseType.CLOSE)
+        action_area = close_btn.get_parent()
+        action_box = action_area.get_parent()
+        self.assertIn('dialog-action-box', action_box.get_css_classes())
+        self.assertEqual(action_box.get_halign(), Gtk.Align.FILL)
 
         scrollers = []
         pending = [app.error_dialog.get_content_area()]
