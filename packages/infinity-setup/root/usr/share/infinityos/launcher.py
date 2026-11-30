@@ -12,6 +12,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, Gio, GLib, Gtk
+try:
+    from gi.repository import Pango
+except ImportError:
+    Pango = None
 
 from launcher_backend import (APPS, CRAFT_SUITE, active_local_model, configured_apps, available, deactivate_local_model,
                               install, progress_reporting, privileged_transaction, installed, installed_flatpaks, catalog_state, selected_ai, downloaded_local_models,
@@ -68,6 +72,9 @@ button.infinity-save label { color: white; }
 button.infinity-save:hover { background: #8569b8; }
 button.infinity-save:disabled { background: #413451; color: #a99cb8; }
 button.infinity-save:disabled label { color: #a99cb8; }
+button.infinity-secondary { background: #261e33; border: 1px solid #48395d; border-radius: 10px; color: #e8def5; min-height: 42px; padding: 0 14px; font-weight: 600; }
+button.infinity-secondary label { color: #e8def5; }
+button.infinity-secondary:hover { background: #352946; border-color: #6b5588; }
 button.infinity-close { background: #251d30; border: 1px solid #40334f; border-radius: 12px; color: #d6c9e6; min-width: 38px; min-height: 38px; padding: 0; }
 button.infinity-close image { color: #d6c9e6; }
 button.infinity-close:hover { background: #403250; color: white; }
@@ -98,6 +105,9 @@ window.infinity-window.light-mode button.infinity-save { background: #604583; bo
 window.infinity-window.light-mode button.infinity-save:hover { background: #4d356e; }
 window.infinity-window.light-mode button.infinity-save:disabled { background: #d8cce4; border-color: #d8cce4; color: #554866; }
 window.infinity-window.light-mode button.infinity-save:disabled label { color: #554866; }
+window.infinity-window.light-mode button.infinity-secondary { background: #f2edf8; border-color: #d8cce4; color: #3c2e4d; }
+window.infinity-window.light-mode button.infinity-secondary label { color: #3c2e4d; }
+window.infinity-window.light-mode button.infinity-secondary:hover { background: #e5d9f2; }
 window.infinity-window.light-mode button.infinity-close { background: #eee8f5; border-color: #d8cce4; color: #453651; }
 window.infinity-window.light-mode button.infinity-close image { color: #453651; }
 window.infinity-window.light-mode button.infinity-close:hover { background: #e3d8ef; color: #291f36; }
@@ -125,10 +135,13 @@ window.infinity-review .dialog-action-area { border-top: 1px solid #392d49; padd
 window.infinity-review button.review-confirm { min-width: 100px; border-radius: 10px; background: #745aa4; color: white; }
 window.infinity-review button.review-confirm:hover { background: #8569b8; }
 window.infinity-review button.review-confirm label { color: white; }
+window.infinity-review .error-header-icon { color: #ffb9be; background: #432330; border-radius: 12px; padding: 10px; }
+window.infinity-review .error-log { padding: 12px 14px; font-family: monospace; font-size: 12px; }
 window.infinity-review.light-mode { background: #ffffff; color: #291f36; border-color: #d5c6e6; }
 window.infinity-review.light-mode label { color: #291f36; }
 window.infinity-review.light-mode .review-header-icon,
 window.infinity-review.light-mode label.review-count { color: #603d84; background: #ece1f6; }
+window.infinity-review.light-mode .error-header-icon { color: #8e3549; background: #f8e2e6; }
 window.infinity-review.light-mode .review-group { background: #f8f5fb; border-color: #e0d6ea; }
 window.infinity-review.light-mode .review-group-icon,
 window.infinity-review.light-mode label.review-group-title { color: #603d84; }
@@ -151,7 +164,7 @@ def label(text, style=None):
     return widget
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=256)
 def catalog_icon(path):
     """Crop transparent margins and let GTK scale the icon for the display."""
     pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 128, 128, True)
@@ -174,7 +187,7 @@ def catalog_icon(path):
 def app_icon_cell(icon):
     icon.set_pixel_size(44)
     icon.set_halign(Gtk.Align.CENTER)
-    icon.set_valign(Gtk.Align.START)
+    icon.set_valign(Gtk.Align.CENTER)
     cell = Gtk.Box()
     cell.set_size_request(44, 44)
     cell.set_valign(Gtk.Align.START)
@@ -195,6 +208,8 @@ class InfinityApps(Gtk.Application):
         self.tv_initial = {}
         self.tv_notes = {}
         self.installer_buttons = []
+        self.last_errors = []
+        self.error_dialog = None
         self.busy = False
         self.opening_installers = 0
         self.closing = False
@@ -242,6 +257,7 @@ class InfinityApps(Gtk.Application):
 
         self.stack = Gtk.Stack()
         self.stack.set_vexpand(True)
+        self.stack.set_size_request(-1, 280)
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.stack.set_transition_duration(100)
         self.loading_label = label(tr("Reading installed applications…"), "infinity-muted")
@@ -250,8 +266,14 @@ class InfinityApps(Gtk.Application):
         self.loading_label.set_xalign(0.5)
         self.loading_label.set_justify(Gtk.Justification.CENTER)
         self.loading_label.set_wrap(True)
+        self.loading_label.set_max_width_chars(72)
+        self.loading_label.set_lines(6)
+        if Pango:
+            self.loading_label.set_ellipsize(Pango.EllipsizeMode.END)
         backdrop.append(self.loading_label)
         self.retry_catalog = Gtk.Button(label=tr("Retry"))
+        self.retry_catalog.set_halign(Gtk.Align.CENTER)
+        self.retry_catalog.set_margin_bottom(24)
         self.retry_catalog.set_visible(False)
         self.retry_catalog.connect("clicked", lambda _button: self._load_catalog())
         backdrop.append(self.retry_catalog)
@@ -336,6 +358,7 @@ class InfinityApps(Gtk.Application):
         self.search = Gtk.SearchEntry(placeholder_text=tr("Search all applications"), width_request=340)
         self.search.connect("search-changed", self._filter_catalog)
         searchbar.append(self.search)
+        self.stack.set_size_request(-1, 280)
         backdrop.append(searchbar)
         backdrop.append(self.stack)
 
@@ -347,14 +370,28 @@ class InfinityApps(Gtk.Application):
         footer.set_margin_bottom(16)
         self.status = label(tr("Your changes take effect when you click Apply."), "infinity-muted")
         self.status.set_wrap(True)
+        self.status.set_lines(2)
+        if Pango:
+            self.status.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.status.set_valign(Gtk.Align.CENTER)
         self.status.set_hexpand(True)
         footer.append(self.status)
+        self.details_button = Gtk.Button(label=tr("View details"))
+        self.details_button.add_css_class("infinity-secondary")
+        self.details_button.set_valign(Gtk.Align.CENTER)
+        self.details_button.set_visible(False)
+        self.details_button.connect("clicked", lambda _button: self._show_error_dialog(self.last_errors))
         self.save_button = Gtk.Button(label=tr("Apply"))
         self.save_button.add_css_class("infinity-save")
+        self.save_button.set_valign(Gtk.Align.CENTER)
         self.save_button.connect("clicked", self._save)
         self.stop_button = Gtk.Button(label=tr("Stop after current operation"))
+        self.stop_button.add_css_class("infinity-secondary")
+        self.stop_button.set_valign(Gtk.Align.CENTER)
         self.stop_button.set_visible(False)
         self.stop_button.connect("clicked", self._request_stop)
+        footer.append(self.details_button)
         footer.append(self.stop_button)
         footer.append(self.save_button)
         backdrop.append(footer)
@@ -546,6 +583,10 @@ class InfinityApps(Gtk.Application):
             self.notes[app] = status
             if app.source == "com.valvesoftware.Steam":
                 switch.connect("notify::active", self._steam_toggled)
+            elif app.kind == "droidloom":
+                switch.connect("notify::active", self._droidloom_toggled)
+            elif app.kind == "droidloom-gapps":
+                switch.connect("notify::active", self._droidloom_gapps_toggled)
             row.append(switch)
             body.append(row)
         if section == "Office":
@@ -591,6 +632,20 @@ class InfinityApps(Gtk.Application):
             for app, steam_switch in self.switches.items():
                 if app.source == "com.valvesoftware.Steam":
                     steam_switch.set_active(True)
+                    break
+
+    def _droidloom_toggled(self, switch, _property):
+        if not switch.get_active():
+            for app, gapps_switch in self.switches.items():
+                if app.kind == "droidloom-gapps" and gapps_switch.get_sensitive():
+                    gapps_switch.set_active(False)
+                    break
+
+    def _droidloom_gapps_toggled(self, switch, _property):
+        if switch.get_active():
+            for app, droidloom_switch in self.switches.items():
+                if app.kind == "droidloom" and droidloom_switch.get_sensitive():
+                    droidloom_switch.set_active(True)
                     break
 
     def _local_model_toggled(self, switch, app):
@@ -794,7 +849,76 @@ class InfinityApps(Gtk.Application):
             group.append(row)
         return group
 
+    def _error_dialog(self, errors):
+        dialog = Gtk.Dialog(transient_for=self.window, modal=True, decorated=False,
+                            resizable=False, destroy_with_parent=True,
+                            title=tr("Could not apply changes"), default_width=560)
+        dialog.add_css_class("infinity-review")
+        if self.window.has_css_class("light-mode"):
+            dialog.add_css_class("light-mode")
+        content = dialog.get_content_area()
+        content.set_spacing(12)
+        content.set_margin_start(18)
+        content.set_margin_end(18)
+        content.set_margin_top(18)
+        content.set_margin_bottom(12)
+
+        header = Gtk.Box(spacing=12)
+        header_icon = Gtk.Image.new_from_icon_name("dialog-error-symbolic")
+        header_icon.set_pixel_size(22)
+        header_icon.add_css_class("error-header-icon")
+        header.append(header_icon)
+        header.append(label(tr("Could not apply changes"), "review-title"))
+        content.append(header)
+
+        subtitle = label(tr("Failed selections remain queued so you can retry or uncheck them."),
+                         "infinity-muted")
+        subtitle.set_wrap(True)
+        subtitle.set_max_width_chars(64)
+        content.append(subtitle)
+
+        details_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        details_box.add_css_class("review-group")
+        details_label = label("\n\n".join(errors), "error-log")
+        details_label.set_wrap(True)
+        if Pango:
+            details_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        details_label.set_max_width_chars(64)
+        details_label.set_selectable(True)
+        details_box.append(details_label)
+
+        scroll = Gtk.ScrolledWindow(propagate_natural_height=True,
+                                    min_content_height=72, max_content_height=260)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(details_box)
+        content.append(scroll)
+
+        close = dialog.add_button(tr("Close"), Gtk.ResponseType.CLOSE)
+        close.add_css_class("review-confirm")
+        dialog.set_focus(close)
+        return dialog
+
+    def _show_error_dialog(self, errors):
+        if not errors or self.window is None or self.closing:
+            return
+        if self.error_dialog is not None:
+            self.error_dialog.destroy()
+            self.error_dialog = None
+        dialog = self._error_dialog(errors)
+        self.error_dialog = dialog
+
+        def respond(window, _response):
+            if self.error_dialog is window:
+                self.error_dialog = None
+            window.destroy()
+
+        dialog.connect("response", respond)
+        dialog.present()
+
     def _start_install(self, changes, tv_changes):
+        self.last_errors = []
+        if hasattr(self, "details_button"):
+            self.details_button.set_visible(False)
         self.search.set_sensitive(False)
         self.stop_requested = False
         self.stop_button.set_visible(True)
@@ -842,6 +966,10 @@ class InfinityApps(Gtk.Application):
         # The model installer restores the previous marker if its readiness check fails.
         app_changes = [(app, enabled) for app, enabled in changes
                        if not (replacing_model and app.kind == "local-model" and not enabled)]
+        app_changes.sort(key=lambda pair: (
+            0 if pair[0].kind == "local-model" and not pair[1] else
+            2 if pair[0].kind == "droidloom-gapps" and pair[1] else 1
+        ))
         operations = ([("tv", mode, enabled) for mode, enabled in early_tv] +
                       [("app", app, enabled) for app, enabled in app_changes] +
                       [("tv", mode, enabled) for mode, enabled in later_tv])
@@ -850,6 +978,7 @@ class InfinityApps(Gtk.Application):
         steam_tv_installed = False
         steam_tv_disable_failed = False
         steam_install_failed = False
+        droidloom_install_failed = False
         for index, (kind, item, enabled) in enumerate(operations, 1):
             if getattr(self, "stop_requested", False):
                 errors.append(tr("Queue stopped. Remaining changes can be retried."))
@@ -864,6 +993,9 @@ class InfinityApps(Gtk.Application):
                 errors.append(f"{name}: {tr('Could not disable Steam TV Mode; Steam was left installed.')}")
                 continue
             if kind == "tv" and item == "steam" and enabled and steam_install_failed:
+                continue
+            if kind == "app" and item.kind == "droidloom-gapps" and enabled and droidloom_install_failed:
+                errors.append(f"{name}: {tr('Droidloom installation did not complete.')}")
                 continue
             try:
                 if kind == "tv":
@@ -883,6 +1015,8 @@ class InfinityApps(Gtk.Application):
                     steam_tv_disable_failed = True
                 if kind == "app" and item.source == "com.valvesoftware.Steam" and enabled:
                     steam_install_failed = True
+                if kind == "app" and item.kind == "droidloom" and enabled:
+                    droidloom_install_failed = True
             else:
                 if kind == "app" and item.kind == "local-model" and enabled:
                     for old in old_models:
@@ -936,13 +1070,35 @@ class InfinityApps(Gtk.Application):
         self.save_button.set_sensitive(True)
         if hasattr(self, "ai_selection") and self.ai_models != self.ai_selection[2]:
             self._apply_ai_refresh(self.ai_models, keep_pending=True)
+        self.last_errors = list(errors)
+        if hasattr(self, "details_button"):
+            self.details_button.set_visible(bool(errors))
         if errors:
-            self.status.set_text(tr("Could not apply changes:\n") + "\n".join(errors))
+            summaries = []
+            for entry in errors:
+                lines = [line.strip() for line in str(entry).splitlines() if line.strip()]
+                if not lines:
+                    continue
+                prefix = lines[0].split(":", 1)[0]
+                tail = lines[-1]
+                if len(lines) > 1 and not tail.startswith(prefix + ":"):
+                    summaries.append(f"{prefix}: {tail}")
+                else:
+                    summaries.append(tail)
+            summary_text = "; ".join(summaries) if summaries else str(errors[0]).strip()
+            self.status.set_text(f"{tr('Could not apply changes:')} {summary_text}")
+            if getattr(self, "window", None) is not None and hasattr(self, "_show_error_dialog"):
+                self._show_error_dialog(self.last_errors)
         else:
             self._complete(steam_tv_installed)
         return False
 
     def _complete(self, steam_tv_installed=False):
+        self.last_errors = []
+        if hasattr(self, "details_button"):
+            self.details_button.set_visible(False)
+        if hasattr(self, "save_button"):
+            self.save_button.set_label(tr("Apply"))
         message = tr("Installation complete.")
         if steam_tv_installed:
             message += "\n" + tr("TV Mode is installed. Open Steam from the desktop to finish its first update.")

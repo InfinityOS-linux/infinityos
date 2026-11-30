@@ -8,12 +8,16 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "packages/infinity-setup/root/usr/share/infinityos"))
+SETUP_DIR = ROOT / "packages/infinity-setup/root/usr/share/infinityos"
+ICON_DIR = SETUP_DIR / "launcher-icons"
+sys.path.insert(0, str(SETUP_DIR))
 sys.path.insert(0, str(ROOT / "packages/infinity-config/root/usr/share/infinityos"))
 import launcher_android as android
 import launcher_media as media
@@ -21,14 +25,63 @@ import launcher_backend as catalog
 import config_tweaks as tweaks
 
 
+def _repo_db_bytes(arch="aarch64", runtime_ver="0.1.0-56", base_ver="0.1.0-49", gapps_ver="4.9.20260513-49"):
+    entries = [
+        ("droidloom-runtime", runtime_ver, f"droidloom-runtime-{runtime_ver}-{arch}.pkg.tar.zst",
+         1024, "a" * 64, [f"droidloom-image={runtime_ver}"]),
+        ("droidloom-image", runtime_ver, f"droidloom-image-{runtime_ver}-{arch}.pkg.tar.zst",
+         2048, "b" * 64, [f"droidloom-base={base_ver}"]),
+        ("droidloom-base", base_ver, f"droidloom-base-{base_ver}-{arch}.pkg.tar.zst",
+         4096, "c" * 64, []),
+        ("droidloom-gapps", gapps_ver, f"droidloom-gapps-{gapps_ver}-{arch}.pkg.tar.zst",
+         3072, "d" * 64, ["droidloom-runtime", "droidloom-image"]),
+    ]
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, ver, filename, size, sha, deps in entries:
+            body = (
+                f"%FILENAME%\n{filename}\n\n%NAME%\n{name}\n\n%VERSION%\n{ver}\n\n"
+                f"%CSIZE%\n{size}\n\n%SHA256SUM%\n{sha}\n\n"
+            )
+            if deps:
+                body += "%DEPENDS%\n" + "\n".join(deps) + "\n\n"
+            raw = body.encode("utf-8")
+            info = tarfile.TarInfo(f"{name}-{ver}/desc")
+            info.size = len(raw)
+            tar.addfile(info, io.BytesIO(raw))
+    return buf.getvalue()
+
+
 class PortalTests(unittest.TestCase):
-    def test_android_is_last_in_system_and_all_portal_media_are_present(self):
-        self.assertEqual([a for a in catalog.APPS if a.category == "System"][-1].source, "waydroid")
+    def test_droidloom_replaces_waydroid_and_all_portal_media_are_present(self):
+        system_apps = [a for a in catalog.APPS if a.category == "System"]
+        self.assertNotIn("waydroid", {a.source for a in catalog.APPS})
+        self.assertEqual([a.source for a in system_apps[-2:]], ["droidloom", "droidloom-gapps"])
+        for app in system_apps[-2:]:
+            self.assertTrue(catalog.available(app, "x86_64"))
+            self.assertTrue(catalog.available(app, "aarch64"))
         apps = [a for a in catalog.APPS if a.category == "Multimedia"]
         self.assertEqual({a.source for a in apps if a.kind == "streaming"}, set(media.SERVICES))
         self.assertEqual(len(media.SERVICES), 16)
         for source in ("rocks.shy.VacuumTube", "org.jellyfin.JellyfinDesktop", "tv.plex.PlexHTPC", "aarron-lee/crunchyroll-linux"):
             self.assertIn(source, {a.source for a in apps})
+
+    def test_every_catalog_application_has_a_valid_bundled_icon(self):
+        for app in catalog.APPS:
+            with self.subTest(app=app.name):
+                candidates = [app.source, app.icon] if app.kind == "flatpak" else [app.icon]
+                icon_file = next(
+                    (ICON_DIR / f"{name}{suffix}"
+                     for name in candidates for suffix in (".png", ".svg")
+                     if (ICON_DIR / f"{name}{suffix}").is_file()),
+                    None,
+                )
+                self.assertIsNotNone(icon_file, f"Missing bundled icon for {app.name}")
+                if icon_file.suffix == ".png":
+                    self.assertEqual(icon_file.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+                else:
+                    self.assertEqual(ElementTree.parse(icon_file).getroot().tag,
+                                     "{http://www.w3.org/2000/svg}svg")
 
     def test_media_arm_is_rejected_before_installing_dependencies(self):
         app = next(a for a in catalog.APPS if a.kind == "streaming")
@@ -37,10 +90,10 @@ class PortalTests(unittest.TestCase):
                 catalog.install(app)
         run.assert_not_called()
 
-    def test_media_reuses_binary_and_removing_one_service_keeps_other_launchers(self):
+    def test_media_reuses_binary_assigns_brand_icons_and_removing_one_service_keeps_others(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            binary, _ = media.paths("netflix", home)
+            binary, netflix_desktop = media.paths("netflix", home)
             binary.parent.mkdir(parents=True)
             binary.write_bytes(b"existing verified binary")
             binary.chmod(0o755)
@@ -49,6 +102,10 @@ class PortalTests(unittest.TestCase):
             media.install("hulu", home, Mock(), download)
             download.assert_not_called()
             self.assertTrue(media.installed("netflix", home))
+            self.assertIn("Icon=/usr/share/infinityos/launcher-icons/media-netflix.svg",
+                          netflix_desktop.read_text(encoding="utf-8"))
+            self.assertTrue((ICON_DIR / "media-hboMax.svg").is_file())
+            self.assertTrue((ICON_DIR / "media-hulu.svg").is_file())
             media.uninstall("netflix", home)
             self.assertFalse(media.installed("netflix", home))
             self.assertTrue(media.installed("hulu", home))
@@ -64,10 +121,12 @@ class PortalTests(unittest.TestCase):
     def test_generic_appimage_filename_is_only_accepted_for_known_x64_sources(self):
         app = catalog.App("Multimedia", "Streaming", "github-appimage", media.REPOSITORY, "", True)
         payload = {"assets": [{"name": "StreamingServiceLauncher_v1_linux.AppImage",
-                              "browser_download_url": f"https://github.com/{media.REPOSITORY}/releases/download/v1/app.AppImage",
-                              "digest": "sha256:" + "a" * 64}]}
+                               "browser_download_url": f"https://github.com/{media.REPOSITORY}/releases/download/v1/app.AppImage",
+                               "digest": "sha256:" + "a" * 64}]}
+
         def response(*_args, **_kwargs):
             return io.BytesIO(json.dumps(payload).encode())
+
         with patch.object(catalog.urllib.request, "urlopen", side_effect=response):
             self.assertEqual(catalog.latest_appimage_asset(app, "x86_64")[1], payload["assets"][0])
             with self.assertRaises(RuntimeError):
@@ -112,7 +171,7 @@ class PortalTests(unittest.TestCase):
             with patch.object(tweaks, "cec_device", side_effect=RuntimeError("No adapter")):
                 with self.assertRaisesRegex(RuntimeError, "No adapter"):
                     tweaks.system_action("cec-enable")
-            self.assertEqual(run.call_count, 1)  # Only install the detection tools.
+            self.assertEqual(run.call_count, 1)
             run.reset_mock()
             with patch.object(tweaks, "cec_device", return_value="/dev/cec0"):
                 tweaks.system_action("cec-enable")
@@ -120,79 +179,91 @@ class PortalTests(unittest.TestCase):
             self.assertIn(["systemctl", "enable", tweaks.CEC_SERVICE], commands)
             self.assertFalse(any("--now" in command or "--standby" in command for command in commands))
 
-    def test_android_images_must_include_both_nonempty_images(self):
+    def test_builtin_binderfs_on_fedora_arm64_succeeds_without_modprobe(self):
         with tempfile.TemporaryDirectory() as directory:
-            state = Path(directory)
-            (state / "rootfs").mkdir()
-            images = state / "images"
-            images.mkdir()
-            (state / "waydroid.cfg").write_text(f"[waydroid]\nimages_path = {images}\n")
-            (images / "system.img").write_bytes(b"system")
-            self.assertFalse(android.images_ready(state))
-            (images / "vendor.img").touch()
-            self.assertFalse(android.images_ready(state))
-            (images / "vendor.img").write_bytes(b"vendor")
-            self.assertTrue(android.images_ready(state))
+            root = Path(directory)
+            filesystems = root / "filesystems"
+            filesystems.write_text("nodev\tsysfs\nnodev\tbinder\n\text4\n", encoding="utf-8")
+            self.assertTrue(android.binder_available(filesystems, root / "dev"))
+            with patch.object(android, "binder_available", return_value=True), \
+                 patch.object(android.subprocess, "run") as subproc, \
+                 patch.object(android, "run") as runner:
+                android.ensure_binder()
+            subproc.assert_not_called()
+            runner.assert_not_called()
 
-    def test_android_failed_initialization_never_exposes_launcher(self):
+    def test_droidloom_repo_db_validates_matching_runtime_image_base_and_gapps(self):
+        parsed = android.parse_repo_db(_repo_db_bytes("aarch64"), "aarch64")
+        self.assertEqual(set(parsed), {"droidloom-runtime", "droidloom-image", "droidloom-base", "droidloom-gapps"})
+        with self.assertRaisesRegex(RuntimeError, "does not match"):
+            android.parse_repo_db(_repo_db_bytes("aarch64", runtime_ver="0.1.0-57", base_ver="0.1.0-50", gapps_ver="4.9.20260513-49"), "aarch64")
+
+    def test_droidloom_failed_initialization_never_exposes_launcher(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(RuntimeError, "download failed"):
                 android.install(Path(directory), Mock(side_effect=RuntimeError("download failed")))
-            self.assertFalse((Path(directory) / ".local/share/applications/Waydroid.desktop").exists())
+            self.assertFalse((Path(directory) / ".local/share/applications/Droidloom.desktop").exists())
 
-    def test_android_success_requires_root_ready_marker(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(android, "READY", Path(directory) / "ready"):
-            with self.assertRaisesRegex(RuntimeError, "did not finish"):
-                android.install(directory, Mock())
-            android.READY.write_text("initialized\n")
-            android.install(directory, Mock())
-            text = (Path(directory) / ".local/share/applications/Waydroid.desktop").read_text()
-            self.assertIn("--launch", text)
-            self.assertNotIn("pkexec", text)
+    def test_droidloom_success_requires_root_ready_marker_and_cell_spec(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            ready = base / "ready.json"
+            spec = base / "cell.json"
+            with patch.object(android, "READY", ready), patch.object(android, "CELL_SPEC", spec):
+                with self.assertRaisesRegex(RuntimeError, "did not finish"):
+                    android.install(base, Mock())
+                ready.write_text("{}\n", encoding="utf-8")
+                spec.write_text('{"host_uid": 1000}\n', encoding="utf-8")
+                android.install(base, Mock())
+                text = (base / ".local/share/applications/Droidloom.desktop").read_text(encoding="utf-8")
+                self.assertIn("--launch", text)
+                self.assertIn("droidloom.svg", text)
+                self.assertNotIn("pkexec", text)
 
-    def test_android_reuses_existing_images_without_changing_variant(self):
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(android, "READY", Path(directory) / "ready"), \
-             patch.object(android.os, "geteuid", return_value=0), \
-             patch.object(android, "images_ready", return_value=True), \
-             patch.object(android.shutil, "which", return_value=None), \
-             patch.object(android.subprocess, "run", return_value=Mock(returncode=0)), \
-             patch.object(android, "run") as run:
-            android.initialize()
-            commands = [call.args[0] for call in run.call_args_list]
-            self.assertEqual([command for command in commands if command[0] == "waydroid"],
-                             [["waydroid", "upgrade", "-o"]])
-            self.assertIn(["systemctl", "enable", "--now", "waydroid-container.service"], commands)
-            self.assertTrue(android.READY.exists())
+    def test_droidloom_gapps_refuses_booted_non_gapps_storage_before_downloading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            ready = base / "ready.json"
+            ready.write_text(json.dumps({"base_version": "0.1.0-49"}), encoding="utf-8")
+            helper = base / "helper"
+            helper.write_text("", encoding="utf-8")
+            data_dir = base / "user-data"
+            (data_dir / "data/system").mkdir(parents=True)
+            spec = base / "cell.json"
+            spec.write_text(json.dumps({"host_uid": 1000, "data_dir": str(data_dir)}), encoding="utf-8")
+            with patch.object(android, "READY", ready), \
+                 patch.object(android, "PACKAGE_HELPER", helper), \
+                 patch.object(android, "CELL_SPEC", spec), \
+                 patch.object(android, "_invoking_user", return_value=(1000, base)), \
+                 patch.object(android, "resolve_packages") as resolve:
+                with self.assertRaisesRegex(RuntimeError, "already started without Google Play"):
+                    android.initialize_gapps()
+                resolve.assert_not_called()
 
-    def test_android_container_failure_does_not_mark_installation_ready(self):
-        def fail_container(command):
-            if command[0] == "systemctl":
-                raise subprocess.CalledProcessError(1, command)
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(android, "READY", Path(directory) / "ready"), \
-             patch.object(android.os, "geteuid", return_value=0), \
-             patch.object(android, "images_ready", return_value=True), \
-             patch.object(android.shutil, "which", return_value=None), \
-             patch.object(android.subprocess, "run", return_value=Mock(returncode=0)), \
-             patch.object(android, "run", side_effect=fail_container):
-            with self.assertRaises(subprocess.CalledProcessError):
-                android.initialize()
-            self.assertFalse(android.READY.exists())
+    def test_droidloom_archive_validation_rejects_escape_and_unexpected_roots(self):
+        with self.assertRaisesRegex(RuntimeError, "Unsafe path"):
+            android._validate_archive_members("../etc/passwd\n")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected installation path"):
+            android._validate_archive_members("etc/shadow\n")
+        members = android._validate_archive_members(
+            ".PKGINFO\nusr/share/libalpm/hooks/test.hook\nusr/bin/droidloomctl\nusr/lib/droidloom/droidloom-package-helper\n"
+        )
+        self.assertEqual(members, ["usr/bin/droidloomctl", "usr/lib/droidloom/droidloom-package-helper"])
 
-    def test_android_launch_rejects_x11_without_running_commands(self):
+    def test_droidloom_launch_rejects_x11_without_running_commands(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(android.subprocess, "run") as run:
             with self.assertRaisesRegex(RuntimeError, "Wayland"):
                 android.launch()
         run.assert_not_called()
 
-    def test_privileged_session_accepts_only_fixed_android_initialization(self):
+    def test_privileged_session_accepts_only_fixed_droidloom_initialization_commands(self):
         loader = importlib.machinery.SourceFileLoader("portal_install_session", str(ROOT / "root/usr/libexec/infinityos-install-session"))
         spec = importlib.util.spec_from_loader(loader.name, loader)
         session = importlib.util.module_from_spec(spec)
         loader.exec_module(session)
         with patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize"]))
+            self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize-gapps"]))
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize", "/tmp/other"]))
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--launch"]))
 

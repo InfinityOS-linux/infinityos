@@ -1,136 +1,547 @@
-"""Initialize Fedora Waydroid before exposing its one-click Android launcher."""
+"""Install and launch Droidloom Android runtime and optional Google Play add-on."""
 
-import configparser
+import hashlib
+import io
+import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import pwd
+import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
+import urllib.request
 
-STATE = Path("/var/lib/waydroid")
-READY = Path("/var/lib/infinityos-waydroid/ready")
+STATE = Path("/var/lib/infinityos-droidloom")
+READY = STATE / "ready.json"
+GAPPS_READY = STATE / "gapps.json"
+CELL_SPEC = Path("/etc/droidloom/cell.json")
+GAPPS_DIR = Path("/usr/lib/droidloom/addons/gapps")
+IMAGES_DIR = Path("/usr/lib/droidloom/images")
+PACKAGE_HELPER = Path("/usr/lib/droidloom/droidloom-package-helper")
 HELPER = "/usr/share/infinityos/launcher_android.py"
+ICON_PATH = "/usr/share/infinityos/launcher-icons/droidloom.svg"
+
+DB_URL = "https://denialwm.github.io/droidloom/{arch}/droidloom.db"
+RELEASES_API = "https://api.github.com/repos/denialwm/droidloom/releases/tags/packages"
+DOWNLOAD_PREFIX = "https://github.com/denialwm/droidloom/releases/download/packages/"
+
+SUPPORTED_ARCHES = ("x86_64", "aarch64")
+SUPPORTED_GPUS = {
+    "amdgpu", "i915", "xe", "nvidia",
+    "msm", "msm_dpu", "msm_mdp5", "panthor", "panfrost",
+}
+HOST_DEPENDENCIES = (
+    "mesa-dri-drivers", "mesa-vulkan-drivers", "mesa-libgbm", "libdrm",
+    "libwayland-client", "libxkbcommon", "pipewire", "pipewire-libs",
+    "e2fsprogs", "erofs-utils", "iproute", "nftables", "iptables-nft",
+    "android-tools", "vulkan-loader", "tar", "zstd", "bsdtar",
+)
+SKIPPED_MEMBER_PREFIXES = (".BUILDINFO", ".MTREE", ".PKGINFO", ".INSTALL", "usr/share/libalpm")
+ALLOWED_MEMBER_PREFIXES = ("usr/bin/", "usr/lib/", "usr/share/")
 
 
-def images_ready(state=None):
-    state = Path(state or STATE)
-    cfg = configparser.ConfigParser()
+def binder_available(filesystems=Path("/proc/filesystems"), dev=Path("/dev")):
+    """Detect built-in Binderfs (Fedora x86_64/ARM64) or loaded binder device nodes."""
     try:
-        cfg.read(state / "waydroid.cfg")
-        images = Path(cfg.get("waydroid", "images_path"))
-        return ((state / "rootfs").is_dir() and
-                all((images / name).is_file() and (images / name).stat().st_size > 0
-                    for name in ("system.img", "vendor.img")))
-    except (OSError, configparser.Error):
-        return False
+        if any(line.split()[-1:] == ["binder"]
+               for line in Path(filesystems).read_text(encoding="utf-8").splitlines()):
+            return True
+    except OSError:
+        pass
+    dev = Path(dev)
+    return any((dev / node).exists()
+               for node in ("binder", "anbox-binder", "binderfs/binder-control"))
+
+
+def ensure_binder():
+    if binder_available():
+        return
+    subprocess.run(["modprobe", "binder_linux"], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if binder_available():
+        return
+    run(["dnf", "-y", "install", f"kernel-modules-extra-{os.uname().release}"])
+    subprocess.run(["modprobe", "binder_linux"], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not binder_available():
+        raise RuntimeError(
+            "The running kernel lacks Android Binderfs support. Update the system, restart and retry."
+        )
+
+
+def supported_gpu_available(drm=Path("/sys/class/drm")):
+    drivers = set()
+    for node in Path(drm).glob("renderD*/device/driver"):
+        try:
+            drivers.add(node.resolve().name)
+        except OSError:
+            continue
+    return bool(drivers.intersection(SUPPORTED_GPUS))
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def atomic_write_json(path, payload):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.chmod(0o644)
+    temporary.replace(path)
+
+
+def desktop_path(home=None):
+    return Path(home or Path.home()) / ".local/share/applications/Droidloom.desktop"
 
 
 def installed(home=None):
-    desktop = Path(home or Path.home()) / ".local/share/applications/Waydroid.desktop"
-    return bool(shutil.which("waydroid") and READY.is_file() and desktop.is_file())
+    return bool(
+        shutil.which("droidloomctl")
+        and READY.is_file()
+        and CELL_SPEC.is_file()
+        and desktop_path(home).is_file()
+    )
 
 
-def install(home, run):
-    run(["pkexec", "/usr/bin/python3", HELPER, "--initialize"])
-    # No launcher or successful catalog state after a failed download/initialization.
-    if not READY.is_file():
-        raise RuntimeError("Android initialization did not finish. Press APPLY to retry.")
-    desktop = Path(home) / ".local/share/applications/Waydroid.desktop"
+def gapps_installed(spec_path=None, addon_dir=None, marker_path=None):
+    spec = read_json(spec_path or CELL_SPEC)
+    addon = Path(addon_dir or GAPPS_DIR)
+    marker = Path(marker_path or GAPPS_READY)
+    return bool(
+        isinstance(spec, dict)
+        and spec.get("gapps_dir") == str(addon)
+        and (addon / "manifest.json").is_file()
+        and marker.is_file()
+    )
+
+
+def fresh_android_storage(uid, spec_path=None, addon_dir=None):
+    """Google Play can only join Android storage that has not booted without it."""
+    spec = read_json(spec_path or CELL_SPEC)
+    addon = Path(addon_dir or GAPPS_DIR)
+    if isinstance(spec, dict) and spec.get("gapps_dir") == str(addon):
+        return True
+    data_dir = (
+        Path(spec["data_dir"])
+        if isinstance(spec, dict) and isinstance(spec.get("data_dir"), str)
+        else Path(f"/var/lib/droidloom/users/{uid}/data")
+    )
+    inner = data_dir / "data"
+    try:
+        return not inner.is_dir() or next(inner.iterdir(), None) is None
+    except OSError:
+        return False
+
+
+def install(home, runner):
+    runner(["pkexec", "/usr/bin/python3", HELPER, "--initialize"])
+    if not READY.is_file() or not CELL_SPEC.is_file():
+        raise RuntimeError("Droidloom setup did not finish. Press Apply to retry.")
+    desktop = desktop_path(home)
     desktop.parent.mkdir(parents=True, exist_ok=True)
-    desktop.write_text(
-        "[Desktop Entry]\nType=Application\nName=Waydroid\n"
-        "Comment=Start Android\n"
+    temporary = desktop.with_suffix(".tmp")
+    temporary.write_text(
+        "[Desktop Entry]\nType=Application\nName=Droidloom\n"
+        "Comment=Run Android applications as native Wayland windows\n"
         f"Exec=/usr/bin/python3 {HELPER} --launch\n"
-        "Icon=waydroid\nTerminal=false\nCategories=System;Emulator;\n",
+        f"Icon={ICON_PATH}\n"
+        "Terminal=false\nCategories=System;Emulator;\n",
         encoding="utf-8",
     )
+    temporary.replace(desktop)
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "--user", "daemon-reload"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def install_gapps(runner):
+    runner(["pkexec", "/usr/bin/python3", HELPER, "--initialize-gapps"])
+    if not gapps_installed():
+        raise RuntimeError("Google Play setup for Droidloom did not finish. Press Apply to retry.")
 
 
 def run(command):
     subprocess.run(command, check=True)
 
 
-def needs_software_rendering():
-    drivers = {node.resolve().name for node in Path("/sys/class/drm").glob("renderD*/device/driver")}
-    # Intel, AMD and virtio can use Mesa. NVIDIA-only and unsupported VM GPUs
-    # use Waydroid's documented SwiftShader fallback.
-    return not drivers.intersection({"i915", "xe", "amdgpu", "radeon", "virtio_gpu", "panfrost", "msm", "asahi"})
+def _fetch_bytes(url, limit, timeout=60):
+    request = urllib.request.Request(url, headers={"User-Agent": "InfinityApps"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = response.read(limit + 1)
+    if len(payload) > limit:
+        raise RuntimeError(f"Metadata from {url} exceeds the expected size limit.")
+    return payload
+
+
+def _parse_desc(text):
+    fields = {}
+    current = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            current = None
+        elif line.startswith("%") and line.endswith("%") and len(line) > 2:
+            current = line[1:-1]
+            fields.setdefault(current, [])
+        elif current is not None:
+            fields[current].append(line)
+    return fields
+
+
+def parse_repo_db(archive_bytes, arch):
+    if arch not in SUPPORTED_ARCHES:
+        raise RuntimeError(f"Droidloom requires x86_64 or aarch64 (found {arch}).")
+    packages = {}
+    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            if not member.isfile() or not member.name.endswith("/desc"):
+                continue
+            if member.size > 65_536:
+                raise RuntimeError("Droidloom repository entry is unexpectedly large.")
+            with archive.extractfile(member) as handle:
+                desc = _parse_desc(handle.read().decode("utf-8"))
+            name = (desc.get("NAME") or [""])[0]
+            version = (desc.get("VERSION") or [""])[0]
+            filename = (desc.get("FILENAME") or [""])[0]
+            sha256 = (desc.get("SHA256SUM") or [""])[0].lower()
+            csize = int((desc.get("CSIZE") or ["0"])[0])
+            depends = tuple(desc.get("DEPENDS", ()))
+            if name not in {"droidloom-runtime", "droidloom-image", "droidloom-base", "droidloom-gapps"}:
+                continue
+            if (Path(filename).name != filename
+                    or not re.fullmatch(rf"{re.escape(name)}-[A-Za-z0-9._-]+-{arch}\.pkg\.tar\.zst", filename)
+                    or not re.fullmatch(r"[0-9a-f]{64}", sha256)
+                    or not 0 < csize <= 2_000_000_000):
+                raise RuntimeError(f"Invalid Droidloom package metadata for {name}.")
+            packages[name] = {
+                "name": name,
+                "version": version,
+                "filename": filename,
+                "size": csize,
+                "sha256": sha256,
+                "depends": depends,
+            }
+    for required in ("droidloom-runtime", "droidloom-image", "droidloom-base"):
+        if required not in packages:
+            raise RuntimeError(f"Droidloom repository is missing {required} for {arch}.")
+    runtime = packages["droidloom-runtime"]
+    image = packages["droidloom-image"]
+    base = packages["droidloom-base"]
+    if f"droidloom-image={image['version']}" not in runtime["depends"]:
+        raise RuntimeError("Droidloom runtime and image versions do not match.")
+    if f"droidloom-base={base['version']}" not in image["depends"]:
+        raise RuntimeError("Droidloom image and base versions do not match.")
+    if "droidloom-gapps" in packages:
+        base_rel = base["version"].rsplit("-", 1)[-1]
+        gapps_rel = packages["droidloom-gapps"]["version"].rsplit("-", 1)[-1]
+        if base_rel != gapps_rel:
+            raise RuntimeError("Google Play add-on release does not match Droidloom base images.")
+    return packages
+
+
+def resolve_packages(arch):
+    db_bytes = _fetch_bytes(DB_URL.format(arch=arch), 2_000_000, timeout=30)
+    packages = parse_repo_db(db_bytes, arch)
+    release = json.loads(_fetch_bytes(RELEASES_API, 5_000_000, timeout=30).decode("utf-8"))
+    assets = {
+        asset["name"]: asset
+        for asset in release.get("assets", ())
+        if isinstance(asset, dict) and isinstance(asset.get("name"), str)
+    }
+    for entry in packages.values():
+        asset = assets.get(entry["filename"])
+        expected_url = DOWNLOAD_PREFIX + entry["filename"]
+        if (asset is None
+                or asset.get("browser_download_url") != expected_url
+                or asset.get("size") != entry["size"]
+                or str(asset.get("digest", "")).lower() != f"sha256:{entry['sha256']}"):
+            raise RuntimeError(f"GitHub release verification failed for {entry['filename']}.")
+    return packages
+
+
+def download_verified(entry, directory):
+    destination = Path(directory) / entry["filename"]
+    url = DOWNLOAD_PREFIX + entry["filename"]
+    print(f"Downloading {entry['name']} ({entry['version']})…", flush=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "InfinityApps"})
+    digest = hashlib.sha256()
+    received = 0
+    with urllib.request.urlopen(request, timeout=120) as response, destination.open("wb") as output:
+        while chunk := response.read(1024 * 1024):
+            received += len(chunk)
+            if received > entry["size"]:
+                raise RuntimeError(f"{entry['filename']} exceeded its verified download size.")
+            digest.update(chunk)
+            output.write(chunk)
+    if received != entry["size"] or digest.hexdigest() != entry["sha256"]:
+        raise RuntimeError(f"{entry['filename']} failed size or SHA-256 verification.")
+    return destination
+
+
+def _validate_archive_members(listing):
+    members = []
+    for raw in listing.splitlines():
+        normalized = raw.strip()
+        while normalized.startswith("./"):
+            normalized = normalized.removeprefix("./")
+        if not normalized:
+            continue
+        path = PurePosixPath(normalized.rstrip("/"))
+        if not path.parts or path.is_absolute() or ".." in path.parts:
+            raise RuntimeError(f"Unsafe path in Droidloom archive: {raw}")
+        rel = str(path)
+        if any(rel == prefix or rel.startswith(prefix + "/") for prefix in SKIPPED_MEMBER_PREFIXES):
+            continue
+        if rel in ("usr", "usr/bin", "usr/lib", "usr/share"):
+            continue
+        if not rel.startswith(ALLOWED_MEMBER_PREFIXES):
+            raise RuntimeError(f"Unexpected installation path in Droidloom archive: {rel}")
+        members.append(rel)
+    if not members:
+        raise RuntimeError("Droidloom package archive contained no installable files.")
+    return members
+
+
+def install_archive(archive_path, root=Path("/"), previous_files=()):
+    root = Path(root)
+    listing = subprocess.run(
+        ["bsdtar", "-tf", str(archive_path)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    _validate_archive_members(listing)
+    with tempfile.TemporaryDirectory(prefix="droidloom-stage-") as staging_dir:
+        staging = Path(staging_dir)
+        subprocess.run(
+            [
+                "bsdtar", "--no-same-owner", "--no-same-permissions",
+                "--exclude=.BUILDINFO", "--exclude=.MTREE",
+                "--exclude=.PKGINFO", "--exclude=.INSTALL",
+                "--exclude=usr/share/libalpm*",
+                "-xf", str(archive_path), "-C", str(staging),
+            ],
+            check=True,
+        )
+        installed_files = []
+        for item in sorted(staging.rglob("*")):
+            rel = item.relative_to(staging)
+            rel_posix = rel.as_posix()
+            if not (rel_posix in ("usr", "usr/bin", "usr/lib", "usr/share")
+                    or rel_posix.startswith(ALLOWED_MEMBER_PREFIXES)):
+                raise RuntimeError(f"Refusing unexpected staged path: {rel_posix}")
+            target = root / rel
+            if item.is_symlink():
+                link_target = os.readlink(item)
+                if os.path.isabs(link_target) or ".." in PurePosixPath(link_target).parts:
+                    raise RuntimeError(f"Unsafe symlink in Droidloom archive: {rel_posix}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary = target.parent / f".{target.name}.infinityos-tmp"
+                temporary.unlink(missing_ok=True)
+                temporary.symlink_to(link_target)
+                temporary.replace(target)
+                installed_files.append(rel_posix)
+            elif item.is_dir():
+                if target.is_symlink():
+                    raise RuntimeError(f"Refusing symlinked system directory: {target}")
+                target.mkdir(parents=True, exist_ok=True)
+            elif item.is_file():
+                mode = 0o755 if (item.stat().st_mode & 0o111) else 0o644
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary = target.parent / f".{target.name}.infinityos-tmp"
+                shutil.copyfile(item, temporary)
+                temporary.chmod(mode)
+                temporary.replace(target)
+                installed_files.append(rel_posix)
+            else:
+                raise RuntimeError(f"Unsupported archive entry type: {rel_posix}")
+    stale = set(previous_files) - set(installed_files)
+    for rel_posix in sorted(stale, reverse=True):
+        if rel_posix.startswith(("usr/bin/droidloom", "usr/lib/droidloom/", "usr/share/droidloom/",
+                                 "usr/share/doc/droidloom/", "usr/share/licenses/droidloom-")):
+            (root / rel_posix).unlink(missing_ok=True)
+    return sorted(installed_files)
+
+
+def _invoking_user():
+    if os.geteuid() != 0:
+        raise RuntimeError("Droidloom setup requires administrator authorization.")
+    raw_uid = os.environ.get("PKEXEC_UID", "")
+    if not raw_uid.isdecimal() or int(raw_uid) == 0:
+        raise RuntimeError("Droidloom setup must be authorized by a desktop user account.")
+    uid = int(raw_uid)
+    account = pwd.getpwuid(uid)
+    home = Path(account.pw_dir)
+    if not home.is_absolute():
+        raise RuntimeError("Desktop user home directory must be an absolute path.")
+    return uid, home
+
+
+def _restore_selinux_labels():
+    if not shutil.which("restorecon"):
+        return
+    targets = [
+        path for path in (
+            "/usr/lib/droidloom",
+            "/usr/share/droidloom",
+            "/usr/lib/systemd/system/droidloomd.service",
+            "/usr/share/polkit-1/actions/org.droidloom.setup.policy",
+            *(str(p) for p in Path("/usr/bin").glob("droidloom*")),
+            *(str(p) for p in Path("/usr/lib/systemd/user").glob("droidloom*")),
+        )
+        if Path(path).exists()
+    ]
+    if targets:
+        run(["restorecon", "-R", *targets])
+
+
+def _configure_user(uid, home):
+    run([
+        str(PACKAGE_HELPER), "setup",
+        "--uid", str(uid),
+        "--data-home", str(home / ".local/share"),
+        "--state-home", str(home / ".local/state"),
+    ])
 
 
 def initialize():
-    if os.geteuid() != 0:
-        raise RuntimeError("Android setup requires administrator authorization.")
+    uid, home = _invoking_user()
     os.umask(0o022)
+    arch = os.uname().machine
+    if arch not in SUPPORTED_ARCHES:
+        raise RuntimeError("Droidloom is available on x64 and ARM64 computers.")
+    ensure_binder()
+    if not supported_gpu_available():
+        raise RuntimeError(
+            "Droidloom requires an AMD, Intel, NVIDIA, Qualcomm Adreno or Arm Mali GPU."
+        )
+    packages = resolve_packages(arch)
+    previous = read_json(READY) or {}
+    prev_files = previous.get("files") if isinstance(previous.get("files"), dict) else {}
+    reuse_base = (
+        previous.get("base_version") == packages["droidloom-base"]["version"]
+        and (IMAGES_DIR / "images").is_dir()
+        and bool(prev_files.get("droidloom-base"))
+    )
+    required_free = 500_000_000 if reuse_base else 4_000_000_000
+    if shutil.disk_usage("/var/lib").free < required_free:
+        raise RuntimeError("Not enough free disk space in /var/lib to install Droidloom.")
+
     READY.unlink(missing_ok=True)
-    run(["dnf", "-y", "install", "waydroid"])
-    if subprocess.run(["modprobe", "binder_linux"], check=False).returncode:
-        run(["dnf", "-y", "install", f"kernel-modules-extra-{os.uname().release}"])
-        try:
-            run(["modprobe", "binder_linux"])
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError("The running kernel lacks Android Binder support. Update the system, restart and retry.") from exc
-    fresh = not images_ready()
-    if fresh:
-        if (STATE / "waydroid.cfg").is_file() and (STATE / "rootfs").is_dir():
-            run(["waydroid", "upgrade"])
-        else:
-            run(["waydroid", "init", "-c", "https://ota.waydro.id/system",
-                 "-v", "https://ota.waydro.id/vendor", "-s", "VANILLA"])
-    if not images_ready():
-        raise RuntimeError("Android images are incomplete. Check the connection and retry installation.")
-    if fresh and needs_software_rendering():
-        path = STATE / "waydroid.cfg"
-        cfg = configparser.ConfigParser()
-        cfg.read(path)
-        if not cfg.has_section("properties"):
-            cfg.add_section("properties")
-        cfg["properties"]["ro.hardware.gralloc"] = "default"
-        cfg["properties"]["ro.hardware.egl"] = "swiftshader"
-        temporary = path.with_suffix(".tmp")
-        with temporary.open("w", encoding="utf-8") as output:
-            cfg.write(output)
-        temporary.replace(path)
-    # Reapply saved properties on retries too, including an interrupted first
-    # SwiftShader setup. Offline mode preserves the installed image variant.
-    run(["waydroid", "upgrade", "-o"])
-    if shutil.which("restorecon"):
-        run(["restorecon", "-R", str(STATE)])
-    if shutil.which("firewall-cmd") and subprocess.run(
-            ["firewall-cmd", "--state"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-        # Limit this exception to the Android bridge; never disable the firewall.
-        for scope in (["--permanent"], []):
-            run(["firewall-cmd", *scope, "--zone=trusted", "--add-interface=waydroid0"])
-    run(["systemctl", "enable", "--now", "waydroid-container.service"])
-    run(["systemctl", "is-active", "--quiet", "waydroid-container.service"])
-    READY.parent.mkdir(parents=True, exist_ok=True)
-    READY.write_text("initialized\n", encoding="utf-8")
+    run(["dnf", "-y", "install", *HOST_DEPENDENCIES])
+    if PACKAGE_HELPER.is_file():
+        run([str(PACKAGE_HELPER), "before-upgrade"])
+
+    recorded_files = dict(prev_files)
+    order = ("droidloom-image", "droidloom-runtime") if reuse_base else (
+        "droidloom-base", "droidloom-image", "droidloom-runtime"
+    )
+    with tempfile.TemporaryDirectory(prefix="infinity-droidloom-") as download_dir:
+        downloaded = [
+            (name, download_verified(packages[name], download_dir))
+            for name in order
+        ]
+        for name, archive in downloaded:
+            recorded_files[name] = install_archive(
+                archive, Path("/"), prev_files.get(name, ())
+            )
+
+    _restore_selinux_labels()
+    run(["systemctl", "daemon-reload"])
+    _configure_user(uid, home)
+    if not CELL_SPEC.is_file():
+        raise RuntimeError("Droidloom setup did not create /etc/droidloom/cell.json.")
+    atomic_write_json(READY, {
+        "architecture": arch,
+        "runtime_version": packages["droidloom-runtime"]["version"],
+        "image_version": packages["droidloom-image"]["version"],
+        "base_version": packages["droidloom-base"]["version"],
+        "files": recorded_files,
+    })
+
+
+def initialize_gapps():
+    uid, home = _invoking_user()
+    os.umask(0o022)
+    arch = os.uname().machine
+    state = read_json(READY)
+    if not isinstance(state, dict) or not PACKAGE_HELPER.is_file() or not CELL_SPEC.is_file():
+        raise RuntimeError("Install Droidloom before enabling Google Play for Droidloom.")
+    if not fresh_android_storage(uid):
+        raise RuntimeError(
+            f"Android already started without Google Play. Stop Droidloom and move /var/lib/droidloom/users/{uid}/data aside before enabling Google Play."
+        )
+    packages = resolve_packages(arch)
+    if "droidloom-gapps" not in packages:
+        raise RuntimeError(f"Google Play for Droidloom is not published for {arch}.")
+    if state.get("base_version") != packages["droidloom-base"]["version"]:
+        raise RuntimeError("Update Droidloom first so its base Android images match Google Play.")
+    if shutil.disk_usage("/var/lib").free < 1_500_000_000:
+        raise RuntimeError("At least 1.5 GB of free disk space is required for Google Play.")
+
+    previous = read_json(GAPPS_READY) or {}
+    GAPPS_READY.unlink(missing_ok=True)
+    run([str(PACKAGE_HELPER), "before-upgrade"])
+    with tempfile.TemporaryDirectory(prefix="infinity-droidloom-gapps-") as download_dir:
+        archive = download_verified(packages["droidloom-gapps"], download_dir)
+        installed_files = install_archive(archive, Path("/"), previous.get("files", ()))
+    _restore_selinux_labels()
+    _configure_user(uid, home)
+    spec = read_json(CELL_SPEC)
+    if not isinstance(spec, dict) or spec.get("gapps_dir") != str(GAPPS_DIR):
+        raise RuntimeError("Droidloom did not activate Google Play on the current Android storage.")
+    atomic_write_json(GAPPS_READY, {
+        "architecture": arch,
+        "version": packages["droidloom-gapps"]["version"],
+        "base_version": packages["droidloom-base"]["version"],
+        "files": installed_files,
+    })
 
 
 def launch():
     if not os.environ.get("WAYLAND_DISPLAY"):
-        raise RuntimeError("Android requires a Wayland desktop session. Sign in to the standard InfinityOS desktop and try again.")
-    if not READY.is_file():
-        raise RuntimeError("Finish installing Waydroid in InfinityApps before starting Android.")
-    # Upstream starts the user session itself when show-full-ui is called.
-    result = subprocess.run(["waydroid", "show-full-ui"], capture_output=True, text=True)
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "Android could not start.")
+        raise RuntimeError(
+            "Droidloom requires a Wayland desktop session. Sign in to the standard InfinityOS desktop and try again."
+        )
+    if not READY.is_file() or not CELL_SPEC.is_file():
+        raise RuntimeError("Finish installing Droidloom in InfinityApps before starting Android.")
+    for command in (["droidloomctl", "start"], ["droidloomctl", "launch", "com.android.settings"]):
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode:
+            raise RuntimeError(
+                result.stderr.strip() or result.stdout.strip() or "Droidloom could not start Android."
+            )
 
 
 def show_error(message):
     import gi
     gi.require_version("Gtk", "4.0")
-    from gi.repository import Gtk
+    from gi.repository import Gtk, Pango
+
     app = Gtk.Application(application_id="org.infinityos.AndroidError")
 
     def activate(application):
-        window = Gtk.ApplicationWindow(application=application, title="Waydroid")
+        window = Gtk.ApplicationWindow(
+            application=application, title="Droidloom", default_width=520, resizable=False
+        )
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         for side in ("top", "bottom", "start", "end"):
             getattr(box, "set_margin_" + side)(24)
-        label = Gtk.Label(label=message, wrap=True, max_width_chars=65)
-        box.append(label)
-        button = Gtk.Button(label="Close")
+        scroller = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=260)
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        label = Gtk.Label(
+            label=message, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+            max_width_chars=62, xalign=0, selectable=True,
+        )
+        scroller.set_child(label)
+        box.append(scroller)
+        button = Gtk.Button(label="Close", halign=Gtk.Align.END)
         button.connect("clicked", lambda *_: window.close())
         box.append(button)
         window.set_child(box)
@@ -144,6 +555,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--initialize"]:
             initialize()
+        elif sys.argv[1:] == ["--initialize-gapps"]:
+            initialize_gapps()
         elif sys.argv[1:] == ["--launch"]:
             launch()
         else:

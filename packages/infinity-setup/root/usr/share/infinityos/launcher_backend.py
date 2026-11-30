@@ -54,13 +54,14 @@ LOCAL_MODELS = {
 }
 
 GITHUB_APPIMAGES = {
-    "aarron-lee/crunchyroll-linux": ("Crunchyroll.AppImage", "org.infinityos.Crunchyroll.desktop", "applications-multimedia-symbolic"),
+    "aarron-lee/crunchyroll-linux": ("Crunchyroll.AppImage", "org.infinityos.Crunchyroll.desktop",
+                                     "/usr/share/infinityos/launcher-icons/crunchyroll.png"),
     "domsvoboda/nexus-launcher": ("Xodus-Nexus.AppImage", "org.infinityos.NexusLauncher.desktop",
                               "/usr/share/infinityos/launcher-icons/nexus-launcher.png"),
     "cyb3rl00m/safe-disk-cleaner": ("SafeDiskCleaner.AppImage", "io.github.cyb3rl00m.SafeDiskCleaner.desktop",
                                     "/usr/share/infinityos/launcher-icons/io.github.cyb3rl00m.SafeDiskCleaner.svg"),
     "InukaAsith/TwinDesk": ("TwinDesk.AppImage", "org.infinityos.TwinDesk.desktop",
-                            "video-display-symbolic"),
+                            "/usr/share/infinityos/launcher-icons/twindesk.png"),
 }
 
 
@@ -100,32 +101,33 @@ APPS = (
     App("System", "BlueMail", "flatpak", "net.blix.BlueMail", "Read email from several accounts in one inbox.", True, group="Email clients", icon="mail-unread-symbolic"),
     App("System", "Mailspring", "flatpak", "com.getmailspring.Mailspring", "Read and organize email from several accounts.", group="Email clients", icon="mail-unread-symbolic"),
     App("System", "Safe Disk Cleaner", "github-appimage", "cyb3rl00m/safe-disk-cleaner", "See what uses disk space and remove unneeded files.", website="https://github.com/cyb3rl00m/safe-disk-cleaner", group="System maintenance", icon="io.github.cyb3rl00m.SafeDiskCleaner"),
-    App("System", "TwinDesk", "github-appimage", "InukaAsith/TwinDesk", "Share screens, files and controls between devices.", True, website="https://github.com/InukaAsith/TwinDesk", group="Device tools", icon="video-display-symbolic"),
+    App("System", "TwinDesk", "github-appimage", "InukaAsith/TwinDesk", "Share screens, files and controls between devices.", True, website="https://github.com/InukaAsith/TwinDesk", group="Device tools", icon="twindesk"),
     App("System", "OpenLogi", "github-rpm", "AprilNEA/OpenLogi", "Set up Logitech mouse buttons and sensitivity.", website="https://github.com/AprilNEA/OpenLogi", group="Device tools", icon="openlogi"),
     App("System", "OpenRazer", "dnf", "openrazer-meta", "Enable and configure Razer gaming devices.", website="https://github.com/openrazer/openrazer", group="Device tools", icon="openrazer"),
     App("System", "WinBoat", "winboat-rpm", "winboat-org/winboat", "Run Windows easily on this system.", True, website="https://github.com/winboat-org/winboat", group="Windows apps", icon="winboat", package="winboat"),
-    App("System", "Waydroid", "waydroid", "waydroid", "Install Android with its system image, networking and an app-menu launcher. Requires Wayland. No Google Play services.", website="https://waydro.id/", group="Android support", icon="phone-symbolic"),
-    App("Multimedia", 'Amazon Luna', "streaming", 'amazonLuna', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Amazon Prime Video', "streaming", 'amazonPrimeVideo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Apple TV', "streaming", 'appleTv', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Curiosity Stream', "streaming", 'curiosityStream', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Disney Plus', "streaming", 'disneyPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'HBO Max', "streaming", 'hboMax', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Hulu', "streaming", 'hulu', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Netflix', "streaming", 'netflix', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Paramount Plus', "streaming", 'paramountPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Peacock', "streaming", 'peacock', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Sling TV', "streaming", 'slingTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Spotify (TV)', "streaming", 'spotify', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Vimeo', "streaming", 'vimeo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Xbox Cloud Gaming', "streaming", 'xboxGamePassStreaming', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'YouTube Music', "streaming", 'youtubeMusic', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'YouTube TV', "streaming", 'youTubeTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'YouTube', "flatpak", 'rocks.shy.VacuumTube', 'Watch YouTube with a TV-friendly interface.', False, group="TV players", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Jellyfin', "flatpak", 'org.jellyfin.JellyfinDesktop', 'Watch media from your Jellyfin server.', False, group="TV players", icon="applications-multimedia-symbolic"),
-    App("Multimedia", 'Plex HTPC', "flatpak", 'tv.plex.PlexHTPC', 'Watch media from your Plex server with a TV interface.', True, group="TV players", icon="applications-multimedia-symbolic"),
-    App("Multimedia", "Crunchyroll", "github-appimage", "aarron-lee/crunchyroll-linux", "Watch Crunchyroll with a TV-friendly interface. A subscription may be required.", True, website="https://github.com/aarron-lee/crunchyroll-linux", group="TV players", icon="applications-multimedia-symbolic"),
-    App("Gaming", "Steam", "dnf", "com.valvesoftware.Steam", "Buy, install and play games from Steam.", group="Game launchers", icon="applications-games-symbolic", package="steam"),
+    App("System", "Droidloom", "droidloom", "droidloom", "Run Android apps as native Wayland windows. Requires Wayland, Binderfs and a supported GPU.", website="https://github.com/denialwm/droidloom", group="Android support", icon="droidloom"),
+    App("System", "Google Play for Droidloom", "droidloom-gapps", "droidloom-gapps", "Add Google Play Store and Play services to Droidloom on fresh Android storage.", website="https://github.com/denialwm/droidloom", group="Android support", icon="droidloom-gapps"),
+    App("Multimedia", 'Amazon Luna', "streaming", 'amazonLuna', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-amazonLuna"),
+    App("Multimedia", 'Amazon Prime Video', "streaming", 'amazonPrimeVideo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-amazonPrimeVideo"),
+    App("Multimedia", 'Apple TV', "streaming", 'appleTv', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-appleTv"),
+    App("Multimedia", 'Curiosity Stream', "streaming", 'curiosityStream', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-curiosityStream"),
+    App("Multimedia", 'Disney Plus', "streaming", 'disneyPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-disneyPlus"),
+    App("Multimedia", 'HBO Max', "streaming", 'hboMax', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-hboMax"),
+    App("Multimedia", 'Hulu', "streaming", 'hulu', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-hulu"),
+    App("Multimedia", 'Netflix', "streaming", 'netflix', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-netflix"),
+    App("Multimedia", 'Paramount Plus', "streaming", 'paramountPlus', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-paramountPlus"),
+    App("Multimedia", 'Peacock', "streaming", 'peacock', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-peacock"),
+    App("Multimedia", 'Sling TV', "streaming", 'slingTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-slingTV"),
+    App("Multimedia", 'Spotify (TV)', "streaming", 'spotify', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-spotify"),
+    App("Multimedia", 'Vimeo', "streaming", 'vimeo', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-vimeo"),
+    App("Multimedia", 'Xbox Cloud Gaming', "streaming", 'xboxGamePassStreaming', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-xboxGamePassStreaming"),
+    App("Multimedia", 'YouTube Music', "streaming", 'youtubeMusic', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-youtubeMusic"),
+    App("Multimedia", 'YouTube TV', "streaming", 'youTubeTV', "Open the TV streaming app. A service account or subscription may be required.", True, website="https://github.com/aarron-lee/StreamingServiceLauncher", group="Streaming services", icon="media-youTubeTV"),
+    App("Multimedia", 'YouTube', "flatpak", 'rocks.shy.VacuumTube', 'Watch YouTube with a TV-friendly interface.', False, group="TV players", icon="rocks.shy.VacuumTube"),
+    App("Multimedia", 'Jellyfin', "flatpak", 'org.jellyfin.JellyfinDesktop', 'Watch media from your Jellyfin server.', False, group="TV players", icon="org.jellyfin.JellyfinDesktop"),
+    App("Multimedia", 'Plex HTPC', "flatpak", 'tv.plex.PlexHTPC', 'Watch media from your Plex server with a TV interface.', True, group="TV players", icon="tv.plex.PlexHTPC"),
+    App("Multimedia", "Crunchyroll", "github-appimage", "aarron-lee/crunchyroll-linux", "Watch Crunchyroll with a TV-friendly interface. A subscription may be required.", True, website="https://github.com/aarron-lee/crunchyroll-linux", group="TV players", icon="crunchyroll"),
+    App("Gaming", "Steam", "dnf", "com.valvesoftware.Steam", "Buy, install and play games from Steam.", group="Game launchers", icon="com.valvesoftware.Steam", package="steam"),
     App("Gaming", "Epic Games Launcher", "epic-native", "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb", "Install the new native Epic Games Launcher Preview.", True, website="https://launcher.epicgames.com/", group="Game launchers", icon="epic-games-launcher"),
     App("Gaming", "Blizzard Battle.net", "lutris-installer", "battlenet-standard", "Install and play Blizzard games through Lutris.", True, website="https://download.battle.net/", group="Game launchers", icon="battle-net"),
     App("Gaming", "Nexus Launcher (Gamepass)", "github-appimage", "domsvoboda/nexus-launcher", "Play supported Game Pass and Microsoft Store games. Requires a purchase or subscription. ARM support is experimental.", website="https://github.com/domsvoboda/nexus-launcher", group="Game launchers", icon="nexus-launcher"),
@@ -135,8 +137,8 @@ APPS = (
     App("Gaming", "Prism Launcher", "flatpak", "org.prismlauncher.PrismLauncher", "Manage Minecraft versions and modpacks.", group="Game launchers", icon="applications-games-symbolic"),
     App("Gaming", "OpenGamepadUI", "github-rpm", "shadowblip/OpenGamepadUI", "Browse and launch games using a controller.", group="Game launchers", icon="opengamepadui"),
     App("Gaming", "ProtonPlus", "flatpak", "com.vysp3r.ProtonPlus", "Install and update tools for Windows games.", website="https://protonplus.vysp3r.com/", group="Game launchers", icon="com.vysp3r.ProtonPlus"),
-    App("Gaming", "Xbox Controller · USB / Dongle", "driver", "xone", "Use an Xbox controller by USB or wireless dongle.", website="https://github.com/dlundqvist/xone", group="Xbox Controller", icon="input-gaming-symbolic"),
-    App("Gaming", "Xbox Controller · Bluetooth", "driver", "xpadneo", "Use an Xbox controller over Bluetooth.", website="https://github.com/atar-axis/xpadneo", group="Xbox Controller", icon="bluetooth-symbolic"),
+    App("Gaming", "Xbox Controller · USB / Dongle", "driver", "xone", "Use an Xbox controller by USB or wireless dongle.", website="https://github.com/dlundqvist/xone", group="Xbox Controller", icon="xbox-controller-usb"),
+    App("Gaming", "Xbox Controller · Bluetooth", "driver", "xpadneo", "Use an Xbox controller over Bluetooth.", website="https://github.com/atar-axis/xpadneo", group="Xbox Controller", icon="xbox-controller-bt"),
     App("Gaming", "Discord", "discord-rpm", "com.discordapp.Discord", "Talk with friends by voice and text.", True, website="https://discord.com/download", group="Communication", icon="com.discordapp.Discord", package="discord"),
     App("Gaming", "Vesktop", "flatpak", "dev.vencord.Vesktop", "Use Discord with extra customization.", group="Communication", icon="mail-message-new-symbolic"),
     App("Gaming", "Bottles", "flatpak", "com.usebottles.bottles", "Run Windows apps in separate Wine environments.", True, group="Other", icon="applications-system-symbolic"),
@@ -169,7 +171,7 @@ APPS = (
     App("AI", "Gemma 4 12B Q4 · 32 GB RAM", "local-model", "infinity-gemma-12b", "Run a local AI coding assistant. Needs 11 GB of disk space.", group="Local models", icon="infinity-ai"),
     App("AI", "Qwen3.5 35B A3B Q5 · 64 GB RAM", "local-model", "infinity-qwen-35b", "Run a local AI coding assistant. Needs 30 GB of disk space.", group="Local models", icon="infinity-ai"),
     App("AI", "Pinokio", "github-rpm", "pinokiocomputer/pinokio", "Install and run open-source AI apps on your computer.", website="https://desktop.pinokio.co/download.html", group="Local AI apps", icon="pinokio", package="Pinokio"),
-    App("Office", "EuroOffice", "github-rpm", "Euro-Office/DesktopEditors", "Create documents, spreadsheets and presentations.", website="https://github.com/Euro-Office/DesktopEditors", group="Office suite", icon="applications-office-symbolic", package="euro-office-euro-office"),
+    App("Office", "EuroOffice", "github-rpm", "Euro-Office/DesktopEditors", "Create documents, spreadsheets and presentations.", website="https://github.com/Euro-Office/DesktopEditors", group="Office suite", icon="eurooffice", package="euro-office-euro-office"),
     App("Office", "LibreOffice", "flatpak", "org.libreoffice.LibreOffice", "Create documents, spreadsheets and presentations.", group="Office suite", icon="applications-office-symbolic"),
     App("Office", "PDFCraft", "github-rpm", "storytold/pdfcraft", "The open-source PDF workbench.", website="https://github.com/storytold/pdfcraft", group="Documents", icon="ai.storyteller.pdfcraft"),
     App("Office", "WordCraft", "github-rpm", "storytold/wordcraft", "The familiar word processor, native and offline.", website="https://github.com/storytold/wordcraft", group="Documents", icon="ai.storyteller.wordcraft"),
@@ -179,7 +181,7 @@ APPS = (
 
 
 def available(app, arch=None):
-    if app.source == "com.valvesoftware.Steam":
+    if app.source == "com.valvesoftware.Steam" or app.kind in ("droidloom", "droidloom-gapps"):
         return (arch or os.uname().machine) in ("x86_64", "aarch64")
     if app.kind == "antigravity":
         return (arch or os.uname().machine) in ANTIGRAVITY_ARCH
@@ -333,9 +335,12 @@ def installed_flatpaks():
 
 def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None):
     home = Path(home or Path.home())
-    if app.kind == "waydroid":
+    if app.kind == "droidloom":
         from launcher_android import installed as android_installed
         return android_installed(home)
+    if app.kind == "droidloom-gapps":
+        from launcher_android import gapps_installed
+        return gapps_installed()
     if app.kind == "streaming":
         from launcher_media import installed as media_installed
         return media_installed(app.source, home)
@@ -920,11 +925,15 @@ def _install_steam_rpm(app):
 def install(app, home=None, *, defer_system_dependencies=False):
     """Install one selected app. Calling this is the only installation trigger."""
     home = Path(home or Path.home())
-    if (app.kind == "streaming" or app.source == "aarron-lee/crunchyroll-linux") and not available(app):
+    if (app.kind in ("streaming", "droidloom", "droidloom-gapps") or
+            app.source == "aarron-lee/crunchyroll-linux") and not available(app):
         raise RuntimeError(f"{app.name} is not available for this architecture.")
-    if app.kind == "waydroid":
+    if app.kind == "droidloom":
         from launcher_android import install as install_android
         install_android(home, _run)
+    elif app.kind == "droidloom-gapps":
+        from launcher_android import install_gapps
+        install_gapps(_run)
     elif app.kind == "streaming":
         from launcher_media import install as install_media
         install_media(app.source, home, _run, _latest_appimage)

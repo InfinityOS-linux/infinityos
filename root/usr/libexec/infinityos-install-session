@@ -53,7 +53,8 @@ def allowed(command):
                 args[4] in ('com.valvesoftware.Steam', 'com.discordapp.Discord')) or args == [
                     'update', '--system', '--noninteractive', '--assumeyes']
     if program == '/usr/bin/python3':
-        if args == ['/usr/share/infinityos/launcher_android.py', '--initialize']:
+        if args in (['/usr/share/infinityos/launcher_android.py', '--initialize'],
+                    ['/usr/share/infinityos/launcher_android.py', '--initialize-gapps']):
             return True
         return args[:2] == ['/usr/share/infinityos/launcher_backend.py', '--install-driver'] and args[2:] in (['xone'], ['xpadneo'])
     if program == 'systemctl':

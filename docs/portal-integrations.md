@@ -60,27 +60,32 @@ out in Portal's category and is not added here.
 
 ## Android
 
-[Waydroid's Fedora installation](https://docs.waydro.id/usage/install-on-desktops)
-uses the official Fedora RPM and Waydroid OTA channels. InfinityApps additionally
-loads Binder, initializes the VANILLA system/vendor images, restores SELinux
-labels, configures only the Android bridge in firewalld when active, and enables
-the container service. A root-owned readiness marker is written only after image
-checks and successful service activation. Failure leaves the selection retryable.
-Existing initialized images and Android data are retained without changing their
-variant. Google Play and third-party ARM translation layers are not installed.
+[Droidloom](https://github.com/denialwm/droidloom) replaces Waydroid at the end
+of the System tab on both x64 and ARM64, with two toggles:
 
-Fresh installations without a supported Mesa render device use the documented
-[SwiftShader fallback](https://docs.waydro.id/faq/get-waydroid-to-work-through-a-vm).
-Software rendering may be slower. Waydroid requires a Wayland session and Binder
-support in the running kernel. Its desktop launcher calls `show-full-ui`, which
-starts the user session without administrator prompts; failures are displayed in
-a GTK dialog. Installation completes before the user launcher is created.
+- **Droidloom** (`droidloom-runtime`, `droidloom-image`, `droidloom-base`):
+  checks for kernel Binderfs support (including built-in Fedora Binderfs on
+  x64 and ARM64) and a supported GPU (`amdgpu`, `i915`, `xe`, `nvidia`,
+  Qualcomm `msm`, or Arm Mali `panthor`/`panfrost`), verifies every archive
+  size and SHA-256 digest against both the published repository database and
+  GitHub release metadata, installs Fedora runtime dependencies, stages files
+  atomically, and runs `droidloom-package-helper setup` for the invoking
+  desktop user within the single authorized Apply session.
+- **Google Play for Droidloom** (`droidloom-gapps`): optional toggle that
+  selects Droidloom automatically when enabled and installs the verified
+  Google Play Store and Play services add-on onto fresh Android storage. If
+  Android has already booted without Google Play, installation stops before
+  downloading and leaves existing Android user data untouched.
+
+Droidloom's desktop launcher starts the user runtime and opens Android Settings
+in a native Wayland window while `droidloom-applications` exports installed
+Android apps into `~/.local/share/applications/`.
 
 ## Verification
 
-`tests/test_portal_integrations.py` checks catalog completeness, architecture
-guards, shared binary reuse, failed downloads, surround routing, CEC activation,
-Android readiness, retry behavior and the privileged helper allowlist.
-`tests/test_config_tweaks_page.py` exercises controls in the existing Fedora GTK
-gate. Hardware acceptance still requires a DisplayLink dock, HDMI-CEC adapter,
-audio output and an InfinityOS Wayland session with a supported kernel.
+`tests/test_portal_integrations.py` checks catalog completeness, bundled icons,
+architecture guards, shared binary reuse, failed downloads, surround routing,
+CEC activation, Droidloom and Google Play readiness, built-in Binderfs
+detection, fresh-storage checks and the privileged helper allowlist.
+`tests/test_config_tweaks_page.py` and `tests/test_setup_page.py` exercise GTK
+controls and bounded error dialogs in the Fedora GTK gate.

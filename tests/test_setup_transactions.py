@@ -221,7 +221,27 @@ class SetupTransactionsTests(unittest.TestCase):
         app.save_button = SimpleNamespace(set_sensitive=Mock(), set_label=Mock())
         app.tv_switches = {}
         app.installer_buttons = []
-        app._finished(['last installation step failed'])
+        app._finished(['Droidloom: [1/10] downloading\n[2/10] verifying\nlast installation step failed'])
         switch.set_sensitive.assert_called_once_with(True)
         context['installed'].assert_not_called()
         app.save_button.set_label.assert_called_once_with('Retry pending changes')
+        self.assertEqual(app.status.set_text.call_args.args[0],
+                         'Could not apply changes: Droidloom: last installation step failed')
+
+    def test_droidloom_precedes_gapps_and_skips_gapps_when_base_fails(self):
+        app, context = controller()
+        app._finished = Mock()
+        droidloom = SimpleNamespace(kind='droidloom', source='droidloom', name='Droidloom')
+        gapps = SimpleNamespace(kind='droidloom-gapps', source='droidloom-gapps', name='Google Play for Droidloom')
+        events = []
+        context['install'].side_effect = lambda item: events.append(item.kind)
+        app._install([(gapps, True), (droidloom, True)], [])
+        self.assertEqual(events, ['droidloom', 'droidloom-gapps'])
+
+        app, context = controller()
+        app._finished = Mock()
+        context['install'].side_effect = RuntimeError('GPU check failed')
+        app._install([(gapps, True), (droidloom, True)], [])
+        context['install'].assert_called_once_with(droidloom)
+        self.assertEqual(len(app._finished.call_args.args[0]), 2)
+        self.assertIn('Droidloom installation did not complete', app._finished.call_args.args[0][1])

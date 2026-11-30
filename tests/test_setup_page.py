@@ -106,3 +106,47 @@ class SetupPageTests(unittest.TestCase):
         app._filter_catalog()
         self.assertFalse(any(row.get_visible() for row in app.rows.values()))
         self.assertTrue(app.switches[candidate].get_active())
+
+        app.search.set_text('')
+        app._filter_catalog()
+        droidloom = next(item for item in app.switches if item.kind == 'droidloom')
+        gapps = next(item for item in app.switches if item.kind == 'droidloom-gapps')
+        self.assertFalse(app.switches[droidloom].get_active())
+        app.switches[gapps].set_active(True)
+        self.assertTrue(app.switches[droidloom].get_active())
+        app.switches[droidloom].set_active(False)
+        self.assertFalse(app.switches[gapps].get_active())
+
+        long_error = 'Droidloom: ' + '\n'.join(
+            [f'[{index}/30] Installing package-step-{index}' for index in range(1, 31)]
+            + ['The running kernel lacks Android Binderfs support.']
+        )
+        app._finished([long_error])
+        self.assertIsNotNone(app.error_dialog)
+        self.addCleanup(lambda: app.error_dialog.destroy() if app.error_dialog else None)
+        self.assertFalse(app.error_dialog.get_resizable())
+        self.assertEqual(app.status.get_lines(), 2)
+        self.assertEqual(app.save_button.get_valign(), Gtk.Align.CENTER)
+        self.assertTrue(app.details_button.get_visible())
+        self.assertIn('Droidloom: The running kernel lacks Android Binderfs support.',
+                      app.status.get_text())
+        self.assertNotIn('[1/30]', app.status.get_text())
+
+        scrollers = []
+        pending = [app.error_dialog.get_content_area()]
+        while pending:
+            widget = pending.pop()
+            if isinstance(widget, Gtk.ScrolledWindow):
+                scrollers.append(widget)
+            child = widget.get_first_child()
+            while child is not None:
+                pending.append(child)
+                child = child.get_next_sibling()
+        self.assertEqual(len(scrollers), 1)
+        self.assertLessEqual(scrollers[0].get_max_content_height(), 260)
+
+        app.error_dialog.response(Gtk.ResponseType.CLOSE)
+        self.assertIsNone(app.error_dialog)
+        self.assertTrue(app.save_button.get_sensitive())
+        self.assertTrue(app.search.get_sensitive())
+        self.assertGreaterEqual(app.stack.get_height() or app.stack.get_size_request()[1], 280)

@@ -26,6 +26,12 @@ SERVICES = {
 REPOSITORY = "aarron-lee/StreamingServiceLauncher"
 
 
+def icon_path(service):
+    if service not in SERVICES:
+        raise ValueError("Unknown streaming service.")
+    return f"/usr/share/infinityos/launcher-icons/media-{service}.svg"
+
+
 def paths(service, home=None):
     if service not in SERVICES:
         raise ValueError("Unknown streaming service.")
@@ -59,7 +65,7 @@ def install(service, home, run, download):
     desktop.write_text(
         f"[Desktop Entry]\nType=Application\nName={SERVICES[service]}\n"
         f"Exec=/usr/bin/python3 /usr/share/infinityos/launcher_media.py {service}\n"
-        "Icon=applications-multimedia\nTerminal=false\nCategories=AudioVideo;\n",
+        f"Icon={icon_path(service)}\nTerminal=false\nCategories=AudioVideo;\n",
         encoding="utf-8",
     )
 
