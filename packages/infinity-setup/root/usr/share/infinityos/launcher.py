@@ -668,9 +668,9 @@ class InfinityApps(Gtk.Application):
         if section == "AI":
             catalog = configured_apps(models=self.ai_models)
         droidloom_row = None
-        droidloom_details = None
+        droidloom_right = None
         for app in (item for item in catalog if item.category == section):
-            if app.kind == "droidloom-gapps" and droidloom_details is not None:
+            if app.kind == "droidloom-gapps" and droidloom_right is not None:
                 supported = available(app)
                 already = supported and self.catalog_status.get(app, False)
                 switch = Gtk.Switch()
@@ -694,7 +694,7 @@ class InfinityApps(Gtk.Application):
                 gapps_box.append(status)
                 gapps_box.append(label(tr("Add Google Play apps and services"), "infinity-muted"))
                 gapps_box.append(switch)
-                droidloom_details.append(gapps_box)
+                droidloom_right.append(gapps_box)
                 self.rows[app] = droidloom_row
                 self.switches[app] = switch
                 self.notes[app] = status
@@ -740,10 +740,18 @@ class InfinityApps(Gtk.Application):
                 link.add_css_class("infinity-link")
                 link.set_halign(Gtk.Align.START)
                 details.append(link)
-            row.append(details)
             if app.kind == "droidloom":
                 droidloom_row = row
-                droidloom_details = details
+                droidloom_right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                droidloom_right.set_hexpand(True)
+                top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+                top_row.append(details)
+                droidloom_right.append(top_row)
+                row.append(droidloom_right)
+                control_host = top_row
+            else:
+                row.append(details)
+                control_host = row
             if app.kind == "lutris-installer":
                 button = Gtk.Button(label=tr("Open installer"))
                 button.set_valign(Gtk.Align.CENTER)
@@ -787,7 +795,7 @@ class InfinityApps(Gtk.Application):
                 switch.connect("notify::active", self._droidloom_toggled)
             elif app.kind == "droidloom-gapps":
                 switch.connect("notify::active", self._droidloom_gapps_toggled)
-            row.append(switch)
+            control_host.append(switch)
             body.append(row)
         if section == "Office":
             for app, switch in self.switches.items():

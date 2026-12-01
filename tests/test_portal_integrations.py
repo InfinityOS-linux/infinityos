@@ -237,6 +237,78 @@ class PortalTests(unittest.TestCase):
                 self.assertIn("droidloom.svg", text)
                 self.assertNotIn("pkexec", text)
 
+    def test_subordinate_ids_detects_65536_default_adds_required_range_and_preserves_existing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            spec = base / "cell.json"
+            spec.write_text(json.dumps({
+                "subordinate_uids": {"start": 100000, "count": 100000},
+                "subordinate_gids": {"start": 100000, "count": 100000},
+            }), encoding="utf-8")
+            subuid = base / "subuid"
+            subgid = base / "subgid"
+            subuid.write_text("jack:524288:65536\n", encoding="utf-8")
+            subgid.write_text("jack:524288:65536\n", encoding="utf-8")
+
+            def fake_usermod(cmd):
+                self.assertEqual(cmd, ["usermod", "--add-subuids", "100000-199999", "--add-subgids", "100000-199999", "jack"])
+                subuid.write_text(subuid.read_text(encoding="utf-8") + "jack:100000:100000\n", encoding="utf-8")
+                subgid.write_text(subgid.read_text(encoding="utf-8") + "jack:100000:100000\n", encoding="utf-8")
+
+            android.ensure_subordinate_ids("jack", uid=1000, spec_path=spec, subuid_path=subuid, subgid_path=subgid, runner=fake_usermod)
+            self.assertIn("jack:524288:65536", subuid.read_text(encoding="utf-8"))
+            self.assertIn("jack:100000:100000", subuid.read_text(encoding="utf-8"))
+
+            # Fails if usermod succeeds without adding the range
+            subuid.write_text("jack:524288:65536\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "still missing"):
+                android.ensure_subordinate_ids("jack", uid=1000, spec_path=spec, subuid_path=subuid, subgid_path=subgid, runner=lambda _c: None)
+
+    def test_selinux_property_label_preflight_rejects_unpatched_enforcing_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            enforce = base / "enforce"
+            enforce.write_text("1\n", encoding="utf-8")
+            compat = base / "libdroidloom_selinux_compat.so"
+            compat.write_bytes(b"fsetfilecon\x00")
+            with self.assertRaisesRegex(RuntimeError, "fsetxattr"):
+                android.check_selinux_property_label_compat(
+                    enforce_path=enforce, compat_path=compat, label_probe=lambda: False
+                )
+            # SELinux enforce file is never modified
+            self.assertEqual(enforce.read_text(encoding="utf-8"), "1\n")
+
+    def test_verify_first_boot_stops_crash_loop_and_preserves_user_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory) / "1000/data/system"
+            data_dir.mkdir(parents=True)
+            marker = data_dir / "keep-me"
+            marker.write_text("user-data\n", encoding="utf-8")
+
+            calls = []
+            def fake_ctl(_uid, _user, args, timeout=20):
+                calls.append(args)
+                if args == ["start", "--no-wait"]:
+                    return subprocess.CompletedProcess(args, 0, "", "")
+                if args == ["status"]:
+                    return subprocess.CompletedProcess(
+                        args, 0,
+                        "waiting for Android to complete boot (Android runtime: restarting; boot animation: running)",
+                        "",
+                    )
+                if args == ["crashes"]:
+                    return subprocess.CompletedProcess(args, 0, "system_server aborted: Kernel configs could not be fetched", "")
+                return subprocess.CompletedProcess(args, 0, "", "")
+
+            with patch.object(android, "_user_droidloomctl", side_effect=fake_ctl), \
+                 patch.object(android.subprocess, "run") as sys_run, \
+                 patch.object(android.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "crash loop during Android runtime restarting"):
+                    android.verify_first_boot(1000, "jack", timeout=30, poll_interval=0.0, crash_limit=2)
+            stop_calls = [c.args[0] for c in sys_run.call_args_list if c.args and c.args[0][:2] == ["systemctl", "stop"]]
+            self.assertTrue(stop_calls)
+            self.assertEqual(marker.read_text(encoding="utf-8"), "user-data\n")
+
     def test_droidloom_gapps_refuses_booted_non_gapps_storage_before_downloading(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

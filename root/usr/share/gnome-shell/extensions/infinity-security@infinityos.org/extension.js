@@ -66,8 +66,10 @@ export default class InfinitySecurityExtension extends Extension {
 
         this._sessionModeId = Main.sessionMode.connect('updated', () => this._onSessionStateChanged());
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => this._reposition());
-        if (Main.screenShield)
+        if (Main.screenShield) {
             this._shieldActiveId = Main.screenShield.connect('active-changed', () => this._onSessionStateChanged());
+            this._shieldLockId = Main.screenShield.connect('lock-status-changed', () => this._onSessionStateChanged());
+        }
 
         try {
             const flags = (Gio.SubprocessFlags.STDOUT_SILENCE ?? 0) | (Gio.SubprocessFlags.STDERR_SILENCE ?? 0);
@@ -201,7 +203,7 @@ export default class InfinitySecurityExtension extends Extension {
             return true;
         if (Main.sessionMode?.isLocked)
             return true;
-        if (Main.screenShield?.active || Main.screenShield?.locked)
+        if (Main.screenShield?.locked)
             return true;
         if (typeof Main.screenShield?.isLocked === 'function' && Main.screenShield.isLocked())
             return true;
@@ -211,6 +213,7 @@ export default class InfinitySecurityExtension extends Extension {
     _animateInWidget() {
         if (!this._widget)
             return;
+        this._animatingOut = false;
         this._widget.remove_all_transitions?.();
         const wasHidden = !this._widget.visible || this._widget.opacity === 0;
         this._widget.visible = true;
@@ -235,8 +238,11 @@ export default class InfinitySecurityExtension extends Extension {
         if (!this._widget)
             return;
         this._widget.remove_all_transitions?.();
-        if (!this._widget.visible)
+        if (!this._widget.visible) {
+            this._animatingOut = false;
             return;
+        }
+        this._animatingOut = true;
         this._easeActor(this._widget, {
             opacity: 0,
             translation_y: 10,
@@ -245,6 +251,7 @@ export default class InfinitySecurityExtension extends Extension {
             duration: ANIMATE_OUT_MS,
             mode: Clutter.AnimationMode?.EASE_IN_CUBIC ?? 2,
             onComplete: () => {
+                this._animatingOut = false;
                 if (!this._isLockscreenActive() && this._widget) {
                     this._widget.visible = false;
                     this._widget.translation_y = 0;
@@ -383,6 +390,8 @@ export default class InfinitySecurityExtension extends Extension {
         }
         if (locked)
             this._reposition();
+        else if (this._widget.visible && !this._animatingOut)
+            this._animateOutWidget();
     }
 
     _syncPowerAndDimming(active) {
@@ -730,6 +739,10 @@ export default class InfinitySecurityExtension extends Extension {
         if (Main.screenShield && this._shieldActiveId) {
             Main.screenShield.disconnect(this._shieldActiveId);
             this._shieldActiveId = 0;
+        }
+        if (Main.screenShield && this._shieldLockId) {
+            Main.screenShield.disconnect(this._shieldLockId);
+            this._shieldLockId = 0;
         }
         if (this._widget) {
             if (this._allocId) {

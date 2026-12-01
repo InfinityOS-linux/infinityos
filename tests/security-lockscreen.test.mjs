@@ -217,8 +217,10 @@ test('lockscreen animates shield in on lock and animates disappear on unlock', (
     assert.equal(ext._widget.width, 140);
     assert.equal(ext._widget.y, 1080 - 54 - 24);
 
-    // Unlock -> plays disappear animation before hiding actor
+    // Unlock -> plays disappear animation before hiding actor (even if screenShield.active is still true during curtain lift)
     Main.sessionMode.currentMode = 'user';
+    Main.screenShield.active = true;
+    Main.screenShield.locked = false;
     ext._onSessionStateChanged();
     assert.equal(ext._widget.visible, true); // Still visible during 260ms fade-out
     assert.equal(ext._widget._pendingEase.opacity, 0);
@@ -226,6 +228,7 @@ test('lockscreen animates shield in on lock and animates disappear on unlock', (
     ext._widget.finishEase();
     assert.equal(ext._widget.visible, false);
     assert.equal(ext._widget.opacity, 0);
+    Main.screenShield.active = false;
     ext.disable();
 });
 

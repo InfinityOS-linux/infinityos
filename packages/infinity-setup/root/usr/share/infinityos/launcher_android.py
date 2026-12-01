@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 STATE = Path("/var/lib/infinityos-droidloom")
@@ -533,6 +534,216 @@ def repair_setup_ancestors(paths=SETUP_PATHS, root=Path("/")):
     return repaired
 
 
+DEFAULT_SUBORDINATE_START = 100000
+DEFAULT_SUBORDINATE_COUNT = 100000
+SELINUX_COMPAT_PATH = Path("/usr/lib/droidloom/images/images/vendor/lib64/libdroidloom_selinux_compat.so")
+
+
+def parse_subordinate_ids(path, username, uid=None):
+    """Return list of (start, count) allocations for username or uid from /etc/subuid or /etc/subgid."""
+    entries = []
+    targets = {username}
+    if uid is not None:
+        targets.add(str(uid))
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return entries
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(":")
+        if len(parts) < 3 or parts[0] not in targets:
+            continue
+        if parts[1].isdecimal() and parts[2].isdecimal():
+            entries.append((int(parts[1]), int(parts[2])))
+    return entries
+
+
+def has_subordinate_range(entries, req_start, req_count):
+    req_end = req_start + req_count
+    return any(start <= req_start and (start + count) >= req_end for start, count in entries)
+
+
+def required_subordinate_ranges(spec_path=CELL_SPEC):
+    spec = read_json(spec_path) or {}
+    ranges = {}
+    for key in ("subordinate_uids", "subordinate_gids"):
+        block = spec.get(key) if isinstance(spec, dict) else None
+        if isinstance(block, dict) and isinstance(block.get("start"), int) and isinstance(block.get("count"), int):
+            ranges[key] = (block["start"], block["count"])
+        else:
+            ranges[key] = (DEFAULT_SUBORDINATE_START, DEFAULT_SUBORDINATE_COUNT)
+    return ranges
+
+
+def ensure_subordinate_ids(
+    username,
+    uid=None,
+    spec_path=CELL_SPEC,
+    subuid_path=Path("/etc/subuid"),
+    subgid_path=Path("/etc/subgid"),
+    runner=None,
+):
+    """Validate required subordinate UID/GID ranges and safely add them with usermod if absent."""
+    runner = runner or run
+    ranges = required_subordinate_ranges(spec_path)
+    uid_start, uid_count = ranges["subordinate_uids"]
+    gid_start, gid_count = ranges["subordinate_gids"]
+
+    uid_entries = parse_subordinate_ids(subuid_path, username, uid)
+    gid_entries = parse_subordinate_ids(subgid_path, username, uid)
+    need_uid = not has_subordinate_range(uid_entries, uid_start, uid_count)
+    need_gid = not has_subordinate_range(gid_entries, gid_start, gid_count)
+
+    if need_uid or need_gid:
+        cmd = ["usermod"]
+        if need_uid:
+            cmd.extend(["--add-subuids", f"{uid_start}-{uid_start + uid_count - 1}"])
+        if need_gid:
+            cmd.extend(["--add-subgids", f"{gid_start}-{gid_start + gid_count - 1}"])
+        cmd.append(username)
+        try:
+            runner(cmd)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise RuntimeError(
+                f"Droidloom requires subordinate IDs {uid_start}-{uid_start + uid_count - 1} for {username} "
+                f"(existing ranges alone are insufficient), and adding them with usermod failed: {exc}"
+            ) from exc
+
+        uid_entries = parse_subordinate_ids(subuid_path, username, uid)
+        gid_entries = parse_subordinate_ids(subgid_path, username, uid)
+        if not has_subordinate_range(uid_entries, uid_start, uid_count) or not has_subordinate_range(gid_entries, gid_start, gid_count):
+            raise RuntimeError(
+                f"Subordinate ID range {uid_start}:{uid_count} is still missing in /etc/subuid or /etc/subgid for {username} after usermod."
+            )
+
+
+def selinux_enforcing(enforce_path=Path("/sys/fs/selinux/enforce")):
+    try:
+        return Path(enforce_path).read_text(encoding="utf-8").strip() == "1"
+    except OSError:
+        res = subprocess.run(["getenforce"], capture_output=True, text=True, check=False)
+        return res.returncode == 0 and res.stdout.strip().lower() == "enforcing"
+
+
+def selinux_accepts_property_label(label=b"u:object_r:default_prop:s0"):
+    if not hasattr(os, "setxattr"):
+        return True
+    try:
+        with tempfile.NamedTemporaryFile(prefix="droidloom-selinux-preflight-") as tmp:
+            os.setxattr(tmp.name, "security.selinux", label)
+        return True
+    except OSError:
+        return False
+
+
+def selinux_compat_intercepts_xattr(compat_path=SELINUX_COMPAT_PATH):
+    path = Path(compat_path)
+    if not path.is_file():
+        return False
+    if shutil.which("nm"):
+        res = subprocess.run(["nm", "-D", "--defined-only", str(path)], capture_output=True, text=True, check=False)
+        if res.returncode == 0:
+            symbols = {line.split()[-1] for line in res.stdout.splitlines() if line.strip()}
+            return "fsetxattr" in symbols
+    try:
+        return b"fsetxattr" in path.read_bytes()
+    except OSError:
+        return False
+
+
+def check_selinux_property_label_compat(
+    enforce_path=Path("/sys/fs/selinux/enforce"),
+    compat_path=SELINUX_COMPAT_PATH,
+    label_probe=None,
+):
+    """Detect whether host SELinux will abort Android init on /dev/__properties__ setxattr."""
+    if not selinux_enforcing(enforce_path):
+        return
+    probe = label_probe if label_probe is not None else selinux_accepts_property_label
+    if probe():
+        return
+    if selinux_compat_intercepts_xattr(compat_path):
+        return
+    raise RuntimeError(
+        "Host SELinux is Enforcing and rejects Android property labels (u:object_r:..._prop:s0) via fsetxattr(\"security.selinux\"), "
+        "and the installed Droidloom runtime's libdroidloom_selinux_compat.so only overrides libselinux APIs (not fsetxattr). "
+        "Update Droidloom runtime to a Fedora SELinux-compatible release before starting Android."
+    )
+
+
+def _user_droidloomctl(uid, username, args, timeout=20):
+    env_cmd = [
+        "runuser", "-u", username, "--", "env",
+        f"XDG_RUNTIME_DIR=/run/user/{uid}",
+        f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus",
+        "droidloomctl", *args,
+    ]
+    return subprocess.run(env_cmd, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def _collect_boot_diagnostics(uid, username):
+    lines = []
+    crashes = _user_droidloomctl(uid, username, ["crashes"], timeout=10)
+    if crashes.stdout and crashes.stdout.strip():
+        lines.extend(crashes.stdout.strip().splitlines()[-8:])
+    dlogs = _user_droidloomctl(uid, username, ["logs", "-n", "30"], timeout=10)
+    if dlogs.stdout and dlogs.stdout.strip():
+        lines.extend(dlogs.stdout.strip().splitlines()[-12:])
+    jres = subprocess.run(
+        ["journalctl", "-b", "-u", "droidloomd.service", "-n", "25", "--no-pager"],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    if jres.stdout and jres.stdout.strip():
+        lines.extend(jres.stdout.strip().splitlines()[-10:])
+    return "\n".join(lines[-25:])
+
+
+def verify_first_boot(uid, username, timeout=90, poll_interval=3.0, crash_limit=3):
+    """Start Droidloom, wait for Android readiness up to timeout, and stop crash loops on failure."""
+    subprocess.run(["systemctl", "start", "droidloomd.service"], check=False, capture_output=True, text=True)
+    start_res = _user_droidloomctl(uid, username, ["start", "--no-wait"], timeout=20)
+    if start_res.returncode != 0:
+        diag = _collect_boot_diagnostics(uid, username)
+        subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+        detail = start_res.stderr.strip() or start_res.stdout.strip() or "droidloomctl start failed"
+        raise RuntimeError(f"Droidloom failed to start cell ({detail}).\n{diag}".strip())
+
+    deadline = time.monotonic() + timeout
+    restarting_streak = 0
+    last_stage = "starting cell"
+    while time.monotonic() < deadline:
+        status_res = _user_droidloomctl(uid, username, ["status"], timeout=10)
+        status_text = (status_res.stdout or "") + "\n" + (status_res.stderr or "")
+        lowered = status_text.lower()
+        if "android is ready" in lowered or ("sys.boot_completed" in lowered and "1" in lowered):
+            return
+        if "android runtime: restarting" in lowered:
+            restarting_streak += 1
+            last_stage = "Android runtime restarting (boot animation running)" if "boot animation: running" in lowered else "Android runtime restarting"
+            if restarting_streak >= crash_limit:
+                diag = _collect_boot_diagnostics(uid, username)
+                subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+                raise RuntimeError(
+                    f"Droidloom entered a crash loop during {last_stage} (stopped after {crash_limit} restarts).\n{diag}".strip()
+                )
+        else:
+            restarting_streak = 0
+            for line in status_text.splitlines():
+                if line.strip():
+                    last_stage = line.strip()
+                    break
+        time.sleep(poll_interval)
+
+    diag = _collect_boot_diagnostics(uid, username)
+    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+    raise RuntimeError(
+        f"Droidloom timed out after {timeout}s at stage: {last_stage}.\n{diag}".strip()
+    )
+
+
 def _configure_user(uid, home):
     repair_setup_ancestors()
     run([
@@ -545,6 +756,7 @@ def _configure_user(uid, home):
 
 def initialize():
     uid, home = _invoking_user()
+    username = pwd.getpwuid(uid).pw_name
     os.umask(0o022)
     arch = os.uname().machine
     if arch not in SUPPORTED_ARCHES:
@@ -590,6 +802,9 @@ def initialize():
     _configure_user(uid, home)
     if not CELL_SPEC.is_file():
         raise RuntimeError("Droidloom setup did not create /etc/droidloom/cell.json.")
+    ensure_subordinate_ids(username, uid=uid, spec_path=CELL_SPEC)
+    check_selinux_property_label_compat()
+    verify_first_boot(uid, username)
     atomic_write_json(READY, {
         "architecture": arch,
         "runtime_version": packages["droidloom-runtime"]["version"],
