@@ -119,41 +119,48 @@ window.infinity-window.light-mode progressbar.infinity-install-progress trough {
 window.infinity-window.light-mode progressbar.infinity-install-progress progress { background: #604583; }
 window.infinity-window.light-mode button.infinity-link,
 window.infinity-window.light-mode button.infinity-link label { color: #58347d; }
-window.infinity-review { background: #17121f; color: #f3eef8; border: 1px solid #514260; border-radius: 20px; }
-window.infinity-review label { color: #f3eef8; }
-window.infinity-review .review-header-icon { color: #dec7ff; background: #38294c; border-radius: 12px; padding: 10px; }
-window.infinity-review label.review-title { font-size: 23px; font-weight: 700; }
-window.infinity-review .review-group { background: #211b2b; border: 1px solid #392d49; border-radius: 12px; }
-window.infinity-review .review-group-icon,
-window.infinity-review label.review-group-title { color: #dcc7f7; font-weight: 700; }
-window.infinity-review label.review-count { color: #dcc7f7; background: #38294c; border-radius: 9px; min-width: 26px; padding: 2px 4px; font-weight: 700; }
-window.infinity-review .review-removal .review-group-icon,
-window.infinity-review .review-removal label.review-group-title { color: #ffb9be; }
-window.infinity-review .review-row { border-top: 1px solid #392d49; padding: 8px 12px; }
-window.infinity-review .review-note { color: #d4c5e3; background: #2a2136; border-radius: 10px; padding: 10px 12px; }
-window.infinity-review .dialog-action-box { border-top: 1px solid #392d49; }
-window.infinity-review .dialog-action-area { border-top: none; padding: 12px 18px; }
-window.infinity-review button.review-confirm { min-width: 100px; border-radius: 10px; background: #745aa4; color: white; }
-window.infinity-review button.review-confirm:hover { background: #8569b8; }
-window.infinity-review button.review-confirm label { color: white; }
-window.infinity-review .error-header-icon { color: #ffb9be; background: #432330; border-radius: 12px; padding: 10px; }
-window.infinity-review .error-log { padding: 12px 14px; font-family: monospace; font-size: 12px; }
-window.infinity-review.light-mode { background: #ffffff; color: #291f36; border-color: #d5c6e6; }
-window.infinity-review.light-mode label { color: #291f36; }
-window.infinity-review.light-mode .review-header-icon,
-window.infinity-review.light-mode label.review-count { color: #603d84; background: #ece1f6; }
-window.infinity-review.light-mode .error-header-icon { color: #8e3549; background: #f8e2e6; }
-window.infinity-review.light-mode .review-group { background: #f8f5fb; border-color: #e0d6ea; }
-window.infinity-review.light-mode .review-group-icon,
-window.infinity-review.light-mode label.review-group-title { color: #603d84; }
-window.infinity-review.light-mode .review-removal .review-group-icon,
-window.infinity-review.light-mode .review-removal label.review-group-title { color: #8e3549; }
-window.infinity-review.light-mode .review-row,
-window.infinity-review.light-mode .dialog-action-box { border-color: #e0d6ea; }
-window.infinity-review.light-mode .review-note { color: #51445f; background: #f0eaf7; }
-window.infinity-review.light-mode button.review-confirm { background: #604583; }
-window.infinity-review.light-mode button.review-confirm:hover { background: #4d356e; }
-window.infinity-review.light-mode button.review-confirm label { color: white; }
+box.infinity-modal-scrim { background: rgba(7, 4, 12, 0.54); }
+box.infinity-modal-scrim.light-mode { background: rgba(28, 20, 40, 0.28); }
+box.infinity-review { background: #17121f; color: #f3eef8; border: 1px solid #514260; border-radius: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58); }
+box.infinity-review label { color: #f3eef8; }
+box.infinity-review .review-header-icon { color: #dec7ff; background: #38294c; border-radius: 12px; padding: 10px; }
+box.infinity-review label.review-title { font-size: 23px; font-weight: 700; }
+box.infinity-review .review-group { background: #211b2b; border: 1px solid #392d49; border-radius: 12px; }
+box.infinity-review .review-group-icon,
+box.infinity-review label.review-group-title { color: #dcc7f7; font-weight: 700; }
+box.infinity-review label.review-count { color: #dcc7f7; background: #38294c; border-radius: 9px; min-width: 26px; padding: 2px 4px; font-weight: 700; }
+box.infinity-review .review-removal .review-group-icon,
+box.infinity-review .review-removal label.review-group-title { color: #ffb9be; }
+box.infinity-review .review-row { border-top: 1px solid #392d49; padding: 8px 12px; }
+box.infinity-review .review-note { color: #d4c5e3; background: #2a2136; border-radius: 10px; padding: 10px 12px; }
+box.infinity-review .dialog-action-box { border-top: 1px solid #392d49; padding: 12px 18px; }
+box.infinity-review button.review-back { min-width: 96px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: #261e33; border: 1px solid #48395d; color: #e8def5; font-weight: 600; box-shadow: none; background-image: none; }
+box.infinity-review button.review-back:hover { background: #352946; border-color: #6b5588; }
+box.infinity-review button.review-back label { color: #e8def5; }
+box.infinity-review button.review-confirm { min-width: 116px; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #745aa4; border: 1px solid #9478c4; color: white; font-weight: 700; box-shadow: none; background-image: none; }
+box.infinity-review button.review-confirm:hover { background: #8569b8; }
+box.infinity-review button.review-confirm label { color: white; }
+box.infinity-review .error-header-icon { color: #ffb9be; background: #432330; border-radius: 12px; padding: 10px; }
+box.infinity-review .error-log { padding: 12px 14px; font-family: monospace; font-size: 12px; }
+box.infinity-review.light-mode { background: #ffffff; color: #291f36; border-color: #d5c6e6; box-shadow: 0 24px 64px rgba(30, 19, 44, 0.24); }
+box.infinity-review.light-mode label { color: #291f36; }
+box.infinity-review.light-mode .review-header-icon,
+box.infinity-review.light-mode label.review-count { color: #603d84; background: #ece1f6; }
+box.infinity-review.light-mode .error-header-icon { color: #8e3549; background: #f8e2e6; }
+box.infinity-review.light-mode .review-group { background: #f8f5fb; border-color: #e0d6ea; }
+box.infinity-review.light-mode .review-group-icon,
+box.infinity-review.light-mode label.review-group-title { color: #603d84; }
+box.infinity-review.light-mode .review-removal .review-group-icon,
+box.infinity-review.light-mode .review-removal label.review-group-title { color: #8e3549; }
+box.infinity-review.light-mode .review-row,
+box.infinity-review.light-mode .dialog-action-box { border-color: #e0d6ea; }
+box.infinity-review.light-mode .review-note { color: #51445f; background: #f0eaf7; }
+box.infinity-review.light-mode button.review-back { background: #f2edf8; border-color: #d8cce4; color: #3c2e4d; }
+box.infinity-review.light-mode button.review-back:hover { background: #e5d9f2; }
+box.infinity-review.light-mode button.review-back label { color: #3c2e4d; }
+box.infinity-review.light-mode button.review-confirm { background: #604583; border-color: #604583; }
+box.infinity-review.light-mode button.review-confirm:hover { background: #4d356e; }
+box.infinity-review.light-mode button.review-confirm label { color: white; }
 """
 
 
@@ -163,6 +170,144 @@ def label(text, style=None):
     if style:
         widget.add_css_class(style)
     return widget
+
+
+class _ModalOverlay:
+    """In-window modal sheet inside InfinityApps's Gtk.Overlay so Shell blur stays intact."""
+
+    def __init__(self, app, title, default_width=550):
+        self.app = app
+        self.title = title
+        self._responses = {}
+        self._response_handlers = []
+        self._escape_response = Gtk.ResponseType.CLOSE
+        self._initial_focus = None
+        self._key_controller = None
+
+        self.scrim = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.scrim.add_css_class("infinity-modal-scrim")
+        self.scrim.set_hexpand(True)
+        self.scrim.set_vexpand(True)
+        self.scrim.set_halign(Gtk.Align.FILL)
+        self.scrim.set_valign(Gtk.Align.FILL)
+
+        width = default_width
+        if getattr(app, "window", None) is not None and app.window.get_display() is not None:
+            monitors = app.window.get_display().get_monitors()
+            if monitors.get_n_items() > 0:
+                width = min(default_width, max(360, monitors.get_item(0).get_geometry().width - 64))
+
+        self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.panel.add_css_class("infinity-review")
+        self.panel.set_halign(Gtk.Align.CENTER)
+        self.panel.set_valign(Gtk.Align.CENTER)
+        self.panel.set_vexpand(True)
+        self.panel.set_size_request(width, -1)
+        if getattr(app, "window", None) is not None and app.window.has_css_class("light-mode"):
+            self.add_css_class("light-mode")
+
+        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.panel.append(self.content)
+
+        self.action_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.action_box.add_css_class("dialog-action-box")
+        self.action_box.set_halign(Gtk.Align.FILL)
+        self.action_box.set_hexpand(True)
+        self.left_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.left_actions.set_halign(Gtk.Align.START)
+        self.left_actions.set_visible(False)
+        self.spacer = Gtk.Box()
+        self.spacer.set_hexpand(True)
+        self.right_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.right_actions.set_halign(Gtk.Align.END)
+        self.action_box.append(self.left_actions)
+        self.action_box.append(self.spacer)
+        self.action_box.append(self.right_actions)
+        self.panel.append(self.action_box)
+        self.scrim.append(self.panel)
+
+    def has_css_class(self, name):
+        return self.panel.has_css_class(name)
+
+    def add_css_class(self, name):
+        self.scrim.add_css_class(name)
+        self.panel.add_css_class(name)
+
+    def remove_css_class(self, name):
+        self.scrim.remove_css_class(name)
+        self.panel.remove_css_class(name)
+
+    def get_content_area(self):
+        return self.content
+
+    def get_resizable(self):
+        return False
+
+    def add_button(self, text, response_id):
+        button = Gtk.Button(label=text)
+        button.set_valign(Gtk.Align.CENTER)
+        button.connect("clicked", lambda _widget: self.response(response_id))
+        if response_id == Gtk.ResponseType.CANCEL:
+            button.add_css_class("review-back")
+            self.left_actions.set_visible(True)
+            self.left_actions.append(button)
+            self._escape_response = response_id
+        else:
+            if response_id == Gtk.ResponseType.CLOSE:
+                self._escape_response = response_id
+            self.right_actions.append(button)
+        self._responses[response_id] = button
+        return button
+
+    def get_widget_for_response(self, response_id):
+        return self._responses.get(response_id)
+
+    def set_focus(self, widget):
+        self._initial_focus = widget
+
+    def connect(self, signal_name, callback, *args):
+        if signal_name != "response":
+            return self.panel.connect(signal_name, callback, *args)
+        self._response_handlers.append((callback, args))
+        return len(self._response_handlers)
+
+    def response(self, response_id):
+        for callback, args in list(self._response_handlers):
+            callback(self, response_id, *args)
+
+    def present(self):
+        if getattr(self.app, "active_modal", None) is not None and self.app.active_modal is not self:
+            self.app.active_modal.destroy()
+        self.app.active_modal = self
+        if getattr(self.app, "card", None) is not None:
+            self.app.card.set_sensitive(False)
+        if getattr(self.app, "overlay", None) is not None and self.scrim.get_parent() is None:
+            self.app.overlay.add_overlay(self.scrim)
+        if getattr(self.app, "window", None) is not None and hasattr(Gtk, "EventControllerKey"):
+            controller = Gtk.EventControllerKey()
+            if hasattr(Gtk, "PropagationPhase"):
+                controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            controller.connect(
+                "key-pressed",
+                lambda _ctrl, keyval, _keycode, _state: (
+                    (self.response(self._escape_response) or True) if keyval == 0xFF1B else False
+                ),
+            )
+            self.app.window.add_controller(controller)
+            self._key_controller = controller
+        if self._initial_focus is not None:
+            self._initial_focus.grab_focus()
+
+    def destroy(self):
+        if self._key_controller is not None and getattr(self.app, "window", None) is not None:
+            self.app.window.remove_controller(self._key_controller)
+            self._key_controller = None
+        if getattr(self.app, "overlay", None) is not None and self.scrim.get_parent() is self.app.overlay:
+            self.app.overlay.remove_overlay(self.scrim)
+        if getattr(self.app, "active_modal", None) is self:
+            self.app.active_modal = None
+            if getattr(self.app, "card", None) is not None:
+                self.app.card.set_sensitive(True)
 
 
 @lru_cache(maxsize=256)
@@ -200,6 +345,8 @@ class InfinityApps(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="org.infinityos.Setup")
         self.window = None
+        self.overlay = None
+        self.active_modal = None
         self.tabs = {}
         self.rows = {}
         self.switches = {}
@@ -241,6 +388,7 @@ class InfinityApps(Gtk.Application):
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
         overlay = Gtk.Overlay()
+        self.overlay = overlay
         self.shade = Gtk.Box()
         self.shade.add_css_class("infinity-shade")
         overlay.set_child(self.shade)
@@ -468,10 +616,16 @@ class InfinityApps(Gtk.Application):
         return False
 
     def _sync_color_scheme(self, *_args):
-        if self.color_settings.get_string("color-scheme") == "prefer-dark":
+        dark = self.color_settings.get_string("color-scheme") == "prefer-dark"
+        if dark:
             self.window.remove_css_class("light-mode")
         else:
             self.window.add_css_class("light-mode")
+        if getattr(self, "active_modal", None) is not None:
+            if dark:
+                self.active_modal.remove_css_class("light-mode")
+            else:
+                self.active_modal.add_css_class("light-mode")
 
     def _select_tab(self, button, name):
         if button.get_active():
@@ -780,12 +934,7 @@ class InfinityApps(Gtk.Application):
         dialog.present()
 
     def _review_dialog(self, changes, tv_changes):
-        dialog = Gtk.Dialog(transient_for=self.window, modal=True, decorated=False,
-                            destroy_with_parent=True, title=tr("Review changes"),
-                            default_width=550)
-        dialog.add_css_class("infinity-review")
-        if self.window.has_css_class("light-mode"):
-            dialog.add_css_class("light-mode")
+        dialog = _ModalOverlay(self, title=tr("Review changes"), default_width=550)
         content = dialog.get_content_area()
         content.set_spacing(14)
         content.set_margin_start(18)
@@ -828,13 +977,14 @@ class InfinityApps(Gtk.Application):
             notice.append(Gtk.Image.new_from_icon_name("dialog-information-symbolic"))
             message = label(tr("Flatpak data is kept. Games and profiles are not migrated automatically."))
             message.set_wrap(True)
+            message.set_width_chars(1)
+            message.set_max_width_chars(62)
             notice.append(message)
             content.append(notice)
 
         cancel = dialog.add_button(tr("Back"), Gtk.ResponseType.CANCEL)
         action = dialog.add_button(tr("Install" if installs and not removals and not tv_changes
                                       else "Apply changes"), Gtk.ResponseType.ACCEPT)
-        action.add_css_class("suggested-action")
         action.add_css_class("review-confirm")
         dialog.set_focus(cancel)
         return dialog
@@ -866,12 +1016,7 @@ class InfinityApps(Gtk.Application):
         return group
 
     def _error_dialog(self, errors):
-        dialog = Gtk.Dialog(transient_for=self.window, modal=True, decorated=False,
-                            resizable=False, destroy_with_parent=True,
-                            title=tr("Could not apply changes"), default_width=560)
-        dialog.add_css_class("infinity-review")
-        if self.window.has_css_class("light-mode"):
-            dialog.add_css_class("light-mode")
+        dialog = _ModalOverlay(self, title=tr("Could not apply changes"), default_width=560)
         content = dialog.get_content_area()
         content.set_spacing(12)
         content.set_margin_start(18)
@@ -890,6 +1035,7 @@ class InfinityApps(Gtk.Application):
         subtitle = label(tr("Failed selections remain queued so you can retry or uncheck them."),
                          "infinity-muted")
         subtitle.set_wrap(True)
+        subtitle.set_width_chars(1)
         subtitle.set_max_width_chars(64)
         content.append(subtitle)
 
@@ -899,6 +1045,7 @@ class InfinityApps(Gtk.Application):
         details_label.set_wrap(True)
         if Pango:
             details_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        details_label.set_width_chars(1)
         details_label.set_max_width_chars(64)
         details_label.set_selectable(True)
         details_box.append(details_label)
@@ -1186,6 +1333,8 @@ class InfinityApps(Gtk.Application):
         MARKER.touch()
 
     def _close_requested(self, _window):
+        if getattr(self, "active_modal", None) is not None:
+            self.active_modal.destroy()
         if self.busy or self.opening_installers:
             self.close_when_idle = True
             if self.busy:

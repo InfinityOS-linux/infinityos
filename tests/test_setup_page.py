@@ -58,6 +58,14 @@ class SetupPageTests(unittest.TestCase):
         self.addCleanup(install_only.destroy)
         self.assertEqual(install_only.get_widget_for_response(Gtk.ResponseType.ACCEPT).get_label(),
                          launcher.tr('Install'))
+        back_btn = install_only.get_widget_for_response(Gtk.ResponseType.CANCEL)
+        install_btn = install_only.get_widget_for_response(Gtk.ResponseType.ACCEPT)
+        self.assertIs(back_btn.get_parent(), install_only.left_actions)
+        self.assertIs(install_btn.get_parent(), install_only.right_actions)
+        self.assertEqual(install_only.left_actions.get_halign(), Gtk.Align.START)
+        self.assertEqual(install_only.right_actions.get_halign(), Gtk.Align.END)
+        self.assertTrue(install_only.spacer.get_hexpand())
+        self.assertNotIsInstance(install_only.scrim, Gtk.Window)
 
     def test_global_search_preserves_selection(self):
         if not Gtk.init_check():
@@ -67,10 +75,14 @@ class SetupPageTests(unittest.TestCase):
         app = launcher.InfinityApps()
         app.window = Gtk.Window()
         self.addCleanup(app.window.destroy)
+        app.window.add_css_class('shell-backdrop')
+        app.overlay = Gtk.Overlay()
         app.stack = Gtk.Stack()
         app.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         app.shade = Gtk.Box()
-        app.window.set_child(app.card)
+        app.overlay.set_child(app.shade)
+        app.overlay.add_overlay(app.card)
+        app.window.set_child(app.overlay)
         app._build_toolbar()
         self.assertEqual(app.navigation.get_parent().get_last_child().get_icon_name(),
                          'window-close-symbolic')
@@ -152,6 +164,9 @@ class SetupPageTests(unittest.TestCase):
         action_box = action_area.get_parent()
         self.assertIn('dialog-action-box', action_box.get_css_classes())
         self.assertEqual(action_box.get_halign(), Gtk.Align.FILL)
+        self.assertIs(app.error_dialog.scrim.get_parent(), app.overlay)
+        self.assertFalse(app.card.get_sensitive())
+        self.assertTrue(app.window.has_css_class('shell-backdrop'))
 
         scrollers = []
         pending = [app.error_dialog.get_content_area()]
@@ -168,6 +183,8 @@ class SetupPageTests(unittest.TestCase):
 
         app.error_dialog.response(Gtk.ResponseType.CLOSE)
         self.assertIsNone(app.error_dialog)
+        self.assertTrue(app.card.get_sensitive())
+        self.assertTrue(app.window.has_css_class('shell-backdrop'))
         self.assertTrue(app.save_button.get_sensitive())
         self.assertTrue(app.search.get_sensitive())
         self.assertGreaterEqual(app.stack.get_height() or app.stack.get_size_request()[1], 280)

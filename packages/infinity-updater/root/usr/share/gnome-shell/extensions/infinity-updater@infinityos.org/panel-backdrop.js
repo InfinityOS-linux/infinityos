@@ -56,9 +56,9 @@ export class PanelBackdrop {
         const old = this._entries.get(window);
         if (old?.actor === actor) { this.sync(window); return; }
         this.detach(window);
-        const entry = {...this._createSurface(actor), actor, strip, signals: [], readyProperty};
+        const entry = {...this._createSurface(actor), window, actor, strip, signals: [], readyProperty};
         this._entries.set(window, entry);
-        for (const signal of ['position-changed', 'size-changed'])
+        for (const signal of ['position-changed', 'size-changed', 'notify::appears-focused'])
             entry.signals.push([window, window.connect(signal, () => this.sync(window))]);
         entry.signals.push([window, window.connect('unmanaged', () => this.detach(window))]);
         entry.signals.push([window, window.connect('notify::minimized', () => {
@@ -88,6 +88,25 @@ export class PanelBackdrop {
         surface.container.destroy();
     }
 
+    _suppressWindowDimmer(entry) {
+        // Attached-modal WindowDimmer redirects MetaWindowActor into an offscreen
+        // FBO without the desktop behind it, breaking BACKGROUND blur.
+        const dimmer = entry.actor.get_effect?.('dimmer');
+        if (!dimmer) return;
+        if (entry.backdrop && !entry.backdrop.destroyed && dimmer.enabled)
+            dimmer.enabled = false;
+        if (entry.dimmer !== dimmer) {
+            if (entry.dimmer && entry.dimmerId)
+                entry.dimmer.disconnect(entry.dimmerId);
+            entry.dimmer = dimmer;
+            entry.dimmerId = dimmer.connect?.('notify::enabled', () => {
+                if (this._entries.get(entry.window) === entry &&
+                    entry.backdrop && !entry.backdrop.destroyed && dimmer.enabled)
+                    dimmer.enabled = false;
+            }) ?? 0;
+        }
+    }
+
     syncAll() {
         for (const window of this._entries.keys()) this.sync(window);
     }
@@ -102,6 +121,7 @@ export class PanelBackdrop {
         if (!monitor) return;
         entry.container.set_position(frame.x - buffer.x, frame.y - buffer.y);
         this._paintSurface(entry, frame, monitorIndex, monitor);
+        this._suppressWindowDimmer(entry);
         if (entry.strip?.visible) {
             entry.stripSurface ??= this._createSurface(entry.strip);
             this._paintSurface(entry.stripSurface, entry.strip, monitorIndex, monitor);
@@ -164,6 +184,7 @@ export class PanelBackdrop {
         const entry = this._entries.get(window);
         if (!entry) return;
         this._entries.delete(window);
+        if (entry.dimmer && entry.dimmerId) entry.dimmer.disconnect(entry.dimmerId);
         for (const [object, id] of entry.signals) object.disconnect(id);
         if (entry.stripSurface) this._destroySurface(entry.stripSurface);
         this._destroySurface(entry);

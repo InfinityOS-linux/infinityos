@@ -182,3 +182,19 @@ test('terminal and widget strip share the panel pipeline without claiming update
     assert.equal(f.timers.size, 0);
     assert.deepEqual(strip.children, [widgets]);
 });
+
+test('attached modal dimmer offscreen effect is kept disabled while backdrop blur is active', () => {
+    const f = fixture();
+    const dimmer = new f.Actor({enabled: true});
+    f.actor.get_effect = name => (name === 'dimmer' ? dimmer : null);
+    f.helper.attach(f.window, 'SetupReady');
+    assert.equal(dimmer.enabled, false);
+    dimmer.enabled = true;
+    for (const {name, callback} of dimmer.signals.values()) {
+        if (name === 'notify::enabled') callback();
+    }
+    assert.equal(dimmer.enabled, false);
+    f.helper.detach(f.window);
+    assert.equal(dimmer.signals.size, 0);
+    f.helper.destroy();
+});

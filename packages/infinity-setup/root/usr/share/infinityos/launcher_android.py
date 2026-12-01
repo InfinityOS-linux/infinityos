@@ -33,14 +33,108 @@ SUPPORTED_GPUS = {
     "amdgpu", "i915", "xe", "nvidia",
     "msm", "msm_dpu", "msm_mdp5", "panthor", "panfrost",
 }
-HOST_DEPENDENCIES = (
-    "mesa-dri-drivers", "mesa-vulkan-drivers", "mesa-libgbm", "libdrm",
-    "libwayland-client", "libxkbcommon", "pipewire", "pipewire-libs",
-    "e2fsprogs", "erofs-utils", "iproute", "nftables", "iptables-nft",
-    "android-tools", "vulkan-loader", "tar", "zstd", "bsdtar",
+HOST_DEPENDENCY_GROUPS = (
+    ("mesa-dri-drivers", "mesa-dri-drivers-freeworld"),
+    ("mesa-vulkan-drivers", "mesa-vulkan-drivers-freeworld"),
+    ("mesa-libgbm",),
+    ("libdrm",),
+    ("libwayland-client",),
+    ("libxkbcommon",),
+    ("pipewire",),
+    ("pipewire-libs",),
+    ("e2fsprogs",),
+    ("erofs-utils",),
+    ("iproute",),
+    ("nftables",),
+    ("iptables-nft", "iptables-legacy"),
+    ("android-tools",),
+    ("vulkan-loader",),
+    ("tar",),
+    ("zstd",),
+    ("bsdtar",),
 )
+HOST_DEPENDENCIES = tuple(group[0] for group in HOST_DEPENDENCY_GROUPS)
 SKIPPED_MEMBER_PREFIXES = (".BUILDINFO", ".MTREE", ".PKGINFO", ".INSTALL", "usr/share/libalpm")
 ALLOWED_MEMBER_PREFIXES = ("usr/bin/", "usr/lib/", "usr/share/")
+
+
+def rpm_installed(package):
+    return subprocess.run(
+        ["rpm", "-q", package],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    ).returncode == 0
+
+
+def select_missing_packages(groups=HOST_DEPENDENCY_GROUPS):
+    prefer_freeworld = any(
+        rpm_installed(pkg)
+        for pkg in (
+            "mesa-vulkan-drivers-freeworld",
+            "mesa-va-drivers-freeworld",
+            "mesa-vdpau-drivers-freeworld",
+        )
+    )
+    missing = []
+    unsatisfied = []
+    for group in groups:
+        if any(rpm_installed(candidate) for candidate in group):
+            continue
+        unsatisfied.append(group)
+        if prefer_freeworld and "mesa-vulkan-drivers-freeworld" in group:
+            missing.append("mesa-vulkan-drivers-freeworld")
+        else:
+            missing.append(group[0])
+    return missing, unsatisfied
+
+
+def _run_dnf_attempt(flags, packages):
+    return subprocess.run(
+        ["dnf", "-y", "--setopt=install_weak_deps=False", *flags, "install", *packages],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def install_rpm_groups(groups=HOST_DEPENDENCY_GROUPS):
+    """Install only missing packages, escalating conflict flags with minimal side effects."""
+    missing, unsatisfied = select_missing_packages(groups)
+    if not missing:
+        return
+    print(f"Installing host dependencies ({len(missing)} package(s))…", flush=True)
+    fallback_packages = [group[0] for group in unsatisfied]
+    attempts = [
+        ((), missing),
+        (("--no-best", "--allow-vendor-change"), missing),
+        (("--no-best", "--allow-vendor-change", "--allowerasing"), missing),
+    ]
+    if fallback_packages != missing:
+        attempts.append(
+            (("--no-best", "--allow-vendor-change", "--allowerasing"), fallback_packages)
+        )
+    last_output = ""
+    for flags, candidate_packages in attempts:
+        result = _run_dnf_attempt(flags, candidate_packages)
+        if result.returncode == 0:
+            return
+        if result.stdout and result.stdout.strip():
+            last_output = result.stdout.strip()
+    skip_result = _run_dnf_attempt(
+        ("--no-best", "--allow-vendor-change", "--allowerasing", "--skip-broken"),
+        fallback_packages,
+    )
+    if skip_result.returncode == 0 and all(
+        any(rpm_installed(candidate) for candidate in group) for group in unsatisfied
+    ):
+        return
+    if not last_output and skip_result.stdout:
+        last_output = skip_result.stdout.strip()
+    raise RuntimeError(last_output or "Could not resolve package conflicts for Android dependencies.")
 
 
 def binder_available(filesystems=Path("/proc/filesystems"), dev=Path("/dev")):
@@ -63,7 +157,7 @@ def ensure_binder():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if binder_available():
         return
-    run(["dnf", "-y", "install", f"kernel-modules-extra-{os.uname().release}"])
+    install_rpm_groups([(f"kernel-modules-extra-{os.uname().release}",)])
     subprocess.run(["modprobe", "binder_linux"], check=False,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not binder_available():
@@ -434,7 +528,7 @@ def initialize():
         raise RuntimeError("Not enough free disk space in /var/lib to install Droidloom.")
 
     READY.unlink(missing_ok=True)
-    run(["dnf", "-y", "install", *HOST_DEPENDENCIES])
+    install_rpm_groups()
     if PACKAGE_HELPER.is_file():
         run([str(PACKAGE_HELPER), "before-upgrade"])
 

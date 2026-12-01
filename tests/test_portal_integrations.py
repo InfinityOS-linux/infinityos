@@ -267,6 +267,51 @@ class PortalTests(unittest.TestCase):
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize", "/tmp/other"]))
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--launch"]))
 
+    def test_droidloom_conflict_resolution_preserves_freeworld_and_escalates_flags(self):
+        installed_set = {
+            "mesa-dri-drivers", "mesa-vulkan-drivers-freeworld", "mesa-va-drivers-freeworld",
+            "mesa-libgbm", "libdrm", "libwayland-client", "libxkbcommon", "pipewire",
+            "pipewire-libs", "e2fsprogs", "iproute", "nftables", "iptables-legacy",
+            "vulkan-loader", "tar", "zstd",
+        }
+        with patch.object(android, "rpm_installed", side_effect=lambda pkg: pkg in installed_set):
+            missing, _unsatisfied = android.select_missing_packages()
+        self.assertEqual(missing, ["erofs-utils", "android-tools", "bsdtar"])
+        self.assertNotIn("mesa-vulkan-drivers", missing)
+        self.assertNotIn("iptables-nft", missing)
+
+        # If neither mesa-vulkan-drivers nor -freeworld is installed on a freeworld Mesa system,
+        # prefer mesa-vulkan-drivers-freeworld first and escalate DNF flags automatically on conflict.
+        installed_without_vulkan = installed_set - {"mesa-vulkan-drivers-freeworld"}
+        calls = []
+
+        def fake_dnf(flags, packages):
+            calls.append((flags, list(packages)))
+            if "--allowerasing" in flags:
+                return subprocess.CompletedProcess(["dnf"], 0, stdout="ok\n")
+            return subprocess.CompletedProcess(["dnf"], 1, stdout="package conflict\n")
+
+        with patch.object(android, "rpm_installed", side_effect=lambda pkg: pkg in installed_without_vulkan), \
+             patch.object(android, "_run_dnf_attempt", side_effect=fake_dnf):
+            android.install_rpm_groups()
+
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0], ((), ["mesa-vulkan-drivers-freeworld", "erofs-utils", "android-tools", "bsdtar"]))
+        self.assertEqual(calls[1][0], ("--no-best", "--allow-vendor-change"))
+        self.assertEqual(calls[2][0], ("--no-best", "--allow-vendor-change", "--allowerasing"))
+
+        # If --skip-broken returns 0 without satisfying required groups, fail with diagnostic output.
+        with patch.object(android, "rpm_installed", return_value=False), \
+             patch.object(
+                 android,
+                 "_run_dnf_attempt",
+                 side_effect=lambda flags, _pkgs: subprocess.CompletedProcess(
+                     ["dnf"], 0 if "--skip-broken" in flags else 1, stdout="repo conflict details\n"
+                 ),
+             ):
+            with self.assertRaisesRegex(RuntimeError, "repo conflict details"):
+                android.install_rpm_groups([("bsdtar",)])
+
 
 if __name__ == "__main__":
     unittest.main()
