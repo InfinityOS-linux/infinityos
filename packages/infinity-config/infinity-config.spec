@@ -48,6 +48,7 @@ fi
 systemctl daemon-reload >/dev/null 2>&1 || :
 
 %posttrans
+/usr/libexec/infinityos-repair-system-permissions >/dev/null 2>&1 || :
 glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || :
 /usr/libexec/infinityos-security-helper compile-yara >/dev/null 2>&1 || :
 systemctl start --no-block infinityos-security-init.service >/dev/null 2>&1 || :
@@ -77,6 +78,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/share/infinityos/__pycache__/config_ai*.pyc
 /usr/share/infinityos/__pycache__/config_security*.pyc
 /usr/libexec/infinity-ai-storage
+/usr/libexec/infinityos-repair-system-permissions
 /usr/libexec/infinityos-security-helper
 /usr/libexec/infinityos-security-monitor
 /usr/libexec/__pycache__/infinity-ai-storage*.pyc

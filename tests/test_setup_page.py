@@ -123,8 +123,10 @@ class SetupPageTests(unittest.TestCase):
 
         app.search.set_text('')
         app._filter_catalog()
+        self.assertIn('systems', app.tabs)
         droidloom = next(item for item in app.switches if item.kind == 'droidloom')
         gapps = next(item for item in app.switches if item.kind == 'droidloom-gapps')
+        self.assertIs(app.rows[gapps], app.rows[droidloom])
         self.assertFalse(app.switches[droidloom].get_active())
         app.switches[gapps].set_active(True)
         self.assertTrue(app.switches[droidloom].get_active())

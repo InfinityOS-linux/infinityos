@@ -1018,10 +1018,10 @@ export default class Smoke extends Extension {
                     status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0,
                 }));
                 security._refreshState();
-                check(security._label.text === 'Scanning (05%)' && security._spinnerBadge.visible &&
+                check(security._label.text === 'Scanning (5%)' && security._spinnerBadge.visible &&
                       Boolean(security._spinnerIcon.get_transition('infinity-spin')) &&
                       Boolean(security._dimVeil),
-                    'lock-screen security indicator did not show Scanning (05%), continuous spinner, and dim veil');
+                    'lock-screen security indicator did not show Scanning (5%), continuous spinner, and dim veil');
             } finally {
                 delete security._isLockscreenActive;
                 security._onSessionStateChanged();

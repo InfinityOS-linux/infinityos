@@ -19,6 +19,8 @@ if [[ "$kiwi_profiles" == *"Infinity-GNOME"* ]]; then
 	# The supported kiwi-build wrapper stages a clean commit and its revision.
 	build_revision=$(cat /usr/share/infinityos/build-revision)
 	/usr/libexec/infinityos-verify-build-root / "$build_revision"
+	# Overlay directories must stay 0755 (Droidloom and other root helpers verify this).
+	/usr/libexec/infinityos-repair-system-permissions
 	/usr/libexec/infinityos-style-gdm
 	# Hide GNOME's blue Adwaita default from the wallpaper chooser.
 	rm -f /usr/share/gnome-background-properties/adwaita.xml

@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -495,7 +496,45 @@ def _restore_selinux_labels():
         run(["restorecon", "-R", *targets])
 
 
+SETUP_PATHS = (
+    "/etc/droidloom",
+    "/etc/polkit-1/rules.d",
+    "/usr/lib/droidloom/addons",
+    "/usr/share/droidloom",
+    "/var/lib/droidloom",
+)
+
+
+def repair_setup_ancestors(paths=SETUP_PATHS, root=Path("/")):
+    """Drop group/other write from root-owned ancestors the Droidloom helper validates.
+
+    Earlier InfinityOS images copied their overlay with git-archive's default 0775
+    directory mode, leaving /etc and /usr group-writable. The helper (correctly)
+    refuses such paths, so tighten them before setup. Sticky directories such as
+    /tmp and directories owned by other accounts are never touched.
+    """
+    root = Path(root)
+    repaired = []
+    for raw in paths:
+        candidate = PurePosixPath(raw)
+        chain = [candidate, *candidate.parents]
+        for part in reversed(chain):
+            target = root.joinpath(*part.parts[1:])
+            try:
+                info = os.lstat(target)
+            except FileNotFoundError:
+                break
+            if not stat.S_ISDIR(info.st_mode):
+                break
+            if (info.st_uid == 0 and info.st_mode & 0o022
+                    and not info.st_mode & stat.S_ISVTX):
+                os.chmod(target, stat.S_IMODE(info.st_mode) & ~0o022)
+                repaired.append(str(part))
+    return repaired
+
+
 def _configure_user(uid, home):
+    repair_setup_ancestors()
     run([
         str(PACKAGE_HELPER), "setup",
         "--uid", str(uid),

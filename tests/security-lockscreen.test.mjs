@@ -55,6 +55,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
         get_preferred_height() { return [this.height, this.height]; }
         set_position(x, y) { this.x = x; this.y = y; }
         set_size(w, h) { this.width = w; this.height = h; }
+        set_width(w) { this.width = w; }
         add_transition(name, tr) { this.transitions.set(name, tr); }
         get_transition(name) { return this.transitions.get(name) ?? null; }
         remove_transition(name) { this.transitions.delete(name); }
@@ -212,7 +213,8 @@ test('lockscreen animates shield in on lock and animates disappear on unlock', (
     ext._widget.finishEase();
     assert.equal(ext._widget.opacity, 255);
     assert.equal(ext._label.text, 'Secured');
-    assert.equal(ext._widget.x, 1920 - 72 - 28);
+    assert.equal(ext._widget.x, 1920 - 140);
+    assert.equal(ext._widget.width, 140);
     assert.equal(ext._widget.y, 1080 - 54 - 24);
 
     // Unlock -> plays disappear animation before hiding actor
@@ -227,26 +229,35 @@ test('lockscreen animates shield in on lock and animates disappear on unlock', (
     ext.disable();
 });
 
-test('scanning shows zero-padded percentage Scanning (05%), continuous spinner, and resists transient null reads', () => {
+test('scanning shows Scanning (5%) without moving the shield, continuous spinner, and resists transient null reads', () => {
     const {ext, setState} = createHarness({
         mode: 'unlock-dialog',
         state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0},
     });
-    assert.equal(ext._label.text, 'Scanning (05%)');
+    assert.equal(ext._label.text, 'Scanning (5%)');
     assert.equal(ext._spinnerBadge.visible, true);
+    // The widget occupies a fixed slot so the shield never jumps when the label grows.
+    const anchor = {x: ext._widget.x, width: ext._widget.width};
+    assert.equal(anchor.width, 140);
+    assert.equal(anchor.x, 1920 - 140);
     const spin = ext._spinnerIcon.get_transition('infinity-spin');
     assert.ok(spin);
     assert.equal(spin.repeatCount, -1);
 
     // Simulate transient empty read mid-atomic-rename while state.json still exists
     setState(null, true);
-    assert.equal(ext._label.text, 'Scanning (05%)');
+    assert.equal(ext._label.text, 'Scanning (5%)');
     assert.equal(ext._spinnerBadge.visible, true);
     assert.ok(ext._spinnerIcon.get_transition('infinity-spin'));
 
     // Progress updates to 42%
     setState({status: 'scanning', lockscreen_scanning: true, paused: false, percent: 42, threats_count: 0});
     assert.equal(ext._label.text, 'Scanning (42%)');
+    ext._widget.width = 96; // label natural width change must not shift the slot
+    ext._reposition();
+    setState({status: 'secured', lockscreen_scanning: false, paused: false, percent: 100, threats_count: 0});
+    assert.equal(ext._label.text, 'Secured');
+    assert.deepEqual({x: ext._widget.x, width: ext._widget.width}, anchor);
     ext.disable();
 });
 
@@ -285,13 +296,13 @@ test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse mo
     ext.disable();
 });
 
-test('Polish localization formats Skanowanie (05%) and notifies once upon unlock on threats', () => {
+test('Polish localization formats Skanowanie (5%) and notifies once upon unlock on threats', () => {
     const {ext, Main, notifications, setState} = createHarness({
         mode: 'unlock-dialog',
         lang: 'pl_PL.UTF-8',
         state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0},
     });
-    assert.equal(ext._label.text, 'Skanowanie (05%)');
+    assert.equal(ext._label.text, 'Skanowanie (5%)');
 
     setState({status: 'threat_found', lockscreen_scanning: false, paused: false, percent: 100, threats_count: 2});
     assert.equal(ext._label.text, 'Wykryto zagrożenie');

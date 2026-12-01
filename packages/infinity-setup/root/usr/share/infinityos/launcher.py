@@ -33,6 +33,7 @@ MARKER = Path.home() / ".config/infinityos/launcher-complete"
 ICON_DIR = Path("/usr/share/infinityos/launcher-icons")
 SECTIONS = (
     ("System", "preferences-system-symbolic", "Everyday essentials"),
+    ("Systems", "computer-symbolic", "Run Windows and Android alongside InfinityOS"),
     ("Multimedia", "applications-multimedia-symbolic", "Streaming, music and video"),
     ("Gaming", "applications-games-symbolic", "Games, launchers and friends"),
     ("TV Mode", "video-display-symbolic",
@@ -666,7 +667,40 @@ class InfinityApps(Gtk.Application):
         catalog = APPS
         if section == "AI":
             catalog = configured_apps(models=self.ai_models)
+        droidloom_row = None
+        droidloom_details = None
         for app in (item for item in catalog if item.category == section):
+            if app.kind == "droidloom-gapps" and droidloom_details is not None:
+                supported = available(app)
+                already = supported and self.catalog_status.get(app, False)
+                switch = Gtk.Switch()
+                switch.set_valign(Gtk.Align.CENTER)
+                switch.set_active(already)
+                self.initial_active[app] = already
+                switch.set_sensitive(supported and (not already or removable(app, known_installed=already)))
+                status = label("", "infinity-app-status")
+                status.set_single_line_mode(True)
+                status.set_valign(Gtk.Align.CENTER)
+                status.set_visible(False)
+                if already:
+                    status.set_text(tr("Installed"))
+                    status.set_visible(True)
+                elif not supported:
+                    status.set_text(tr("Only available on x64 computers"))
+                    status.set_visible(True)
+                gapps_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                gapps_box.set_halign(Gtk.Align.END)
+                gapps_box.set_margin_top(6)
+                gapps_box.append(status)
+                gapps_box.append(label(tr("Add Google Play apps and services"), "infinity-muted"))
+                gapps_box.append(switch)
+                droidloom_details.append(gapps_box)
+                self.rows[app] = droidloom_row
+                self.switches[app] = switch
+                self.notes[app] = status
+                switch.connect("notify::active", self._droidloom_gapps_toggled)
+                continue
+
             if app.group != previous_group:
                 if previous_group:
                     body.append(Gtk.Separator())
@@ -707,6 +741,9 @@ class InfinityApps(Gtk.Application):
                 link.set_halign(Gtk.Align.START)
                 details.append(link)
             row.append(details)
+            if app.kind == "droidloom":
+                droidloom_row = row
+                droidloom_details = details
             if app.kind == "lutris-installer":
                 button = Gtk.Button(label=tr("Open installer"))
                 button.set_valign(Gtk.Align.CENTER)
@@ -900,11 +937,14 @@ class InfinityApps(Gtk.Application):
         self.suite_row.set_visible(suite_visible)
         if suite_visible:
             matches.append("office")
+        visible_rows = set()
         for app, row in self.rows.items():
             visible = query in (app.name + " " + tr(app.description) + " " + app.category).casefold()
-            row.set_visible(visible)
             if visible:
+                visible_rows.add(row)
                 matches.append(app.category.lower())
+        for row in self.rows.values():
+            row.set_visible(row in visible_rows)
         if matches and self.stack.get_visible_child_name() not in matches:
             self.tabs[matches[0]].set_active(True)
         self.status.set_text(tr("Matching applications: {count}").format(count=len(matches)))

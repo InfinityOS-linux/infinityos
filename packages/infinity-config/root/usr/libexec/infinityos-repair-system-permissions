@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+# Remove group/other write access that earlier InfinityOS images left on overlay
+# directories (git archive's default 0775 mode). Only root-owned, non-sticky
+# directories inside /etc and /usr (plus / itself) are tightened, so shared
+# sticky locations such as /tmp and service-owned directories stay untouched.
+set -u
+
+fix_dir() {
+	local path=$1
+	[[ -d $path && ! -L $path ]] || return 0
+	[[ $(stat -c %u "$path") == 0 ]] || return 0
+	local mode
+	mode=$(stat -c %a "$path")
+	(( 8#$mode & 01000 )) && return 0
+	(( 8#$mode & 022 )) || return 0
+	chmod go-w "$path"
+}
+
+fix_dir /
+for top in /etc /usr; do
+	fix_dir "$top"
+	find "$top" -xdev -type d -uid 0 -perm /022 ! -perm -1000 -exec chmod go-w {} + 2>/dev/null || :
+done
+exit 0

@@ -40,9 +40,10 @@ class LauncherBackendTests(unittest.TestCase):
     def test_every_catalog_description_has_a_polish_translation(self):
         missing = [app.name for app in backend.APPS if app.description not in i18n.POLISH]
         self.assertEqual(missing, [])
-        winboat = next(app for app in backend.APPS if app.name == "WinBoat")
+        winboat = next(app for app in backend.APPS if app.kind == "winboat-rpm")
+        self.assertEqual(winboat.name, "Windows")
         self.assertEqual(i18n.POLISH[winboat.description],
-                         "Uruchom w łatwy sposób Windowsa na tym systemie.")
+                         "Uruchamiaj Microsoft Windows na tym komputerze za pomocą Winboat.")
 
     def test_spotify_is_not_offered_for_unsupported_arm(self):
         app = next(a for a in backend.APPS if a.name == 'Spotify')
@@ -248,10 +249,10 @@ class LauncherBackendTests(unittest.TestCase):
         self.assertEqual(asset["name"], "solidcraft-1-linux-aarch64.rpm")
 
     def test_winboat_is_x86_only_and_installs_runtime_with_rpm(self):
-        app = next(app for app in backend.APPS if app.name == "WinBoat")
+        app = next(app for app in backend.APPS if app.kind == "winboat-rpm")
         self.assertFalse(backend.available(app, "aarch64"))
         self.assertTrue(backend.available(app, "x86_64"))
-        self.assertEqual((app.category, app.group), ("System", "Windows apps"))
+        self.assertEqual((app.category, app.group), ("Systems", "Windows"))
         self.assertNotIn(app, [item for item in backend.APPS if item.category == "Gaming"])
         with patch.object(backend, "_latest_rpm", return_value=Path("/tmp/winboat-0.9.2-x86_64.rpm")) as latest, \
              patch.object(backend, "_run") as run:
@@ -262,7 +263,7 @@ class LauncherBackendTests(unittest.TestCase):
             "/tmp/winboat-0.9.2-x86_64.rpm"])
 
     def test_winboat_release_asset_matches_upstream_rpm_name(self):
-        app = next(app for app in backend.APPS if app.name == "WinBoat")
+        app = next(app for app in backend.APPS if app.kind == "winboat-rpm")
         release = {"assets": [{"name": "winboat-0.9.2-x86_64.rpm", "size": 3,
                                "digest": "sha256:" + hashlib.sha256(b"rpm").hexdigest(),
                                "browser_download_url": "https://github.com/winboat-org/winboat/releases/download/v0.9.2/winboat-0.9.2-x86_64.rpm"}]}

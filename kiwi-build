@@ -70,7 +70,9 @@ if [[ "$image_profile" == Infinity-GNOME-* ]]; then
 	command -v bsdtar >/dev/null || { echo 'bsdtar is required to stage Infinity OS sources.' >&2; exit 1; }
 	kiwibuild_stage=$(mktemp -d)
 	trap 'rm -rf "$kiwibuild_stage"' EXIT
-	git -c "safe.directory=$kiwibuild_repo" -C "$kiwibuild_repo" archive --format=tar "$kiwibuild_revision" | bsdtar -xf - -C "$kiwibuild_stage"
+	# git archive defaults to tar.umask=002; the overlay must keep system directories at 0755.
+	git -c "safe.directory=$kiwibuild_repo" -c tar.umask=0022 -C "$kiwibuild_repo" archive --format=tar "$kiwibuild_revision" | bsdtar -xf - -C "$kiwibuild_stage"
+	chmod 0755 "$kiwibuild_stage"
 	"$kiwibuild_stage/scripts/resolve-infinity-upstream" "$kiwibuild_stage"
 	# Metadata resolution is the only build step that needs API authentication.
 	unset GH_TOKEN GITHUB_TOKEN

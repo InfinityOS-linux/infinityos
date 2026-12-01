@@ -54,17 +54,34 @@ def _repo_db_bytes(arch="aarch64", runtime_ver="0.1.0-56", base_ver="0.1.0-49", 
 
 class PortalTests(unittest.TestCase):
     def test_droidloom_replaces_waydroid_and_all_portal_media_are_present(self):
-        system_apps = [a for a in catalog.APPS if a.category == "System"]
+        systems_apps = [a for a in catalog.APPS if a.category == "Systems"]
         self.assertNotIn("waydroid", {a.source for a in catalog.APPS})
-        self.assertEqual([a.source for a in system_apps[-2:]], ["droidloom", "droidloom-gapps"])
-        for app in system_apps[-2:]:
+        self.assertEqual([a.source for a in systems_apps], ["winboat-org/winboat", "droidloom", "droidloom-gapps"])
+        for app in systems_apps[1:]:
             self.assertTrue(catalog.available(app, "x86_64"))
             self.assertTrue(catalog.available(app, "aarch64"))
+
         apps = [a for a in catalog.APPS if a.category == "Multimedia"]
         self.assertEqual({a.source for a in apps if a.kind == "streaming"}, set(media.SERVICES))
         self.assertEqual(len(media.SERVICES), 16)
         for source in ("rocks.shy.VacuumTube", "org.jellyfin.JellyfinDesktop", "tv.plex.PlexHTPC", "aarron-lee/crunchyroll-linux"):
             self.assertIn(source, {a.source for a in apps})
+
+    def test_repair_setup_ancestors_tightens_root_owned_writable_dirs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            etc = root / "etc"
+            droidloom_etc = etc / "droidloom"
+            droidloom_etc.mkdir(parents=True)
+            etc.chmod(0o775)
+            droidloom_etc.chmod(0o775)
+            fake_stat = lambda p: os.stat_result((0o40775, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+            chmods = []
+            with patch("launcher_android.os.lstat", side_effect=fake_stat), \
+                 patch("launcher_android.os.chmod", side_effect=lambda p, m: chmods.append((str(p), oct(m)))):
+                repaired = android.repair_setup_ancestors(paths=("/etc/droidloom",), root=root)
+            self.assertEqual(repaired, ["/", "/etc", "/etc/droidloom"])
+            self.assertTrue(all(mode == "0o755" for _path, mode in chmods))
 
     def test_every_catalog_application_has_a_valid_bundled_icon(self):
         for app in catalog.APPS:

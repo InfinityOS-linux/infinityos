@@ -7,7 +7,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const MARGIN_RIGHT = 28;
+const MARGIN_RIGHT = 0;           // The 140px slot already centres the shield ~70px from the edge
 const MARGIN_BOTTOM = 24;
 const SPINNER_DURATION_MS = 950;
 const SPINNER_FALLBACK_INTERVAL_MS = 50;
@@ -15,6 +15,7 @@ const SPINNER_FALLBACK_STEP_DEG = 24;
 
 const ANIMATE_IN_MS = 360;
 const ANIMATE_OUT_MS = 260;
+const WIDGET_SLOT_WIDTH = 140;        // Fits "Skanowanie (100%)" / "Wykryto zagrożenie" without moving the shield
 
 const DIM_IDLE_DELAY_MS = 6000;
 const DIM_SLOW_DURATION_MS = 18000;
@@ -360,7 +361,7 @@ export default class InfinitySecurityExtension extends Extension {
             return;
 
         if (scanning && locked) {
-            const pctStr = String(this._computePercent(state)).padStart(2, '0');
+            const pctStr = String(this._computePercent(state));
             this._shieldIcon.gicon = this._shieldGIcon;
             this._shieldIcon.remove_style_class_name('infinity-lockscreen-shield-alert');
             this._label.text = `${this._tr('Scanning')} (${pctStr}%)`;
@@ -685,9 +686,12 @@ export default class InfinitySecurityExtension extends Extension {
         const monitor = Main.layoutManager?.primaryMonitor;
         if (!monitor)
             return;
-        const [, natWidth] = this._widget.get_preferred_width(-1);
-        const [, natHeight] = this._widget.get_preferred_height(natWidth);
-        const width = Math.max(natWidth || 0, this._widget.width || 64);
+        // A fixed slot keeps the shield's centre at the same spot for every label
+        // ("Secured", "Scanning (0%)", "Skanowanie (100%)"…); the text centres under it.
+        const width = WIDGET_SLOT_WIDTH;
+        if (this._widget.width !== width)
+            this._widget.set_width(width);
+        const [, natHeight] = this._widget.get_preferred_height(width);
         const height = Math.max(natHeight || 0, this._widget.height || 52);
         const x = monitor.x + monitor.width - width - MARGIN_RIGHT;
         const y = monitor.y + monitor.height - height - MARGIN_BOTTOM;
