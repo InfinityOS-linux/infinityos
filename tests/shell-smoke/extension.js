@@ -1003,8 +1003,7 @@ export default class Smoke extends Extension {
         security.enable();
         try {
             check(!security._widget.visible, 'lock-screen security indicator must stay hidden in user session mode');
-            const prevMode = Main.sessionMode.currentMode;
-            Main.sessionMode.currentMode = 'unlock-dialog';
+            security._isLockscreenActive = () => true;
             try {
                 security._onSessionStateChanged();
                 check(security._widget.visible && security._label.text === 'Secured' && !security._spinnerBadge.visible,
@@ -1020,7 +1019,7 @@ export default class Smoke extends Extension {
                 check(security._label.text === 'Scanning' && security._spinnerBadge.visible,
                     'lock-screen security indicator did not show Scanning and spinner');
             } finally {
-                Main.sessionMode.currentMode = prevMode;
+                delete security._isLockscreenActive;
                 security._onSessionStateChanged();
             }
             check(!security._widget.visible && !security._spinnerBadge.visible,

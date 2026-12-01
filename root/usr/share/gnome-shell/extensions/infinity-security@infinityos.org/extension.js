@@ -261,6 +261,8 @@ export default class InfinitySecurityExtension extends Extension {
             this._spinnerTimerId = 0;
         }
         this._spinnerAngle = 0;
+        if (this._spinnerBadge)
+            this._spinnerBadge.visible = false;
         if (this._spinnerIcon)
             this._spinnerIcon.rotation_angle_z = 0;
     }

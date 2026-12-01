@@ -136,9 +136,15 @@ test('scanning state displays Scanning label and animates small spinner until pa
     assert.equal(timers.size, 0);
     assert.equal(ext._spinnerIcon.rotation_angle_z, 0);
 
+    // Re-enter scanning, then unlock directly without state file changing first
+    setState({status: 'scanning', lockscreen_scanning: true, paused: false, threats_count: 0});
+    assert.equal(ext._spinnerBadge.visible, true);
+
     Main.sessionMode.currentMode = 'user';
     ext._onSessionStateChanged();
     assert.equal(ext._widget.visible, false);
+    assert.equal(ext._spinnerBadge.visible, false);
+    assert.equal(timers.size, 0);
     ext.disable();
 });
 
