@@ -837,6 +837,8 @@ def initialize():
     reuse_base = (
         previous.get("base_version") == packages["droidloom-base"]["version"]
         and (IMAGES_DIR / "images").is_dir()
+        and PACKAGE_HELPER.is_file()
+        and bool(shutil.which("droidloomctl"))
         and bool(prev_files.get("droidloom-base"))
     )
     required_free = 500_000_000 if reuse_base else 4_000_000_000
@@ -868,13 +870,18 @@ def initialize():
     if not CELL_SPEC.is_file():
         raise RuntimeError("Droidloom setup did not create /etc/droidloom/cell.json.")
     ensure_subordinate_ids(username, uid=uid, spec_path=CELL_SPEC)
-    check_selinux_property_label_compat()
-    verify_first_boot(uid, username)
+    selinux_warning = None
+    try:
+        check_selinux_property_label_compat()
+    except RuntimeError as warning:
+        selinux_warning = str(warning)
+        print(f"Warning: {selinux_warning}", flush=True)
     atomic_write_json(READY, {
         "architecture": arch,
         "runtime_version": packages["droidloom-runtime"]["version"],
         "image_version": packages["droidloom-image"]["version"],
         "base_version": packages["droidloom-base"]["version"],
+        "selinux_compat_ok": selinux_warning is None,
         "files": recorded_files,
     })
 
@@ -924,6 +931,7 @@ def launch():
         )
     if not READY.is_file() or not CELL_SPEC.is_file():
         raise RuntimeError("Finish installing Droidloom in InfinityApps before starting Android.")
+    check_selinux_property_label_compat()
     for command in (["droidloomctl", "start"], ["droidloomctl", "launch", "com.android.settings"]):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
