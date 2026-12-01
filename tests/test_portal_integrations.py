@@ -250,6 +250,10 @@ class PortalTests(unittest.TestCase):
             catalog.uninstall(gapps, Path("/tmp/home"))
         uninstall_android.assert_called_once()
         uninstall_gapps.assert_called_once()
+        with patch.object(catalog, "removable", return_value=False), \
+             patch.object(android, "uninstall_gapps") as uninstall_gapps_noop:
+            catalog.uninstall(gapps, Path("/tmp/home"))
+        uninstall_gapps_noop.assert_not_called()
 
     def test_subordinate_ids_detects_65536_default_adds_required_range_and_preserves_existing(self):
         with tempfile.TemporaryDirectory() as directory:

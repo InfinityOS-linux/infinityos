@@ -282,6 +282,8 @@ def _flatpak_scopes(app):
 
 def uninstall(app, home=None):
     if not removable(app, home):
+        if app.kind == "droidloom-gapps":
+            return
         raise ValueError(f"No removable installation for {app.name}.")
     home = Path(home or Path.home())
     if app.kind == "droidloom":
