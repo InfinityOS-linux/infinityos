@@ -314,6 +314,15 @@ def deinitialize():
         *Path("/usr/lib/systemd/user").glob("droidloom*"),
     ):
         file_path.unlink(missing_ok=True)
+    user_data = Path(f"/var/lib/droidloom/users/{uid}/data")
+    if user_data.exists():
+        backup = Path(f"/var/lib/droidloom/users/{uid}/data.backup")
+        if backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
+        try:
+            user_data.rename(backup)
+        except OSError:
+            pass
     subprocess.run(["systemctl", "daemon-reload"], check=False, capture_output=True)
 
 
