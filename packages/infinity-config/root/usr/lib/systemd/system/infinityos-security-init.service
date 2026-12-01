@@ -1,0 +1,17 @@
+[Unit]
+Description=Initialize ClamAV virus definitions and YARA rules for Infinity OS
+Wants=network-online.target
+After=network-online.target
+ConditionPathExistsGlob=!/var/lib/clamav/daily.c?d
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/libexec/infinityos-security-helper update-clamav
+ExecStartPost=-/usr/libexec/infinityos-security-helper compile-yara
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target

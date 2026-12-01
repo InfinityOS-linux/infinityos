@@ -51,6 +51,8 @@ POLISH = {
     'Resume': 'Wznów',
     'Cancel': 'Anuluj',
     'Preparing scan targets…': 'Przygotowywanie listy plików…',
+    'Initializing ClamAV database…': 'Inicjowanie bazy ClamAV…',
+    'Scanning ({percent}%)': 'Skanowanie ({percent}%)',
     '{engine}: {scanned} / {total} files': '{engine}: {scanned} / {total} plików',
     'Scan completed. No threats found ({files} files checked).':
         'Skanowanie ukończone. Nie wykryto zagrożeń (sprawdzono {files} plików).',

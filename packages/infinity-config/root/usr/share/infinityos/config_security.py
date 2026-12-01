@@ -377,6 +377,7 @@ def default_state() -> dict:
         'manual_scanning': False,
         'paused': False,
         'engine_stage': None,
+        'percent': 0,
         'scanned_files': 0,
         'total_files': 0,
         'threats_count': active_threats,
@@ -388,7 +389,7 @@ class ScanIndex:
     """SQLite cache tracking verified (path, size, mtime_ns) per ClamAV/YARA DB version."""
 
     def __init__(self, db_path: Path | None = None):
-        self.db_path = db_path or (user_cache_dir() / 'scan-index.sqlite')
+        self.db_path = db_path or (user_data_dir() / 'scan-index.sqlite')
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._lock = threading.Lock()
@@ -458,10 +459,10 @@ def collect_scan_targets(
 ) -> list[tuple[Path, int, int]]:
     """Return ordered list of (path, size, mtime_ns) prioritizing rootkit/persistence hotspots."""
     home_dir = (home or Path.home()).resolve()
-    qdir = quarantine_dir_path().resolve()
+    data_sec = user_data_dir().resolve()
     cache_sec = user_cache_dir().resolve()
     excl = {Path(p).resolve() for p in (excluded or []) if p}
-    excl.update({qdir, cache_sec})
+    excl.update({data_sec, cache_sec})
 
     seen: set[Path] = set()
     results: list[tuple[Path, int, int]] = []
@@ -706,6 +707,7 @@ class ScanRunner:
                         self.index.mark_verified(verified_batch, self.clamav_info.get('version'), None)
                         verified_batch.clear()
                 self._emit('ClamAV')
+            proc.stdout.close()
             proc.wait()
             if verified_batch and self.index and not self.cancelled:
                 self.index.mark_verified(verified_batch, self.clamav_info.get('version'), None)
@@ -752,6 +754,7 @@ class ScanRunner:
                             pass
                 assert proc.stdout is not None
                 output = proc.stdout.read()
+                proc.stdout.close()
                 proc.wait()
             finally:
                 with self._lock:
@@ -807,15 +810,31 @@ def send_monitor_command(payload: dict, timeout: float = 2.0) -> dict | None:
         return None
 
 
-def update_database_privileged(engine: str) -> tuple[bool, str]:
+def update_database_privileged(engine: str, interactive: bool = True) -> tuple[bool, str]:
     action = 'update-clamav' if engine == 'clamav' else 'update-yara'
+    cmd = ['pkexec']
+    if not interactive:
+        cmd.append('--disable-internal-agent')
+    cmd.extend([HELPER_PATH, action])
     try:
         proc = subprocess.run(
-            ['pkexec', HELPER_PATH, action],
-            capture_output=True, text=True, check=False, timeout=300,
+            cmd, capture_output=True, text=True, check=False, timeout=300,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(exc)
     if proc.returncode == 0:
         return True, (proc.stdout or '').strip()
     return False, (proc.stderr or proc.stdout or f'Exit code {proc.returncode}').strip()
+
+
+def ensure_clamav_initialized(
+    db_dir: Path = CLAMAV_DB_DIR,
+    status_file: Path = CLAMAV_STATUS_FILE,
+    interactive: bool = False,
+) -> dict:
+    """Ensure ClamAV signatures are downloaded before the first scan runs."""
+    info = clamav_database_info(db_dir=db_dir, status_file=status_file)
+    if info.get('installed') and not info.get('ready'):
+        update_database_privileged('clamav', interactive=interactive)
+        info = clamav_database_info(db_dir=db_dir, status_file=status_file)
+    return info

@@ -240,44 +240,90 @@ class SecurityBackendTests(unittest.TestCase):
             self.assertEqual(meta['rule_count'], 1)
             self.assertTrue((var_dir / 'version.json').is_file())
 
-    def test_security_coordinator_pauses_immediately_on_unlock(self):
+    def test_ensure_clamav_initialized_updates_when_db_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_dir = Path(tmp) / 'clamav'
+            db_dir.mkdir()
+            status_file = Path(tmp) / 'status.json'
+            calls = []
+
+            def fake_update(engine, interactive=True):
+                calls.append((engine, interactive))
+                hdr = b'ClamAV-VDB:30 Nov 2026 08-15 +0000:27482:2071420:90:deadbeef:sig:builder:1764490500'
+                (db_dir / 'daily.cld').write_bytes(hdr.ljust(512, b'\x00'))
+                return True, '{}'
+
+            with patch.object(sec.shutil, 'which', return_value='/usr/bin/clamscan'), \
+                    patch.object(sec, '_command_line', return_value='ClamAV 1.4.2'), \
+                    patch.object(sec, 'update_database_privileged', side_effect=fake_update):
+                info = sec.ensure_clamav_initialized(db_dir=db_dir, status_file=status_file, interactive=False)
+                self.assertTrue(info['ready'])
+                self.assertEqual(info['version'], '27482')
+                self.assertEqual(calls, [('clamav', False)])
+
+                # Already initialized -> does not invoke update again
+                sec.ensure_clamav_initialized(db_dir=db_dir, status_file=status_file, interactive=False)
+                self.assertEqual(len(calls), 1)
+
+    def test_security_coordinator_pauses_on_login_and_continues_on_next_lock(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.dict(os.environ, {
                     'XDG_CACHE_HOME': f'{tmp}/cache',
                     'XDG_DATA_HOME': f'{tmp}/data',
+                    'XDG_STATE_HOME': f'{tmp}/state',
                     'XDG_RUNTIME_DIR': f'{tmp}/run',
-                }):
-            coord = MONITOR.SecurityCoordinator(grace_seconds=0.0)
+                }), \
+                patch.object(MONITOR, 'acquire_login1_sleep_inhibitor', return_value=None):
+            coord = MONITOR.SecurityCoordinator(grace_seconds=0.0, auto_init_db=False)
             self.addCleanup(coord.shutdown)
 
-            paused_calls = []
+            events = []
 
             class DummyRunner:
                 paused = False
-                total_steps = 10
+                scanned_steps = 35
+                total_steps = 100
 
                 def pause(self):
                     self.paused = True
-                    paused_calls.append('paused')
+                    events.append('paused')
                     return True
 
                 def resume(self):
                     self.paused = False
-                    paused_calls.append('resumed')
+                    events.append('resumed')
                     return True
 
                 def cancel(self):
-                    paused_calls.append('cancelled')
+                    events.append('cancelled')
 
             coord.runner = DummyRunner()
             coord.runner_mode = 'lockscreen'
             coord.screen_locked = True
             coord.state['lockscreen_scanning'] = True
+            coord.state['percent'] = 35
 
+            # Duplicate lock signal while already locked is idempotent
+            coord.on_screen_locked()
+            self.assertEqual(events, [])
+
+            # User logs in / unlocks -> pauses immediately and preserves 35% progress
             state_after_unlock = coord.on_screen_unlocked()
             self.assertTrue(state_after_unlock['paused'])
+            self.assertEqual(state_after_unlock['percent'], 35)
             self.assertEqual(state_after_unlock['status'], 'secured')
-            self.assertEqual(paused_calls, ['paused'])
+            self.assertEqual(events, ['paused'])
+
+            # Next lock -> resumes existing scan right at 35%
+            coord.on_screen_locked()
+            for _ in range(20):
+                if not coord.runner.paused:
+                    break
+                time.sleep(0.02)
+            self.assertFalse(coord.runner.paused)
+            self.assertEqual(coord.state['status'], 'scanning')
+            self.assertEqual(coord.state['percent'], 35)
+            self.assertEqual(events, ['paused', 'resumed'])
 
 
 if __name__ == '__main__':

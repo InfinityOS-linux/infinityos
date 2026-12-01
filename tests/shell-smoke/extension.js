@@ -1006,24 +1006,30 @@ export default class Smoke extends Extension {
             security._isLockscreenActive = () => true;
             try {
                 security._onSessionStateChanged();
-                check(security._widget.visible && security._label.text === 'Secured' && !security._spinnerBadge.visible,
-                    'lock-screen security indicator did not show Secured state on unlock-dialog');
+                await wait();
+                check(security._widget.visible && security._widget.opacity === 255 &&
+                      security._label.text === 'Secured' && !security._spinnerBadge.visible,
+                    'lock-screen security indicator did not animate in to Secured state on unlock-dialog');
                 const primary = Main.layoutManager.primaryMonitor;
                 check(security._widget.x > primary.x + primary.width / 2 &&
                       security._widget.y > primary.y + primary.height / 2,
                     'lock-screen security indicator is not anchored at the bottom-right');
                 GLib.file_set_contents(security._statePath, JSON.stringify({
-                    status: 'scanning', lockscreen_scanning: true, paused: false, threats_count: 0,
+                    status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0,
                 }));
                 security._refreshState();
-                check(security._label.text === 'Scanning' && security._spinnerBadge.visible,
-                    'lock-screen security indicator did not show Scanning and spinner');
+                check(security._label.text === 'Scanning (05%)' && security._spinnerBadge.visible &&
+                      Boolean(security._spinnerIcon.get_transition('infinity-spin')) &&
+                      Boolean(security._dimVeil),
+                    'lock-screen security indicator did not show Scanning (05%), continuous spinner, and dim veil');
             } finally {
                 delete security._isLockscreenActive;
                 security._onSessionStateChanged();
+                await wait();
             }
-            check(!security._widget.visible && !security._spinnerBadge.visible,
-                'unlocking did not hide lock-screen security indicator or stop its spinner');
+            check(!security._widget.visible && security._widget.opacity === 0 &&
+                  !security._spinnerBadge.visible && !security._dimVeil,
+                'unlocking did not animate out lock-screen security indicator or clear dim veil');
         } finally {
             security.disable();
         }

@@ -34,12 +34,13 @@ python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/
 
 %post
 systemctl daemon-reload >/dev/null 2>&1 || :
+systemctl enable infinityos-security-init.service >/dev/null 2>&1 || :
 systemctl enable --now infinityos-clamav-update.timer infinityos-yara-update.timer >/dev/null 2>&1 || :
 systemctl --global enable infinity-security-monitor.service >/dev/null 2>&1 || :
 
 %preun
 if [ "$1" -eq 0 ]; then
-    systemctl disable --now infinityos-cec-sleep.service infinityos-clamav-update.timer infinityos-yara-update.timer >/dev/null 2>&1 || :
+    systemctl disable --now infinityos-cec-sleep.service infinityos-security-init.service infinityos-clamav-update.timer infinityos-yara-update.timer >/dev/null 2>&1 || :
     systemctl --global disable infinity-security-monitor.service >/dev/null 2>&1 || :
 fi
 
@@ -49,6 +50,7 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 %posttrans
 glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || :
 /usr/libexec/infinityos-security-helper compile-yara >/dev/null 2>&1 || :
+systemctl start --no-block infinityos-security-init.service >/dev/null 2>&1 || :
 gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
@@ -60,6 +62,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/share/infinityos/config_tweaks*.py
 /usr/share/infinityos/__pycache__/config_tweaks*.pyc
 /usr/lib/systemd/system/infinityos-cec-sleep.service
+/usr/lib/systemd/system/infinityos-security-init.service
 /usr/lib/systemd/system/infinityos-clamav-update.service
 /usr/lib/systemd/system/infinityos-clamav-update.timer
 /usr/lib/systemd/system/infinityos-yara-update.service

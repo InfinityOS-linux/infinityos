@@ -1,7 +1,8 @@
-// Only the local active administrator may update security definitions without a prompt.
+// Local wheel administrators (including while their desktop session is locked)
+// may run the fixed definition-update commands without an authentication prompt.
 polkit.addRule(function(action, subject) {
     if (action.id !== 'org.freedesktop.policykit.exec' ||
-        !subject.local || !subject.active || !subject.isInGroup('wheel'))
+        !subject.local || !subject.isInGroup('wheel'))
         return;
 
     var program = action.lookup('program');

@@ -8,46 +8,112 @@ const source = readFileSync(
     'utf8'
 ).replace(/^import .*;\n/gm, '').replace('export default class', 'class');
 
-function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = null} = {}) {
+function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = null, asyncEase = false} = {}) {
     let currentState = state;
+    let stateFileExists = state !== null;
     const notifications = [];
     const timers = new Map();
-    const shieldChildren = [];
-    let nextTimer = 1;
+    const uiChildren = [];
+    const dbusCalls = [];
+    const stageListeners = new Map();
+    const easeCalls = [];
+    let nextId = 1;
+
+    class MockTransition {
+        constructor(props = {}) {
+            this.property_name = props.property_name;
+        }
+        set_from(v) { this.from = v; }
+        set_to(v) { this.to = v; }
+        set_duration(v) { this.duration = v; }
+        set_progress_mode(v) { this.mode = v; }
+        set_repeat_count(v) { this.repeatCount = v; }
+    }
 
     class MockActor {
         constructor(props = {}) {
             Object.assign(this, props);
             this.children = [];
+            this.transitions = new Map();
             this.classes = new Set((props.style_class ?? '').split(/\s+/).filter(Boolean));
-            this.x = 0;
-            this.y = 0;
-            this.width = 72;
-            this.height = 54;
+            this.x = props.x ?? 0;
+            this.y = props.y ?? 0;
+            this.width = props.width ?? 72;
+            this.height = props.height ?? 54;
+            this.opacity = props.opacity ?? 255;
+            this.translation_y = 0;
+            this.scale_x = 1;
+            this.scale_y = 1;
             this.rotation_angle_z = 0;
         }
-        add_child(child) { this.children.push(child); }
+        add_child(child) { child._parent = this; this.children.push(child); }
+        get_parent() { return this._parent; }
         set_child(child) { this.child = child; }
         add_style_class_name(cls) { this.classes.add(cls); }
         remove_style_class_name(cls) { this.classes.delete(cls); }
         get_preferred_width() { return [this.width, this.width]; }
         get_preferred_height() { return [this.height, this.height]; }
         set_position(x, y) { this.x = x; this.y = y; }
-        connect() { return 1; }
+        set_size(w, h) { this.width = w; this.height = h; }
+        add_transition(name, tr) { this.transitions.set(name, tr); }
+        get_transition(name) { return this.transitions.get(name) ?? null; }
+        remove_transition(name) { this.transitions.delete(name); }
+        remove_all_transitions() { this.transitions.clear(); }
+        ease(params) {
+            easeCalls.push({actor: this, params});
+            if (!asyncEase) {
+                for (const k of ['opacity', 'translation_x', 'translation_y', 'scale_x', 'scale_y']) {
+                    if (k in params)
+                        this[k] = params[k];
+                }
+                params.onComplete?.();
+            } else {
+                this._pendingEase = params;
+            }
+        }
+        finishEase() {
+            const p = this._pendingEase;
+            if (!p)
+                return;
+            this._pendingEase = null;
+            for (const k of ['opacity', 'translation_x', 'translation_y', 'scale_x', 'scale_y']) {
+                if (k in p)
+                    this[k] = p[k];
+            }
+            p.onComplete?.();
+        }
+        connect() { return nextId++; }
         disconnect() {}
         destroy() { this.destroyed = true; }
     }
 
     const Main = {
-        sessionMode: {currentMode: mode, connect: () => 1, disconnect() {}},
-        screenShield: {active: false, locked: false, connect: () => 1, disconnect() {}},
+        sessionMode: {currentMode: mode, connect: () => nextId++, disconnect() {}},
+        screenShield: {active: false, locked: false, connect: () => nextId++, disconnect() {}},
         layoutManager: {
             primaryMonitor: {x: 0, y: 0, width: 1920, height: 1080},
-            screenShieldGroup: {add_child: child => shieldChildren.push(child)},
-            connect: () => 1,
+            uiGroup: {
+                add_child: child => { child._parent = Main.layoutManager.uiGroup; uiChildren.push(child); },
+                set_child_below_sibling() {},
+            },
+            screenShieldGroup: {add_child() {}},
+            connect: () => nextId++,
             disconnect() {},
         },
         notify: (title, body) => notifications.push({title, body}),
+    };
+
+    const global = {
+        stage: {
+            width: 1920,
+            height: 1080,
+            connect(sig, cb) {
+                const id = nextId++;
+                stageListeners.set(id, {sig, cb});
+                return id;
+            },
+            disconnect(id) { stageListeners.delete(id); },
+        },
     };
 
     const GLib = {
@@ -55,18 +121,25 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
         SOURCE_CONTINUE: true,
         SOURCE_REMOVE: false,
         FileTest: {EXISTS: 1},
+        Variant: class { constructor(sig, val) { this.sig = sig; this.val = val; } },
+        VariantType: class { constructor(sig) { this.sig = sig; } },
         get_user_cache_dir: () => '/tmp/cache',
         build_filenamev: parts => parts.join('/'),
         mkdir_with_parents() {},
         get_language_names: () => [lang],
         getenv: () => null,
-        file_test: () => false,
+        file_test: p => p.endsWith('state.json') ? stateFileExists : false,
         file_get_contents: () => currentState
             ? [true, Buffer.from(JSON.stringify(currentState))]
             : [false, new Uint8Array()],
-        timeout_add(_prio, _ms, cb) {
-            const id = nextTimer++;
-            timers.set(id, cb);
+        timeout_add(_prio, ms, cb) {
+            const id = nextId++;
+            timers.set(id, {ms, cb});
+            return id;
+        },
+        timeout_add_seconds(_prio, sec, cb) {
+            const id = nextId++;
+            timers.set(id, {ms: sec * 1000, cb, poll: true});
             return id;
         },
         Source: {remove: id => timers.delete(id)},
@@ -74,86 +147,153 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
 
     const Gio = {
         FileMonitorFlags: {NONE: 0},
-        SubprocessFlags: {NONE: 0},
+        SubprocessFlags: {NONE: 0, STDOUT_SILENCE: 1, STDERR_SILENCE: 2},
+        DBusCallFlags: {NONE: 0},
+        DBus: {
+            session: {
+                call(_bus, _path, _iface, method, params, _replyType, _flags, _timeout, _cancel, cb) {
+                    dbusCalls.push({method, params});
+                    if (method === 'Inhibit')
+                        cb?.(this, {cookie: 42});
+                },
+                call_finish: () => ({deepUnpack: () => [42]}),
+            },
+        },
         icon_new_for_string: p => ({path: p}),
-        File: {new_for_path: () => ({monitor_directory: () => ({connect: () => 1, disconnect() {}, cancel() {}})})},
+        File: {new_for_path: () => ({monitor_directory: () => ({connect: () => nextId++, disconnect() {}, cancel() {}})})},
         Subprocess: {new() {}},
     };
 
     const Clutter = {
         Orientation: {VERTICAL: 1},
         ActorAlign: {CENTER: 2, END: 3},
+        AnimationMode: {LINEAR: 0, EASE_OUT_QUAD: 1, EASE_OUT_CUBIC: 2, EASE_IN_CUBIC: 3, EASE_IN_OUT_SINE: 4},
+        EventType: {MOTION: 1, BUTTON_PRESS: 2, KEY_PRESS: 3, TOUCH_BEGIN: 4, TOUCH_UPDATE: 5, SCROLL: 6},
+        EVENT_PROPAGATE: false,
         BinLayout: class {},
+        PropertyTransition: MockTransition,
     };
     const Graphene = {Point: class { constructor(p) { Object.assign(this, p); } }};
     const St = {BoxLayout: MockActor, Widget: MockActor, Icon: MockActor, Bin: MockActor, Label: MockActor};
 
     const ext = vm.runInNewContext(`${source}\nnew InfinitySecurityExtension()`, {
         Extension: class { constructor() { this.path = '/ext'; } },
-        Clutter, Gio, GLib, Graphene, St, Main, TextDecoder, TextEncoder, console,
+        Clutter, Gio, GLib, Graphene, St, Main, global, TextDecoder, TextEncoder, console,
     });
     ext.path = '/ext';
     ext.enable();
 
     return {
-        ext, Main, timers, notifications, shieldChildren,
-        setState(next) { currentState = next; ext._refreshState(); },
+        ext, Main, Clutter, timers, notifications, uiChildren, dbusCalls, stageListeners, easeCalls,
+        setState(next, exists = next !== null) {
+            currentState = next;
+            stateFileExists = exists;
+            ext._refreshState();
+        },
+        emitMotion() {
+            for (const {sig, cb} of stageListeners.values()) {
+                if (sig === 'captured-event')
+                    cb(global.stage, {type: () => Clutter.EventType.MOTION});
+            }
+        },
     };
 }
 
-test('lockscreen shows white shield and Secured at bottom-right and hides in user session', () => {
-    const {ext, Main, shieldChildren} = createHarness({mode: 'unlock-dialog'});
-    assert.equal(shieldChildren.length, 1);
+test('lockscreen animates shield in on lock and animates disappear on unlock', () => {
+    const {ext, Main} = createHarness({mode: 'user', asyncEase: true});
+    assert.equal(ext._widget.visible, false);
+
+    // Lock screen -> starts entrance animation
+    Main.sessionMode.currentMode = 'unlock-dialog';
+    ext._onSessionStateChanged();
     assert.equal(ext._widget.visible, true);
+    assert.equal(ext._widget._pendingEase.opacity, 255);
+    assert.equal(ext._widget._pendingEase.translation_y, 0);
+    ext._widget.finishEase();
+    assert.equal(ext._widget.opacity, 255);
     assert.equal(ext._label.text, 'Secured');
-    assert.equal(ext._spinnerBadge.visible, false);
     assert.equal(ext._widget.x, 1920 - 72 - 28);
     assert.equal(ext._widget.y, 1080 - 54 - 24);
 
+    // Unlock -> plays disappear animation before hiding actor
     Main.sessionMode.currentMode = 'user';
     ext._onSessionStateChanged();
+    assert.equal(ext._widget.visible, true); // Still visible during 260ms fade-out
+    assert.equal(ext._widget._pendingEase.opacity, 0);
+    assert.equal(ext._widget._pendingEase.translation_y, 10);
+    ext._widget.finishEase();
     assert.equal(ext._widget.visible, false);
+    assert.equal(ext._widget.opacity, 0);
     ext.disable();
 });
 
-test('scanning state displays Scanning label and animates small spinner until paused or unlocked', () => {
-    const {ext, Main, timers, setState} = createHarness({
+test('scanning shows zero-padded percentage Scanning (05%), continuous spinner, and resists transient null reads', () => {
+    const {ext, setState} = createHarness({
         mode: 'unlock-dialog',
-        state: {status: 'scanning', lockscreen_scanning: true, paused: false, threats_count: 0},
+        state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0},
     });
-    assert.equal(ext._label.text, 'Scanning');
+    assert.equal(ext._label.text, 'Scanning (05%)');
     assert.equal(ext._spinnerBadge.visible, true);
-    assert.equal(timers.size, 1);
+    const spin = ext._spinnerIcon.get_transition('infinity-spin');
+    assert.ok(spin);
+    assert.equal(spin.repeatCount, -1);
 
-    const tick = [...timers.values()][0];
-    tick();
-    assert.equal(ext._spinnerIcon.rotation_angle_z, 24);
+    // Simulate transient empty read mid-atomic-rename while state.json still exists
+    setState(null, true);
+    assert.equal(ext._label.text, 'Scanning (05%)');
+    assert.equal(ext._spinnerBadge.visible, true);
+    assert.ok(ext._spinnerIcon.get_transition('infinity-spin'));
 
-    // Pausing or unlocking stops spinner and restores clean Secured display
-    setState({status: 'secured', lockscreen_scanning: true, paused: true, threats_count: 0});
+    // Progress updates to 42%
+    setState({status: 'scanning', lockscreen_scanning: true, paused: false, percent: 42, threats_count: 0});
+    assert.equal(ext._label.text, 'Scanning (42%)');
+    ext.disable();
+});
+
+test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse move, and releases inhibitor on finish', () => {
+    const {ext, timers, dbusCalls, emitMotion, setState} = createHarness({
+        mode: 'unlock-dialog',
+        state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 12, threats_count: 0},
+    });
+
+    // SessionManager.Inhibit called with flags 12 (SUSPEND | IDLE) and signature '(susu)'
+    assert.equal(dbusCalls.length, 1);
+    assert.equal(dbusCalls[0].method, 'Inhibit');
+    assert.equal(dbusCalls[0].params.sig, '(susu)');
+    assert.equal(dbusCalls[0].params.val[3], 12);
+    assert.ok(ext._dimVeil);
+    assert.equal(ext._dimVeil.opacity, 0);
+
+    // Trigger 6-second idle dim timer -> slowly dims to 185
+    const dimTimer = [...timers.values()].find(t => !t.poll && t.ms === 6000);
+    assert.ok(dimTimer);
+    dimTimer.cb();
+    assert.equal(ext._dimVeil.opacity, 185);
+    assert.equal(ext._widget.opacity, 165);
+
+    // User moves mouse -> immediately undims to 0 and schedules next idle timer
+    emitMotion();
+    assert.equal(ext._dimVeil.opacity, 0);
+    assert.equal(ext._widget.opacity, 255);
+
+    // Scan finishes (100% -> Secured) -> releases sleep inhibitor so PC can sleep!
+    setState({status: 'secured', lockscreen_scanning: false, paused: false, percent: 100, threats_count: 0});
     assert.equal(ext._label.text, 'Secured');
     assert.equal(ext._spinnerBadge.visible, false);
-    assert.equal(timers.size, 0);
-    assert.equal(ext._spinnerIcon.rotation_angle_z, 0);
-
-    // Re-enter scanning, then unlock directly without state file changing first
-    setState({status: 'scanning', lockscreen_scanning: true, paused: false, threats_count: 0});
-    assert.equal(ext._spinnerBadge.visible, true);
-
-    Main.sessionMode.currentMode = 'user';
-    ext._onSessionStateChanged();
-    assert.equal(ext._widget.visible, false);
-    assert.equal(ext._spinnerBadge.visible, false);
-    assert.equal(timers.size, 0);
+    assert.equal(dbusCalls.at(-1).method, 'Uninhibit');
+    assert.equal(ext._dimVeil, null);
     ext.disable();
 });
 
-test('threat detection shows privacy-safe Threat found on lockscreen and notifies once upon unlock', () => {
-    const {ext, Main, notifications} = createHarness({
+test('Polish localization formats Skanowanie (05%) and notifies once upon unlock on threats', () => {
+    const {ext, Main, notifications, setState} = createHarness({
         mode: 'unlock-dialog',
         lang: 'pl_PL.UTF-8',
-        state: {status: 'threat_found', lockscreen_scanning: false, paused: false, threats_count: 2},
+        state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0},
     });
+    assert.equal(ext._label.text, 'Skanowanie (05%)');
+
+    setState({status: 'threat_found', lockscreen_scanning: false, paused: false, percent: 100, threats_count: 2});
     assert.equal(ext._label.text, 'Wykryto zagrożenie');
     assert.ok(ext._shieldIcon.classes.has('infinity-lockscreen-shield-alert'));
     assert.equal(notifications.length, 0);

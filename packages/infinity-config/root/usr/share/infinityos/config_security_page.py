@@ -428,11 +428,15 @@ class SecurityPage:
         self.progress.set_text(tr('Preparing scan targets…'))
         self.active_controls.set_visible(True)
         self.pause_btn.set_label(tr('Pause'))
-        self.status_badge.set_text(tr('Scanning…'))
+        self.status_badge.set_text(tr('Scanning ({percent}%)').format(percent='00'))
 
         def worker():
             clam_info = sec.clamav_database_info()
+            if engines in ('both', 'clamav') and clam_info.get('installed') and not clam_info.get('ready'):
+                GLib.idle_add(self.progress.set_text, tr('Initializing ClamAV database…'))
+                clam_info = sec.ensure_clamav_initialized(interactive=True)
             yara_info = sec.yara_database_info()
+            GLib.idle_add(self._apply_db_info, clam_info, yara_info)
             targets = sec.collect_scan_targets(
                 scope=scope,
                 custom_target=custom_target,
@@ -462,6 +466,7 @@ class SecurityPage:
         if not self.alive:
             return False
         frac = (scanned / total) if total > 0 else 0.0
+        pct = f'{min(100, max(0, int((scanned * 100) // total))) if total > 0 else 0:02d}'
         self.progress.set_fraction(min(1.0, max(0.0, frac)))
         label_stage = stage or 'ClamAV / YARA'
         if paused:
@@ -475,7 +480,7 @@ class SecurityPage:
                 )
             )
             self.pause_btn.set_label(tr('Pause'))
-            self.status_badge.set_text(tr('Scanning…'))
+            self.status_badge.set_text(tr('Scanning ({percent}%)').format(percent=pct))
         return False
 
     def _finish_local_scan(self, result: dict) -> bool:
@@ -532,12 +537,18 @@ class SecurityPage:
         paused = bool(state.get('paused'))
         threats_count = int(state.get('threats_count') or 0)
 
+        scanned = int(state.get('scanned_files') or 0)
+        total = int(state.get('total_files') or 0)
+        raw_pct = state.get('percent')
+        pct_num = int(raw_pct) if isinstance(raw_pct, (int, float)) else (int((scanned * 100) // total) if total > 0 else 0)
+        pct_str = f'{min(100, max(0, pct_num)):02d}'
+
         if scanning and paused:
             self.status_badge.set_text(
                 tr('Paused (screen unlocked)' if state.get('lockscreen_scanning') else 'Paused')
             )
         elif scanning:
-            self.status_badge.set_text(tr('Scanning…'))
+            self.status_badge.set_text(tr('Scanning ({percent}%)').format(percent=pct_str))
         elif threats_count > 0:
             self.status_badge.set_text(tr('Threats detected: {count}').format(count=threats_count))
         else:
@@ -556,15 +567,18 @@ class SecurityPage:
         self.progress.set_visible(scanning)
         self.active_controls.set_visible(scanning)
         if scanning:
-            scanned = int(state.get('scanned_files') or 0)
-            total = int(state.get('total_files') or 0)
-            self.progress.set_fraction(min(1.0, (scanned / total) if total > 0 else 0.0))
+            self.progress.set_fraction(min(1.0, (scanned / total) if total > 0 else (pct_num / 100.0)))
             stage = state.get('engine_stage') or 'ClamAV / YARA'
-            self.progress.set_text(
-                tr('Paused') if paused else tr('{engine}: {scanned} / {total} files').format(
-                    engine=stage, scanned=scanned, total=total
+            if stage == 'initializing':
+                self.progress.set_text(tr('Initializing ClamAV database…'))
+            elif paused:
+                self.progress.set_text(tr('Paused'))
+            else:
+                self.progress.set_text(
+                    tr('{engine}: {scanned} / {total} files').format(
+                        engine=stage, scanned=scanned, total=total
+                    )
                 )
-            )
             self.pause_btn.set_label(tr('Resume' if paused else 'Pause'))
         return False
 
