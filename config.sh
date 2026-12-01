@@ -117,8 +117,12 @@ enable infinityos-ramdrive-prepare.path
 enable infinityos-ramdrive-prepare.service
 enable infinityos-corefonts.timer
 enable infinityos-repo-trust.timer
+enable infinityos-clamav-update.timer
+enable infinityos-yara-update.timer
 disable infinityos-corefonts.service
 disable infinityos-repo-trust.service
+disable infinityos-clamav-update.service
+disable infinityos-yara-update.service
 EOF
 	install -d /etc/gnome-initial-setup
 	cat > /etc/gnome-initial-setup/vendor.conf << 'EOF'
@@ -133,8 +137,13 @@ EOF
 	install -D -m 0644 /usr/share/infinityos/performance/75-infinityos-network.conf /etc/sysctl.d/75-infinityos-network.conf
 	install -D -m 0644 /usr/share/infinityos/performance/80-infinityos-inotify.conf /etc/sysctl.d/80-infinityos-inotify.conf
 	install -D -m 0644 /usr/share/infinityos/performance/60-infinityos-ioschedulers.rules /etc/udev/rules.d/60-infinityos-ioschedulers.rules
-	systemctl disable infinityos-corefonts.service infinityos-repo-trust.service
-	systemctl enable systemd-resolved.service tlp.service tlp-pd.service switcheroo-control.service infinityos-ramdrive.service infinityos-ramdrive-prepare.path infinityos-ramdrive-prepare.service infinityos-corefonts.timer infinityos-repo-trust.timer
+	if test -f /etc/freshclam.conf; then
+		sed -i 's/^[[:space:]]*Example[[:space:]]*$/# Example/' /etc/freshclam.conf
+	fi
+	/usr/libexec/infinityos-security-helper compile-yara
+	glib-compile-schemas /usr/share/glib-2.0/schemas
+	systemctl disable infinityos-corefonts.service infinityos-repo-trust.service infinityos-clamav-update.service infinityos-yara-update.service
+	systemctl enable systemd-resolved.service tlp.service tlp-pd.service switcheroo-control.service infinityos-ramdrive.service infinityos-ramdrive-prepare.path infinityos-ramdrive-prepare.service infinityos-corefonts.timer infinityos-repo-trust.timer infinityos-clamav-update.timer infinityos-yara-update.timer
 	# The Live payload is copied into the installed system. Enable the backup
 	# units explicitly so that they enter the first boot's systemd transaction.
 	systemctl enable infinityos-snapper-setup.service infinityos-backups-setup.service \
@@ -143,8 +152,9 @@ EOF
 	dconf update
 	# GPaste's Shell indicator activates its daemon over D-Bus after login.
 	# Avoid starting it before the user session or for accounts without the indicator.
-	printf 'disable org.gnome.GPaste.service\n' > /usr/lib/systemd/user-preset/00-infinityos.preset
+	printf 'disable org.gnome.GPaste.service\nenable infinity-security-monitor.service\n' > /usr/lib/systemd/user-preset/00-infinityos.preset
 	systemctl --global disable org.gnome.GPaste.service
+	systemctl --global enable infinity-security-monitor.service
 	# KIWI runs with a restrictive umask; the initial-setup account must read
 	# this compiled database to get the Infinity OS wallpaper and dark theme.
 	chmod 0644 /etc/dconf/db/infinityos-initial-setup /etc/dconf/db/gdm /etc/dconf/db/local
@@ -344,6 +354,9 @@ fi
 if [[ "$kiwi_profiles" != *"Container"* ]] && [[ "$kiwi_profiles" != *"FEX"* ]] && [[ "$kiwi_profiles" != *"WSL"* ]]; then
 	## Fixes KDE Plasma, see rhbz#2058657
 	setsebool -P selinuxuser_execmod 1
+	if [[ "$kiwi_profiles" == *"Infinity-GNOME"* ]]; then
+		setsebool -P antivirus_can_scan_system 1 || :
+	fi
 fi
 
 #======================================

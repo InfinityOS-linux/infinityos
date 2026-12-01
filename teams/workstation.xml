@@ -110,5 +110,9 @@
 		<package name="7zip"/>
 		<package name="cabextract"/>
 		<package name="curl"/>
+		<package name="clamav"/>
+		<package name="clamav-freshclam"/>
+		<package name="clamav-data"/>
+		<package name="yara"/>
 	</packages>
 </image>

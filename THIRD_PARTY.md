@@ -52,3 +52,7 @@ Image builds resolve the latest stable Proview and Iosevka releases. The version
 `data/icons/app.drey.Warp-symbolic.svg`; copyright The Warp developers,
 distributed under CC0-1.0 as specified by upstream `REUSE.toml`.
 The Warp application is installed from its official Flathub distribution.
+
+### Security signatures and launchers
+
+ClamAV (`clamav`, `clamav-freshclam`, `clamav-data`) and YARA (`yara`) are installed from Fedora's signed package repositories. First-party curated YARA rootkit and malware detection rules in `packages/infinity-config/root/usr/share/infinityos/security/yara-rules/` and lock-screen shield vectors in `root/usr/share/gnome-shell/extensions/infinity-security@infinityos.org/icons/` are original Infinity OS files distributed under GPL-3.0-or-later.

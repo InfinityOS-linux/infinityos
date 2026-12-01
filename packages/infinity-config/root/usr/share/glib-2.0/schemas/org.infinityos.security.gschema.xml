@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.infinityos.security" path="/org/infinityos/security/">
+    <key name="lockscreen-scan-enabled" type="b">
+      <default>true</default>
+      <summary>Scan user files while the screen is locked</summary>
+      <description>Run ClamAV and YARA background scans during the lock screen and pause immediately upon unlock.</description>
+    </key>
+    <key name="auto-update-enabled" type="b">
+      <default>true</default>
+      <summary>Automatically update ClamAV and YARA databases in the background</summary>
+      <description>Allow scheduled systemd timers to refresh virus signatures and YARA malware/rootkit rules.</description>
+    </key>
+    <key name="excluded-paths" type="as">
+      <default>[]</default>
+      <summary>Excluded directories or files</summary>
+      <description>Absolute paths skipped during background and full home scans.</description>
+    </key>
+  </schema>
+</schemalist>

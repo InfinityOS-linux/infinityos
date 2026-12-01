@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=ClamAV
+Comment=Antivirus scanner and signature database
+Comment[pl]=Skaner antywirusowy i baza sygnatur
+Exec=infinity-config --tab Security --focus clamav
+Icon=/usr/share/icons/hicolor/512x512/apps/infinity-clamav.png
+Terminal=false
+Categories=System;Security;
+Keywords=antivirus;virus;malware;clamav;scan;security;
+StartupWMClass=org.infinityos.Config
+Actions=QuickScan;UpdateDatabase;OpenCLI;
+
+[Desktop Action QuickScan]
+Name=Quick Scan
+Name[pl]=Szybkie skanowanie
+Exec=infinity-config --tab Security --focus clamav --quick-scan
+
+[Desktop Action UpdateDatabase]
+Name=Update Virus Database
+Name[pl]=Aktualizuj bazę wirusów
+Exec=pkexec /usr/libexec/infinityos-security-helper update-clamav
+
+[Desktop Action OpenCLI]
+Name=Open ClamAV CLI Help
+Name[pl]=Otwórz pomoc wiersza poleceń ClamAV
+Exec=infinity-terminal -e sh -c 'clamscan --help; exec "${SHELL:-/usr/bin/zsh}"'

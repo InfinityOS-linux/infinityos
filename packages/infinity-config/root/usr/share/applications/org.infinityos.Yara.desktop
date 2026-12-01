@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=YARA
+Comment=Malware and rootkit pattern-matching scanner
+Comment[pl]=Skaner wzorców złośliwego oprogramowania i rootkitów
+Exec=infinity-config --tab Security --focus yara
+Icon=/usr/share/icons/hicolor/512x512/apps/infinity-yara.png
+Terminal=false
+Categories=System;Security;
+Keywords=yara;rootkit;malware;rules;scan;security;
+StartupWMClass=org.infinityos.Config
+Actions=QuickScan;UpdateRules;OpenCLI;
+
+[Desktop Action QuickScan]
+Name=Quick Scan
+Name[pl]=Szybkie skanowanie
+Exec=infinity-config --tab Security --focus yara --quick-scan
+
+[Desktop Action UpdateRules]
+Name=Update YARA Rules
+Name[pl]=Aktualizuj reguły YARA
+Exec=pkexec /usr/libexec/infinityos-security-helper update-yara
+
+[Desktop Action OpenCLI]
+Name=Open YARA CLI Help
+Name[pl]=Otwórz pomoc wiersza poleceń YARA
+Exec=infinity-terminal -e sh -c 'yara --help; exec "${SHELL:-/usr/bin/zsh}"'

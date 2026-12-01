@@ -1,0 +1,108 @@
+"""GTK4 UI tests for the Security tab in InfinityConfig."""
+from pathlib import Path
+import os
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+try:
+    import gi
+    gi.require_version('Gtk', '4.0')
+    from gi.repository import Gtk
+except (ImportError, ValueError):
+    Gtk = None
+
+
+@unittest.skipUnless(Gtk, 'GTK requires Fedora and Xvfb')
+class SecurityPageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        repo = Path(__file__).resolve().parents[1]
+        for pkg in ('infinity-config', 'infinity-setup'):
+            path = str(repo / 'packages' / pkg / 'root/usr/share/infinityos')
+            if path not in sys.path:
+                sys.path.insert(0, path)
+        import config_security
+        import config_security_i18n
+        import config_security_page
+        cls.sec = config_security
+        cls.i18n = config_security_i18n
+        cls.ui = config_security_page
+        if not Gtk.init_check():
+            raise unittest.SkipTest('GTK needs a display')
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self._env = patch.dict(os.environ, {
+            'XDG_CACHE_HOME': f'{self._tmp.name}/cache',
+            'XDG_DATA_HOME': f'{self._tmp.name}/data',
+            'XDG_STATE_HOME': f'{self._tmp.name}/state',
+        })
+        self._env.start()
+        self.addCleanup(self._env.stop)
+
+        self.window = Gtk.Window()
+        self.addCleanup(self.window.destroy)
+        self.app = SimpleNamespace(
+            window=self.window,
+            stack=Gtk.Stack(),
+            status=Gtk.Label(),
+            _select_tab=lambda b, name: self.app.stack.set_visible_child_name(name) if b.get_active() else None,
+        )
+        self.app.stack.add_named(Gtk.Box(), 'Design')
+        self.page = self.ui.SecurityPage(self.app, Gtk.Box(), Gtk.ToggleButton())
+        self.addCleanup(self.page.close)
+
+    def test_focus_engine_selects_clamav_or_yara_and_renders_versions(self):
+        with patch.object(self.page, 'refresh') as refresh:
+            self.page.focus_engine('clamav')
+            self.assertEqual(self.page.selected_engine_mode(), 'clamav')
+            refresh.assert_called_once()
+            self.page.focus_engine('yara')
+            self.assertEqual(self.page.selected_engine_mode(), 'yara')
+            self.page.focus_engine(None)
+            self.assertEqual(self.page.selected_engine_mode(), 'both')
+
+        self.page._apply_db_info(
+            {'installed': True, 'display_version': 'Daily v27482 • Main v62',
+             'engine_version': '1.4.2', 'signatures': 8700000, 'updated_at': '2026-11-30'},
+            {'installed': True, 'version': '2026.11.30',
+             'engine_version': '4.5.2', 'rule_count': 12, 'updated_at': '2026-11-30'},
+        )
+        self.assertEqual(self.page.clamav_version_badge.get_text(), 'Daily v27482 • Main v62')
+        self.assertIn('8,700,000', self.page.clamav_details.get_text())
+        self.assertEqual(self.page.yara_version_badge.get_text(), 'v2026.11.30')
+        self.assertIn('12', self.page.yara_details.get_text())
+
+    def test_polish_update_feedback_and_busy_close_guard(self):
+        from config import InfinityConfig
+        with patch.object(self.i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+            self.page._finish_update(
+                'clamav', True, '',
+                {'installed': True, 'display_version': 'v27482'},
+                {'installed': True, 'version': '2026.11.30'},
+            )
+            self.assertEqual(self.app.status.get_text(), 'Zaktualizowano bazę ClamAV.')
+            self.page._finish_update(
+                'yara', False, 'denied',
+                {'installed': True, 'display_version': 'v27482'},
+                {'installed': True, 'version': '2026.11.30'},
+            )
+            self.assertIn('nie powiodła', self.app.status.get_text())
+
+        self.page.updating_clamav = True
+        self.app.tweaks = SimpleNamespace(busy=False)
+        self.app.backups_page = SimpleNamespace(busy=False, alive=True)
+        self.app.ai_page = SimpleNamespace(busy=False, close=lambda: False)
+        self.app.proton_page = SimpleNamespace(close=lambda: False)
+        self.app.security_page = self.page
+        self.assertTrue(InfinityConfig._close_requested(self.app))
+        self.page.updating_clamav = False
+        self.assertFalse(InfinityConfig._close_requested(self.app))
+
+
+if __name__ == '__main__':
+    unittest.main()

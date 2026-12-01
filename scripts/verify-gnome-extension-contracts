@@ -128,6 +128,21 @@ if not (updater / "panel-backdrop.js").is_file():
 if "./panel-backdrop.js" not in (updater / "extension.js").read_text():
     raise SystemExit("InfinityUpdater backdrop is not connected")
 
+security_uuid = "infinity-security@infinityos.org"
+if security_uuid not in enabled:
+    raise SystemExit("Infinity Security lock-screen extension must be enabled by default")
+security_ext = extensions / security_uuid
+for asset in (
+    "extension.js",
+    "stylesheet.css",
+    "metadata.json",
+    "icons/infinity-shield-symbolic.svg",
+    "icons/infinity-shield-alert-symbolic.svg",
+    "icons/infinity-shield-spinner-symbolic.svg",
+):
+    if not (security_ext / asset).is_file():
+        raise SystemExit(f"Infinity Security extension asset missing: {asset}")
+
 if not source_tree:
     links = {
         "00-infinityos": "/usr/share/infinityos/gnome-defaults",

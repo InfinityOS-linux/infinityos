@@ -15,9 +15,13 @@ Requires:       gnome-control-center
 Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions
+Requires:       polkit
+Requires:       clamav
+Requires:       clamav-freshclam
+Requires:       yara
 
 %description
-InfinityConfig adjusts Infinity OS desktop and dock settings.
+InfinityConfig adjusts Infinity OS desktop, dock, and security settings.
 
 %prep
 %setup -q
@@ -26,18 +30,26 @@ InfinityConfig adjusts Infinity OS desktop and dock settings.
 
 %install
 cp -a usr %{buildroot}/
-python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
+python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/libexec/infinityos-security-helper %{buildroot}/usr/libexec/infinityos-security-monitor %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_security*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
 
 %post
 systemctl daemon-reload >/dev/null 2>&1 || :
+systemctl enable --now infinityos-clamav-update.timer infinityos-yara-update.timer >/dev/null 2>&1 || :
+systemctl --global enable infinity-security-monitor.service >/dev/null 2>&1 || :
 
 %preun
 if [ "$1" -eq 0 ]; then
-    systemctl disable --now infinityos-cec-sleep.service >/dev/null 2>&1 || :
+    systemctl disable --now infinityos-cec-sleep.service infinityos-clamav-update.timer infinityos-yara-update.timer >/dev/null 2>&1 || :
+    systemctl --global disable infinity-security-monitor.service >/dev/null 2>&1 || :
 fi
 
 %postun
 systemctl daemon-reload >/dev/null 2>&1 || :
+
+%posttrans
+glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || :
+/usr/libexec/infinityos-security-helper compile-yara >/dev/null 2>&1 || :
+gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
 %license /usr/share/licenses/infinity-config/COPYING
@@ -48,19 +60,36 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/share/infinityos/config_tweaks*.py
 /usr/share/infinityos/__pycache__/config_tweaks*.pyc
 /usr/lib/systemd/system/infinityos-cec-sleep.service
+/usr/lib/systemd/system/infinityos-clamav-update.service
+/usr/lib/systemd/system/infinityos-clamav-update.timer
+/usr/lib/systemd/system/infinityos-yara-update.service
+/usr/lib/systemd/system/infinityos-yara-update.timer
+/usr/lib/systemd/user/infinity-security-monitor.service
 /usr/share/infinityos/config_ai*.py
 /usr/share/infinityos/config_proton*.py
 /usr/share/infinityos/config_backups*.py
+/usr/share/infinityos/config_security*.py
 /usr/share/infinityos/__pycache__/config_backups*.pyc
 /usr/share/infinityos/__pycache__/config_proton*.pyc
 /usr/share/infinityos/__pycache__/config_ai*.pyc
+/usr/share/infinityos/__pycache__/config_security*.pyc
 /usr/libexec/infinity-ai-storage
+/usr/libexec/infinityos-security-helper
+/usr/libexec/infinityos-security-monitor
 /usr/libexec/__pycache__/infinity-ai-storage*.pyc
+/usr/libexec/__pycache__/infinityos-security-*.pyc
 /usr/share/infinityos/diagnostics.py
 /usr/share/infinityos/__pycache__/config_backend*.pyc
 /usr/share/infinityos/__pycache__/diagnostics*.pyc
+/usr/share/infinityos/security/
+/usr/share/glib-2.0/schemas/org.infinityos.security.gschema.xml
+/usr/share/polkit-1/rules.d/49-infinityos-security.rules
 /usr/share/applications/org.infinityos.Config.desktop
+/usr/share/applications/org.infinityos.ClamAV.desktop
+/usr/share/applications/org.infinityos.Yara.desktop
 /usr/share/icons/hicolor/512x512/apps/infinity-config.png
+/usr/share/icons/hicolor/512x512/apps/infinity-clamav.png
+/usr/share/icons/hicolor/512x512/apps/infinity-yara.png
 
 %changelog
 * Mon Oct 19 2026 Infinity OS Contributors <noreply@github.com> - 1.0.0-1

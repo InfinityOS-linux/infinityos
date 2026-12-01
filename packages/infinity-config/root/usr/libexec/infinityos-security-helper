@@ -1,0 +1,258 @@
+#!/usr/bin/python3
+"""Privileged helper to update ClamAV signatures and compile/update YARA rules."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, '/usr/share/infinityos')
+import config_security as sec  # noqa: E402
+
+DEFAULT_YARA_FEED = 'https://infinityos-linux.github.io/infinityos/security/yara-manifest.json'
+FRESHCLAM_CONF = Path('/etc/freshclam.conf')
+LOCK_DIR = Path('/run/lock')
+
+
+def acquire_lock(name: str):
+    LOCK_DIR.mkdir(parents=True, exist_ok=True)
+    handle = (LOCK_DIR / name).open('w', encoding='utf-8')
+    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    return handle
+
+
+def auto_update_allowed() -> bool:
+    conf = Path('/etc/infinityos/security.conf')
+    if conf.is_file():
+        for line in conf.read_text(encoding='utf-8', errors='ignore').splitlines():
+            if line.strip().lower() == 'auto_update=false':
+                return False
+    try:
+        import grp
+        import pwd
+        for username in grp.getgrnam('wheel').gr_mem:
+            pw = pwd.getpwnam(username)
+            prefs_file = Path(pw.pw_dir) / '.local/state/infinityos/security-prefs.json'
+            if prefs_file.is_file() and not prefs_file.is_symlink():
+                prefs = sec.read_json(prefs_file, {})
+                if prefs.get('auto_update') is False:
+                    return False
+    except (KeyError, OSError):
+        pass
+    return True
+
+
+def prepare_freshclam_conf(conf_path: Path = FRESHCLAM_CONF) -> None:
+    if not conf_path.is_file():
+        return
+    original = conf_path.read_text(encoding='utf-8', errors='ignore')
+    lines = []
+    changed = False
+    for line in original.splitlines():
+        if re.match(r'^\s*Example\s*$', line):
+            lines.append('# Example')
+            changed = True
+        else:
+            lines.append(line)
+    if changed:
+        conf_path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def update_clamav(db_dir: Path = sec.CLAMAV_DB_DIR, status_file: Path = sec.CLAMAV_STATUS_FILE) -> dict:
+    prepare_freshclam_conf()
+    freshclam = shutil.which('freshclam')
+    if not freshclam:
+        raise RuntimeError('freshclam is not installed')
+    db_dir.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        [freshclam, f'--datadir={db_dir}', '--stdout'],
+        capture_output=True, text=True, check=False, timeout=240,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or f'freshclam exited with {proc.returncode}').strip()
+        raise RuntimeError(detail)
+
+    info = sec.clamav_database_info(db_dir=db_dir, status_file=status_file)
+    now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    payload = {
+        'version': info.get('version'),
+        'main_version': info.get('main_version'),
+        'signatures': info.get('signatures'),
+        'updated_at': now_str,
+    }
+    status_file.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(status_file.parent, 0o755)
+    sec.atomic_write_json(status_file, payload, mode=0o644)
+    return payload
+
+
+def _validate_yara_file(yarac_bin: str, yar_path: Path, scratch: Path) -> bool:
+    out_file = scratch / 'check.yarac'
+    proc = subprocess.run(
+        [yarac_bin, str(yar_path), str(out_file)],
+        capture_output=True, text=True, check=False, timeout=30,
+    )
+    out_file.unlink(missing_ok=True)
+    return proc.returncode == 0
+
+
+def _fetch_remote_yara_rules(var_dir: Path, yarac_bin: str | None) -> tuple[str | None, str | None]:
+    feed_url = os.environ.get('INFINITYOS_YARA_FEED_URL', DEFAULT_YARA_FEED)
+    if not feed_url:
+        return None, None
+    req = urllib.request.Request(feed_url, headers={'User-Agent': 'InfinityOS-Security/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            manifest = json.loads(resp.read().decode('utf-8'))
+    except (OSError, ValueError, urllib.error.URLError):
+        return None, None
+
+    remote_version = str(manifest.get('version') or '').strip()
+    rules_spec = manifest.get('rules')
+    if not remote_version or not isinstance(rules_spec, list) or not rules_spec:
+        return None, None
+
+    current = sec.read_json(var_dir / 'version.json', {})
+    if current.get('version') == remote_version and (var_dir / 'rules.yarac').is_file():
+        return remote_version, manifest.get('source') or 'infinityos-feed'
+
+    downloaded_dir = var_dir / 'downloaded'
+    with tempfile.TemporaryDirectory(prefix='infinityos-yara-dl-') as tmp:
+        tmp_dir = Path(tmp)
+        staged: list[Path] = []
+        for entry in rules_spec:
+            name = str(entry.get('name') or '')
+            url = str(entry.get('url') or '')
+            expected_sha = str(entry.get('sha256') or '').lower()
+            if not re.fullmatch(r'[A-Za-z0-9._-]+\.yara?', name) or not url.startswith('https://') or len(expected_sha) != 64:
+                continue
+            rreq = urllib.request.Request(url, headers={'User-Agent': 'InfinityOS-Security/1.0'})
+            try:
+                with urllib.request.urlopen(rreq, timeout=20) as rresp:
+                    raw = rresp.read(10 * 1024 * 1024)
+            except (OSError, urllib.error.URLError):
+                continue
+            if hashlib.sha256(raw).hexdigest().lower() != expected_sha:
+                continue
+            candidate = tmp_dir / name
+            candidate.write_bytes(raw)
+            if yarac_bin and not _validate_yara_file(yarac_bin, candidate, tmp_dir):
+                candidate.unlink(missing_ok=True)
+                continue
+            staged.append(candidate)
+
+        if staged:
+            downloaded_dir.mkdir(parents=True, exist_ok=True)
+            os.chmod(downloaded_dir, 0o755)
+            for candidate in staged:
+                target = downloaded_dir / candidate.name
+                shutil.copyfile(candidate, target)
+                os.chmod(target, 0o644)
+            return remote_version, manifest.get('source') or 'infinityos-feed'
+    return None, None
+
+
+def compile_and_update_yara(
+    var_dir: Path = sec.YARA_VAR_DIR,
+    bundled_dir: Path = sec.YARA_BUNDLED_DIR,
+    fetch_remote: bool = True,
+) -> dict:
+    yarac_bin = shutil.which('yarac')
+    var_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(var_dir.parent, 0o755)
+    os.chmod(var_dir, 0o755)
+
+    remote_ver, remote_src = (None, None)
+    if fetch_remote:
+        remote_ver, remote_src = _fetch_remote_yara_rules(var_dir, yarac_bin)
+
+    candidates = sec.active_yara_rule_files(var_dir=var_dir, bundled_dir=bundled_dir)
+    if not candidates:
+        raise RuntimeError('No YARA rule files found')
+
+    valid_files: list[Path] = []
+    if yarac_bin:
+        with tempfile.TemporaryDirectory(prefix='infinityos-yarac-') as scratch_str:
+            scratch = Path(scratch_str)
+            for item in candidates:
+                if _validate_yara_file(yarac_bin, item, scratch):
+                    valid_files.append(item)
+        if not valid_files:
+            raise RuntimeError('No valid YARA rule files passed compilation')
+        fd, tmp_compiled_str = tempfile.mkstemp(prefix='.rules.yarac.', dir=str(var_dir))
+        os.close(fd)
+        tmp_compiled = Path(tmp_compiled_str)
+        try:
+            ns_args = [f'ns_{idx}:{path}' for idx, path in enumerate(valid_files)]
+            proc = subprocess.run(
+                [yarac_bin, *ns_args, str(tmp_compiled)],
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout or 'yarac failed').strip())
+            os.chmod(tmp_compiled, 0o644)
+            os.replace(tmp_compiled, var_dir / 'rules.yarac')
+        except Exception:
+            tmp_compiled.unlink(missing_ok=True)
+            raise
+    else:
+        valid_files = candidates
+
+    bundled_meta = sec.read_json(bundled_dir / 'version.json', {})
+    existing_meta = sec.read_json(var_dir / 'version.json', {})
+    version = remote_ver or existing_meta.get('version') or bundled_meta.get('version') or datetime.now(timezone.utc).strftime('%Y.%m.%d')
+    rule_count = sec.count_yara_rules(valid_files)
+    now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    meta = {
+        'version': version,
+        'rule_count': rule_count,
+        'updated_at': now_str,
+        'source': remote_src or existing_meta.get('source') or bundled_meta.get('source') or 'infinityos-curated',
+    }
+    sec.atomic_write_json(var_dir / 'version.json', meta, mode=0o644)
+    return meta
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    auto = False
+    if '--auto' in args:
+        args.remove('--auto')
+        auto = True
+    if len(args) != 1 or args[0] not in ('update-clamav', 'update-yara', 'compile-yara'):
+        print('Usage: infinityos-security-helper <update-clamav|update-yara|compile-yara> [--auto]', file=sys.stderr)
+        return 2
+    if auto and not auto_update_allowed():
+        return 0
+
+    action = args[0]
+    try:
+        if action == 'update-clamav':
+            with acquire_lock('infinityos-clamav.lock'):
+                result = update_clamav()
+        elif action == 'update-yara':
+            with acquire_lock('infinityos-yara.lock'):
+                result = compile_and_update_yara(fetch_remote=True)
+        else:
+            with acquire_lock('infinityos-yara.lock'):
+                result = compile_and_update_yara(fetch_remote=False)
+    except Exception as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

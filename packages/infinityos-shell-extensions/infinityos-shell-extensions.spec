@@ -84,6 +84,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/icons/InfinityOS-Modern-Ice/
 /etc/xdg/autostart/infinityos-enable-desktop-additions.desktop
 /etc/xdg/autostart/infinityos-automount.desktop
+/usr/share/gnome-shell/extensions/infinity-security@infinityos.org/
 /usr/share/gnome-shell/extensions/media-controller@infinityos.org/
 /usr/share/gnome-shell/extensions/raccoonlauncher@shimafallah.github.io/
 /usr/bin/infinityos-shell-recover

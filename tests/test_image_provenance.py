@@ -77,10 +77,13 @@ class ImageProvenanceTests(unittest.TestCase):
                 "usr/bin/infinity-setup",
                 "usr/bin/infinity-terminal",
                 "usr/bin/infinity-updater",
+                "usr/libexec/infinityos-security-helper",
+                "usr/libexec/infinityos-security-monitor",
                 "usr/libexec/infinityos-style-gdm",
                 "usr/share/backgrounds/infinityos/infinityos-dark.png",
                 "usr/share/backgrounds/infinityos/infinityos-login.svg",
                 "usr/share/gnome-shell/extensions/ghostty@infinityos.org/extension.js",
+                "usr/share/gnome-shell/extensions/infinity-security@infinityos.org/extension.js",
                 "usr/share/gnome-shell/extensions/infinity-updater@infinityos.org/extension.js",
             )
             for name in expected_files:

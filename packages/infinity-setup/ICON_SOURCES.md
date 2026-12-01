@@ -53,3 +53,5 @@ Multimedia, Android and device catalog icons added on 2026-11-30:
   `NBCUniversal_Peacock_Logo_(2026;_icon).svg`, `Sling_TV_logo.svg`,
   `X_Box_One_white_logo.svg`, `Google_Play_2022_icon.svg`). The marks identify
   their respective products and are not part of the InfinityOS visual identity.
+
+ClamAV (`infinity-clamav.png`) and YARA (`infinity-yara.png`) System folder app icons in `packages/infinity-config/root/usr/share/icons/hicolor/512x512/apps/`: original 512 px purple 3D shield and pattern-scanner artwork with alpha transparency created for InfinityOS.

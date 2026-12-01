@@ -6,6 +6,10 @@ from pathlib import Path
 MEDIA_CONTROLS = 'media-controller@infinityos.org'
 UPSTREAM_MEDIA_CONTROLS = 'media-controller@naimur'
 RETIRED_MEDIA = 'nowplay@LalaloyXyz'
+SECURITY_EXTENSION = 'infinity-security@infinityos.org'
+SECURITY_SYSTEM_APPS = ('org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop')
+SYSTEM_FOLDER_SCHEMA = 'org.gnome.desktop.app-folders.folder'
+SYSTEM_FOLDER_PATH = '/org/gnome/desktop/app-folders/folders/System/'
 EXTENSIONS = ('raccoonlauncher@shimafallah.github.io',)
 RETIRED_LOCKSCREEN = 'wack-lockscreen-clock@rinzler69-wastaken.github.com'
 
@@ -21,6 +25,7 @@ def main():
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
     marker = state / 'desktop-additions-v1'
     media_marker = state / 'media-controls-v1'
+    security_marker = state / 'security-v1'
     shell = Gio.Settings.new('org.gnome.shell')
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
@@ -45,16 +50,29 @@ def main():
             and MEDIA_CONTROLS not in shell.get_strv('disabled-extensions')):
         updated.append(MEDIA_CONTROLS)
 
+    migrate_security = not security_marker.exists()
+    if (migrate_security and SECURITY_EXTENSION not in updated
+            and SECURITY_EXTENSION not in shell.get_strv('disabled-extensions')):
+        updated.append(SECURITY_EXTENSION)
+    if migrate_security:
+        folder = Gio.Settings.new_with_path(SYSTEM_FOLDER_SCHEMA, SYSTEM_FOLDER_PATH)
+        folder_apps = list(folder.get_strv('apps'))
+        updated_apps = [*folder_apps, *(app for app in SECURITY_SYSTEM_APPS if app not in folder_apps)]
+        if updated_apps != folder_apps and not folder.set_strv('apps', updated_apps):
+            return 1
+
     if updated != enabled and not shell.set_strv('enabled-extensions', updated):
         return 1
-    if first_run or migrate_media or updated != enabled:
+    if first_run or migrate_media or migrate_security or updated != enabled:
         Gio.Settings.sync()
-    if first_run or migrate_media:
+    if first_run or migrate_media or migrate_security:
         state.mkdir(parents=True, exist_ok=True)
     if first_run:
         marker.touch()
     if migrate_media:
         media_marker.touch()
+    if migrate_security:
+        security_marker.touch()
     return 0
 
 if __name__ == '__main__':

@@ -39,6 +39,7 @@ import BlurMyShell from '../blur-my-shell@aunetx/extension.js';
 import PanelIndicators from '../wack-shell@rinzler69-wastaken.github.com/panelIndicators.js';
 import {WackWorkspaceButton} from '../wack-shell@rinzler69-wastaken.github.com/panelComponents.js';
 import RamdriveRestart from '../wack-shell@rinzler69-wastaken.github.com/ramdriveRestart.js';
+import SecurityIndicator from '../infinity-security@infinityos.org/extension.js';
 
 function check(ok, message) { if (!ok) throw new Error(message); }
 
@@ -59,7 +60,7 @@ export default class Smoke extends Extension {
             return {...JSON.parse(new TextDecoder().decode(bytes)), dir, path: dir.get_path()};
         };
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-        for (const uuid of ['ghostty@infinityos.org', 'raccoonlauncher@shimafallah.github.io', 'infinity-updater@infinityos.org', 'wack-shell@rinzler69-wastaken.github.com']) {
+        for (const uuid of ['ghostty@infinityos.org', 'infinity-security@infinityos.org', 'raccoonlauncher@shimafallah.github.io', 'infinity-updater@infinityos.org', 'wack-shell@rinzler69-wastaken.github.com']) {
             const file = root.get_child(uuid).get_child('stylesheet.css');
             if (file.query_exists(null)) theme.load_stylesheet(file);
         }
@@ -997,6 +998,35 @@ export default class Smoke extends Extension {
             cursorClient.force_exit();
             clientPointer.run_dispose();
             seat.uninhibit_unfocus();
+        }
+        const security = new SecurityIndicator(metadata('infinity-security@infinityos.org'));
+        security.enable();
+        try {
+            check(!security._widget.visible, 'lock-screen security indicator must stay hidden in user session mode');
+            const prevMode = Main.sessionMode.currentMode;
+            Main.sessionMode.currentMode = 'unlock-dialog';
+            try {
+                security._onSessionStateChanged();
+                check(security._widget.visible && security._label.text === 'Secured' && !security._spinnerBadge.visible,
+                    'lock-screen security indicator did not show Secured state on unlock-dialog');
+                const primary = Main.layoutManager.primaryMonitor;
+                check(security._widget.x > primary.x + primary.width / 2 &&
+                      security._widget.y > primary.y + primary.height / 2,
+                    'lock-screen security indicator is not anchored at the bottom-right');
+                GLib.file_set_contents(security._statePath, JSON.stringify({
+                    status: 'scanning', lockscreen_scanning: true, paused: false, threats_count: 0,
+                }));
+                security._refreshState();
+                check(security._label.text === 'Scanning' && security._spinnerBadge.visible,
+                    'lock-screen security indicator did not show Scanning and spinner');
+            } finally {
+                Main.sessionMode.currentMode = prevMode;
+                security._onSessionStateChanged();
+            }
+            check(!security._widget.visible && !security._spinnerBadge.visible,
+                'unlocking did not hide lock-screen security indicator or stop its spinner');
+        } finally {
+            security.disable();
         }
         console.log('INFINITY_SMOKE_PASS');
     }

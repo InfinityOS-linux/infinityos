@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Infinity OS desktop controls."""
 
+import argparse
 import sys
 import subprocess
 import threading
@@ -20,6 +21,7 @@ from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
 from config_proton_page import ProtonPage
 from config_backups_page import BackupsPage
+from config_security_page import SecurityPage
 from config_tweaks_page import TweaksControls
 from config_backups_i18n import tr as backups_tr
 
@@ -115,12 +117,27 @@ def dock_settings():
 
 class InfinityConfig(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="org.infinityos.Config")
+        super().__init__(application_id="org.infinityos.Config",
+                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.window = None
         self.controls = {}
+        self.tabs = {}
         self.syncing = False
         self.writing = False
         self.undo_values = {}
+
+    def do_command_line(self, command_line):
+        parser = argparse.ArgumentParser(add_help=False)
+        parser.add_argument("--tab")
+        parser.add_argument("--focus", choices=("clamav", "yara"))
+        parser.add_argument("--quick-scan", action="store_true")
+        parsed, _unknown = parser.parse_known_args(command_line.get_arguments()[1:])
+        self.activate()
+        if parsed.focus or parsed.quick_scan or parsed.tab == "Security":
+            self.security_page.focus_engine(parsed.focus, quick_scan=parsed.quick_scan)
+        elif parsed.tab and parsed.tab in self.tabs:
+            self.tabs[parsed.tab].set_active(True)
+        return 0
 
     def do_activate(self):
         if self.window:
@@ -150,8 +167,8 @@ class InfinityConfig(Gtk.Application):
         card.set_valign(Gtk.Align.CENTER)
         monitor = self.window.get_display().get_monitors().get_item(0)
         geometry = monitor.get_geometry()
-        card.set_size_request(min(760, max(400, geometry.width - 48)),
-                              min(510, max(360, geometry.height - 48)))
+        card.set_size_request(min(820, max(400, geometry.width - 48)),
+                              min(540, max(360, geometry.height - 48)))
         card.add_css_class("infinity-card")
         overlay.add_overlay(card)
         self.window.set_child(overlay)
@@ -206,6 +223,7 @@ class InfinityConfig(Gtk.Application):
             else:
                 group = button
             button.connect("toggled", self._select_tab, name)
+            self.tabs[name] = button
             nav.append(button)
             page = self._page(name, description)
             if name == "Design":
@@ -255,6 +273,13 @@ class InfinityConfig(Gtk.Application):
         self.proton_page = ProtonPage(self, nav, group)
         self.ai_page = AiPage(self, nav, group)
         self.backups_page = BackupsPage(self, nav, group)
+        self.security_page = SecurityPage(self, nav, group)
+        self.tabs.update({
+            "Proton": self.proton_page.tab,
+            "AI": self.ai_page.tab,
+            "Backups": self.backups_page.tab,
+            "Security": self.security_page.tab,
+        })
         self.window.connect("close-request", self._close_requested)
         self.window.present()
 
@@ -269,6 +294,9 @@ class InfinityConfig(Gtk.Application):
             self.status.set_text(ai_tr('Wait for the current AI operation to finish.'))
             return True
         if self.proton_page.close():
+            return True
+        security = getattr(self, "security_page", None)
+        if security is not None and security.close():
             return True
         self.backups_page.alive = False
         self.ai_page.close()

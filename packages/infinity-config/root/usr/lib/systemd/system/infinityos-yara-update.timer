@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic YARA malware and rootkit rules update timer
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=12h
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+{
+  "uuid": "infinity-security@infinityos.org",
+  "name": "Infinity Security Status",
+  "description": "Shows ClamAV and YARA protection status on the lock screen and coordinates idle scanning",
+  "shell-version": ["51"],
+  "session-modes": ["user", "unlock-dialog"]
+}

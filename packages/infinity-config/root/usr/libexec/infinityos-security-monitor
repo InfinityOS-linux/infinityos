@@ -1,0 +1,409 @@
+#!/usr/bin/python3
+"""User-session coordinator for lockscreen scanning, instant pause on unlock, and manual scans."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import getpass
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import sys
+import threading
+import time
+
+sys.path.insert(0, '/usr/share/infinityos')
+import config_security as sec  # noqa: E402
+
+LOCK_GRACE_SECONDS = 4.0
+PAUSED_EXPIRE_SECONDS = 2 * 3600.0
+MIN_AVAILABLE_RAM_KB = 1536 * 1024  # 1.5 GiB
+
+
+def is_live_user() -> bool:
+    try:
+        return getpass.getuser() == 'liveuser'
+    except Exception:
+        return False
+
+
+def available_ram_kb() -> int | None:
+    try:
+        for line in Path('/proc/meminfo').read_text(encoding='utf-8').splitlines():
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def read_user_preferences() -> tuple[bool, list[str]]:
+    try:
+        from gi.repository import Gio
+        source = Gio.SettingsSchemaSource.get_default()
+        if source and source.lookup(sec.SECURITY_SCHEMA, True):
+            settings = Gio.Settings.new(sec.SECURITY_SCHEMA)
+            return (
+                bool(settings.get_boolean('lockscreen-scan-enabled')),
+                list(settings.get_strv('excluded-paths')),
+            )
+    except Exception:
+        pass
+    return True, []
+
+
+class SecurityCoordinator:
+    def __init__(self, grace_seconds: float = LOCK_GRACE_SECONDS):
+        self.grace_seconds = grace_seconds
+        self._lock = threading.RLock()
+        self.screen_locked = False
+        self.alive = True
+        self.runner: sec.ScanRunner | None = None
+        self.runner_mode: str | None = None  # 'lockscreen' | 'manual'
+        self.paused_since: float | None = None
+        self._lock_epoch = 0
+        self.index = sec.ScanIndex()
+        self.state = sec.read_json(sec.state_file_path(), sec.default_state())
+        self.state['lockscreen_scanning'] = False
+        self.state['manual_scanning'] = False
+        self.state['paused'] = False
+        self.state['engine_stage'] = None
+        self._publish_state()
+
+    def _publish_state(self) -> None:
+        active_threats = sum(1 for item in sec.load_threats() if item.get('state') != 'quarantined')
+        self.state['threats_count'] = active_threats
+        scanning = bool(self.state.get('lockscreen_scanning') or self.state.get('manual_scanning'))
+        if scanning and not self.state.get('paused'):
+            self.state['status'] = 'scanning'
+        elif active_threats > 0:
+            self.state['status'] = 'threat_found'
+        else:
+            self.state['status'] = 'secured'
+        sec.atomic_write_json(sec.state_file_path(), dict(self.state))
+
+    def on_screen_locked(self) -> dict:
+        with self._lock:
+            self.screen_locked = True
+            self._lock_epoch += 1
+            epoch = self._lock_epoch
+            if is_live_user():
+                return dict(self.state)
+            enabled, _ = read_user_preferences()
+            if not enabled:
+                return dict(self.state)
+            # If a lockscreen scan is already paused in memory, resume after short grace delay
+            threading.Thread(target=self._delayed_lock_start, args=(epoch,), daemon=True).start()
+            return dict(self.state)
+
+    def _delayed_lock_start(self, epoch: int) -> None:
+        if self.grace_seconds > 0:
+            time.sleep(self.grace_seconds)
+        with self._lock:
+            if not self.alive or not self.screen_locked or epoch != self._lock_epoch:
+                return
+            enabled, excluded = read_user_preferences()
+            if not enabled:
+                return
+            if self.runner is not None:
+                if self.runner_mode == 'lockscreen' and self.runner.paused:
+                    self.runner.resume()
+                    self.paused_since = None
+                    self.state['paused'] = False
+                    self.state['lockscreen_scanning'] = True
+                    self._publish_state()
+                return
+            self._start_scan_locked(scope='full', engines='both', custom_target=None,
+                                    lockscreen=True, excluded=excluded)
+
+    def on_screen_unlocked(self) -> dict:
+        """Immediately freeze lockscreen scan workers so desktop unlock has zero slowdown."""
+        with self._lock:
+            self.screen_locked = False
+            self._lock_epoch += 1
+            if self.runner is not None and self.runner_mode == 'lockscreen' and not self.runner.paused:
+                self.runner.pause()
+                self.paused_since = time.monotonic()
+                self.state['paused'] = True
+                self._publish_state()
+            return dict(self.state)
+
+    def start_manual_scan(self, scope: str = 'full', engines: str = 'both',
+                          target: str | None = None) -> dict:
+        with self._lock:
+            if self.runner is not None:
+                if self.runner_mode == 'lockscreen':
+                    # Cancel background lockscreen worker cleanly so manual scan takes priority
+                    self.runner.cancel()
+                    self.runner = None
+                    self.runner_mode = None
+                else:
+                    return {'ok': False, 'error': 'busy', 'state': dict(self.state)}
+            _, excluded = read_user_preferences()
+            custom_path = Path(target) if target else None
+            self._start_scan_locked(scope=scope, engines=engines, custom_target=custom_path,
+                                    lockscreen=False, excluded=excluded)
+            return {'ok': True, 'state': dict(self.state)}
+
+    def pause_manual(self) -> dict:
+        with self._lock:
+            if self.runner and not self.runner.paused:
+                self.runner.pause()
+                self.paused_since = time.monotonic()
+                self.state['paused'] = True
+                self._publish_state()
+            return dict(self.state)
+
+    def resume_manual(self) -> dict:
+        with self._lock:
+            if self.runner and self.runner.paused:
+                self.runner.resume()
+                self.paused_since = None
+                self.state['paused'] = False
+                self._publish_state()
+            return dict(self.state)
+
+    def cancel_scan(self) -> dict:
+        with self._lock:
+            if self.runner:
+                self.runner.cancel()
+            return dict(self.state)
+
+    def maintenance_tick(self) -> None:
+        """Expire long-paused lockscreen workers or reclaim memory under pressure."""
+        with self._lock:
+            if (self.runner is None or self.runner_mode != 'lockscreen'
+                    or not self.runner.paused or self.paused_since is None):
+                return
+            elapsed = time.monotonic() - self.paused_since
+            avail = available_ram_kb()
+            low_ram = avail is not None and avail < MIN_AVAILABLE_RAM_KB
+            if elapsed >= PAUSED_EXPIRE_SECONDS or low_ram:
+                self.runner.cancel()
+                self.paused_since = None
+
+    def _start_scan_locked(self, scope: str, engines: str, custom_target: Path | None,
+                           lockscreen: bool, excluded: list[str]) -> None:
+        self.paused_since = None
+        self.runner_mode = 'lockscreen' if lockscreen else 'manual'
+        self.state['lockscreen_scanning'] = lockscreen
+        self.state['manual_scanning'] = not lockscreen
+        self.state['paused'] = False
+        self.state['engine_stage'] = 'preparing'
+        self.state['scanned_files'] = 0
+        self.state['total_files'] = 0
+        self._publish_state()
+        threading.Thread(
+            target=self._scan_worker_thread,
+            args=(scope, engines, custom_target, lockscreen, excluded),
+            daemon=True,
+        ).start()
+
+    def _scan_worker_thread(self, scope: str, engines: str, custom_target: Path | None,
+                            lockscreen: bool, excluded: list[str]) -> None:
+        clam_info = sec.clamav_database_info()
+        yara_info = sec.yara_database_info()
+        need_clam = engines in ('both', 'clamav') and bool(clam_info.get('ready'))
+        need_yara = engines in ('both', 'yara') and bool(yara_info.get('ready'))
+
+        targets = sec.collect_scan_targets(
+            scope=scope,
+            custom_target=custom_target,
+            excluded=excluded,
+            incremental_index=self.index if lockscreen else None,
+            clamav_ver=clam_info.get('version'),
+            yara_ver=yara_info.get('version'),
+            need_clamav=need_clam,
+            need_yara=need_yara,
+            max_file_bytes=sec.LOCKSCREEN_MAX_FILE_BYTES if lockscreen else None,
+        )
+
+        last_write = [0.0]
+
+        def on_progress(stage, scanned, total, _threats_len, paused):
+            now = time.monotonic()
+            if stage is not None and now - last_write[0] < 0.25 and scanned < total:
+                return
+            last_write[0] = now
+            with self._lock:
+                if stage is not None:
+                    self.state['engine_stage'] = stage
+                self.state['scanned_files'] = scanned
+                self.state['total_files'] = total
+                self.state['paused'] = paused
+                self._publish_state()
+
+        runner = sec.ScanRunner(
+            targets=targets,
+            engines=engines,
+            lockscreen=lockscreen,
+            index=self.index,
+            clamav_info=clam_info,
+            yara_info=yara_info,
+            on_progress=on_progress,
+        )
+
+        with self._lock:
+            if lockscreen and not self.screen_locked:
+                runner.pause()
+                self.paused_since = time.monotonic()
+            self.runner = runner
+            self.state['total_files'] = runner.total_steps
+            self.state['paused'] = runner.paused
+            self._publish_state()
+
+        result = runner.run()
+
+        with self._lock:
+            if self.runner is runner:
+                self.runner = None
+                self.runner_mode = None
+                self.paused_since = None
+                self.state['lockscreen_scanning'] = False
+                self.state['manual_scanning'] = False
+                self.state['paused'] = False
+                self.state['engine_stage'] = None
+                self.state['scanned_files'] = result['scanned_files']
+                self.state['total_files'] = result['scanned_files']
+                if not result['cancelled']:
+                    self.state['last_scan_completed'] = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+                self._publish_state()
+
+    def handle_command(self, request: dict) -> dict:
+        cmd = request.get('command')
+        if cmd == 'lock':
+            return self.on_screen_locked()
+        if cmd == 'unlock':
+            return self.on_screen_unlocked()
+        if cmd == 'scan':
+            return self.start_manual_scan(
+                scope=str(request.get('scope') or 'full'),
+                engines=str(request.get('engines') or 'both'),
+                target=request.get('target'),
+            )
+        if cmd == 'pause':
+            return self.pause_manual()
+        if cmd == 'resume':
+            return self.resume_manual()
+        if cmd == 'cancel':
+            return self.cancel_scan()
+        if cmd == 'status':
+            with self._lock:
+                return dict(self.state)
+        return {'ok': False, 'error': f'unknown command: {cmd}'}
+
+    def shutdown(self) -> None:
+        with self._lock:
+            self.alive = False
+            if self.runner:
+                self.runner.cancel()
+        self.index.close()
+
+
+def _serve_socket(coordinator: SecurityCoordinator, sock_path: Path) -> None:
+    sock_path.parent.mkdir(parents=True, exist_ok=True)
+    sock_path.unlink(missing_ok=True)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(sock_path))
+    os.chmod(sock_path, 0o600)
+    server.listen(8)
+    server.settimeout(1.0)
+    try:
+        while coordinator.alive:
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            with conn:
+                try:
+                    raw = b''
+                    while not raw.endswith(b'\n') and len(raw) < 65536:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        raw += chunk
+                    req = json.loads(raw.decode('utf-8')) if raw else {}
+                    resp = coordinator.handle_command(req)
+                    conn.sendall((json.dumps(resp) + '\n').encode('utf-8'))
+                except (OSError, ValueError):
+                    pass
+    finally:
+        server.close()
+        sock_path.unlink(missing_ok=True)
+
+
+def main() -> int:
+    coordinator = SecurityCoordinator()
+    sock_path = sec.control_socket_path()
+    sock_thread = threading.Thread(target=_serve_socket, args=(coordinator, sock_path), daemon=True)
+    sock_thread.start()
+
+    try:
+        from gi.repository import Gio, GLib
+    except ImportError:
+        # Fallback loop when running in minimal non-GI environments
+        try:
+            while coordinator.alive:
+                time.sleep(30)
+                coordinator.maintenance_tick()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            coordinator.shutdown()
+        return 0
+
+    loop = GLib.MainLoop()
+
+    def stop(*_args):
+        coordinator.shutdown()
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, stop)
+
+    # Subscribe to GNOME ScreenSaver ActiveChanged(boolean) on session bus
+    try:
+        session_bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        session_bus.signal_subscribe(
+            None,
+            'org.gnome.ScreenSaver',
+            'ActiveChanged',
+            '/org/gnome/ScreenSaver',
+            None,
+            Gio.DBusSignalFlags.NONE,
+            lambda _conn, _sender, _path, _iface, _sig, params: (
+                coordinator.on_screen_locked() if params.unpack()[0] else coordinator.on_screen_unlocked()
+            ),
+        )
+    except Exception:
+        pass
+
+    # Subscribe to systemd-logind Lock / Unlock signals on system bus
+    try:
+        system_bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        for sig_name, locked in (('Lock', True), ('Unlock', False)):
+            system_bus.signal_subscribe(
+                'org.freedesktop.login1',
+                'org.freedesktop.login1.Session',
+                sig_name,
+                None,
+                None,
+                Gio.DBusSignalFlags.NONE,
+                lambda _c, _s, _p, _i, _sig, _params, is_lock=locked: (
+                    coordinator.on_screen_locked() if is_lock else coordinator.on_screen_unlocked()
+                ),
+            )
+    except Exception:
+        pass
+
+    GLib.timeout_add_seconds(60, lambda: (coordinator.maintenance_tick(), True)[1])
+    loop.run()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,0 +1,14 @@
+[Unit]
+Description=Infinity OS lock-screen malware and rootkit scan coordinator
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/infinityos-security-monitor
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target

@@ -21,6 +21,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             marker.parent.mkdir()
             marker.touch()
             (marker.parent / 'media-controls-v1').touch()
+            (marker.parent / 'security-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
             gi.Gio.Settings.new.assert_called_once_with('org.gnome.shell')
@@ -47,6 +48,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state = Path(directory) / 'infinityos'
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
+            (state / 'security-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
             self.assertFalse(marker.exists())
@@ -70,6 +72,43 @@ class DesktopAdditionsTests(unittest.TestCase):
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_not_called()
 
+    def test_security_migration_enables_lockscreen_and_system_folder_icons_once(self):
+        funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
+        enabled = ['panel@test']
+        disabled = []
+        folder_apps = ['org.gnome.Logs.desktop']
+        shell = Mock()
+        shell.get_strv.side_effect = lambda key: enabled.copy() if key == 'enabled-extensions' else disabled.copy()
+        shell.set_strv.return_value = True
+        folder = Mock()
+        folder.get_strv.return_value = folder_apps.copy()
+        folder.set_strv.return_value = True
+        gi = Mock()
+        gi.Gio.Settings.new.return_value = shell
+        gi.Gio.Settings.new_with_path.return_value = folder
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'gi.repository': gi}), \
+                patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
+            state = Path(directory) / 'infinityos'
+            state.mkdir()
+            (state / 'desktop-additions-v1').touch()
+            (state / 'media-controls-v1').touch()
+            self.assertEqual(funcs['main'](), 0)
+            shell.set_strv.assert_called_once_with(
+                'enabled-extensions', ['panel@test', 'infinity-security@infinityos.org']
+            )
+            folder.set_strv.assert_called_once_with(
+                'apps',
+                ['org.gnome.Logs.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop'],
+            )
+            self.assertTrue((state / 'security-v1').exists())
+
+            shell.set_strv.reset_mock()
+            folder.set_strv.reset_mock()
+            self.assertEqual(funcs['main'](), 0)
+            shell.set_strv.assert_not_called()
+            folder.set_strv.assert_not_called()
+
     def test_migration_is_additive_and_does_not_replace_custom_shortcuts(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         current = ['ghostty@infinityos.org']
@@ -91,6 +130,15 @@ class DesktopAdditionsTests(unittest.TestCase):
             self.assertTrue((folder / 'schemas' / (metadata['settings-schema'] + '.gschema.xml')).is_file())
             self.assertIn('/usr/share/gnome-shell/extensions/' + uuid + '/', spec)
             self.assertIn(uuid, defaults)
+        sec_folder = ROOT / 'root/usr/share/gnome-shell/extensions/infinity-security@infinityos.org'
+        sec_meta = json.loads((sec_folder / 'metadata.json').read_text())
+        self.assertIn('51', sec_meta['shell-version'])
+        self.assertEqual(sec_meta['session-modes'], ['user', 'unlock-dialog'])
+        self.assertTrue((sec_folder / 'LICENSE').is_file())
+        self.assertIn('/usr/share/gnome-shell/extensions/infinity-security@infinityos.org/', spec)
+        self.assertIn('infinity-security@infinityos.org', defaults)
+        for desktop_id in ('org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop'):
+            self.assertIn(desktop_id, defaults)
         self.assertNotIn('nowplay@LalaloyXyz', defaults)
         self.assertFalse((ROOT / 'root/usr/share/gnome-shell/extensions/nowplay@LalaloyXyz').exists())
         self.assertIn('Requires:       gnome-rounded-blur', spec)
