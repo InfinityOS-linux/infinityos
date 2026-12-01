@@ -214,7 +214,7 @@ class LauncherBackendTests(unittest.TestCase):
             "PhotoCraft": ("Creative", "Image", "The image editor you already know how to use."),
             "VectorCraft": ("Creative", "Image", "Vector illustration, with familiar tools and editable effects."),
             "CADCraft": ("Creative", "Design", "Computer-aided drafting, with a familiar workflow."),
-            "Craft Anything": ("Programming", "Development tools", "See how any website, app or game works, then build your own."),
+            "Craft Anything": ("Code", "Development tools", "See how any website, app or game works, then build your own."),
             "DeckCraft": ("Office", "Documents", "Create slides, tell stories and present."),
             "DesignCraft": ("Creative", "Design", "Page layout and publishing."),
             "EffectCraft": ("Creative", "Video", "Motion graphics and visual effects."),

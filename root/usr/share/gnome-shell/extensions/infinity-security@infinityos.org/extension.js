@@ -68,7 +68,7 @@ export default class InfinitySecurityExtension extends Extension {
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => this._reposition());
         if (Main.screenShield) {
             this._shieldActiveId = Main.screenShield.connect('active-changed', () => this._onSessionStateChanged());
-            this._shieldLockId = Main.screenShield.connect('lock-status-changed', () => this._onSessionStateChanged());
+            this._shieldLockId = Main.screenShield.connect('locked-changed', () => this._onSessionStateChanged());
         }
 
         try {

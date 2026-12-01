@@ -264,6 +264,71 @@ def install_gapps(runner):
         raise RuntimeError("Google Play setup for Droidloom did not finish. Press Apply to retry.")
 
 
+def uninstall(home, runner):
+    runner(["pkexec", "/usr/bin/python3", HELPER, "--uninstall"])
+    desktop_path(home).unlink(missing_ok=True)
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "--user", "daemon-reload"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def uninstall_gapps(runner):
+    runner(["pkexec", "/usr/bin/python3", HELPER, "--uninstall-gapps"])
+
+
+def _remove_recorded_files(files, root=Path("/")):
+    for rel_posix in sorted(set(files or ()), reverse=True):
+        if rel_posix.startswith((
+            "usr/bin/droidloom",
+            "usr/lib/droidloom/",
+            "usr/share/droidloom/",
+            "usr/share/doc/droidloom/",
+            "usr/share/licenses/droidloom-",
+        )):
+            (Path(root) / rel_posix).unlink(missing_ok=True)
+
+
+def deinitialize():
+    uid, _home = _invoking_user()
+    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+    subprocess.run(["systemctl", "disable", "droidloomd.service"], check=False, capture_output=True)
+    state = read_json(READY) or {}
+    prev_files = state.get("files") if isinstance(state.get("files"), dict) else {}
+    for file_list in prev_files.values():
+        _remove_recorded_files(file_list)
+    gapps_state = read_json(GAPPS_READY) or {}
+    _remove_recorded_files(gapps_state.get("files"))
+    for path in (
+        Path("/usr/lib/droidloom"),
+        Path("/usr/share/droidloom"),
+        Path("/etc/droidloom"),
+    ):
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+    for file_path in (
+        READY,
+        GAPPS_READY,
+        Path("/etc/polkit-1/rules.d/49-droidloom.rules"),
+        Path("/usr/lib/systemd/system/droidloomd.service"),
+        *Path("/usr/bin").glob("droidloom*"),
+        *Path("/usr/lib/systemd/user").glob("droidloom*"),
+    ):
+        file_path.unlink(missing_ok=True)
+    subprocess.run(["systemctl", "daemon-reload"], check=False, capture_output=True)
+
+
+def deinitialize_gapps():
+    uid, home = _invoking_user()
+    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+    gapps_state = read_json(GAPPS_READY) or {}
+    _remove_recorded_files(gapps_state.get("files"))
+    if GAPPS_DIR.is_dir():
+        shutil.rmtree(GAPPS_DIR, ignore_errors=True)
+    GAPPS_READY.unlink(missing_ok=True)
+    if PACKAGE_HELPER.is_file():
+        _configure_user(uid, home)
+
+
 def run(command):
     subprocess.run(command, check=True)
 
@@ -905,6 +970,10 @@ if __name__ == "__main__":
             initialize()
         elif sys.argv[1:] == ["--initialize-gapps"]:
             initialize_gapps()
+        elif sys.argv[1:] == ["--uninstall"]:
+            deinitialize()
+        elif sys.argv[1:] == ["--uninstall-gapps"]:
+            deinitialize_gapps()
         elif sys.argv[1:] == ["--launch"]:
             launch()
         else:

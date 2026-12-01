@@ -161,9 +161,9 @@ APPS = (
     App("Creative", "Kdenlive", "flatpak", "org.kde.kdenlive", "Edit videos on a timeline.", group="More tools", icon="applications-multimedia-symbolic"),
     App("Creative", "OBS Studio", "flatpak", "com.obsproject.Studio", "Record your screen and stream video.", True, group="More tools", icon="applications-multimedia-symbolic"),
     App("Creative", "Audacity", "flatpak", "org.audacityteam.Audacity", "Record and edit audio.", group="More tools", icon="applications-multimedia-symbolic"),
-    App("Programming", "Visual Studio Code", "flatpak", "com.visualstudio.code", "Write and edit code.", group="Development tools", icon="applications-development-symbolic"),
-    App("Programming", "Craft Anything", "github-rpm", "storytold/craft-anything", "See how any website, app or game works, then build your own.", website="https://github.com/storytold/craft-anything", group="Development tools", icon="ai.storyteller.craft-anything"),
-    App("Programming", "Docker CE", "dnf", "docker-ce", "Run apps in isolated containers.", group="Development tools", icon="docker"),
+    App("Code", "Visual Studio Code", "flatpak", "com.visualstudio.code", "Write and edit code.", group="Development tools", icon="applications-development-symbolic"),
+    App("Code", "Craft Anything", "github-rpm", "storytold/craft-anything", "See how any website, app or game works, then build your own.", website="https://github.com/storytold/craft-anything", group="Development tools", icon="ai.storyteller.craft-anything"),
+    App("Code", "Docker CE", "dnf", "docker-ce", "Run apps in isolated containers.", group="Development tools", icon="docker"),
     App("AI", "Anthropic Claude + Claude Code CLI", "npm", "@anthropic-ai/claude-code", "Use Claude in the browser and terminal.", website="https://claude.ai/", group="Assistants", icon="infinity-claude"),
     App("AI", "OpenAI Codex + Codex CLI", "npm", "@openai/codex", "Install ChatGPT desktop and Codex CLI with InfinityTerminal integration.", website="https://chatgpt.com/codex", group="Assistants", icon="infinity-codex"),
     App("AI", "Google Antigravity + Antigravity CLI", "antigravity", "antigravity", "Install Google Antigravity desktop and the agy CLI with InfinityTerminal integration.", website="https://antigravity.google/", group="Assistants", icon="google-g"),
@@ -258,6 +258,8 @@ def removable(app, home=None, known_installed=None):
         return installed(app, home) if known_installed is None else known_installed
     if app.kind == "streaming":
         return installed(app, home) if known_installed is None else known_installed
+    if app.kind in ("droidloom", "droidloom-gapps"):
+        return installed(app, home) if known_installed is None else known_installed
     if app.kind == "npm":
         command = "claude" if "anthropic" in app.source else "codex"
         return (Path(home or Path.home()) / ".local/bin" / command).exists()
@@ -282,6 +284,14 @@ def uninstall(app, home=None):
     if not removable(app, home):
         raise ValueError(f"No removable installation for {app.name}.")
     home = Path(home or Path.home())
+    if app.kind == "droidloom":
+        from launcher_android import uninstall as uninstall_android
+        uninstall_android(home, _run)
+        return
+    if app.kind == "droidloom-gapps":
+        from launcher_android import uninstall_gapps
+        uninstall_gapps(_run)
+        return
     if app.kind == "streaming":
         from launcher_media import uninstall as remove_service
         remove_service(app.source, home)

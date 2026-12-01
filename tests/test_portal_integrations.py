@@ -237,6 +237,20 @@ class PortalTests(unittest.TestCase):
                 self.assertIn("droidloom.svg", text)
                 self.assertNotIn("pkexec", text)
 
+    def test_droidloom_and_gapps_are_removable_and_uninstall_delegates_to_helper(self):
+        droidloom = next(a for a in catalog.APPS if a.kind == "droidloom")
+        gapps = next(a for a in catalog.APPS if a.kind == "droidloom-gapps")
+        self.assertTrue(catalog.removable(droidloom, known_installed=True))
+        self.assertTrue(catalog.removable(gapps, known_installed=True))
+        self.assertFalse(catalog.removable(droidloom, known_installed=False))
+        with patch.object(catalog, "removable", return_value=True), \
+             patch.object(android, "uninstall") as uninstall_android, \
+             patch.object(android, "uninstall_gapps") as uninstall_gapps:
+            catalog.uninstall(droidloom, Path("/tmp/home"))
+            catalog.uninstall(gapps, Path("/tmp/home"))
+        uninstall_android.assert_called_once()
+        uninstall_gapps.assert_called_once()
+
     def test_subordinate_ids_detects_65536_default_adds_required_range_and_preserves_existing(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

@@ -40,7 +40,7 @@ SECTIONS = (
      "Selecting a TV boot entry signs in to your account automatically."),
     ("Creative", "applications-graphics-symbolic", "Tools for making things"),
     ("Office", "applications-office-symbolic", "Documents and productivity"),
-    ("Programming", "applications-development-symbolic", "Build your workspace"),
+    ("Code", "applications-development-symbolic", "Build your workspace"),
     ("AI", "utilities-terminal-symbolic", "Assistants and command-line tools"),
 )
 TV_MODES = {
@@ -53,15 +53,22 @@ TV_MODES = {
 CSS = b"""
 window.infinity-window { background: transparent; }
 box.infinity-shade { background: rgba(6, 4, 11, 0.76); }
-box.infinity-card { background: #17121f; border: 1px solid #514260; border-radius: 22px; box-shadow: 0 24px 72px rgba(0,0,0,0.55); color: #f3eef8; }
-box.infinity-nav { background: #211a2c; border: 1px solid #3c304e; border-radius: 14px; padding: 5px; }
-button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 10px; color: #b8abc9; min-height: 38px; padding: 0 8px; font-size: 13px; font-weight: 600; box-shadow: none; }
+box.infinity-card { background: #121218; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0,0,0,0.55); color: #f3eef8; }
+box.infinity-nav { background: #191922; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 3px; }
+button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 9px; color: #b8abc9; min-height: 30px; padding: 0 7px; font-size: 12.5px; font-weight: 600; box-shadow: none; }
 button.infinity-tab label, button.infinity-tab image { color: #b8abc9; }
-button.infinity-tab:hover { background: #332940; color: #f4ecff; }
+button.infinity-tab:hover { background: rgba(255, 255, 255, 0.08); color: #f4ecff; }
 button.infinity-tab:hover label, button.infinity-tab:hover image { color: #f4ecff; }
 button.infinity-tab:checked { background: #66518f; border-color: #9275bd; color: #fff; box-shadow: 0 2px 9px rgba(0,0,0,0.25); }
 button.infinity-tab:checked label, button.infinity-tab:checked image { color: #fff; }
 button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: -2px; }
+window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(6, 6, 10, 0.42); }
+window.infinity-window.shell-backdrop box.infinity-card { background: rgba(12, 12, 18, 0.72); border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.48); }
+window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(18, 18, 26, 0.65); border-color: rgba(255, 255, 255, 0.10); }
+window.infinity-window.shell-backdrop box.infinity-row { background: rgba(24, 24, 34, 0.58); border-color: rgba(255, 255, 255, 0.08); }
+window.infinity-window.shell-backdrop box.infinity-row:hover { background: rgba(34, 34, 48, 0.74); border-color: rgba(146, 117, 189, 0.45); }
+separator.infinity-top-divider { background: rgba(255, 255, 255, 0.10); min-height: 1px; }
+window.infinity-window.light-mode separator.infinity-top-divider { background: #e0d6ea; }
 label.infinity-page-title { color: #f0eaf6; font-size: 19px; font-weight: 700; }
 box.infinity-row { background: #211b2b; border: 1px solid #352b43; border-radius: 12px; padding: 12px 14px; }
 box.infinity-row:hover { background: #292136; border-color: #65517d; }
@@ -384,7 +391,7 @@ class InfinityApps(Gtk.Application):
         self.window.maximize()
 
         css = Gtk.CssProvider()
-        css.load_from_data(CSS + (PanelBackdrop.CSS if PanelBackdrop else b""))
+        css.load_from_data((PanelBackdrop.CSS if PanelBackdrop else b"") + CSS)
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
@@ -465,8 +472,8 @@ class InfinityApps(Gtk.Application):
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         toolbar.set_margin_start(20)
         toolbar.set_margin_end(20)
-        toolbar.set_margin_top(20)
-        toolbar.set_margin_bottom(20)
+        toolbar.set_margin_top(16)
+        toolbar.set_margin_bottom(12)
         toolbar.append(self.navigation)
         close = Gtk.Button(icon_name="window-close-symbolic")
         close.add_css_class("infinity-close")
@@ -488,10 +495,10 @@ class InfinityApps(Gtk.Application):
                 tab.set_group(first)
             else:
                 first = tab
-            tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+            tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             tab_content.set_halign(Gtk.Align.CENTER)
             tab_icon = Gtk.Image.new_from_icon_name(icon)
-            tab_icon.set_pixel_size(17)
+            tab_icon.set_pixel_size(16)
             tab_content.append(tab_icon)
             tab_content.append(Gtk.Label(label=tr(section)))
             tab.set_child(tab_content)
@@ -502,10 +509,16 @@ class InfinityApps(Gtk.Application):
         if self.tv_switches["steam"].get_active():
             self._steam_tv_toggled(self.tv_switches["steam"], None)
         first.set_active(True)
+        divider = Gtk.Separator()
+        divider.add_css_class("infinity-top-divider")
+        divider.set_margin_start(20)
+        divider.set_margin_end(20)
+        divider.set_margin_bottom(12)
+        backdrop.append(divider)
         searchbar = Gtk.Box(spacing=12)
         searchbar.set_margin_start(28)
         searchbar.set_margin_end(28)
-        searchbar.set_halign(Gtk.Align.END)
+        searchbar.set_halign(Gtk.Align.CENTER)
         searchbar.set_margin_bottom(14)
         self.search = Gtk.SearchEntry(placeholder_text=tr("Search all applications"), width_request=340)
         self.search.connect("search-changed", self._filter_catalog)

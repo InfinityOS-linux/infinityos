@@ -119,7 +119,7 @@ POLISH = {
     "Documents and productivity": "Dokumenty i produktywność",
     "Build your workspace": "Przygotuj środowisko pracy",
     "System": "System", "Gaming": "Gry", "Creative": "Tworzenie",
-    "Office": "Biuro", "Programming": "Programowanie",
+    "Office": "Biuro", "Programming": "Programowanie", "Code": "Kod",
     "WELCOME TO INFINITY OS": "WITAJ W INFINITY OS",
     "Make it yours. Pick the apps you want, then add more anytime.":
         "Dostosuj system. Wybierz aplikacje, które chcesz zainstalować.",
