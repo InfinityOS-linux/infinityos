@@ -367,6 +367,8 @@ class PortalTests(unittest.TestCase):
         with patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize"]))
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize-gapps"]))
+            self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--uninstall"]))
+            self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--uninstall-gapps"]))
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize", "/tmp/other"]))
             self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--launch"]))
 
