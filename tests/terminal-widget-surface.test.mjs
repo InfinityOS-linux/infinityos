@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import vm from 'node:vm';
-import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintWidgetCapsule} from
+import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintSectionDivider, paintWidgetCapsule} from
     '../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/widget-surface.mjs';
 import {appendSample, formatMetric, resolveMetric} from
     '../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/monitor-model.mjs';
@@ -80,14 +80,34 @@ test('metricTone maps capacity and thermal thresholds to Braun functional tones'
     assert.equal(metricTone({value: 89, unit: '°C'}), 'red');
 });
 
-test('stylesheet defines dark mode, light mode, capsule radii, Braun pips, and thin section divider', () => {
+test('section divider paints strictly along the bottom pixel row of the widget strip, never centered', () => {
+    const empty = recordCairo();
+    paintSectionDivider(empty.cr, 0, 82, {light: false});
+    assert.equal(empty.calls.length, 0);
+
+    for (const light of [false, true]) {
+        for (const scale of [1, 1.25, 2]) {
+            const {cr, calls} = recordCairo();
+            const width = 1920 * scale;
+            const height = 82 * scale;
+            paintSectionDivider(cr, width, height, {light, scale});
+            const rect = calls.find(call => call[0] === 'rectangle');
+            const thickness = Math.max(1, Math.round(scale));
+            assert.deepEqual(rect, ['rectangle', 0, height - thickness, width, thickness]);
+            assert(rect[2] > height * 0.9, 'divider must sit below the widgets at the bottom edge of the strip');
+        }
+    }
+});
+
+test('stylesheet defines dark mode, light mode, capsule radii, Braun pips, and transparent full-strip divider canvas', () => {
     const css = readFileSync(new URL(
         '../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/stylesheet.css',
         import.meta.url), 'utf8');
     assert.match(css, /\.infinity-monitor-capsule\s*\{[^}]*border-radius:\s*24px/);
     assert.match(css, /\.infinity-monitor-cell\s*\{[^}]*border-radius:\s*24px/);
-    assert.match(css, /\.infinity-monitor-divider\s*\{[^}]*height:\s*1px/);
-    assert.match(css, /\.infinity-monitor\.light\s+\.infinity-monitor-divider\s*\{/);
+    assert.match(css, /\.infinity-monitor-divider\s*\{[^}]*background-color:\s*transparent/);
+    assert.doesNotMatch(css, /\.infinity-monitor-divider\s*\{[^}]*height:\s*1px/);
+    assert.match(css, /\.infinity-monitor\.light\s+\.infinity-monitor-divider\s*\{[^}]*background-color:\s*transparent/);
     assert.match(css, /\.infinity-monitor\.light\s+\.infinity-monitor-value\s*\{/);
     assert.match(css, /\.infinity-monitor\.light\s+\.infinity-monitor-label\s*\{/);
     assert.match(css, /\.infinity-monitor\.light\s+\.infinity-widget-icon\s*\{/);
@@ -97,7 +117,7 @@ test('stylesheet defines dark mode, light mode, capsule radii, Braun pips, and t
     }
 });
 
-test('HardwareMonitor builds dock capsules, appends thin section divider, and syncs dark/light system theme', () => {
+test('HardwareMonitor builds dock capsules, appends bottom-anchored divider DrawingArea, and syncs dark/light system theme', () => {
     const source = readFileSync(new URL(
         '../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/hardware-monitor.js',
         import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace('export class', 'class');
@@ -138,7 +158,7 @@ test('HardwareMonitor builds dock capsules, appends thin section divider, and sy
             PolicyType: {AUTOMATIC: 1, NEVER: 2, EXTERNAL: 3},
             ThemeContext: {get_for_stage: () => ({scale_factor: 1})},
         },
-        WIDGET_RADIUS, metricTone, paintInstrumentScale, paintWidgetCapsule,
+        WIDGET_RADIUS, metricTone, paintInstrumentScale, paintSectionDivider, paintWidgetCapsule,
         resolveMetric, formatMetric, appendSample,
         widgetChoices: [{id: 'widget:stopwatch', label: 'Stopwatch', icon: 'preferences-system-time-symbolic'}],
     });
@@ -167,7 +187,8 @@ test('HardwareMonitor builds dock capsules, appends thin section divider, and sy
     assert.equal(monitor.actor.children[0], monitor._scroll);
     assert.equal(monitor.actor.children[1], monitor._divider);
     assert.equal(monitor._divider.style_class, 'infinity-monitor-divider');
-    assert.equal(monitor._divider.y_align, 3, 'divider sits at bottom edge between widgets and terminal');
+    assert.equal(monitor._divider.x_expand, true);
+    assert.equal(monitor._divider.y_expand, true, 'full-size DrawingArea avoids Clutter.BinLayout vertical centering');
     assert.ok(monitor._cells[0].shell && monitor._cells[0].canvas);
     assert.ok(monitor._cells[1].shell && monitor._cells[1].canvas);
     assert.ok(monitor._cells[1].pip.classes.has('tone-amber'));
@@ -181,6 +202,7 @@ test('HardwareMonitor builds dock capsules, appends thin section divider, and sy
     assert.equal(monitor._light, true);
     assert.equal(monitor.actor.classes.has('light'), true);
     assert.equal(monitor._menu.actor.classes.has('light'), true);
+    assert(monitor._divider.repaints >= 2, 'switching color-scheme repaints bottom section divider');
     assert(monitor._cells.every(cell => cell.canvas.repaints >= 2 && cell.graph.repaints >= 2),
         'switching system color-scheme repaints both capsule outline and Braun instrument scale');
 

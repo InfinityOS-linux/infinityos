@@ -252,3 +252,17 @@ export function paintInstrumentScale(cr, width, height, {
         cr.fill();
     }
 }
+
+// Clutter.BinLayout centers non-expanding children; painting on a full-size
+// DrawingArea anchors the 1px hairline to the exact bottom edge of the strip.
+export function paintSectionDivider(cr, width, height, {light = false, scale = 1} = {}) {
+    if (width <= 0 || height <= 0) return;
+    const thickness = Math.max(1, Math.round(scale));
+    const color = light
+        ? [84 / 255, 54 / 255, 122 / 255, 0.22]
+        : [188 / 255, 168 / 255, 228 / 255, 0.24];
+    cr.setSourceRGBA(...color);
+    cr.rectangle(0, height - thickness, width, thickness);
+    cr.fill();
+}
+

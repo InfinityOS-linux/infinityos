@@ -17,7 +17,7 @@
 }
 
 .infinity-monitor-cell {
-  padding: 6px 15px;
+  padding: 6px 13px;
   border-radius: 24px;
   border: none;
   background-color: transparent;
@@ -42,7 +42,7 @@
 
 .infinity-monitor-value {
   color: #f6f3fc;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   font-feature-settings: "tnum";
 }
@@ -103,10 +103,9 @@
   border-color: rgba(232, 218, 255, 0.56);
 }
 
-/* Thin architectural divider between widget section and terminal section */
+/* Thin architectural divider painted along the bottom edge of the widget strip */
 .infinity-monitor-divider {
-  height: 1px;
-  background-color: rgba(188, 168, 228, 0.24);
+  background-color: transparent;
 }
 
 /* ---------- Light Mode (follows system org.gnome.desktop.interface color-scheme) ---------- */
@@ -160,7 +159,7 @@
 }
 
 .infinity-monitor.light .infinity-monitor-divider {
-  background-color: rgba(84, 54, 122, 0.20);
+  background-color: transparent;
 }
 
 /* ---------- Context Menu ---------- */

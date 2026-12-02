@@ -7,7 +7,7 @@ import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import {MonitorWidgets, widgetChoices} from './monitor-widgets.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {appendSample, defaultMetrics, formatMetric, moveMetric, resolveMetric, uniqueMetrics, toggleMetric, dropMetric} from './monitor-model.mjs';
-import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintWidgetCapsule} from './widget-surface.mjs';
+import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintSectionDivider, paintWidgetCapsule} from './widget-surface.mjs';
 
 const pl = GLib.get_language_names()[0].startsWith('pl');
 const tr = (en, polish) => pl ? polish : en;
@@ -68,6 +68,7 @@ export class HardwareMonitor {
             if (this._light) this._menu.actor.add_style_class_name('light');
             else this._menu.actor.remove_style_class_name('light');
         }
+        this._divider?.queue_repaint();
         this._cells.forEach(cell => {
             cell.canvas?.queue_repaint();
             cell.graph?.queue_repaint();
@@ -223,6 +224,15 @@ export class HardwareMonitor {
         else pip.style_class = next;
     }
 
+    _paintDivider(divider) {
+        const cr = divider.get_context();
+        try {
+            const [width, height] = divider.get_surface_size();
+            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            paintSectionDivider(cr, width, height, {light: Boolean(this._light), scale});
+        } finally { cr.$dispose(); }
+    }
+
     _rebuild() {
         this._widgets?.select(this._settings.get_strv('monitor-metrics'));
         this._scroll?.destroy();
@@ -238,10 +248,10 @@ export class HardwareMonitor {
         for (const id of new Set(this._settings.get_strv('monitor-metrics'))) {
             if (id.startsWith('widget:')) {
                 if (!widgetChoices.some(choice => choice.id === id)) continue;
-                this._addWidget(id, (id === 'widget:network' ? 178 : 134) * scale, row);
+                this._addWidget(id, (id === 'widget:network' ? 178 : 144) * scale, row);
                 continue;
             }
-            const {shell, canvas, actor} = this._createCapsule(134 * scale, row);
+            const {shell, canvas, actor} = this._createCapsule(144 * scale, row);
             const box = new St.BoxLayout({style_class: 'infinity-monitor-body', orientation: Clutter.Orientation.VERTICAL,
                 y_align: Clutter.ActorAlign.CENTER, x_expand: true, x_align: Clutter.ActorAlign.FILL});
             const header = new St.BoxLayout({style_class: 'infinity-monitor-header', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -265,8 +275,9 @@ export class HardwareMonitor {
             row.add_child(button);
             this._emptyButton = button;
         }
-        const divider = new St.BoxLayout({style_class: 'infinity-monitor-divider',
-            x_expand: true, y_expand: false, y_align: Clutter.ActorAlign.END, reactive: false});
+        const divider = new St.DrawingArea({style_class: 'infinity-monitor-divider',
+            x_expand: true, y_expand: true, reactive: false});
+        divider.connect('repaint', () => this._paintDivider(divider));
         this._divider = divider;
         this.actor.add_child(divider);
         this._update(false);
