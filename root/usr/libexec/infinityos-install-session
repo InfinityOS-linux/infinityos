@@ -56,8 +56,23 @@ def allowed(command):
             'docker-ce', 'openrazer-meta',
         }
     if program == 'flatpak':
+        catalog_flatpaks = {
+            'com.valvesoftware.Steam', 'com.discordapp.Discord',
+            'org.mozilla.Thunderbird', 'org.mozilla.thunderbird_esr',
+            'com.google.Chrome', 'org.chromium.Chromium', 'app.zen_browser.zen',
+            'com.opera.Opera', 'com.opera.opera-gx', 'com.brave.Browser',
+            'org.videolan.VLC', 'com.spotify.Client', 'org.qbittorrent.qBittorrent',
+            'com.transmissionbt.Transmission', 'org.jdownloader.JDownloader',
+            'org.mozilla.thunderbird', 'org.gnome.Evolution', 'net.blix.BlueMail',
+            'com.getmailspring.Mailspring', 'com.heroicgameslauncher.hgl',
+            'net.lutris.Lutris', 'dev.vencord.Vesktop', 'com.usebottles.bottles',
+            'org.gimp.GIMP', 'org.kde.krita', 'org.inkscape.Inkscape',
+            'org.blender.Blender', 'org.kde.kdenlive', 'com.obsproject.Studio',
+            'org.audacityteam.Audacity', 'com.visualstudio.code',
+            'org.libreoffice.LibreOffice',
+        }
         return (len(args) == 5 and args[:4] == ['uninstall', '--system', '--noninteractive', '--assumeyes'] and
-                re.fullmatch(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+', args[4]) is not None) or args == [
+                args[4] in catalog_flatpaks) or args == [
                     'update', '--system', '--noninteractive', '--assumeyes']
     if program == '/usr/bin/python3':
         if args in (['/usr/share/infinityos/launcher_android.py', '--initialize'],

@@ -1387,11 +1387,11 @@ class InfinityApps(Gtk.Application):
                 started = now
             elapsed = (now - started) / 1_000_000
             if opening:
-                progress = min(elapsed / 0.22, 1)
-                eased = 1 - (1 - progress) ** 3
-                self.shade.set_opacity(shade_start + (1 - shade_start) * eased)
-                self.card.set_opacity(card_start + (1 - card_start) * eased)
-                complete = progress == 1
+                shade_progress = min(elapsed / 0.25, 1)
+                card_progress = min(max((elapsed - 0.25) / 0.32, 0), 1)
+                self.shade.set_opacity(1 - (1 - shade_progress) ** 3)
+                self.card.set_opacity(1 - (1 - card_progress) ** 3)
+                complete = card_progress == 1
             else:
                 progress = min(elapsed / 0.14, 1)
                 self.shade.set_opacity(shade_start * (1 - progress) ** 3)
