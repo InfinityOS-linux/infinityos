@@ -47,10 +47,17 @@ def allowed(command):
                             owned_temporary(item, 'infinity-setup-', '.rpm'))
                            for item in args[len(prefix):])
     if program == 'rpm' and args[:2] == ['-e', '--'] and len(args) == 3:
-        return args[2] in {'discord', 'steam', 'pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft'}
+        return args[2] in {
+            'discord', 'steam', 'pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft',
+            'photocraft', 'vectorcraft', 'lightcraft', 'filmcraft', 'effectcraft',
+            'designcraft', 'cadcraft', 'figcraft', 'solidcraft', 'materialcraft',
+            'texturecraft', 'soundcraft', 'craft-anything', 'pinokio', 'Pinokio',
+            'euro-office-euro-office', 'openlogi', 'winboat', 'mpv',
+            'docker-ce', 'openrazer-meta',
+        }
     if program == 'flatpak':
         return (len(args) == 5 and args[:4] == ['uninstall', '--system', '--noninteractive', '--assumeyes'] and
-                args[4] in ('com.valvesoftware.Steam', 'com.discordapp.Discord')) or args == [
+                re.fullmatch(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+', args[4]) is not None) or args == [
                     'update', '--system', '--noninteractive', '--assumeyes']
     if program == '/usr/bin/python3':
         if args in (['/usr/share/infinityos/launcher_android.py', '--initialize'],

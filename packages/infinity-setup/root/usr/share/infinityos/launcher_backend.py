@@ -250,15 +250,18 @@ def deactivate_local_model(home=None):
                        stderr=subprocess.DEVNULL, check=False)
 
 
+def _rpm_package_name(app):
+    return app.package or (app.source.rsplit("/", 1)[-1].lower()
+                           if app.kind == "github-rpm" else app.source)
+
+
 def removable(app, home=None, known_installed=None):
-    """Allow removal of managed clients and individual CraftSuite applications."""
-    if app.kind == "github-rpm" and app.source in CRAFT_SUITE:
-        return installed(app, home) if known_installed is None else known_installed
-    if app.source == "com.valvesoftware.Steam" or app.kind == "discord-rpm":
-        return installed(app, home) if known_installed is None else known_installed
-    if app.kind == "streaming":
-        return installed(app, home) if known_installed is None else known_installed
-    if app.kind in ("droidloom", "droidloom-gapps"):
+    """Allow removal of installed applications across all managed package types."""
+    if app.kind in (
+        "flatpak", "dnf", "github-rpm", "winboat-rpm", "discord-rpm",
+        "github-appimage", "antigravity", "epic-native", "streaming",
+        "droidloom", "droidloom-gapps",
+    ):
         return installed(app, home) if known_installed is None else known_installed
     if app.kind == "npm":
         command = "claude" if "anthropic" in app.source else "codex"
@@ -298,13 +301,35 @@ def uninstall(app, home=None):
         from launcher_media import uninstall as remove_service
         remove_service(app.source, home)
         return
+    if app.kind == "flatpak":
+        ids = (app.source, "org.mozilla.Thunderbird", "org.mozilla.thunderbird_esr") if app.source == "org.mozilla.thunderbird" else (app.source,)
+        for source in ids:
+            for scope in ("--user", "--system"):
+                if subprocess.run(["flatpak", "info", scope, source], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, check=False).returncode == 0:
+                    command = ["flatpak", "uninstall", scope, "--noninteractive", "--assumeyes", source]
+                    _run(["pkexec", *command] if scope == "--system" else command)
+        return
+    if app.kind == "github-appimage":
+        binary, desktop = appimage_paths(app, home)
+        binary.unlink(missing_ok=True)
+        desktop.unlink(missing_ok=True)
+        return
+    if app.kind == "antigravity":
+        binary, desktop = antigravity_paths(home)
+        if binary.parent.is_dir() and binary.parent != home:
+            shutil.rmtree(binary.parent, ignore_errors=True)
+        desktop.unlink(missing_ok=True)
+        (home / ".local/bin/agy").unlink(missing_ok=True)
+        _refresh_cli_tabs()
+        return
+    if app.kind == "epic-native":
+        shutil.rmtree(home / ".local/share/infinityos/epic-launcher", ignore_errors=True)
+        (home / ".local/share/applications/epic-games-launcher.desktop").unlink(missing_ok=True)
+        return
     if app.kind == "discord-rpm":
         _run(["pkexec", "rpm", "-e", "--", "discord"])
         (home / ".local/share/applications/discord.desktop").unlink(missing_ok=True)
-        return
-    if app.kind == "github-rpm" and app.source in CRAFT_SUITE:
-        # rpm refuses dependent removals instead of cascading to other apps.
-        _run(["pkexec", "rpm", "-e", "--", app.package or app.source.rsplit("/", 1)[-1]])
         return
     if app.source == "com.valvesoftware.Steam":
         if os.uname().machine == "aarch64":
@@ -313,6 +338,10 @@ def uninstall(app, home=None):
             (home / ".local/share/applications/steam-arm64.desktop").unlink(missing_ok=True)
         else:
             _run(["pkexec", "rpm", "-e", "--", "steam"])
+        return
+    if app.kind in ("github-rpm", "winboat-rpm", "dnf"):
+        # rpm refuses dependent removals instead of cascading to other apps.
+        _run(["pkexec", "rpm", "-e", "--", _rpm_package_name(app)])
         return
     _run(["npm", "uninstall", "--global", "--prefix", str(home / ".local"), app.source])
     name = "claude" if "anthropic" in app.source else "codex"
@@ -527,7 +556,24 @@ def progress_reporting(callback):
         _progress_reporter.reset(token)
 
 
-def _run(command):
+_TRANSIENT_MARKERS = (
+    "EAI_AGAIN",
+    "Temporary failure in name resolution",
+    "Cannot download",
+    "Curl error",
+    "Connection timed out",
+    "Operation timed out",
+    "Status code: 502",
+    "Status code: 503",
+    "Status code: 504",
+)
+
+
+def _is_transient_error(output):
+    return any(marker in output for marker in _TRANSIENT_MARKERS)
+
+
+def _run_once(command):
     reporter = _progress_reporter.get()
     if command[0] == 'pkexec' and (result := run_privileged(command[1:], reporter)) is not None:
         if result.returncode:
@@ -559,6 +605,18 @@ def _run(command):
         if "EAI_AGAIN" in output:
             raise RuntimeError("Could not resolve the package server. Check your internet connection, then press APPLY to retry.")
         raise RuntimeError(output.strip()[-1000:] or f"Command failed with exit code {result.returncode}.")
+
+
+def _run(command):
+    try:
+        _run_once(command)
+    except RuntimeError as error:
+        if not _is_transient_error(str(error)):
+            raise
+        retry_command = list(command)
+        if len(retry_command) >= 3 and retry_command[0] == "pkexec" and retry_command[1] == "dnf" and "--refresh" not in retry_command:
+            retry_command.insert(2, "--refresh")
+        _run_once(retry_command)
 
 
 def _driver_module_installed(driver, version=None):
@@ -790,7 +848,7 @@ def latest_appimage_asset(app, arch, timeout=30):
     if not url.startswith(f"https://github.com/{app.source}/releases/download/"):
         raise RuntimeError("Unexpected release download URL.")
     digest = asset.get("digest", "")
-    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
         raise RuntimeError("Release is missing a SHA256 digest for the AppImage.")
     return release, asset
 
@@ -989,7 +1047,11 @@ def install(app, home=None, *, defer_system_dependencies=False):
     elif app.kind == "flatpak":
         _run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
               "https://dl.flathub.org/repo/flathub.flatpakrepo"])
-        _run(["flatpak", "install", "--user", "--noninteractive", "--assumeyes", "flathub", app.source])
+        _run(["flatpak", "remote-modify", "--user", "--enable", "flathub"])
+        try:
+            _run(["flatpak", "install", "--user", "--noninteractive", "--assumeyes", "flathub", app.source])
+        except RuntimeError:
+            _run(["flatpak", "install", "--user", "--noninteractive", "--assumeyes", "flathub", app.source])
     elif app.kind == "github-rpm":
         with tempfile.TemporaryDirectory(prefix="infinity-setup-", dir="/tmp") as directory:
             package = _latest_rpm(app, os.uname().machine, directory)
@@ -1013,7 +1075,8 @@ def install(app, home=None, *, defer_system_dependencies=False):
             _run(["pkexec", "dnf", "--enablerepo=docker-ce-stable", "-y", "install", "docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"])
             _run(["pkexec", "systemctl", "enable", "--now", "docker.service"])
         elif app.source == "openrazer-meta":
-            _run(["pkexec", "dnf", "config-manager", "addrepo", "--from-repofile=https://openrazer.github.io/hardware:razer.repo"])
+            if not Path("/etc/yum.repos.d/hardware:razer.repo").exists():
+                _run(["pkexec", "dnf", "config-manager", "addrepo", "--from-repofile=https://openrazer.github.io/hardware:razer.repo"])
             _run(["pkexec", "dnf", "-y", "install", "kernel-devel", "openrazer-meta"])
             _run(["pkexec", "groupadd", "-f", "plugdev"])
             _run(["pkexec", "gpasswd", "-a", pwd.getpwuid(os.getuid()).pw_name, "plugdev"])

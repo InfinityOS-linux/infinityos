@@ -135,6 +135,7 @@ POLISH = {
     "Finish installation in Lutris.": "Dokończ instalację w Lutris.",
     "Could not open installer:": "Nie udało się otworzyć instalatora:",
     "Installed": "Zainstalowano", "Only available on x64 computers": "Dostępne tylko na komputerach x64",
+    "Will install": "Do zainstalowania", "Will remove": "Do odinstalowania",
     "Could not install:\n": "Nie udało się zainstalować:\n",
     "Could not apply changes:\n": "Nie udało się wprowadzić zmian:\n",
     "Closing after the current operation…": "Zamykanie po zakończeniu bieżącej operacji…",

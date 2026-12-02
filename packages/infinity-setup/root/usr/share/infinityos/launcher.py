@@ -52,46 +52,57 @@ TV_MODES = {
 
 CSS = b"""
 window.infinity-window { background: transparent; }
-box.infinity-shade { background: rgba(6, 4, 11, 0.76); }
-box.infinity-card { background: #121218; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0,0,0,0.55); color: #f3eef8; }
-box.infinity-nav { background: #191922; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 3px; }
-button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 9px; color: #b8abc9; min-height: 30px; padding: 0 7px; font-size: 12.5px; font-weight: 600; box-shadow: none; }
-button.infinity-tab label, button.infinity-tab image { color: #b8abc9; }
-button.infinity-tab:hover { background: rgba(255, 255, 255, 0.08); color: #f4ecff; }
-button.infinity-tab:hover label, button.infinity-tab:hover image { color: #f4ecff; }
-button.infinity-tab:checked { background: #66518f; border-color: #9275bd; color: #fff; box-shadow: 0 2px 9px rgba(0,0,0,0.25); }
-button.infinity-tab:checked label, button.infinity-tab:checked image { color: #fff; }
+box.infinity-shade { background: rgba(5, 7, 11, 0.50); }
+box.infinity-card { background: rgba(14, 16, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58); color: #f2f4f8; }
+box.infinity-nav { background: rgba(8, 10, 14, 0.72); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 3px; }
+button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 9px; color: #adb3c2; min-height: 30px; padding: 0 7px; font-size: 12.5px; font-weight: 600; box-shadow: none; }
+button.infinity-tab label, button.infinity-tab image { color: #adb3c2; }
+button.infinity-tab:hover { background: rgba(255, 255, 255, 0.08); color: #f6f7fb; }
+button.infinity-tab:hover label, button.infinity-tab:hover image { color: #f6f7fb; }
+button.infinity-tab:checked { background: rgba(118, 92, 176, 0.85); border-color: rgba(176, 150, 232, 0.55); color: #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); }
+button.infinity-tab:checked label, button.infinity-tab:checked image { color: #ffffff; }
 button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: -2px; }
-window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(6, 6, 10, 0.42); }
-window.infinity-window.shell-backdrop box.infinity-card { background: rgba(12, 12, 18, 0.72); border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.48); }
-window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(18, 18, 26, 0.65); border-color: rgba(255, 255, 255, 0.10); }
-window.infinity-window.shell-backdrop box.infinity-row { background: rgba(24, 24, 34, 0.58); border-color: rgba(255, 255, 255, 0.08); }
-window.infinity-window.shell-backdrop box.infinity-row:hover { background: rgba(34, 34, 48, 0.74); border-color: rgba(146, 117, 189, 0.45); }
+window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(5, 7, 11, 0.34); }
+window.infinity-window.shell-backdrop box.infinity-card { background: rgba(12, 14, 20, 0.66); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48); }
+window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(7, 9, 13, 0.52); border-color: rgba(255, 255, 255, 0.10); }
+window.infinity-window.shell-backdrop box.infinity-row { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.09); }
+window.infinity-window.shell-backdrop box.infinity-row:hover { background: rgba(255, 255, 255, 0.095); border-color: rgba(255, 255, 255, 0.20); }
+window.infinity-window.shell-backdrop box.infinity-footer { background: rgba(7, 9, 13, 0.44); border-color: rgba(255, 255, 255, 0.09); border-radius: 0 0 21px 21px; }
 separator.infinity-top-divider { background: rgba(255, 255, 255, 0.10); min-height: 1px; }
 window.infinity-window.light-mode separator.infinity-top-divider { background: #e0d6ea; }
-label.infinity-page-title { color: #f0eaf6; font-size: 19px; font-weight: 700; }
-box.infinity-row { background: #211b2b; border: 1px solid #352b43; border-radius: 12px; padding: 12px 14px; }
-box.infinity-row:hover { background: #292136; border-color: #65517d; }
-label.infinity-section { color: #bea7df; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
-label.infinity-app-name { color: #f3eef8; font-weight: 700; }
-label.infinity-app-status { color: #c9a8ed; font-size: 11px; font-weight: 600; }
-button.infinity-save { background: #745aa4; border: 1px solid #9478c4; color: white; border-radius: 10px; min-width: 124px; min-height: 42px; font-weight: 700; }
+label.infinity-page-title { color: #f5f7fb; font-size: 19px; font-weight: 700; }
+box.infinity-row { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; padding: 12px 14px; }
+box.infinity-row:hover { background: rgba(255, 255, 255, 0.10); border-color: rgba(255, 255, 255, 0.22); }
+label.infinity-section { color: #c7b4ea; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+label.infinity-app-name { color: #f5f7fb; font-weight: 700; }
+label.infinity-app-status { color: #b79de6; font-size: 11px; font-weight: 600; }
+label.infinity-app-status.pending-install { color: #8ce0b3; }
+label.infinity-app-status.pending-remove { color: #ffb4bc; }
+window.infinity-window switch { min-width: 48px; min-height: 26px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.18); transition: all 150ms ease; }
+window.infinity-window switch:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.28); }
+window.infinity-window switch:checked { background: #7d61ba; border-color: #a98ee6; }
+window.infinity-window switch:checked:hover { background: #8c70ca; }
+window.infinity-window switch:disabled { opacity: 0.42; }
+window.infinity-window switch slider { min-width: 20px; min-height: 20px; margin: 2px; border-radius: 999px; background: #f4f5f8; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42); }
+window.infinity-window.light-mode switch { background: rgba(41, 31, 54, 0.16); border-color: rgba(41, 31, 54, 0.22); }
+window.infinity-window.light-mode switch:checked { background: #604583; border-color: #604583; }
+button.infinity-save { background: #785cb4; border: 1px solid #9b7fd4; color: white; border-radius: 10px; min-width: 124px; min-height: 40px; font-weight: 700; }
 button.infinity-save label { color: white; }
-button.infinity-save:hover { background: #8569b8; }
-button.infinity-save:disabled { background: #413451; color: #a99cb8; }
-button.infinity-save:disabled label { color: #a99cb8; }
-button.infinity-secondary { background: #261e33; border: 1px solid #48395d; border-radius: 10px; color: #e8def5; min-height: 42px; padding: 0 14px; font-weight: 600; }
-button.infinity-secondary label { color: #e8def5; }
-button.infinity-secondary:hover { background: #352946; border-color: #6b5588; }
-button.infinity-close { background: #251d30; border: 1px solid #40334f; border-radius: 12px; color: #d6c9e6; min-width: 38px; min-height: 38px; padding: 0; }
-button.infinity-close image { color: #d6c9e6; }
-button.infinity-close:hover { background: #403250; color: white; }
-box.infinity-footer { border-top: 1px solid #392d49; padding-top: 12px; }
-label.infinity-muted { color: #a99db8; }
-progressbar.infinity-install-progress trough { min-height: 5px; background: #2d233b; border-radius: 0 0 22px 22px; }
-progressbar.infinity-install-progress progress { min-height: 5px; background: #ad82e9; border-radius: 0 0 22px 22px; }
-button.infinity-link { color: #d7b6ff; }
-button.infinity-link label { color: #d7b6ff; }
+button.infinity-save:hover { background: #886bc4; }
+button.infinity-save:disabled { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.08); color: #8c92a4; }
+button.infinity-save:disabled label { color: #8c92a4; }
+button.infinity-secondary { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; color: #e9ecf4; min-height: 40px; padding: 0 14px; font-weight: 600; }
+button.infinity-secondary label { color: #e9ecf4; }
+button.infinity-secondary:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.24); }
+button.infinity-close { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 11px; color: #d9deeb; min-width: 38px; min-height: 38px; padding: 0; }
+button.infinity-close image { color: #d9deeb; }
+button.infinity-close:hover { background: rgba(255, 255, 255, 0.15); color: white; }
+box.infinity-footer { border-top: 1px solid rgba(255, 255, 255, 0.09); padding-top: 12px; }
+label.infinity-muted { color: #a7adbd; }
+progressbar.infinity-install-progress trough { min-height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 0 0 22px 22px; }
+progressbar.infinity-install-progress progress { min-height: 5px; background: #9b7fd4; border-radius: 0 0 22px 22px; }
+button.infinity-link { color: #c7b4ea; }
+button.infinity-link label { color: #c7b4ea; }
 window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
 window.infinity-window.light-mode box.infinity-card { background: #ffffff; border-color: #d5c6e6; color: #291f36; box-shadow: 0 24px 72px rgba(30, 19, 44, 0.22); }
 window.infinity-window.light-mode label.infinity-page-title,
@@ -127,28 +138,28 @@ window.infinity-window.light-mode progressbar.infinity-install-progress trough {
 window.infinity-window.light-mode progressbar.infinity-install-progress progress { background: #604583; }
 window.infinity-window.light-mode button.infinity-link,
 window.infinity-window.light-mode button.infinity-link label { color: #58347d; }
-box.infinity-modal-scrim { background: rgba(7, 4, 12, 0.54); }
+box.infinity-modal-scrim { background: rgba(4, 6, 10, 0.54); }
 box.infinity-modal-scrim.light-mode { background: rgba(28, 20, 40, 0.28); }
-box.infinity-review { background: #17121f; color: #f3eef8; border: 1px solid #514260; border-radius: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58); }
-box.infinity-review label { color: #f3eef8; }
-box.infinity-review .review-header-icon { color: #dec7ff; background: #38294c; border-radius: 12px; padding: 10px; }
+box.infinity-review { background: rgba(16, 18, 26, 0.94); color: #f2f4f8; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58); }
+box.infinity-review label { color: #f2f4f8; }
+box.infinity-review .review-header-icon { color: #d3c2f0; background: rgba(125, 97, 186, 0.25); border-radius: 12px; padding: 10px; }
 box.infinity-review label.review-title { font-size: 23px; font-weight: 700; }
-box.infinity-review .review-group { background: #211b2b; border: 1px solid #392d49; border-radius: 12px; }
+box.infinity-review .review-group { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; }
 box.infinity-review .review-group-icon,
-box.infinity-review label.review-group-title { color: #dcc7f7; font-weight: 700; }
-box.infinity-review label.review-count { color: #dcc7f7; background: #38294c; border-radius: 9px; min-width: 26px; padding: 2px 4px; font-weight: 700; }
+box.infinity-review label.review-group-title { color: #d3c2f0; font-weight: 700; }
+box.infinity-review label.review-count { color: #d3c2f0; background: rgba(125, 97, 186, 0.25); border-radius: 9px; min-width: 26px; padding: 2px 4px; font-weight: 700; }
 box.infinity-review .review-removal .review-group-icon,
 box.infinity-review .review-removal label.review-group-title { color: #ffb9be; }
-box.infinity-review .review-row { border-top: 1px solid #392d49; padding: 8px 12px; }
-box.infinity-review .review-note { color: #d4c5e3; background: #2a2136; border-radius: 10px; padding: 10px 12px; }
-box.infinity-review .dialog-action-box { border-top: 1px solid #392d49; padding: 12px 18px; }
-box.infinity-review button.review-back { min-width: 96px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: #261e33; border: 1px solid #48395d; color: #e8def5; font-weight: 600; box-shadow: none; background-image: none; }
-box.infinity-review button.review-back:hover { background: #352946; border-color: #6b5588; }
-box.infinity-review button.review-back label { color: #e8def5; }
-box.infinity-review button.review-confirm { min-width: 116px; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #745aa4; border: 1px solid #9478c4; color: white; font-weight: 700; box-shadow: none; background-image: none; }
-box.infinity-review button.review-confirm:hover { background: #8569b8; }
+box.infinity-review .review-row { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; }
+box.infinity-review .review-note { color: #b8becd; background: rgba(255, 255, 255, 0.045); border-radius: 10px; padding: 10px 12px; }
+box.infinity-review .dialog-action-box { border-top: 1px solid rgba(255, 255, 255, 0.09); padding: 12px 18px; }
+box.infinity-review button.review-back { min-width: 96px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #e9ecf4; font-weight: 600; box-shadow: none; background-image: none; }
+box.infinity-review button.review-back:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); }
+box.infinity-review button.review-back label { color: #e9ecf4; }
+box.infinity-review button.review-confirm { min-width: 116px; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #785cb4; border: 1px solid #9b7fd4; color: white; font-weight: 700; box-shadow: none; background-image: none; }
+box.infinity-review button.review-confirm:hover { background: #886bc4; }
 box.infinity-review button.review-confirm label { color: white; }
-box.infinity-review .error-header-icon { color: #ffb9be; background: #432330; border-radius: 12px; padding: 10px; }
+box.infinity-review .error-header-icon { color: #ffb9be; background: rgba(255, 110, 125, 0.16); border-radius: 12px; padding: 10px; }
 box.infinity-review .error-log { padding: 12px 14px; font-family: monospace; font-size: 12px; }
 box.infinity-review.light-mode { background: #ffffff; color: #291f36; border-color: #d5c6e6; box-shadow: 0 24px 64px rgba(30, 19, 44, 0.24); }
 box.infinity-review.light-mode label { color: #291f36; }
@@ -436,7 +447,10 @@ class InfinityApps(Gtk.Application):
         self.retry_catalog.set_visible(False)
         self.retry_catalog.connect("clicked", lambda _button: self._load_catalog())
         backdrop.append(self.retry_catalog)
+        self.shade.set_opacity(0)
+        self.card.set_opacity(0)
         self.window.present()
+        self._animate(opening=True)
         self._load_catalog()
 
     def _load_catalog(self):
@@ -569,10 +583,7 @@ class InfinityApps(Gtk.Application):
         self.progress.set_margin_bottom(2)
         self.progress.set_visible(False)
         backdrop.append(self.progress)
-        self.shade.set_opacity(0)
-        self.card.set_opacity(0)
         self.window.present()
-        self._animate(opening=True)
         self.ai_selection = (selected_ai(), active_local_model(), self.ai_models)
         self.window.connect("notify::is-active", self._refresh_ai)
 
@@ -808,6 +819,8 @@ class InfinityApps(Gtk.Application):
                 switch.connect("notify::active", self._droidloom_toggled)
             elif app.kind == "droidloom-gapps":
                 switch.connect("notify::active", self._droidloom_gapps_toggled)
+            if app.kind != "local-model":
+                switch.connect("notify::active", self._app_switch_changed, app)
             control_host.append(switch)
             body.append(row)
         if section == "Office":
@@ -849,6 +862,29 @@ class InfinityApps(Gtk.Application):
                 row.append(switch)
                 body.append(row)
         return scroller
+
+    def _app_switch_changed(self, switch, _property, app):
+        note = self.notes.get(app)
+        if note is None or app not in self.initial_active:
+            return
+        note.remove_css_class("pending-install")
+        note.remove_css_class("pending-remove")
+        active = switch.get_active()
+        initial = self.initial_active[app]
+        if active != initial:
+            if active:
+                note.set_text(tr("Will install"))
+                note.add_css_class("pending-install")
+            else:
+                note.set_text(tr("Will remove"))
+                note.add_css_class("pending-remove")
+            note.set_visible(True)
+        elif initial:
+            note.set_text(tr("Installed"))
+            note.set_visible(True)
+        else:
+            note.set_text("")
+            note.set_visible(False)
 
     def _steam_toggled(self, switch, _property):
         if not switch.get_active() and "steam" in self.tv_switches:
@@ -1351,11 +1387,11 @@ class InfinityApps(Gtk.Application):
                 started = now
             elapsed = (now - started) / 1_000_000
             if opening:
-                shade_progress = min(elapsed / 0.25, 1)
-                card_progress = min(max((elapsed - 0.25) / 0.32, 0), 1)
-                self.shade.set_opacity(1 - (1 - shade_progress) ** 3)
-                self.card.set_opacity(1 - (1 - card_progress) ** 3)
-                complete = card_progress == 1
+                progress = min(elapsed / 0.22, 1)
+                eased = 1 - (1 - progress) ** 3
+                self.shade.set_opacity(shade_start + (1 - shade_start) * eased)
+                self.card.set_opacity(card_start + (1 - card_start) * eased)
+                complete = progress == 1
             else:
                 progress = min(elapsed / 0.14, 1)
                 self.shade.set_opacity(shade_start * (1 - progress) ** 3)
