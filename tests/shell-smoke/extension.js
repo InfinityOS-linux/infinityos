@@ -355,8 +355,11 @@ export default class Smoke extends Extension {
         await wait();
         check(iconLoaded, 'native dock icon measurement failed');
         check(monitor._cells.length === 8, 'sensor/widget construction');
-        for (const cell of monitor._cells.filter(cell => cell.actor.visible))
+        for (const cell of monitor._cells.filter(cell => cell.actor.visible)) {
             check(cell.label.height > 0, `caption clipped: ${cell.id}`);
+            check(cell.canvas?.mapped && cell.shell?.visible, `widget capsule missing: ${cell.id}`);
+        }
+        check(monitor._divider?.mapped && monitor._divider.height >= 1, 'terminal widget section divider missing');
         const visibleCells = monitor._cells.filter(cell => cell.actor.visible);
         const [left] = visibleCells[0].actor.get_transformed_position();
         const last = visibleCells.at(-1).actor;

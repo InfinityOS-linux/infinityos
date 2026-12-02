@@ -1,22 +1,188 @@
-.infinity-monitor { color: #f4f0fa; }
-.infinity-monitor-content { padding: 4px 8px 10px; }
-.infinity-monitor-cell { padding: 2px 8px; border-right: 1px solid rgba(200,180,230,0.15); border-radius: 0; }
-.infinity-monitor-cell:hover, .infinity-monitor-cell:focus { background-color: rgba(180,140,240,0.10); }
-.infinity-monitor-value { font-size: 15px; font-weight: bold; }
-.infinity-monitor-label { color: #c5bfd0; font-size: 10px; font-weight: 600; padding-top: 1px; }
+/* InfinityTerminal Widget Strip — Braun Industrial Precision × InfinityOS Dock Style */
 
-.infinity-monitor-graph { height: 16px; }
+.infinity-monitor {
+  color: #f6f3fc;
+}
 
-.infinity-monitor.light { color: #211b2b; }
-.infinity-monitor.light .infinity-monitor-label { color: #514561; }
+.infinity-monitor-content {
+  padding: 11px 12px;
+}
 
-.infinity-widget-top { spacing: 6px; }
-.infinity-widget-icon { icon-size: 16px; }
-.infinity-monitor.light .infinity-monitor-cell { border-color: rgba(70,40,100,0.18); }
-.infinity-monitor.light .infinity-monitor-cell:hover, .infinity-monitor.light .infinity-monitor-cell:focus { background-color: rgba(100,65,150,0.12); }
+.infinity-monitor-row {
+  spacing: 8px;
+}
 
-.infinity-monitor-menu .popup-menu-content, .infinity-monitor-menu .popup-sub-menu { color: #f4f0fa; }
-.infinity-monitor-menu.light .popup-menu-content, .infinity-monitor-menu.light .popup-sub-menu { color: #211b2b; }
-.infinity-monitor-menu.light .popup-menu-item { color: #211b2b; }
-.infinity-monitor-menu.light .popup-menu-item:active { background-color: #e4d9f1; }
-.infinity-monitor-menu.light .popup-separator-menu-item { color: #625370; }
+.infinity-monitor-capsule {
+  border-radius: 24px;
+}
+
+.infinity-monitor-cell {
+  padding: 6px 15px;
+  border-radius: 24px;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.infinity-monitor-cell:hover,
+.infinity-monitor-cell:focus,
+.infinity-monitor-cell:active {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.infinity-monitor-body {
+  spacing: 2px;
+}
+
+.infinity-monitor-header,
+.infinity-widget-top {
+  spacing: 6px;
+}
+
+.infinity-monitor-value {
+  color: #f6f3fc;
+  font-size: 14px;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.infinity-widget-icon {
+  icon-size: 14px;
+  color: #cbb6f8;
+}
+
+.infinity-monitor-label {
+  color: #bfb6d2;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding-top: 1px;
+}
+
+.infinity-monitor-graph {
+  height: 13px;
+}
+
+.infinity-monitor-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background-color: rgba(206, 194, 232, 0.28);
+}
+
+.infinity-monitor-pip.tone-accent {
+  background-color: #b590f8;
+}
+
+.infinity-monitor-pip.tone-amber {
+  background-color: #f29d38;
+}
+
+.infinity-monitor-pip.tone-green {
+  background-color: #68d89e;
+}
+
+.infinity-monitor-pip.tone-red {
+  background-color: #f05d6e;
+}
+
+.infinity-monitor-empty {
+  padding: 8px 18px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f6f3fc;
+  background-color: rgba(38, 32, 54, 0.78);
+  border: 1px solid rgba(222, 204, 255, 0.34);
+}
+
+.infinity-monitor-empty:hover,
+.infinity-monitor-empty:focus {
+  background-color: rgba(56, 46, 80, 0.88);
+  border-color: rgba(232, 218, 255, 0.56);
+}
+
+/* Thin architectural divider between widget section and terminal section */
+.infinity-monitor-divider {
+  height: 1px;
+  background-color: rgba(188, 168, 228, 0.24);
+}
+
+/* ---------- Light Mode (follows system org.gnome.desktop.interface color-scheme) ---------- */
+
+.infinity-monitor.light {
+  color: #221a30;
+}
+
+.infinity-monitor.light .infinity-monitor-value {
+  color: #221a30;
+}
+
+.infinity-monitor.light .infinity-widget-icon {
+  color: #633ea0;
+}
+
+.infinity-monitor.light .infinity-monitor-label {
+  color: #594c6e;
+}
+
+.infinity-monitor.light .infinity-monitor-pip {
+  background-color: rgba(76, 54, 110, 0.22);
+}
+
+.infinity-monitor.light .infinity-monitor-pip.tone-accent {
+  background-color: #6b44ab;
+}
+
+.infinity-monitor.light .infinity-monitor-pip.tone-amber {
+  background-color: #d46b12;
+}
+
+.infinity-monitor.light .infinity-monitor-pip.tone-green {
+  background-color: #1e7e52;
+}
+
+.infinity-monitor.light .infinity-monitor-pip.tone-red {
+  background-color: #c42b3e;
+}
+
+.infinity-monitor.light .infinity-monitor-empty {
+  color: #221a30;
+  background-color: rgba(253, 251, 255, 0.90);
+  border-color: rgba(76, 48, 112, 0.26);
+}
+
+.infinity-monitor.light .infinity-monitor-empty:hover,
+.infinity-monitor.light .infinity-monitor-empty:focus {
+  background-color: rgba(255, 255, 255, 0.98);
+  border-color: rgba(98, 60, 150, 0.48);
+}
+
+.infinity-monitor.light .infinity-monitor-divider {
+  background-color: rgba(84, 54, 122, 0.20);
+}
+
+/* ---------- Context Menu ---------- */
+
+.infinity-monitor-menu .popup-menu-content,
+.infinity-monitor-menu .popup-sub-menu {
+  color: #f4f0fa;
+}
+
+.infinity-monitor-menu.light .popup-menu-content,
+.infinity-monitor-menu.light .popup-sub-menu {
+  color: #211b2b;
+}
+
+.infinity-monitor-menu.light .popup-menu-item {
+  color: #211b2b;
+}
+
+.infinity-monitor-menu.light .popup-menu-item:active {
+  background-color: #e4d9f1;
+}
+
+.infinity-monitor-menu.light .popup-separator-menu-item {
+  color: #625370;
+}
