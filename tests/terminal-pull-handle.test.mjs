@@ -9,7 +9,7 @@ function fixture() {
     const drawing = [];
     const cr = new Proxy({}, {get: (_, key) => (...args) => drawing.push([key, ...args])});
     const actor = {translation_y: 0, remove_all_transitions() {}, ease(values) { this.translation_y = values.translation_y; values.onComplete?.(); }};
-    const window = {minimized: true, activate() {this.activated=true;}, get_frame_rect: () => ({height:500}), get_compositor_private: () => actor};
+    const window = {minimized: true, activate() {this.activated=true;}, get_frame_rect: () => ({y:30, height:500}), get_compositor_private: () => actor};
     const terminal = {_findWindow: () => window, _toggle() {toggle++;},
         _showTerminal(options) {terminal.showOptions = options; shown++; window.minimized = false;}, _hide() {hidden++;},
         _monitor: () => ({height:1000,y:0}), _topInset: () => 30, _settings: {set_double(k,v) {terminal.savedHeight=v*1000;}}, _place() {}, _offscreenOffset: () => -500, _syncResizeHandle() {}};
@@ -76,8 +76,8 @@ test('symmetric curve stays screen-centered despite stale clock allocation',()=>
 });
 test('click toggles once; drag follows pointer and settles open',()=>{
     const f=fixture();f.event(1,40);f.event(2,40);assert.equal(f.toggle,1);
-    f.event(1,40);f.event(3,240);assert.equal(f.shown,1);assert.equal(f.actor.translation_y,-300);
-    f.event(2,240);assert.equal(f.actor.translation_y,0);assert.equal(f.terminal.savedHeight,200);assert(f.window.activated);assert.equal(f.toggle,1);assert(f.balanced);
+    f.event(1,40);f.event(3,240);assert.equal(f.shown,1);assert.equal(f.actor.translation_y,-290);
+    f.event(2,240);assert.equal(f.actor.translation_y,0);assert.equal(f.terminal.savedHeight,210);assert(f.window.activated);assert.equal(f.toggle,1);assert(f.balanced);
 });
 test('short pull and Escape cancel; cold-start cancellation clears pending show',()=>{
     const f=fixture();f.event(1,40);f.event(3,60);f.event(2,60);assert.equal(f.hidden,1);
@@ -231,4 +231,39 @@ test('odd-width clock lands on an integer origin and does not oscillate', () => 
   for(let i=0;i<20;i++) f.handle.sync();
   assert.equal(clock.translation_x,translation);
  }
+});
+
+test('the first pixel of a pull places the frame bottom at the pointer', () => {
+    for (const widgetsHeight of [0, 82, 164]) {
+        for (const initiallyOpen of [false, true]) {
+            const f = fixture();
+            const monitorY = 250;
+            f.terminal._monitor = () => ({y: monitorY, height: 1000});
+            f.terminal._topInset = () => 32 + widgetsHeight;
+            f.window.minimized = !initiallyOpen;
+            // Keep the frame stale to simulate a pending Wayland resize.
+            const frame = {y: monitorY + f.terminal._topInset() + 3, height: 500};
+            f.window.get_frame_rect = () => frame;
+            f.handle.sync();
+            const pressY = monitorY + (initiallyOpen ? 34 : 43);
+            f.event(1, pressY);
+            for (const y of [pressY + 1, monitorY + 340, monitorY + 950, monitorY + 260]) {
+                f.event(3, y);
+                assert.equal(frame.y + frame.height + f.actor.translation_y, y);
+            }
+            f.event(2, monitorY + 360);
+            assert.equal(f.terminal.savedHeight, 360 - f.terminal._topInset());
+        }
+    }
+});
+
+test('release before the first frame uses the same pointer height', () => {
+    const f = fixture();
+    f.terminal._firstFrame = {};
+    f.terminal._topInset = () => 114;
+    f.event(1, 42);
+    f.event(3, 60);
+    f.event(2, 350);
+    assert.equal(f.terminal._pendingShow, true);
+    assert.equal(f.terminal.savedHeight, 236);
 });
