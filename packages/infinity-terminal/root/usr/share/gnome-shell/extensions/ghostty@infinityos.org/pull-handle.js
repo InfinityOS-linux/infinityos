@@ -382,8 +382,7 @@ export class TerminalPullHandle {
                 return Clutter.EVENT_PROPAGATE;
             const window = this.terminal._findWindow();
             this.drag = {startY: event.get_coords()[1], y: event.get_coords()[1],
-                moved: false, initialHeight: window && !window.minimized ? window.get_frame_rect().height : 0,
-                wasOpen: !!window && !window.minimized};
+                moved: false, initialHeight: window && !window.minimized ? window.get_frame_rect().height : 0};
             this.showGrabCursor();
             // Keep tracking across native Wayland surfaces without a modal grab.
             this.poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
@@ -399,7 +398,7 @@ export class TerminalPullHandle {
         }
         if (type === Clutter.EventType.MOTION || type === Clutter.EventType.BUTTON_RELEASE) {
             this.drag.y = event.get_coords()[1];
-            if (!this.drag.moved && Math.abs(this.drag.y - this.drag.startY) > 6) {
+            if (!this.drag.moved && Math.abs(this.drag.y - this.drag.startY) >= 1) {
                 this.drag.moved = true;
                 this.terminal._showTerminal({bounce: false});
             }
@@ -434,6 +433,10 @@ export class TerminalPullHandle {
         this.cursorSurface = null;
     }
 
+    bottomAt(pointerY, monitor) {
+        return Math.max(monitor.y, Math.min(monitor.y + monitor.height, pointerY));
+    }
+
     apply() {
         const window = this.terminal._findWindow();
         if (!this.active || !window || window.minimized || this.terminal._firstFrame) return;
@@ -441,14 +444,15 @@ export class TerminalPullHandle {
         if (!actor) return;
         actor.remove_all_transitions();
         const monitor = this.terminal._monitor();
-        const available = monitor.height - this.terminal._topInset();
-        const distance = this.drag.y - this.drag.startY;
-        this.drag.height = Math.min(available, Math.max(0, this.drag.initialHeight + distance));
-        if (this.drag.height > window.get_frame_rect().height) {
-            this.terminal._settings.set_double('height-ratio', this.drag.height / monitor.height);
+        const bottom = this.bottomAt(this.drag.y, monitor);
+        const height = bottom - monitor.y - this.terminal._topInset();
+        if (height > window.get_frame_rect().height) {
+            this.terminal._settings.set_double('height-ratio', height / monitor.height);
             this.terminal._place(window);
         }
-        actor.translation_y = this.drag.height - window.get_frame_rect().height;
+        // Mutter can still report the previous frame while a resize is pending.
+        const frame = window.get_frame_rect();
+        actor.translation_y = bottom - (frame.y + frame.height);
         this.terminal._sliding = true;
         this.terminal._syncResizeHandle();
     }
@@ -461,8 +465,9 @@ export class TerminalPullHandle {
         this.grab?.dismiss(); this.grab = null;
         if (!drag) return;
         if (!drag.moved) { if (!cancel) this.terminal._toggle(); return; }
-        const height = cancel ? drag.initialHeight : drag.height ?? Math.max(0, drag.initialHeight + drag.y - drag.startY);
         const monitor = this.terminal._monitor();
+        const height = cancel ? drag.initialHeight :
+            this.bottomAt(drag.y, monitor) - monitor.y - this.terminal._topInset();
         const [, panelHeight] = Main.panel.get_transformed_size();
         const tucked = !cancel && drag.y <= monitor.y + panelHeight + 2;
         const open = height > 60 && !tucked;
