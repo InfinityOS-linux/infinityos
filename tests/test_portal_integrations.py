@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -352,10 +353,37 @@ class PortalTests(unittest.TestCase):
             android._validate_archive_members("../etc/passwd\n")
         with self.assertRaisesRegex(RuntimeError, "Unexpected installation path"):
             android._validate_archive_members("etc/shadow\n")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected installation path"):
+            android._validate_archive_members("etc/xdg/menus/applications-merged/other.menu\n")
         members = android._validate_archive_members(
             ".PKGINFO\nusr/share/libalpm/hooks/test.hook\nusr/bin/droidloomctl\nusr/lib/droidloom/droidloom-package-helper\n"
         )
         self.assertEqual(members, ["usr/bin/droidloomctl", "usr/lib/droidloom/droidloom-package-helper"])
+
+    @unittest.skipUnless(shutil.which("bsdtar"), "requires bsdtar")
+    def test_droidloom_runtime_installs_and_removes_its_xdg_menu(self):
+        menu_path = "etc/xdg/menus/applications-merged/droidloom.menu"
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "runtime.tar"
+            root = Path(directory) / "root"
+            with tarfile.open(archive, "w") as tar:
+                for parent in reversed(Path(menu_path).parents):
+                    if parent.parts:
+                        entry = tarfile.TarInfo(str(parent))
+                        entry.type = tarfile.DIRTYPE
+                        entry.mode = 0o755
+                        tar.addfile(entry)
+                menu = b"<Menu><Name>Droidloom</Name></Menu>"
+                entry = tarfile.TarInfo(menu_path)
+                entry.size = len(menu)
+                tar.addfile(entry, io.BytesIO(menu))
+
+            installed = android.install_archive(archive, root)
+            self.assertEqual(installed, [menu_path])
+            self.assertEqual((root / menu_path).read_bytes(), menu)
+            android._remove_recorded_files(installed, root)
+            self.assertFalse((root / menu_path).exists())
+            self.assertTrue((root / menu_path).parent.is_dir())
 
     def test_droidloom_launch_rejects_x11_without_running_commands(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(android.subprocess, "run") as run:

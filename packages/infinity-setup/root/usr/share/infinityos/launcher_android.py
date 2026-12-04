@@ -58,6 +58,9 @@ HOST_DEPENDENCY_GROUPS = (
 HOST_DEPENDENCIES = tuple(group[0] for group in HOST_DEPENDENCY_GROUPS)
 SKIPPED_MEMBER_PREFIXES = (".BUILDINFO", ".MTREE", ".PKGINFO", ".INSTALL", "usr/share/libalpm")
 ALLOWED_MEMBER_PREFIXES = ("usr/bin/", "usr/lib/", "usr/share/")
+MENU_FILE = PurePosixPath("etc/xdg/menus/applications-merged/droidloom.menu")
+ARCHIVE_ROOT_DIRECTORIES = {"usr", "usr/bin", "usr/lib", "usr/share",
+                            *(str(parent) for parent in MENU_FILE.parents if parent.parts)}
 
 
 def rpm_installed(package):
@@ -278,7 +281,7 @@ def uninstall_gapps(runner):
 
 def _remove_recorded_files(files, root=Path("/")):
     for rel_posix in sorted(set(files or ()), reverse=True):
-        if rel_posix.startswith((
+        if rel_posix == str(MENU_FILE) or rel_posix.startswith((
             "usr/bin/droidloom",
             "usr/lib/droidloom/",
             "usr/share/droidloom/",
@@ -470,9 +473,9 @@ def _validate_archive_members(listing):
         rel = str(path)
         if any(rel == prefix or rel.startswith(prefix + "/") for prefix in SKIPPED_MEMBER_PREFIXES):
             continue
-        if rel in ("usr", "usr/bin", "usr/lib", "usr/share"):
+        if rel in ARCHIVE_ROOT_DIRECTORIES:
             continue
-        if not rel.startswith(ALLOWED_MEMBER_PREFIXES):
+        if path != MENU_FILE and not rel.startswith(ALLOWED_MEMBER_PREFIXES):
             raise RuntimeError(f"Unexpected installation path in Droidloom archive: {rel}")
         members.append(rel)
     if not members:
@@ -503,11 +506,17 @@ def install_archive(archive_path, root=Path("/"), previous_files=()):
         for item in sorted(staging.rglob("*")):
             rel = item.relative_to(staging)
             rel_posix = rel.as_posix()
-            if not (rel_posix in ("usr", "usr/bin", "usr/lib", "usr/share")
-                    or rel_posix.startswith(ALLOWED_MEMBER_PREFIXES)):
+            mode = item.lstat().st_mode
+            if rel_posix in ARCHIVE_ROOT_DIRECTORIES:
+                if not stat.S_ISDIR(mode):
+                    raise RuntimeError(f"Expected a directory in Droidloom archive: {rel_posix}")
+            elif rel == MENU_FILE:
+                if not stat.S_ISREG(mode):
+                    raise RuntimeError(f"Expected a regular file in Droidloom archive: {rel_posix}")
+            elif not rel_posix.startswith(ALLOWED_MEMBER_PREFIXES):
                 raise RuntimeError(f"Refusing unexpected staged path: {rel_posix}")
             target = root / rel
-            if item.is_symlink():
+            if stat.S_ISLNK(mode):
                 link_target = os.readlink(item)
                 if os.path.isabs(link_target) or ".." in PurePosixPath(link_target).parts:
                     raise RuntimeError(f"Unsafe symlink in Droidloom archive: {rel_posix}")
@@ -517,25 +526,21 @@ def install_archive(archive_path, root=Path("/"), previous_files=()):
                 temporary.symlink_to(link_target)
                 temporary.replace(target)
                 installed_files.append(rel_posix)
-            elif item.is_dir():
+            elif stat.S_ISDIR(mode):
                 if target.is_symlink():
                     raise RuntimeError(f"Refusing symlinked system directory: {target}")
                 target.mkdir(parents=True, exist_ok=True)
-            elif item.is_file():
-                mode = 0o755 if (item.stat().st_mode & 0o111) else 0o644
+            elif stat.S_ISREG(mode):
+                permissions = 0o755 if mode & 0o111 else 0o644
                 target.parent.mkdir(parents=True, exist_ok=True)
                 temporary = target.parent / f".{target.name}.infinityos-tmp"
                 shutil.copyfile(item, temporary)
-                temporary.chmod(mode)
+                temporary.chmod(permissions)
                 temporary.replace(target)
                 installed_files.append(rel_posix)
             else:
                 raise RuntimeError(f"Unsupported archive entry type: {rel_posix}")
-    stale = set(previous_files) - set(installed_files)
-    for rel_posix in sorted(stale, reverse=True):
-        if rel_posix.startswith(("usr/bin/droidloom", "usr/lib/droidloom/", "usr/share/droidloom/",
-                                 "usr/share/doc/droidloom/", "usr/share/licenses/droidloom-")):
-            (root / rel_posix).unlink(missing_ok=True)
+    _remove_recorded_files(set(previous_files) - set(installed_files), root)
     return sorted(installed_files)
 
 
@@ -562,6 +567,7 @@ def _restore_selinux_labels():
             "/usr/share/droidloom",
             "/usr/lib/systemd/system/droidloomd.service",
             "/usr/share/polkit-1/actions/org.droidloom.setup.policy",
+            f"/{MENU_FILE}",
             *(str(p) for p in Path("/usr/bin").glob("droidloom*")),
             *(str(p) for p in Path("/usr/lib/systemd/user").glob("droidloom*")),
         )

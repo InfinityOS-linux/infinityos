@@ -19,18 +19,25 @@ class ConfigAiTests(unittest.TestCase):
         app = next(a for a in launcher_backend.APPS if a.kind == "npm" and "openai" in a.source)
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
+            native = home / 'chatgpt.desktop'
             binary = home / '.local/bin/codex'
             binary.parent.mkdir(parents=True)
             binary.touch()
-            self.assertFalse(launcher_backend.installed(app, home))
             desktop = home / '.local/share/applications/infinityos-codex.desktop'
             desktop.parent.mkdir(parents=True)
             desktop.touch()
-            self.assertTrue(launcher_backend.installed(app, home))
-            self.assertEqual(ai.selected_ai(home), ('codex',))
+            with patch.object(launcher_backend, 'CODEX_DESKTOP', native):
+                self.assertFalse(launcher_backend.installed(app, home, rpm_names=set()))
+                self.assertEqual(ai.selected_ai(home), ('codex',))
+                native.touch()
+                self.assertFalse(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
+                desktop.unlink()
+                self.assertTrue(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
+                self.assertEqual(ai.selected_ai(home), ('codex',))
 
     def test_tab_requires_setup_selection_and_disappears_on_removal(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(launcher_backend, 'CODEX_DESKTOP', Path(directory) / 'chatgpt.desktop'):
             home = Path(directory)
             binary = home / '.local/bin/codex'
             binary.parent.mkdir(parents=True)
