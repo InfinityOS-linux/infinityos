@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {dockWindows, excludeFromDock} from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/dock-apps.mjs';
+import {dockWindows, excludeFromDock, hasTaskTitle, isPlaceholderSize} from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/dock-apps.mjs';
 const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/dock.js', import.meta.url), 'utf8');
 // Exercise the complete method, stopping at the following method declaration.
 const start = source.indexOf('    _inspectIcon(c) {');
@@ -32,7 +32,7 @@ test('window-backed helpers stay out while real unregistered windows remain usab
     assert.equal(excludeFromDock(app), true);
     windows = [{skip_taskbar: true}, {is_override_redirect: () => true}];
     assert.equal(excludeFromDock(app), true);
-    windows.push({minimized: true});
+    windows.push({minimized: true, get_title: () => 'Document viewer'});
     assert.equal(excludeFromDock(app), false);
     assert.equal(excludeFromDock({get_windows: () => []}), false);
 });
@@ -83,4 +83,72 @@ test('Shell-tracked sh desktop entries and late shell titles never become clicka
     assert.equal(waiter.child.reactive, false);
     assert.equal(waiter._filteredFromDock, true);
     assert.deepEqual(dockWindows(app), []);
+});
+
+test('desktop, session helpers and uninitialized surfaces have no running tile or dot', () => {
+    const app = window => ({get_id: () => 'window:9', get_windows: () => [window]});
+    for (const id of ['com.rastersoft.ding', 'ding.js', 'infinity-updater',
+        'infinity-security-monitor', 'gsd-xsettings', 'ibus-extension-gtk3', 'mutter-x11-frames', 'prlcc']) {
+        const helper = app({get_window_type: () => 0, get_wm_class: () => id});
+        assert.equal(excludeFromDock(helper), true, id);
+        assert.deepEqual(dockWindows(helper), [], id);
+    }
+    for (const title of ['', 'Desktop Icons 1', '/usr/bin/python3', 'worker.py',
+        'worker.js', 'gjs -m /tmp/worker.js', 'run']) {
+        assert.equal(excludeFromDock(app({get_title: () => title})), true, title);
+    }
+    assert.equal(excludeFromDock({...app({get_title: () => 'Background'}),
+        get_name: () => 'gjs -m /tmp/worker.js'}), true);
+    assert.equal(excludeFromDock(app({get_wm_class: () => 'run'})), true);
+    const runtime = title => app({get_wm_class: () => 'python3', get_title: () => title});
+    assert.equal(excludeFromDock(runtime('python3')), true);
+    assert.equal(excludeFromDock(runtime('Photo editor')), false);
+    const normal = {get_wm_class: () => 'MyApp', get_title: () => 'run'};
+    assert.deepEqual(dockWindows(app(normal)), [normal]);
+    assert.deepEqual(dockWindows(app({...normal, get_frame_rect: () => ({width: 1, height: 1})})), []);
+    const entry = {get_app_info: () => ({get_nodisplay: () => true, get_icon: () => null})};
+    assert.equal(excludeFromDock(entry), true);
+    assert.equal(excludeFromDock({get_app_info: () => ({get_nodisplay: () => false, get_icon: () => null})}), false);
+});
+
+test('idle dock refreshes on late metadata and restores a real application without pointer input', () => {
+    const ext = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/extension.js', import.meta.url), 'utf8');
+    const methods = ext.slice(ext.indexOf('  _queueDockWindowRefresh() {'), ext.indexOf('  _addEvents() {'));
+    let idle, title = '', id, width = 300, type = 0, visible;
+    const signals = new Map();
+    const window = {
+        get_title: () => title, get_wm_class: () => id, get_window_type: () => type,
+        get_frame_rect: () => ({width, height: width}),
+        connectObject(...args) {
+            for (let i = 0; i < args.length - 1; i += 2) signals.set(args[i], args[i + 1]);
+        },
+        disconnectObject() { signals.clear(); },
+    };
+    const app = {get_id: () => 'window:17', get_windows: () => [window]};
+    const GLib = {idle_add(_priority, callback) { assert.equal(idle, undefined); idle = callback; return 42; }};
+    const Watcher = new Function('GLib', 'hasTaskTitle', 'isPlaceholderSize',
+        'return class {' + methods + '}')(GLib, hasTaskTitle, isPlaceholderSize);
+    const watcher = new Watcher();
+    watcher._dockWindows = new Set();
+    watcher._onAppsChanged = () => { visible = !excludeFromDock(app); };
+    const flush = () => { const callback = idle; idle = undefined; callback(); };
+    watcher._watchDockWindow(window);
+    title = 'Editor';
+    signals.get('notify::title')();
+    signals.get('notify::skip-taskbar')();
+    flush();
+    assert.equal(visible, true);
+    title = 'Other document'; signals.get('notify::title')();
+    assert.equal(idle, undefined);
+    id = 'com.rastersoft.ding'; signals.get('notify::gtk-application-id')(); flush();
+    assert.equal(visible, false);
+    id = 'Viewer'; type = 1; signals.get('notify::window-type')(); flush();
+    assert.equal(visible, false);
+    type = 0; width = 1; signals.get('size-changed')(); flush();
+    assert.equal(visible, false);
+    width = 350; signals.get('size-changed')(); flush();
+    assert.equal(visible, true);
+    signals.get('unmanaged')(); flush();
+    assert.equal(watcher._dockWindows.size, 0);
+    assert.equal(signals.size, 0);
 });
