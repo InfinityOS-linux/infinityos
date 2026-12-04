@@ -65,14 +65,11 @@ button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: 
 window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(5, 7, 11, 0.34); }
 window.infinity-window.shell-backdrop box.infinity-card { background: rgba(12, 14, 20, 0.66); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48); }
 window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(7, 9, 13, 0.52); border-color: rgba(255, 255, 255, 0.10); }
-window.infinity-window.shell-backdrop box.infinity-row { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.09); }
-window.infinity-window.shell-backdrop box.infinity-row:hover { background: rgba(255, 255, 255, 0.095); border-color: rgba(255, 255, 255, 0.20); }
-window.infinity-window.shell-backdrop box.infinity-footer { background: rgba(7, 9, 13, 0.44); border-color: rgba(255, 255, 255, 0.09); border-radius: 0 0 21px 21px; }
 separator.infinity-top-divider { background: rgba(255, 255, 255, 0.10); min-height: 1px; }
 window.infinity-window.light-mode separator.infinity-top-divider { background: #e0d6ea; }
 label.infinity-page-title { color: #f5f7fb; font-size: 19px; font-weight: 700; }
-box.infinity-row { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; padding: 12px 14px; }
-box.infinity-row:hover { background: rgba(255, 255, 255, 0.10); border-color: rgba(255, 255, 255, 0.22); }
+box.infinity-row { background: rgba(8, 8, 8, 0.64); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; padding: 12px 14px; }
+box.infinity-row:hover { background: rgba(16, 16, 16, 0.64); border-color: rgba(255, 255, 255, 0.15); }
 label.infinity-section { color: #c7b4ea; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 label.infinity-app-name { color: #f5f7fb; font-weight: 700; }
 label.infinity-app-status { color: #b79de6; font-size: 11px; font-weight: 600; }
@@ -97,7 +94,7 @@ button.infinity-secondary:hover { background: rgba(255, 255, 255, 0.13); border-
 button.infinity-close { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 11px; color: #d9deeb; min-width: 38px; min-height: 38px; padding: 0; }
 button.infinity-close image { color: #d9deeb; }
 button.infinity-close:hover { background: rgba(255, 255, 255, 0.15); color: white; }
-box.infinity-footer { border-top: 1px solid rgba(255, 255, 255, 0.09); padding-top: 12px; }
+box.infinity-footer { background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.09); padding-top: 12px; }
 label.infinity-muted { color: #a7adbd; }
 progressbar.infinity-install-progress trough { min-height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 0 0 22px 22px; }
 progressbar.infinity-install-progress progress { min-height: 5px; background: #9b7fd4; border-radius: 0 0 22px 22px; }
@@ -109,6 +106,9 @@ window.infinity-window.light-mode label.infinity-page-title,
 window.infinity-window.light-mode label.infinity-app-name { color: #291f36; }
 window.infinity-window.light-mode label.infinity-muted { color: #5c5269; }
 window.infinity-window.light-mode box.infinity-nav { background: #f2edf8; border-color: #ddd1e9; }
+window.infinity-window.light-mode entry.search { background: #f2edf8; border: 1px solid #ddd1e9; color: #291f36; }
+window.infinity-window.light-mode entry.search image,
+window.infinity-window.light-mode entry.search placeholder { color: #645972; opacity: 1; }
 window.infinity-window.light-mode button.infinity-tab,
 window.infinity-window.light-mode button.infinity-tab label,
 window.infinity-window.light-mode button.infinity-tab image { color: #51445f; }
@@ -516,29 +516,36 @@ class InfinityApps(Gtk.Application):
             tab_content.append(tab_icon)
             tab_content.append(Gtk.Label(label=tr(section)))
             tab.set_child(tab_content)
-            tab.connect("toggled", self._select_tab, section.lower())
+            tab.connect("toggled", self._select_tab, section, description)
             self.navigation.append(tab)
             self.tabs[section.lower()] = tab
-            self.stack.add_named(self._page(section, description), section.lower())
+            self.stack.add_named(self._page(section), section.lower())
         if self.tv_switches["steam"].get_active():
             self._steam_tv_toggled(self.tv_switches["steam"], None)
-        first.set_active(True)
         divider = Gtk.Separator()
         divider.add_css_class("infinity-top-divider")
         divider.set_margin_start(20)
         divider.set_margin_end(20)
         divider.set_margin_bottom(12)
         backdrop.append(divider)
-        searchbar = Gtk.Box(spacing=12)
-        searchbar.set_margin_start(28)
-        searchbar.set_margin_end(28)
-        searchbar.set_halign(Gtk.Align.CENTER)
-        searchbar.set_margin_bottom(14)
+        section_header = Gtk.Box(spacing=16)
+        section_header.set_margin_start(28)
+        section_header.set_margin_end(28)
+        section_header.set_margin_bottom(14)
+        page_heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        self.page_title = label("", "infinity-page-title")
+        self.page_description = label("", "infinity-muted")
+        self.page_description.set_wrap(True)
+        page_heading.append(self.page_title)
+        page_heading.append(self.page_description)
+        section_header.append(page_heading)
         self.search = Gtk.SearchEntry(placeholder_text=tr("Search all applications"), width_request=340)
+        self.search.set_valign(Gtk.Align.CENTER)
         self.search.connect("search-changed", self._filter_catalog)
-        searchbar.append(self.search)
+        section_header.append(self.search)
+        backdrop.append(section_header)
+        first.set_active(True)
         self.stack.set_size_request(-1, 280)
-        backdrop.append(searchbar)
         backdrop.append(self.stack)
 
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
@@ -627,8 +634,7 @@ class InfinityApps(Gtk.Application):
             if item.kind == "local-model":
                 self.catalog_status[item] = item.source.removesuffix(":latest") in {m.removesuffix(":latest") for m in models}
         self.stack.remove(old)
-        description = next(description for section, _icon, description in SECTIONS if section == "AI")
-        self.stack.add_named(self._page("AI", description), "ai")
+        self.stack.add_named(self._page("AI"), "ai")
         for app, selected in pending.items():
             if app in self.switches:
                 self.switches[app].set_active(selected)
@@ -652,9 +658,11 @@ class InfinityApps(Gtk.Application):
             else:
                 self.active_modal.add_css_class("light-mode")
 
-    def _select_tab(self, button, name):
+    def _select_tab(self, button, section, description):
         if button.get_active():
-            self.stack.set_visible_child_name(name)
+            self.page_title.set_text(tr(section))
+            self.page_description.set_text(tr(description))
+            self.stack.set_visible_child_name(section.lower())
 
     def _app_icon(self, app):
         icon_name = app.source if app.kind == "flatpak" else app.icon
@@ -669,7 +677,7 @@ class InfinityApps(Gtk.Application):
             icon_name = app.icon
         return Gtk.Image.new_from_icon_name(icon_name)
 
-    def _page(self, section, description):
+    def _page(self, section):
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_overlay_scrolling(False)
@@ -679,11 +687,6 @@ class InfinityApps(Gtk.Application):
         body.set_margin_bottom(16)
         body.set_margin_end(12)
         scroller.set_child(body)
-        page_heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        page_heading.set_margin_bottom(7)
-        page_heading.append(label(tr(section), "infinity-page-title"))
-        page_heading.append(label(tr(description), "infinity-muted"))
-        body.append(page_heading)
         if section == "Office":
             self._add_craft_suite(body)
         previous_group = None
