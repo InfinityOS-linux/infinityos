@@ -260,9 +260,20 @@ export async function manageIconDrop(fileItem, drop) {
             drop.finish(0);
             return null;
         }
-        drop.finish(gdkDropAction);
+        const hasWebUri = fileList.some(uri => {
+            const scheme = GLib.Uri.peek_scheme(uri)?.toLowerCase();
+            return scheme === 'http' || scheme === 'https';
+        });
+        // Moving an HTTP resource can write the destination and then fail
+        // when Nautilus tries to delete the source.
+        const action = hasWebUri ? allowedActions & Gdk.DragAction.COPY : gdkDropAction;
+        drop.finish(action);
+        if (!action)
+            return null;
+
         return {
-            'action': gdkDropAction,
+            action,
+            hasWebUri,
             mimetype,
             'filelist': fileList,
             'data': decodedData,

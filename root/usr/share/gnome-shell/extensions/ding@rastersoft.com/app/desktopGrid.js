@@ -229,16 +229,23 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
         dropTarget.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.ASK);
         dropTarget.set_formats(validFormats);
 
-        this.connectSignal(dropTarget, 'drag-enter', (widget, drop) => {
-            drop.status(Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK,
-                Gdk.DragAction.MOVE);
-            return Gdk.DragAction.MOVE;
-        });
+        const preferredDropAction = drop => {
+            const {COPY, MOVE} = Gdk.DragAction;
+            const actions = drop.get_actions();
+            const formats = drop.get_formats();
+            // Browsers offer a web URL through text/uri-list. Prefer copying
+            // those drops while keeping the move preference for file managers.
+            const preferCopy = !drop.get_drag() &&
+                formats.contain_mime_type(Enums.DndTargetInfo.URI_LIST) &&
+                !formats.contain_mime_type(Enums.DndTargetInfo.GNOME_ICON_LIST);
+            return preferCopy ? (actions & COPY) || (actions & MOVE) : (actions & MOVE) || (actions & COPY);
+        };
+        this.connectSignal(dropTarget, 'drag-enter', (widget, drop) => preferredDropAction(drop));
 
         this.connectSignal(dropTarget, 'drag-motion', (widget, drop, x, y) => {
             [x, y] = this.coordinatesLocalToGlobal(x, y);
             this._desktopManager.onDragMotion(x, y);
-            return Gdk.DragAction.MOVE;
+            return preferredDropAction(drop);
         });
 
         this.connectSignal(dropTarget, 'drag-leave', (_widget, _drop) => {
@@ -254,7 +261,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
             y = this._elementHeight * Math.floor(y / this._elementHeight);
             [x, y] = this.coordinatesLocalToGlobal(x, y);
             try {
-                this._desktopManager.onDragDataReceived(dropInfo, x, y, dropInfo.action === Gdk.DragAction.MOVE);
+                this._desktopManager.onDragDataReceived(dropInfo, x, y);
             } catch (e) {
                 print(`Error: ${e}\n`);
             }
