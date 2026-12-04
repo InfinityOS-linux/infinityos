@@ -81,6 +81,11 @@ Droidloom's desktop launcher starts the user runtime and opens Android Settings
 in a native Wayland window while `droidloom-applications` exports installed
 Android apps into `~/.local/share/applications/`.
 
+InfinityApps installs a Fedora SELinux policy for the Droidloom service.
+After upgrading InfinityApps, an existing Droidloom installation may prompt for
+administrator authorization on its next launch to apply this policy. The repair
+keeps SELinux enforcing and preserves the existing Android and Google Play data.
+
 ## Verification
 
 `tests/test_portal_integrations.py` checks catalog completeness, bundled icons,
