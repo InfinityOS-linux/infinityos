@@ -34,6 +34,7 @@ import { loadFile } from './utils.js';
 import { Timer } from './timer.js';
 import { Style } from './style.js';
 import { Dock } from './dock.js';
+import { hasTaskTitle, isPlaceholderSize } from './dock-apps.mjs';
 import { Services } from './services.js';
 import { Integrations } from './integrations.js';
 import { runTests } from './diagnostics.js';
@@ -735,6 +736,51 @@ export default class Dash2DockLiteExt extends Extension {
     }
   }
 
+  _queueDockWindowRefresh() {
+    if (this._dockWindowRefresh) return;
+    this._dockWindowRefresh = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this._dockWindowRefresh = 0;
+      this._onAppsChanged();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  _watchDockWindow(window) {
+    if (this._dockWindows.has(window)) return;
+    this._dockWindows.add(window);
+    const changed = () => this._queueDockWindowRefresh();
+    let taskTitle = hasTaskTitle(window.get_title());
+    const titleChanged = () => {
+      const current = hasTaskTitle(window.get_title());
+      if (current === taskTitle) return;
+      taskTitle = current;
+      changed();
+    };
+    let placeholder = isPlaceholderSize(window);
+    const sizeChanged = () => {
+      const current = isPlaceholderSize(window);
+      if (current === placeholder) return;
+      placeholder = current;
+      changed();
+    };
+    window.connectObject(
+      'size-changed', sizeChanged,
+      'notify::window-type', changed,
+      'notify::skip-taskbar', changed,
+      'notify::title', titleChanged,
+      'notify::gtk-application-id', changed,
+      'notify::wm-class', changed,
+      'notify::wm-class-instance', changed,
+      'notify::transient-for', changed,
+      'unmanaged', () => {
+        this._dockWindows.delete(window);
+        window.disconnectObject(this);
+        changed();
+      },
+      this
+    );
+  }
+
   _addEvents() {
     this._appSystem = Shell.AppSystem.get_default();
 
@@ -815,7 +861,9 @@ export default class Dash2DockLiteExt extends Extension {
       this
     );
 
+    this._dockWindows = new Set();
     global.display.connectObject(
+      'window-created', (_display, window) => this._watchDockWindow(window),
       'notify::focus-window',
       this._onFocusWindow.bind(this),
       'in-fullscreen-changed',
@@ -824,6 +872,9 @@ export default class Dash2DockLiteExt extends Extension {
       this._onRestacked.bind(this),
       this
     );
+
+    for (const actor of global.get_window_actors())
+      this._watchDockWindow(actor.meta_window);
 
     // global.stage.connectObject(
     //   'key-press-event',
@@ -873,6 +924,13 @@ export default class Dash2DockLiteExt extends Extension {
     Main.layoutManager.disconnectObject(this);
     Main.sessionMode.disconnectObject(this);
     global.display.disconnectObject(this);
+    for (const window of this._dockWindows)
+      window.disconnectObject(this);
+    this._dockWindows.clear();
+    if (this._dockWindowRefresh) {
+      GLib.Source.remove(this._dockWindowRefresh);
+      this._dockWindowRefresh = 0;
+    }
     global.stage.disconnectObject(this);
     St.TextureCache.get_default().disconnectObject(this);
     St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
@@ -1320,4 +1378,3 @@ export default class Dash2DockLiteExt extends Extension {
     return fe;
   }
 }
-
