@@ -283,19 +283,47 @@ class PortalTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "still missing"):
                 android.ensure_subordinate_ids("jack", uid=1000, spec_path=spec, subuid_path=subuid, subgid_path=subgid, runner=lambda _c: None)
 
-    def test_selinux_property_label_preflight_rejects_unpatched_enforcing_host(self):
+    def test_droidloom_loads_selinux_policy_and_labels_daemon(self):
+        with patch.object(android, "selinux_enabled", return_value=True), \
+             patch.object(android, "run") as run, \
+             patch.object(android.os, "getxattr", return_value=b"system_u:object_r:infinityos_droidloom_exec_t:s0"):
+            android.install_selinux_policy()
+        self.assertEqual([call.args[0] for call in run.call_args_list], [
+            ["semodule", "-X", "200", "-i", str(android.SELINUX_POLICY)],
+            ["restorecon", "-F", str(android.DAEMON)],
+        ])
+
+    def test_droidloom_launch_repairs_existing_install_before_starting(self):
         with tempfile.TemporaryDirectory() as directory:
-            base = Path(directory)
-            enforce = base / "enforce"
-            enforce.write_text("1\n", encoding="utf-8")
-            compat = base / "libdroidloom_selinux_compat.so"
-            compat.write_bytes(b"fsetfilecon\x00")
-            with self.assertRaisesRegex(RuntimeError, "fsetxattr"):
-                android.check_selinux_property_label_compat(
-                    enforce_path=enforce, compat_path=compat, label_probe=lambda: False
-                )
-            # SELinux enforce file is never modified
-            self.assertEqual(enforce.read_text(encoding="utf-8"), "1\n")
+            ready = Path(directory) / "ready.json"
+            spec = Path(directory) / "cell.json"
+            ready.touch()
+            spec.touch()
+            success = subprocess.CompletedProcess([], 0, "", "")
+            with patch.object(android, "READY", ready), patch.object(android, "CELL_SPEC", spec), \
+                 patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-0"}), \
+                 patch.object(android, "selinux_enabled", return_value=True), \
+                 patch.object(android, "droidloom_selinux_ready", side_effect=[False, True]), \
+                 patch.object(android.subprocess, "run", return_value=success) as run:
+                android.launch()
+            self.assertEqual([call.args[0] for call in run.call_args_list], [
+                ["pkexec", "/usr/bin/python3", "-I", android.HELPER, "--repair-selinux"],
+                ["droidloomctl", "start"],
+                ["droidloomctl", "launch", "com.android.settings"],
+            ])
+
+    def test_droidloom_refuses_selinux_repair_for_other_user(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ready = Path(directory) / "ready.json"
+            spec = Path(directory) / "cell.json"
+            ready.touch()
+            spec.write_text('{"host_uid": 1001}', encoding="utf-8")
+            with patch.object(android, "READY", ready), patch.object(android, "CELL_SPEC", spec), \
+                 patch.object(android, "_invoking_user", return_value=(1000, Path(directory))), \
+                 patch.object(android, "install_selinux_policy") as install:
+                with self.assertRaisesRegex(RuntimeError, "this desktop user"):
+                    android.repair_selinux_policy()
+                install.assert_not_called()
 
     def test_verify_first_boot_stops_crash_loop_and_preserves_user_data(self):
         with tempfile.TemporaryDirectory() as directory:

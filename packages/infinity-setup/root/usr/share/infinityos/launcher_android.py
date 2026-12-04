@@ -23,8 +23,10 @@ CELL_SPEC = Path("/etc/droidloom/cell.json")
 GAPPS_DIR = Path("/usr/lib/droidloom/addons/gapps")
 IMAGES_DIR = Path("/usr/lib/droidloom/images")
 PACKAGE_HELPER = Path("/usr/lib/droidloom/droidloom-package-helper")
+DAEMON = Path("/usr/bin/droidloomd")
 HELPER = "/usr/share/infinityos/launcher_android.py"
 ICON_PATH = "/usr/share/infinityos/launcher-icons/droidloom.svg"
+SELINUX_POLICY = Path(__file__).with_name("infinityos_droidloom.cil")
 
 DB_URL = "https://denialwm.github.io/droidloom/{arch}/droidloom.db"
 RELEASES_API = "https://api.github.com/repos/denialwm/droidloom/releases/tags/packages"
@@ -295,6 +297,7 @@ def deinitialize():
     uid, _home = _invoking_user()
     subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
     subprocess.run(["systemctl", "disable", "droidloomd.service"], check=False, capture_output=True)
+    remove_selinux_policy()
     state = read_json(READY) or {}
     prev_files = state.get("files") if isinstance(state.get("files"), dict) else {}
     for file_list in prev_files.values():
@@ -616,7 +619,6 @@ def repair_setup_ancestors(paths=SETUP_PATHS, root=Path("/")):
 
 DEFAULT_SUBORDINATE_START = 100000
 DEFAULT_SUBORDINATE_COUNT = 100000
-SELINUX_COMPAT_PATH = Path("/usr/lib/droidloom/images/images/vendor/lib64/libdroidloom_selinux_compat.so")
 
 
 def parse_subordinate_ids(path, username, uid=None):
@@ -700,58 +702,51 @@ def ensure_subordinate_ids(
             )
 
 
-def selinux_enforcing(enforce_path=Path("/sys/fs/selinux/enforce")):
-    try:
-        return Path(enforce_path).read_text(encoding="utf-8").strip() == "1"
-    except OSError:
-        res = subprocess.run(["getenforce"], capture_output=True, text=True, check=False)
-        return res.returncode == 0 and res.stdout.strip().lower() == "enforcing"
+def selinux_enabled():
+    return Path("/sys/fs/selinux/enforce").is_file()
 
 
-def selinux_accepts_property_label(label=b"u:object_r:default_prop:s0"):
-    if not hasattr(os, "setxattr"):
-        return True
+def droidloom_selinux_ready():
     try:
-        with tempfile.NamedTemporaryFile(prefix="droidloom-selinux-preflight-") as tmp:
-            os.setxattr(tmp.name, "security.selinux", label)
-        return True
+        context = os.getxattr(DAEMON, "security.selinux")
     except OSError:
         return False
+    return context.split(b":", 3)[2:3] == [b"infinityos_droidloom_exec_t"]
 
 
-def selinux_compat_intercepts_xattr(compat_path=SELINUX_COMPAT_PATH):
-    path = Path(compat_path)
-    if not path.is_file():
-        return False
-    if shutil.which("nm"):
-        res = subprocess.run(["nm", "-D", "--defined-only", str(path)], capture_output=True, text=True, check=False)
-        if res.returncode == 0:
-            symbols = {line.split()[-1] for line in res.stdout.splitlines() if line.strip()}
-            return "fsetxattr" in symbols
-    try:
-        return b"fsetxattr" in path.read_bytes()
-    except OSError:
-        return False
-
-
-def check_selinux_property_label_compat(
-    enforce_path=Path("/sys/fs/selinux/enforce"),
-    compat_path=SELINUX_COMPAT_PATH,
-    label_probe=None,
-):
-    """Detect whether host SELinux will abort Android init on /dev/__properties__ setxattr."""
-    if not selinux_enforcing(enforce_path):
+def install_selinux_policy():
+    if not selinux_enabled():
         return
-    probe = label_probe if label_probe is not None else selinux_accepts_property_label
-    if probe():
+    run(["semodule", "-X", "200", "-i", str(SELINUX_POLICY)])
+    run(["restorecon", "-F", str(DAEMON)])
+    if not droidloom_selinux_ready():
+        raise RuntimeError("The Android service could not be labeled for the InfinityOS SELinux policy.")
+
+
+def remove_selinux_policy():
+    if not selinux_enabled():
         return
-    if selinux_compat_intercepts_xattr(compat_path):
+    modules = subprocess.run(["semodule", "-lfull"], capture_output=True, text=True, check=True)
+    if any(line.split()[:2] == ["200", SELINUX_POLICY.stem] for line in modules.stdout.splitlines()):
+        run(["semodule", "-X", "200", "-r", SELINUX_POLICY.stem])
+
+
+def repair_selinux_policy():
+    uid, _home = _invoking_user()
+    spec = read_json(CELL_SPEC)
+    if not READY.is_file() or not isinstance(spec, dict) or spec.get("host_uid") != uid:
+        raise RuntimeError("Finish installing Droidloom for this desktop user before repairing its SELinux policy.")
+    if not selinux_enabled() or droidloom_selinux_ready():
         return
-    raise RuntimeError(
-        "Host SELinux is Enforcing and rejects Android property labels (u:object_r:..._prop:s0) via fsetxattr(\"security.selinux\"), "
-        "and the installed Droidloom runtime's libdroidloom_selinux_compat.so only overrides libselinux APIs (not fsetxattr). "
-        "Update Droidloom runtime to a Fedora SELinux-compatible release before starting Android."
-    )
+    if subprocess.run(["systemctl", "is-active", "--quiet", "droidloomd.service"]).returncode == 0:
+        try:
+            result = _user_droidloomctl(uid, pwd.getpwuid(uid).pw_name, ["stop"], timeout=45)
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("Droidloom timed out while stopping for the SELinux repair.") from error
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or "Stop Droidloom before repairing its SELinux policy.")
+        run(["systemctl", "stop", "droidloomd.service"])
+    install_selinux_policy()
 
 
 def _user_droidloomctl(uid, username, args, timeout=20):
@@ -880,23 +875,17 @@ def initialize():
             )
 
     _restore_selinux_labels()
+    install_selinux_policy()
     run(["systemctl", "daemon-reload"])
     _configure_user(uid, home)
     if not CELL_SPEC.is_file():
         raise RuntimeError("Droidloom setup did not create /etc/droidloom/cell.json.")
     ensure_subordinate_ids(username, uid=uid, spec_path=CELL_SPEC)
-    selinux_warning = None
-    try:
-        check_selinux_property_label_compat()
-    except RuntimeError as warning:
-        selinux_warning = str(warning)
-        print(f"Warning: {selinux_warning}", flush=True)
     atomic_write_json(READY, {
         "architecture": arch,
         "runtime_version": packages["droidloom-runtime"]["version"],
         "image_version": packages["droidloom-image"]["version"],
         "base_version": packages["droidloom-base"]["version"],
-        "selinux_compat_ok": selinux_warning is None,
         "files": recorded_files,
     })
 
@@ -946,7 +935,16 @@ def launch():
         )
     if not READY.is_file() or not CELL_SPEC.is_file():
         raise RuntimeError("Finish installing Droidloom in InfinityApps before starting Android.")
-    check_selinux_property_label_compat()
+    if selinux_enabled() and not droidloom_selinux_ready():
+        result = subprocess.run(
+            ["pkexec", "/usr/bin/python3", "-I", HELPER, "--repair-selinux"],
+            capture_output=True, text=True,
+        )
+        if result.returncode or not droidloom_selinux_ready():
+            raise RuntimeError(
+                result.stderr.strip() or
+                "Droidloom needs administrator authorization to set up its SELinux policy."
+            )
     for command in (["droidloomctl", "start"], ["droidloomctl", "launch", "com.android.settings"]):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
@@ -997,6 +995,8 @@ if __name__ == "__main__":
             deinitialize()
         elif sys.argv[1:] == ["--uninstall-gapps"]:
             deinitialize_gapps()
+        elif sys.argv[1:] == ["--repair-selinux"]:
+            repair_selinux_policy()
         elif sys.argv[1:] == ["--launch"]:
             launch()
         else:
