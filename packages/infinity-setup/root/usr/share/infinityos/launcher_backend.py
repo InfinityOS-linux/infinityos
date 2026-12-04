@@ -46,6 +46,8 @@ CRAFT_SUITE = {"storytold/pdfcraft", "storytold/wordcraft", "storytold/gridcraft
 ANTIGRAVITY_BUILD = "2.34.0-5887025308631040"
 ANTIGRAVITY_ARCH = {"x86_64": "linux-x64", "aarch64": "linux-arm"}
 ANTIGRAVITY_CLI_INSTALLER = "https://antigravity.google/cli/install.sh"
+CODEX_DESKTOP = Path("/usr/share/applications/chatgpt.desktop")
+LEGACY_CODEX_SHORTCUT = Path(".local/share/applications/infinityos-codex.desktop")
 
 LOCAL_MODELS = {
     "infinity-qwen-9b": LocalModel("hf.co/unsloth/Qwen3.5-9B-GGUF:UD-Q5_K_XL", 10),
@@ -165,7 +167,7 @@ APPS = (
     App("Code", "Craft Anything", "github-rpm", "storytold/craft-anything", "See how any website, app or game works, then build your own.", website="https://github.com/storytold/craft-anything", group="Development tools", icon="ai.storyteller.craft-anything"),
     App("Code", "Docker CE", "dnf", "docker-ce", "Run apps in isolated containers.", group="Development tools", icon="docker"),
     App("AI", "Anthropic Claude + Claude Code CLI", "npm", "@anthropic-ai/claude-code", "Use Claude in the browser and terminal.", website="https://claude.ai/", group="Assistants", icon="infinity-claude"),
-    App("AI", "OpenAI Codex + Codex CLI", "npm", "@openai/codex", "Install ChatGPT desktop and Codex CLI with InfinityTerminal integration.", website="https://chatgpt.com/codex", group="Assistants", icon="infinity-codex"),
+    App("AI", "OpenAI Codex + Codex CLI", "npm", "@openai/codex", "Install ChatGPT desktop and Codex CLI with InfinityTerminal integration.", website="https://chatgpt.com/codex", group="Assistants", icon="infinity-codex", package="chatgpt"),
     App("AI", "Google Antigravity + Antigravity CLI", "antigravity", "antigravity", "Install Google Antigravity desktop and the agy CLI with InfinityTerminal integration.", website="https://antigravity.google/", group="Assistants", icon="google-g"),
     App("AI", "Qwen3.5 9B Q5 · 16 GB RAM", "local-model", "infinity-qwen-9b", "Run a local AI coding assistant. Needs 10 GB of disk space.", group="Local models", icon="infinity-ai"),
     App("AI", "Gemma 4 12B Q4 · 32 GB RAM", "local-model", "infinity-gemma-12b", "Run a local AI coding assistant. Needs 11 GB of disk space.", group="Local models", icon="infinity-ai"),
@@ -198,9 +200,15 @@ def active_local_model(home=None):
 
 def selected_ai(home=None):
     home = Path(home or Path.home())
-    selected = [name for name in ("codex", "claude")
-                if (home / f".local/bin/{name}").is_file()
-                and (home / f".local/share/applications/infinityos-{name}.desktop").is_file()]
+    selected = []
+    if (home / ".local/bin/codex").is_file() and (
+        CODEX_DESKTOP.is_file() or (home / LEGACY_CODEX_SHORTCUT).is_file()
+    ):
+        selected.append("codex")
+    if (home / ".local/bin/claude").is_file() and (
+        home / ".local/share/applications/infinityos-claude.desktop"
+    ).is_file():
+        selected.append("claude")
     if active_local_model(home):
         selected.append("local")
     return tuple(selected)
@@ -415,13 +423,14 @@ def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None
             for scope in ("--user", "--system") for source in ids
         )
     if app.kind == "npm":
-        command = "claude" if "anthropic" in app.source else "codex"
-        return command in selected_ai(home)
+        if app.source != "@openai/codex":
+            return "claude" in selected_ai(home)
+        if not (home / ".local/bin/codex").is_file() or (home / LEGACY_CODEX_SHORTCUT).is_file():
+            return False
     if app.kind == "driver":
         return _driver_module_installed(app.source, DRIVERS[app.source][4]) and (
             app.source != "xone" or _xone_firmware_valid())
-    package = app.package or (app.source.rsplit("/", 1)[-1].lower()
-                              if app.kind == "github-rpm" else app.source)
+    package = _rpm_package_name(app)
     if rpm_names is not None:
         return package in rpm_names
     return subprocess.run(["rpm", "-q", package], stdout=subprocess.DEVNULL,
@@ -1093,16 +1102,18 @@ def install(app, home=None, *, defer_system_dependencies=False):
         if not shutil.which("npm"):
             _run(["pkexec", "dnf", "-y", "install", "nodejs-npm"])
         _run(["npm", "install", "--global", "--prefix", str(home / ".local"), app.source])
-        desktop_dir = home / ".local/share/applications"
-        desktop_dir.mkdir(parents=True, exist_ok=True)
-        name = "Claude" if "anthropic" in app.source else "Codex"
-        desktop = desktop_dir / f"infinityos-{name.lower()}.desktop"
-        desktop.write_text(
-            "[Desktop Entry]\nType=Application\n"
-            f"Name={name}\nExec=firefox --new-window {app.website}\n"
-            "Icon=web-browser\nCategories=Network;\n",
-            encoding="utf-8",
-        )
+        if app.source == "@openai/codex":
+            # The RPM supplies chatgpt.desktop. Remove the old InfinityApps web shortcut.
+            (home / LEGACY_CODEX_SHORTCUT).unlink(missing_ok=True)
+        else:
+            desktop = home / ".local/share/applications/infinityos-claude.desktop"
+            desktop.parent.mkdir(parents=True, exist_ok=True)
+            desktop.write_text(
+                "[Desktop Entry]\nType=Application\n"
+                f"Name=Claude\nExec=firefox --new-window {app.website}\n"
+                "Icon=web-browser\nCategories=Network;\n",
+                encoding="utf-8",
+            )
         _refresh_cli_tabs()
     else:
         raise ValueError(f"No installation source for {app.name}.")

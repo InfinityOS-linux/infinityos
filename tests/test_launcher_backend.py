@@ -587,19 +587,22 @@ class LauncherBackendTests(unittest.TestCase):
         self.assertEqual(run.call_count, 2)
 
     def test_cli_shortcut_is_created_after_successful_install(self):
-        codex = next(app for app in backend.APPS if "Codex CLI" in app.name)
+        claude = next(app for app in backend.APPS if "Claude Code CLI" in app.name)
         with tempfile.TemporaryDirectory() as directory:
-            with patch.object(backend.os, 'uname', return_value=SimpleNamespace(machine='aarch64')), \
-                 patch.object(backend.shutil, "which", side_effect=lambda name: "/usr/bin/npm" if name == "npm" else None), patch.object(backend, "_run") as run:
-                backend.install(codex, directory)
-            self.assertEqual(run.call_args_list[1].args[0][-1], "@openai/codex")
-            shortcut = Path(directory) / ".local/share/applications/infinityos-codex.desktop"
-            self.assertIn("https://chatgpt.com/codex", shortcut.read_text())
+            with patch.object(backend.shutil, "which", side_effect=lambda name: "/usr/bin/npm" if name == "npm" else None), patch.object(backend, "_run") as run:
+                backend.install(claude, directory)
+            self.assertEqual(run.call_args.args[0][-1], claude.source)
+            shortcut = Path(directory) / ".local/share/applications/infinityos-claude.desktop"
+            self.assertIn(claude.website, shortcut.read_text())
 
     def test_codex_installs_official_chatgpt_for_each_architecture(self):
         codex = next(app for app in backend.APPS if app.source == '@openai/codex')
         for arch in ('x86_64', 'aarch64'):
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as directory:
+                shortcut = Path(directory) / backend.LEGACY_CODEX_SHORTCUT
+                if arch == 'x86_64':
+                    shortcut.parent.mkdir(parents=True)
+                    shortcut.write_text('Exec=firefox --new-window https://chatgpt.com/codex\n')
                 with patch.object(backend.os, 'uname', return_value=SimpleNamespace(machine=arch)), \
                      patch.object(backend.shutil, 'which', return_value='/usr/bin/npm'), \
                      patch.object(backend, '_run') as run, patch.object(backend.subprocess, 'run') as refresh:
@@ -607,6 +610,7 @@ class LauncherBackendTests(unittest.TestCase):
                 self.assertEqual(run.call_args_list[0].args[0], ['pkexec', 'dnf', '-y', 'install',
                     f'https://persistent.oaistatic.com/codex-app-prod/linux/rpm/latest/chatgpt.{arch}.rpm'])
                 self.assertIn('@openai/codex', run.call_args_list[1].args[0])
+                self.assertFalse(shortcut.exists())
                 refresh.assert_called_once()
                 self.assertIn('refresh-cli-tabs', refresh.call_args.args[0])
 
