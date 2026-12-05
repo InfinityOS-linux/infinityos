@@ -415,6 +415,30 @@ class PortalTests(unittest.TestCase):
                     android.initialize_gapps()
                 resolve.assert_not_called()
 
+    def test_gapps_download_failure_keeps_installed_marker_and_running_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            ready = base / "ready.json"
+            ready.write_text('{"base_version": "0.1.0-62"}', encoding="utf-8")
+            spec = base / "cell.json"
+            spec.touch()
+            helper = base / "helper"
+            helper.touch()
+            gapps = base / "gapps.json"
+            gapps.write_text('{"version": "existing"}', encoding="utf-8")
+            official = {"droidloom-base": {"version": "0.1.0-62"}, "droidloom-gapps": {}}
+            with patch.object(android, "READY", ready), patch.object(android, "GAPPS_READY", gapps), \
+                 patch.object(android, "CELL_SPEC", spec), patch.object(android, "PACKAGE_HELPER", helper), \
+                 patch.object(android, "_invoking_user", return_value=(1000, base)), \
+                 patch.object(android, "fresh_android_storage", return_value=True), \
+                 patch.object(android, "resolve_packages", return_value=official), \
+                 patch.object(android, "download_verified", side_effect=RuntimeError("download failed")), \
+                 patch.object(android, "run") as run:
+                with self.assertRaisesRegex(RuntimeError, "download failed"):
+                    android.initialize_gapps()
+            run.assert_not_called()
+            self.assertEqual(gapps.read_text(encoding="utf-8"), '{"version": "existing"}')
+
     def test_droidloom_archive_validation_rejects_escape_and_unexpected_roots(self):
         with self.assertRaisesRegex(RuntimeError, "Unsafe path"):
             android._validate_archive_members("../etc/passwd\n")

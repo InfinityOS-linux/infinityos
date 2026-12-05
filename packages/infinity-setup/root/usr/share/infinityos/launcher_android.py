@@ -1,5 +1,6 @@
 """Install and launch Droidloom Android runtime and optional Google Play add-on."""
 
+import fcntl
 import hashlib
 import io
 import json
@@ -315,14 +316,17 @@ def _seed_android_launcher(home, desktop_id, name, icon, action, package):
         return
     desktop.parent.mkdir(parents=True, exist_ok=True)
     # Droidloom's catalog will replace the entry with the Android app's own icon.
-    temporary = desktop.with_suffix(".tmp")
-    temporary.write_text(
-        f"[Desktop Entry]\nType=Application\nName={name}\n"
-        f"Exec=/usr/bin/python3 {HELPER} {action}\nIcon={icon}\n"
-        f"Terminal=false\nCategories={ANDROID_CATEGORY};\nStartupWMClass={package}\n",
-        encoding="utf-8",
-    )
-    temporary.replace(desktop)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=desktop.parent) as temporary:
+        temporary.write(
+            f"[Desktop Entry]\nType=Application\nName={name}\n"
+            f"Exec=/usr/bin/python3 {HELPER} {action}\nIcon={icon}\n"
+            f"Terminal=false\nCategories={ANDROID_CATEGORY};\nStartupWMClass={package}\n"
+        )
+        temporary.flush()
+        try:
+            os.link(temporary.name, desktop)
+        except FileExistsError:
+            pass
 
 
 def sync_android_folder(home, enabled):
@@ -407,7 +411,10 @@ def _remove_recorded_files(files, root=Path("/")):
 
 def deinitialize():
     uid, _home = _invoking_user()
-    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+    if PACKAGE_HELPER.is_file():
+        run([str(PACKAGE_HELPER), "before-remove"])
+    else:
+        run(["systemctl", "stop", "droidloomd.service"])
     subprocess.run(["systemctl", "disable", "droidloomd.service"], check=False, capture_output=True)
     remove_selinux_policy()
     state = read_json(READY) or {}
@@ -436,7 +443,7 @@ def deinitialize():
     if user_data.exists():
         backup = Path(f"/var/lib/droidloom/users/{uid}/data.backup")
         if backup.exists():
-            shutil.rmtree(backup, ignore_errors=True)
+            backup = backup.with_name(f"data.backup-{time.time_ns()}")
         try:
             user_data.rename(backup)
         except OSError:
@@ -446,7 +453,10 @@ def deinitialize():
 
 def deinitialize_gapps():
     uid, home = _invoking_user()
-    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
+    if PACKAGE_HELPER.is_file():
+        run([str(PACKAGE_HELPER), "before-upgrade"])
+    else:
+        run(["systemctl", "stop", "droidloomd.service"])
     gapps_state = read_json(GAPPS_READY) or {}
     _remove_recorded_files(gapps_state.get("files"))
     if GAPPS_DIR.is_dir():
@@ -1081,10 +1091,10 @@ def initialize_gapps():
         raise RuntimeError("At least 1.5 GB of free disk space is required for Google Play.")
 
     previous = read_json(GAPPS_READY) or {}
-    GAPPS_READY.unlink(missing_ok=True)
-    run([str(PACKAGE_HELPER), "before-upgrade"])
     with tempfile.TemporaryDirectory(prefix="infinity-droidloom-gapps-") as download_dir:
         archive = download_verified(packages["droidloom-gapps"], download_dir)
+        run([str(PACKAGE_HELPER), "before-upgrade"])
+        GAPPS_READY.unlink(missing_ok=True)
         installed_files = install_archive(archive, Path("/"), previous.get("files", ()))
     _restore_selinux_labels()
     _configure_user(uid, home)
@@ -1172,28 +1182,35 @@ def show_error(message):
     app.run([])
 
 
+def _run_maintenance(action):
+    _invoking_user()
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "maintenance.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        action()
+
+
 if __name__ == "__main__":
+    maintenance = {
+        "--initialize": initialize,
+        "--initialize-gapps": initialize_gapps,
+        "--uninstall": deinitialize,
+        "--uninstall-gapps": deinitialize_gapps,
+        "--repair-selinux": repair_selinux_policy,
+        "--repair-fallback": repair_fallback,
+    }
     try:
-        if sys.argv[1:] == ["--initialize"]:
-            initialize()
-        elif sys.argv[1:] == ["--initialize-gapps"]:
-            initialize_gapps()
-        elif sys.argv[1:] == ["--uninstall"]:
-            deinitialize()
-        elif sys.argv[1:] == ["--uninstall-gapps"]:
-            deinitialize_gapps()
-        elif sys.argv[1:] == ["--repair-selinux"]:
-            repair_selinux_policy()
-        elif sys.argv[1:] == ["--repair-fallback"]:
-            repair_fallback()
-        elif sys.argv[1:] == ["--launch"]:
+        args = sys.argv[1:]
+        if len(args) == 1 and args[0] in maintenance:
+            _run_maintenance(maintenance[args[0]])
+        elif args == ["--launch"]:
             launch()
-        elif sys.argv[1:] == ["--launch-play-store"]:
+        elif args == ["--launch-play-store"]:
             launch(play_store=True)
         else:
             raise RuntimeError("Unknown Android action.")
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
-        if sys.argv[1:] in (["--launch"], ["--launch-play-store"]):
+        if args in (["--launch"], ["--launch-play-store"]):
             show_error(str(error))
         else:
             print(str(error), file=sys.stderr)
