@@ -21,6 +21,10 @@ POLISH = {
     "Calendar, Contacts and Files": "Kalendarz, kontakty i pliki",
     "Unavailable on this system": "Niedostępne w tym systemie",
     "Account connected": "Konto połączone",
+    "Checking available accounts…": "Sprawdzanie dostępnych kont…",
+    "GNOME Online Accounts is unavailable.": "Usługa kont online GNOME jest niedostępna.",
+    "Signing in here connects a real desktop account, even in preview.":
+        "Zalogowanie się połączy konto z pulpitem także w trybie podglądu.",
     "Online Accounts": "Konta online",
     "GNOME Settings is unavailable.": "Ustawienia GNOME są niedostępne.",
     "What’s on the menu today?": "Co dziś w menu?",
@@ -62,7 +66,7 @@ POLISH = {
         "Dostosuj ustawienia systemu w <b>InfinityConfig</b> lub zajrzyj do <b>InfinityApps</b>, "
         "aby znaleźć aplikacje dla siebie.",
     'Keep your system updated for fresh bug fixes, and hop into our '
-    '<a href="{url}">Discord</a> or social channels—we’re building this together, and we need you!':
+    '<a href="{url}">Discord</a> or social channels. We’re building this together, and we need you!':
         'Aktualizuj system, aby otrzymywać najnowsze poprawki. Zajrzyj też na nasz '
         '<a href="{url}">Discord</a> lub do naszych mediów społecznościowych. '
         'Tworzymy ten system razem i liczymy na Ciebie!',

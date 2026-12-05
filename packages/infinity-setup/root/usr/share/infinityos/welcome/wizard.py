@@ -4,6 +4,7 @@ import getpass
 import shutil
 import sys
 import threading
+from functools import lru_cache
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -70,11 +71,16 @@ def spacer():
     return Gtk.Box(hexpand=True)
 
 
+@lru_cache(maxsize=4)
+def hero_texture(filename):
+    return Gdk.Texture.new_from_filename(str(ASSETS / filename))
+
+
 class SplashLogo(Gtk.Widget):
     def __init__(self):
         super().__init__(halign=CENTER, valign=CENTER)
         self.set_size_request(280, 150)
-        self.texture = Gdk.Texture.new_from_filename(str(ASSETS / "infinity.png"))
+        self.texture = hero_texture("infinity.png")
         self.blur = 0.0
         self.scale = 1.0
 
@@ -254,6 +260,12 @@ class Wizard(Adw.Application):
             self.client.connect("account-removed", self.sync_accounts)
             self.sync_accounts()
             manager = self.client.get_manager()
+            if manager is None:
+                self.account_error = tr("GNOME Online Accounts is unavailable.")
+                self.update_providers()
+                if self.page == 1:
+                    self.show_error(self.account_error)
+                return
             for key, *_ in PROVIDERS:
                 manager.call_is_supported_provider(key, None, self.provider_ready, key)
         except GLib.Error as error:
@@ -275,15 +287,16 @@ class Wizard(Adw.Application):
 
     def update_providers(self):
         for key, (row, indicator) in self.provider_rows.items():
-            supported = self.supported.get(key, True)
-            row.set_sensitive(supported and not self.account_error)
+            supported = self.supported.get(key)
+            row.set_sensitive(supported is True and not self.account_error)
             done = key in self.connected
             indicator.set_from_icon_name("object-select-symbolic" if done else "go-next-symbolic")
             if done:
                 indicator.add_css_class("connected")
             else:
                 indicator.remove_css_class("connected")
-            row.set_tooltip_text(tr("Unavailable on this system") if not supported else
+            row.set_tooltip_text(tr("Checking available accounts…") if supported is None and not self.account_error else
+                                 tr("Unavailable on this system") if not supported or self.account_error else
                                  tr("Account connected") if done else None)
 
     def open_provider(self, _button, key):
@@ -311,7 +324,7 @@ class Wizard(Adw.Application):
         self.provider_rows.clear()
         if self.page in (0, 4, 5, 6):
             hero = style(Gtk.Overlay(height_request=166, overflow=Gtk.Overflow.HIDDEN), "hero")
-            picture = Gtk.Picture.new_for_filename(str(ASSETS / "orbit.jpg"))
+            picture = Gtk.Picture.new_for_paintable(hero_texture("orbit.jpg"))
             picture.set_content_fit(Gtk.ContentFit.COVER)
             # An overlay image contributes no intrinsic size to the card.
             hero.set_child(Gtk.Box())
@@ -322,7 +335,7 @@ class Wizard(Adw.Application):
                 mark.append(style(icon("infinity-setup", 132), "team-apps-art"))
             else:
                 artwork = {0: "infinity.png", 4: "security-art.svg", 5: "terminal-handle.svg"}
-                mark = Gtk.Picture.new_for_filename(str(ASSETS / artwork[self.page]))
+                mark = Gtk.Picture.new_for_paintable(hero_texture(artwork[self.page]))
                 if self.page == 0:
                     mark.set_size_request(190, 100)
                     mark.set_halign(CENTER)
@@ -390,7 +403,9 @@ class Wizard(Adw.Application):
 
     def accounts(self):
         self.body.append(label("Are there any services You want to login?", "wizard-title"))
-        self.body.append(label("Choose an account to connect, or continue with Next.", "muted"))
+        hint = ("Signing in here connects a real desktop account, even in preview." if self.preview else
+                "Choose an account to connect, or continue with Next.")
+        self.body.append(label(hint, "muted"))
         rows = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
                            min_children_per_line=1, max_children_per_line=2,
                            column_spacing=10, row_spacing=6, margin_top=4)
@@ -524,7 +539,7 @@ class Wizard(Adw.Application):
         self.body.append(apps)
         community = label("", "message")
         community.set_markup(tr("Keep your system updated for fresh bug fixes, and hop into our "
-                             '<a href="{url}">Discord</a> or social channels—we’re building '
+                             '<a href="{url}">Discord</a> or social channels. We’re building '
                              "this together, and we need you!").format(url=DISCORD))
         self.body.append(community)
         signature = label("", "message", margin_top=6)

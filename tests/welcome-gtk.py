@@ -45,11 +45,19 @@ class WelcomeTests(unittest.TestCase):
                     self.assertEqual(app.next_btn.get_label(), "Dalej" if polish else "Next")
                 if index == 1:
                     self.assertEqual(len(app.provider_rows), 8)
+                    row, _ = app.provider_rows["google"]
+                    self.assertFalse(row.get_sensitive())
+                    app.supported["google"] = True
+                    app.update_providers()
+                    self.assertTrue(row.get_sensitive())
                 if index == 2:
                     tile = app.play_option.get_prev_sibling().get_first_child()
                     tile.set_active(True)
                     self.assertTrue(app.play_option.get_reveal_child())
                     app.play_check.set_active(True)
+                if index == 6:
+                    copy = " ".join(labels(app.body))
+                    self.assertIn("Tworzymy ten system razem" if polish else "social channels. We’re building", copy)
                 if index == 3:
                     app.back_btn.emit("clicked")
                     self.assertTrue(app.play_check.get_active())
