@@ -53,6 +53,7 @@ FALLBACK_FILES = {
     "usr/bin/droidloom-wayland": "b0a38b073e35a21f1a348f811bb1738feacc3f6f6d419037ddbc36534073bb53",
     "usr/lib/droidloom/images/images/vendor.raw.img": "fc2fdf3055b7e519c9fd15953c73db3428abe23bec5d2f1a81a592eff4224bf2",
 }
+FALLBACK_FREE_SPACE = 2_500_000_000
 
 SUPPORTED_ARCHES = ("x86_64", "aarch64")
 SUPPORTED_GPUS = {
@@ -979,6 +980,8 @@ def repair_fallback():
     if not fallback_needed(state):
         return
     if not fallback_already_installed():
+        if shutil.disk_usage(IMAGES_DIR).free < FALLBACK_FREE_SPACE:
+            raise RuntimeError("Not enough free disk space to apply the InfinityOS Droidloom fallback.")
         with tempfile.TemporaryDirectory(prefix="infinity-droidloom-fallback-") as download_dir:
             archive = download_verified(FALLBACK, download_dir, FALLBACK_PREFIX)
             run([str(PACKAGE_HELPER), "before-upgrade"])
@@ -1015,6 +1018,8 @@ def initialize():
         and bool(prev_files.get("droidloom-base"))
     )
     required_free = 500_000_000 if reuse_base else 4_000_000_000
+    if use_fallback:
+        required_free = max(required_free, FALLBACK_FREE_SPACE)
     if shutil.disk_usage("/var/lib").free < required_free:
         raise RuntimeError("Not enough free disk space in /var/lib to install Droidloom.")
 
