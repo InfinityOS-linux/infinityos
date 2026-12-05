@@ -26,4 +26,6 @@
 (allow infinityos_droidloom_t infinityos_droidloom_exec_t (file (entrypoint execute getattr map open read)))
 (allow infinityos_droidloom_t self (capability2 (mac_admin bpf block_suspend perfmon wake_alarm)))
 (allow infinityos_droidloom_t self (binder (call transfer set_context_mgr impersonate)))
+; Android WebView reserves executable memory for its JavaScript JIT.
+(allow infinityos_droidloom_t self (process (execmem)))
 (filecon "/usr/bin/droidloomd" file (system_u object_r infinityos_droidloom_exec_t ((s0) (s0))))

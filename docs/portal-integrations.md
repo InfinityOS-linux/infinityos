@@ -77,9 +77,18 @@ of the System tab on both x64 and ARM64, with two toggles:
   Android has already booted without Google Play, installation stops before
   downloading and leaves existing Android user data untouched.
 
-Droidloom's desktop launcher starts the user runtime and opens Android Settings
-in a native Wayland window while `droidloom-applications` exports installed
-Android apps into `~/.local/share/applications/`.
+Droidloom and Android Settings appear in the **Android** folder in GNOME's
+app grid. Enabling Google Play adds Play Store to the same folder and pins it
+to the dash. Droidloom's app catalog exports later-installed Android apps
+with their own icons and the `X-Droidloom` category, which adds them to the
+folder automatically.
+
+On x86-64, InfinityApps checks for the affected upstream `0.1.0-63` image and
+uses the verified [InfinityOS compatibility build](https://github.com/InfinityOS-linux/infinityos/releases/tag/droidloom-infinityos-0.1.0-63.1)
+for that release. It adds Gatekeeper to Android and fixes NVIDIA presentation
+in GNOME. The next launch from the Droidloom desktop entry also offers this
+update for existing affected installs. Google Play continues to use the
+matching upstream add-on.
 
 InfinityApps installs a Fedora SELinux policy for the Droidloom service.
 After upgrading InfinityApps, an existing Droidloom installation may prompt for

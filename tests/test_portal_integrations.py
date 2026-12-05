@@ -238,6 +238,44 @@ class PortalTests(unittest.TestCase):
                 self.assertIn("droidloom.svg", text)
                 self.assertNotIn("pkexec", text)
 
+    def test_android_folder_groups_catalog_apps_and_seeds_settings(self):
+        folders = Mock()
+        folders.get_strv.return_value = ["Utilities"]
+        folder = Mock()
+        folder.get_strv.side_effect = {"apps": ["custom.desktop"], "categories": ["Custom"]}.get
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            with patch.object(android, "_gnome_settings", side_effect=[folders, folder]):
+                self.assertTrue(android.sync_android_folder(home, True))
+            entry = android.desktop_path(home).with_name(android.ANDROID_SETTINGS_DESKTOP)
+            self.assertIn("Name=Android Settings", entry.read_text(encoding="utf-8"))
+            self.assertIn("Categories=X-Droidloom;", entry.read_text(encoding="utf-8"))
+        folder.set_strv.assert_any_call("apps", ["custom.desktop", "Droidloom.desktop"])
+        folder.set_strv.assert_any_call("categories", ["Custom", "X-Droidloom"])
+        folders.set_strv.assert_called_once_with("folder-children", ["Utilities", "Android"])
+
+    def test_play_store_entry_is_created_only_after_gapps_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            entry = android.desktop_path(home).with_name(android.PLAY_STORE_DESKTOP)
+            with patch.object(android, "_gnome_settings", return_value=None), \
+                 patch.object(android, "gapps_installed", side_effect=[False, True]):
+                with self.assertRaisesRegex(RuntimeError, "did not finish"):
+                    android.install_gapps(home, Mock())
+                self.assertFalse(entry.exists())
+                android.install_gapps(home, Mock())
+                self.assertIn("--launch-play-store", entry.read_text(encoding="utf-8"))
+                self.assertIn("Categories=X-Droidloom;", entry.read_text(encoding="utf-8"))
+                android.uninstall_gapps(home, Mock())
+                self.assertFalse(entry.exists())
+
+    def test_only_affected_existing_x86_64_version_needs_fallback(self):
+        state = {"architecture": "x86_64", "image_version": "0.1.0-63", "runtime_version": "0.1.0-63"}
+        self.assertTrue(android.fallback_needed(state))
+        self.assertFalse(android.fallback_needed(dict(state, fallback_sha256=android.FALLBACK["sha256"])))
+        self.assertFalse(android.fallback_needed(dict(state, architecture="aarch64")))
+        self.assertFalse(android.fallback_needed(dict(state, image_version="0.1.0-64")))
+
     def test_droidloom_and_gapps_are_removable_and_uninstall_delegates_to_helper(self):
         droidloom = next(a for a in catalog.APPS if a.kind == "droidloom")
         gapps = next(a for a in catalog.APPS if a.kind == "droidloom-gapps")
@@ -304,6 +342,7 @@ class PortalTests(unittest.TestCase):
                  patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-0"}), \
                  patch.object(android, "selinux_enabled", return_value=True), \
                  patch.object(android, "droidloom_selinux_ready", side_effect=[False, True]), \
+                 patch.object(android, "sync_android_folder", return_value=False), \
                  patch.object(android.subprocess, "run", return_value=success) as run:
                 android.launch()
             self.assertEqual([call.args[0] for call in run.call_args_list], [
@@ -375,6 +414,30 @@ class PortalTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "already started without Google Play"):
                     android.initialize_gapps()
                 resolve.assert_not_called()
+
+    def test_gapps_download_failure_keeps_installed_marker_and_running_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            ready = base / "ready.json"
+            ready.write_text('{"base_version": "0.1.0-62"}', encoding="utf-8")
+            spec = base / "cell.json"
+            spec.touch()
+            helper = base / "helper"
+            helper.touch()
+            gapps = base / "gapps.json"
+            gapps.write_text('{"version": "existing"}', encoding="utf-8")
+            official = {"droidloom-base": {"version": "0.1.0-62"}, "droidloom-gapps": {}}
+            with patch.object(android, "READY", ready), patch.object(android, "GAPPS_READY", gapps), \
+                 patch.object(android, "CELL_SPEC", spec), patch.object(android, "PACKAGE_HELPER", helper), \
+                 patch.object(android, "_invoking_user", return_value=(1000, base)), \
+                 patch.object(android, "fresh_android_storage", return_value=True), \
+                 patch.object(android, "resolve_packages", return_value=official), \
+                 patch.object(android, "download_verified", side_effect=RuntimeError("download failed")), \
+                 patch.object(android, "run") as run:
+                with self.assertRaisesRegex(RuntimeError, "download failed"):
+                    android.initialize_gapps()
+            run.assert_not_called()
+            self.assertEqual(gapps.read_text(encoding="utf-8"), '{"version": "existing"}')
 
     def test_droidloom_archive_validation_rejects_escape_and_unexpected_roots(self):
         with self.assertRaisesRegex(RuntimeError, "Unsafe path"):

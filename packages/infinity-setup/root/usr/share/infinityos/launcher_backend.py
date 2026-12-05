@@ -303,7 +303,7 @@ def uninstall(app, home=None):
         return
     if app.kind == "droidloom-gapps":
         from launcher_android import uninstall_gapps
-        uninstall_gapps(_run)
+        uninstall_gapps(home, _run)
         return
     if app.kind == "streaming":
         from launcher_media import uninstall as remove_service
@@ -1012,7 +1012,7 @@ def install(app, home=None, *, defer_system_dependencies=False):
         install_android(home, _run)
     elif app.kind == "droidloom-gapps":
         from launcher_android import install_gapps
-        install_gapps(_run)
+        install_gapps(home, _run)
     elif app.kind == "streaming":
         from launcher_media import install as install_media
         install_media(app.source, home, _run, _latest_appimage)
