@@ -1,0 +1,116 @@
+"""Polish interface strings for the first-login wizard."""
+from gi.repository import GLib
+
+POLISH = {
+    'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':
+        'Witaj w Infinity<span foreground="#c5a0f4">OS</span> _02',
+    "This creator will help you to set everything up.\nRules are yours to break, limits are yours to push.":
+        "Ten kreator pomoże Ci wszystko skonfigurować.\nZasady możesz łamać, a granice przesuwać.",
+    "Suggestion or problem? Visit us on": "Masz pomysł lub problem? Odwiedź nas na",
+    "Discord": "Discordzie",
+    "- Your friends from Poland 🇵🇱 🇪🇺": "– Twoi przyjaciele z Polski 🇵🇱 🇪🇺",
+    "Are there any services You want to login?": "Z którymi usługami chcesz połączyć swoje konto?",
+    "Choose an account to connect, or continue with Next.":
+        "Wybierz konto, które chcesz połączyć, lub kliknij „Dalej”.",
+    "Calendar, contacts, files": "Kalendarz, kontakty, pliki",
+    "Email, calendar, contacts": "Poczta, kalendarz, kontakty",
+    "Email, calendar, contacts, files": "Poczta, kalendarz, kontakty, pliki",
+    "Enterprise authentication": "Uwierzytelnianie firmowe",
+    "Enterprise Authentication": "Uwierzytelnianie firmowe",
+    "Email Server": "Serwer poczty",
+    "Calendar, Contacts and Files": "Kalendarz, kontakty i pliki",
+    "Unavailable on this system": "Niedostępne w tym systemie",
+    "Account connected": "Konto połączone",
+    "Online Accounts": "Konta online",
+    "GNOME Settings is unavailable.": "Ustawienia GNOME są niedostępne.",
+    "What’s on the menu today?": "Co dziś w menu?",
+    "Android, Windows, or a splash of both?": "Android, Windows, a może po trochu obu?",
+    "<b>InfinityOS</b> lets you mix in native Android and Windows layers - "
+    "so your favorite apps run right alongside your desktop, seamlessly integrated.":
+        "W <b>InfinityOS</b> możesz dodać obsługę Androida i Windowsa, "
+        "aby korzystać z ulubionych aplikacji bezpośrednio na pulpicie.",
+    "Add Google Play and Google services": "Dodaj Google Play i usługi Google",
+    "Google services": "Usługi Google",
+    "The InfinityApps system catalog is unavailable. {error}":
+        "Katalog systemów InfinityApps jest niedostępny. {error}",
+    "COUCH MODE ENGAGED.": "TRYB KANAPOWY WŁĄCZONY.",
+    "Couch mode: engaged. Grab your controller.": "Czas na kanapę. Chwyć kontroler!",
+    "Add a dedicated <b>TV Mode</b> directly to your boot menu. "
+    "Boot straight into a controller-friendly interface built for the big screen "
+    "- ready for Steam and your favorite emulators.":
+        "Dodaj <b>tryb TV</b> do menu rozruchowego. Uruchom komputer od razu w interfejsie "
+        "na duży ekran i steruj nim za pomocą kontrolera. Do wyboru masz Steam i ulubione emulatory.",
+    "TV mode automatically signs you in to this account.": "Tryb TV automatycznie loguje Cię na to konto.",
+    "The InfinityApps TV modes are unavailable. {error}": "Tryby TV z InfinityApps są niedostępne. {error}",
+    "Emulators": "Emulatory",
+    "Add your games to their system folders in <tt>/emulation/roms</tt>.\n"
+    "Place system BIOS files in <tt>/emulation/bios</tt>.":
+        "Umieść gry w folderach poszczególnych systemów w <tt>/emulation/roms</tt>.\n"
+        "Pliki BIOS umieść w <tt>/emulation/bios</tt>.",
+    "InfinityOS is secured by default.": "InfinityOS chroni Cię od samego początku.",
+    "While idle, your files are automatically scanned for viruses, rootkits, cryptominers, and other threats.":
+        "Gdy nie używasz komputera, system automatycznie skanuje Twoje pliki w poszukiwaniu wirusów, "
+        "rootkitów, koparek kryptowalut i innych zagrożeń.",
+    "InfinityTerminal, at your service.": "InfinityTerminal do usług.",
+    "Drag the top handle or hit <b>Super + T</b> to drop it in anytime.":
+        "Przeciągnij górny uchwyt lub naciśnij <b>Super + T</b>, aby w każdej chwili wysunąć terminal.",
+    "Supercharge <b>InfinityApps</b> with built-in AI agents - check it out!":
+        "Wypróbuj wbudowanych agentów AI w <b>InfinityApps</b>!",
+    "Your system, your rules.": "Twój system, Twoje zasady.",
+    "Head over to <b>InfinityConfig</b> to dial in your system settings, "
+    "or browse <b>InfinityApps</b> to load up on awesome apps.":
+        "Dostosuj ustawienia systemu w <b>InfinityConfig</b> lub zajrzyj do <b>InfinityApps</b>, "
+        "aby znaleźć aplikacje dla siebie.",
+    'Keep your system updated for fresh bug fixes, and hop into our '
+    '<a href="{url}">Discord</a> or social channels—we’re building this together, and we need you!':
+        'Aktualizuj system, aby otrzymywać najnowsze poprawki. Zajrzyj też na nasz '
+        '<a href="{url}">Discord</a> lub do naszych mediów społecznościowych. '
+        'Tworzymy ten system razem i liczymy na Ciebie!',
+    "- Love from Poland 🇵🇱, <b>InfinityTeam</b>": "– Uściski z Polski 🇵🇱, <b>InfinityTeam</b>",
+    "Preview complete": "Podgląd zakończony",
+    "Setup complete": "Konfiguracja zakończona",
+    "Review your setup": "Sprawdź swój wybór",
+    "You can close the wizard.": "Możesz już zamknąć kreator.",
+    "Preview mode checks your selections without installing software.":
+        "W trybie podglądu możesz sprawdzić swój wybór bez instalowania oprogramowania.",
+    "Apply your selected systems and TV modes.": "Zainstaluj wybrane systemy i włącz wybrane tryby TV.",
+    "Finish to complete your first-run setup.": "Kliknij „Zakończ”, aby zapisać pierwszą konfigurację.",
+    "No systems or TV modes selected.": "Nie wybrano żadnych systemów ani trybów TV.",
+    "Back": "Wstecz", "Next": "Dalej", "Close": "Zamknij", "Finish": "Zakończ",
+    "Install": "Zainstaluj", "Retry": "Spróbuj ponownie", "Test selections": "Sprawdź wybór",
+    "Working…": "Trwa przetwarzanie…", "Selected": "Wybrano", "Installing…": "Trwa instalacja…",
+    "Installed": "Zainstalowano", "Already installed": "Już zainstalowano",
+    "Would install": "Do zainstalowania", "Would enable": "Do włączenia",
+    "Enabling…": "Trwa włączanie…", "Enabled": "Włączono", "Already enabled": "Już włączono",
+    "Installation interrupted": "Przerwano instalację",
+    "Please wait for the current installation to finish.": "Poczekaj na zakończenie instalacji.",
+    "Step {page} of {total}": "Krok {page} z {total}",
+    "InfinityOS · Preview": "InfinityOS · Podgląd",
+    "Mute music": "Wycisz muzykę", "Unmute music": "Włącz dźwięk",
+    "Music unavailable: {reason}": "Muzyka jest niedostępna: {reason}",
+    "The GStreamer playback plugin is unavailable.": "Wtyczka odtwarzania GStreamer jest niedostępna.",
+    "{name} is unavailable on this architecture.": "{name} jest niedostępny dla tej architektury.",
+    "{name} TV mode is unavailable on this architecture.": "Tryb TV ({name}) jest niedostępny dla tej architektury.",
+    "WinBoat is installed, but its desktop launcher could not be found.":
+        "Zainstalowano WinBoat, ale nie udało się odnaleźć jego skrótu.",
+    "GNOME Shell dock settings are unavailable.": "Ustawienia doku GNOME Shell są niedostępne.",
+    "GNOME could not save the selected dock icons.": "Nie udało się zapisać wybranych ikon w doku GNOME.",
+    "Setup could not finish. {error}": "Nie udało się ukończyć konfiguracji. {error}",
+}
+
+
+def messages(languages):
+    for language in languages:
+        base = language.split(".")[0].split("@")[0].split("_")[0].lower()
+        if base == "pl":
+            return POLISH
+        if base in {"en", "c", "posix"}:
+            break
+    return {}
+
+
+_catalog = messages(GLib.get_language_names())
+
+
+def tr(message):
+    return _catalog.get(message, message)

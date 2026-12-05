@@ -1,7 +1,7 @@
 Name:           infinity-setup
-Version:        1.0.2
+Version:        1.1.0
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
-Summary:        InfinityApps application chooser for Infinity OS
+Summary:        InfinityOS Welcome and InfinityApps application chooser
 License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-setup-%{version}.tar.gz
@@ -10,6 +10,11 @@ Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
 Obsoletes:      infinity-launcher < 1.0.1
 Requires:       python3-gobject
+Requires:       libadwaita >= 1.7
+Requires:       gnome-online-accounts
+Requires:       gnome-control-center
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
 Requires:       gtk4
 Requires:       gdk-pixbuf2
 Requires:       util-linux
@@ -26,7 +31,8 @@ Requires:       dconf
 Requires:       /usr/bin/curl
 
 %description
-InfinityApps offers first-login application choices for Infinity OS.
+InfinityOS Welcome configures accounts, application runtimes and TV modes at first login.
+InfinityApps shares its installation backend and remains available from the desktop.
 
 %prep
 %setup -q
@@ -84,6 +90,9 @@ fi
 %license /usr/share/licenses/infinity-setup/UsbXbox360Dxe-LICENSE
 /usr/share/infinityos/build-revisions/infinity-setup
 /usr/bin/infinity-setup
+/usr/bin/infinity-welcome
+/usr/share/infinityos/welcome/
+/usr/share/applications/org.infinityos.Welcome.desktop
 /usr/bin/infinity-local-ai
 /usr/bin/__pycache__/infinity-local-ai*.pyc
 /usr/share/infinityos/launcher.py
@@ -142,6 +151,9 @@ fi
 /etc/xdg/autostart/infinity-setup.desktop
 
 %changelog
+* Sat Dec 05 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.0-1
+- Ship the English and Polish first-login wizard with shared setup installers
+
 * Sat Nov 14 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.0.2-1
 - Launch desktop and TV Steam through the working RT3 runtime path
 

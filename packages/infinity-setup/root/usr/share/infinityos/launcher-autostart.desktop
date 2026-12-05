@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=InfinityApps first run
-Exec=infinity-setup --first-run
-Icon=applications-system
+Name=InfinityOS Welcome
+Name[pl]=Witaj w InfinityOS
+Exec=infinity-welcome --first-run
+Icon=infinityos-logo
 Terminal=false
 OnlyShowIn=GNOME;
 X-GNOME-Autostart-enabled=true

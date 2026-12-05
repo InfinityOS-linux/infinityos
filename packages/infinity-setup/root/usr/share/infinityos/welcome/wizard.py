@@ -1,0 +1,672 @@
+#!/usr/bin/python3
+import argparse
+import getpass
+import shutil
+import sys
+import threading
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Goa", "1.0")
+gi.require_version("Graphene", "1.0")
+gi.require_version("Gst", "1.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk
+
+from welcome_i18n import tr
+from systems import GOOGLE_PLAY, SYSTEM_DIR, apply_choices, catalog, tv_available
+
+ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT / "assets"
+ICONS = SYSTEM_DIR / "launcher-icons"
+DISCORD = "https://discord.gg/QA8N3XKsH8"
+MARKER = Path(GLib.get_user_config_dir()) / "infinityos/launcher-complete"
+PROVIDERS = (
+    ("owncloud", "Nextcloud", "Calendar, contacts, files", "goa-account-owncloud"),
+    ("google", "Google", "Email, calendar, contacts", "goa-account-google"),
+    ("ms_graph", "Microsoft 365", "Email, calendar, contacts, files", "goa-account-ms365"),
+    ("exchange", "Microsoft Exchange", "Email, calendar, contacts", "goa-account-exchange"),
+    ("fedora", "Fedora", "Enterprise authentication", "goa-account-fedora"),
+    ("imap_smtp", "Email Server", "IMAP/SMTP", "mail-unread-symbolic"),
+    ("webdav", "Calendar, Contacts and Files", "WebDAV", "folder-remote-symbolic"),
+    ("kerberos", "Enterprise Authentication", "Kerberos", "network-workgroup-symbolic"),
+)
+RUNTIMES = {"Android": ("Droidloom", "android.svg"), "Windows": ("WinBoat", "windows11.svg")}
+TV_CHOICES = {
+    "Emulators": ("EmulationStation (ES-DE)", SYSTEM_DIR / "refind-theme/icons/os_infinityos_esde.png"),
+    "Steam": ("Steam Big Picture", ICONS / "com.valvesoftware.Steam.png"),
+}
+CHOICES = {"Android": RUNTIMES["Android"], GOOGLE_PLAY: ("Google services", "droidloom-gapps.svg"),
+           "Windows": RUNTIMES["Windows"], **TV_CHOICES}
+PAGE_COUNT = 8
+REVIEW_PAGE = PAGE_COUNT - 1
+CENTER = Gtk.Align.CENTER
+VERTICAL = Gtk.Orientation.VERTICAL
+
+
+def style(widget, *names):
+    for name in names:
+        widget.add_css_class(name)
+    return widget
+
+
+def label(text, css, **kwargs):
+    return style(Gtk.Label(label=tr(text), xalign=0, wrap=True, **kwargs), css)
+
+
+def file_icon(path, size):
+    image = Gtk.Image.new_from_file(str(path))
+    image.set_pixel_size(size)
+    return image
+
+
+def icon(name, size):
+    return Gtk.Image(icon_name=name, pixel_size=size)
+
+
+def spacer():
+    return Gtk.Box(hexpand=True)
+
+
+class SplashLogo(Gtk.Widget):
+    def __init__(self):
+        super().__init__(halign=CENTER, valign=CENTER)
+        self.set_size_request(280, 150)
+        self.texture = Gdk.Texture.new_from_filename(str(ASSETS / "infinity.png"))
+        self.blur = 0.0
+        self.scale = 1.0
+
+    def do_snapshot(self, snapshot):
+        w, h = self.get_width(), self.get_height()
+        width = w * self.scale
+        height = width * self.texture.get_height() / self.texture.get_width()
+        rect = Graphene.Rect().init((w-width)/2, (h-height)/2, width, height)
+        snapshot.push_blur(self.blur)
+        snapshot.append_texture(self.texture, rect)
+        snapshot.pop()
+
+
+class Wizard(Adw.Application):
+    def __init__(self, preview=False, first_run=False, fullscreen=False):
+        suffix = ".Preview" if preview else ""
+        super().__init__(application_id="org.infinityos.Welcome" + suffix)
+        self.preview = preview
+        self.fullscreen = fullscreen or first_run
+        self.page = 0
+        self.selected = set()
+        self.results = {}
+        self.connected = set()
+        self.supported = {}
+        self.provider_rows = {}
+        self.client = None
+        self.account_error = ""
+        self.busy = False
+        self.complete = False
+
+    def do_activate(self):
+        if self.get_active_window():
+            self.window.present()
+            return
+        self.get_style_manager().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        css = Gtk.CssProvider()
+        css.load_from_path(str(ROOT / "style.css"))
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.window = style(Gtk.ApplicationWindow(application=self, title=tr("InfinityOS · Preview") if self.preview else "InfinityOS"), "wizard")
+        self.window.set_default_size(940, 740)
+        if self.fullscreen:
+            self.window.set_decorated(False)
+            self.window.fullscreen()
+        self.window.connect("close-request", self.close_request)
+        self.root = Gtk.Overlay()
+        self.window.set_child(self.root)
+        self.black = style(Gtk.Box(), "black")
+        self.root.set_child(self.black)
+        self.scene = style(Gtk.Box(orientation=VERTICAL), "backdrop")
+        self.root.add_overlay(self.scene)
+        clamp = Adw.Clamp(maximum_size=640, tightening_threshold=640, valign=CENTER,
+                          margin_start=15, margin_end=15, margin_top=26, margin_bottom=26)
+        clamp.set_vexpand(True)
+        self.scene.append(clamp)
+        self.card = style(Gtk.Box(orientation=VERTICAL, overflow=Gtk.Overflow.HIDDEN), "card")
+        clamp.set_child(self.card)
+        self.build_topbar()
+        self.pages = Gtk.Stack(hhomogeneous=False, vhomogeneous=False,
+                               transition_duration=240,
+                               overflow=Gtk.Overflow.HIDDEN)
+        for name in ("first", "second"):
+            self.pages.add_named(Gtk.Box(orientation=VERTICAL), name)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                         propagate_natural_height=True)
+        self.scroll.set_child(self.pages)
+        self.card.append(self.scroll)
+        self.build_footer()
+        previous = Gio.SimpleAction.new("back", None)
+        previous.connect("activate", self.back)
+        self.window.add_action(previous)
+        self.set_accels_for_action("win.back", ["<Alt>Left", "XF86Back"])
+        self.splash = SplashLogo()
+        self.root.add_overlay(self.splash)
+        self.render()
+        self.scene.set_visible(False)
+        self.black.set_opacity(0)
+        self.splash.set_opacity(0)
+        self.window.present()
+        if Gtk.Settings.get_default().get_property("gtk-enable-animations"):
+            self.started = None
+            self.root.add_tick_callback(self.animate)
+        else:
+            self.end_intro()
+        Goa.Client.new(None, self.accounts_ready)
+
+    def build_topbar(self):
+        bar = style(Gtk.Box(spacing=9), "brandline")
+        bar.append(file_icon(ASSETS / "infinity.png", 34))
+        bar.append(label("InfinityOS", "wordmark"))
+        bar.append(spacer())
+        self.mute = style(Gtk.ToggleButton(icon_name="audio-volume-medium-symbolic",
+                                           valign=CENTER, tooltip_text=tr("Mute music")), "music-control")
+        self.mute.update_property([Gtk.AccessibleProperty.LABEL], [tr("Mute music")])
+        bar.append(self.mute)
+        self.card.append(bar)
+
+        Gst.init(None)
+        self.music = Gst.ElementFactory.make("playbin")
+        if self.music is None:
+            self.music_unavailable("The GStreamer playback plugin is unavailable.")
+            return
+        self.music.set_property("uri", (ASSETS / "Installation Groove.mp3").as_uri())
+        self.music.set_property("volume", 0.4)
+        bus = self.music.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message::eos", self.repeat_music)
+        bus.connect("message::error", self.music_error)
+        self.mute.connect("toggled", self.toggle_music)
+        self.connect("shutdown", self.stop_music)
+        self.music.set_state(Gst.State.PLAYING)
+
+    def toggle_music(self, button):
+        muted = button.get_active()
+        self.music.set_property("mute", muted)
+        button.set_icon_name("audio-volume-muted-symbolic" if muted else "audio-volume-medium-symbolic")
+        description = tr("Unmute music" if muted else "Mute music")
+        button.set_tooltip_text(description)
+        button.update_property([Gtk.AccessibleProperty.LABEL], [description])
+
+    def repeat_music(self, _bus, _message):
+        if not self.music.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH, 0):
+            self.music.set_state(Gst.State.READY)
+            self.music.set_state(Gst.State.PLAYING)
+
+    def music_error(self, _bus, message):
+        error, _debug = message.parse_error()
+        self.music.set_state(Gst.State.NULL)
+        self.music_unavailable(error.message)
+
+    def music_unavailable(self, reason):
+        self.mute.set_sensitive(False)
+        self.mute.set_icon_name("audio-volume-muted-symbolic")
+        self.mute.set_tooltip_text(tr("Music unavailable: {reason}").format(reason=tr(reason)))
+
+    def stop_music(self, *_):
+        self.music.get_bus().remove_signal_watch()
+        self.music.set_state(Gst.State.NULL)
+
+    def animate(self, widget, clock):
+        now = clock.get_frame_time()
+        if self.started is None:
+            self.started = now
+        t = (now - self.started) / 1_000_000
+
+        def ease(start, duration):
+            x = max(0, min(1, (t - start) / duration))
+            return x*x*(3-2*x)
+
+        self.black.set_opacity(ease(0, .42))
+        fade = ease(1.38, .56)
+        self.splash.set_opacity(ease(.28, .55) * (1-fade))
+        self.splash.blur = 15 * fade
+        self.splash.scale = .83 + .13 * ease(.28, 1.12) + .04 * fade
+        self.splash.queue_draw()
+        if t >= 1.82:
+            alpha = ease(1.82, .42)
+            self.scene.set_visible(True)
+            self.scene.set_opacity(alpha)
+            self.card.set_margin_top(round(12*(1-alpha)))
+        if t < 2.26:
+            return True
+        self.end_intro()
+        return False
+
+    def end_intro(self):
+        self.black.set_opacity(1)
+        self.splash.set_visible(False)
+        self.scene.set_visible(True)
+        self.scene.set_opacity(1)
+        self.card.set_margin_top(0)
+        self.next_btn.grab_focus()
+
+    def accounts_ready(self, _source, result):
+        try:
+            self.client = Goa.Client.new_finish(result)
+            self.client.connect("account-added", self.sync_accounts)
+            self.client.connect("account-removed", self.sync_accounts)
+            self.sync_accounts()
+            manager = self.client.get_manager()
+            for key, *_ in PROVIDERS:
+                manager.call_is_supported_provider(key, None, self.provider_ready, key)
+        except GLib.Error as error:
+            self.account_error = error.message
+            if self.page == 1:
+                self.render()
+
+    def provider_ready(self, manager, result, key):
+        try:
+            self.supported[key] = manager.call_is_supported_provider_finish(result)
+        except GLib.Error:
+            # Older GOA releases can still open the Settings dialog.
+            self.supported[key] = True
+        self.update_providers()
+
+    def sync_accounts(self, *_):
+        self.connected = {obj.get_account().get_provider_type() for obj in self.client.get_accounts() if obj.get_account()}
+        self.update_providers()
+
+    def update_providers(self):
+        for key, (row, indicator) in self.provider_rows.items():
+            supported = self.supported.get(key, True)
+            row.set_sensitive(supported and not self.account_error)
+            done = key in self.connected
+            indicator.set_from_icon_name("object-select-symbolic" if done else "go-next-symbolic")
+            if done:
+                indicator.add_css_class("connected")
+            else:
+                indicator.remove_css_class("connected")
+            row.set_tooltip_text(tr("Unavailable on this system") if not supported else
+                                 tr("Account connected") if done else None)
+
+    def open_provider(self, _button, key):
+        try:
+            if not shutil.which("gnome-control-center"):
+                raise RuntimeError("GNOME Settings is unavailable.")
+            info = Gio.AppInfo.create_from_commandline(
+                f"gnome-control-center online-accounts add {key}", tr("Online Accounts"),
+                Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
+            info.launch([], self.window.get_display().get_app_launch_context())
+        except (GLib.Error, RuntimeError) as error:
+            self.show_error(str(error))
+
+    def show_error(self, message):
+        self.notice.set_text(tr(message))
+        self.notice.set_visible(True)
+
+    def render(self, transition=Gtk.StackTransitionType.NONE):
+        # Keep the outgoing page intact while GTK animates the incoming one.
+        name = "second" if self.pages.get_visible_child_name() == "first" else "first"
+        content = self.pages.get_child_by_name(name)
+        while child := content.get_first_child():
+            content.remove(child)
+        self.scroll.get_vadjustment().set_value(0)
+        self.provider_rows.clear()
+        if self.page in (0, 4, 5, 6):
+            hero = style(Gtk.Overlay(height_request=166, overflow=Gtk.Overflow.HIDDEN), "hero")
+            picture = Gtk.Picture.new_for_filename(str(ASSETS / "orbit.jpg"))
+            picture.set_content_fit(Gtk.ContentFit.COVER)
+            # An overlay image contributes no intrinsic size to the card.
+            hero.set_child(Gtk.Box())
+            hero.add_overlay(picture)
+            if self.page == 6:
+                mark = Gtk.Box(spacing=8, halign=CENTER, valign=CENTER)
+                mark.append(style(icon("infinity-config", 118), "team-config-art"))
+                mark.append(style(icon("infinity-setup", 132), "team-apps-art"))
+            else:
+                artwork = {0: "infinity.png", 4: "security-art.svg", 5: "terminal-handle.svg"}
+                mark = Gtk.Picture.new_for_filename(str(ASSETS / artwork[self.page]))
+                if self.page == 0:
+                    mark.set_size_request(190, 100)
+                    mark.set_halign(CENTER)
+                    mark.set_valign(CENTER)
+                else:
+                    mark.set_content_fit(Gtk.ContentFit.CONTAIN)
+            mark.set_accessible_role(Gtk.AccessibleRole.PRESENTATION)
+            mark.set_can_target(False)
+            hero.add_overlay(mark)
+            content.append(hero)
+        self.body = style(Gtk.Box(orientation=VERTICAL, spacing=12), "body")
+        content.append(self.body)
+        self.notice = label("", "error", visible=False, selectable=True)
+        if self.page == 0:
+            self.welcome()
+        elif self.page == 1:
+            self.accounts()
+        elif self.page == 2:
+            self.systems()
+        elif self.page == 3:
+            self.tv_modes()
+        elif self.page == 4:
+            self.body.append(label("InfinityOS is secured by default.", "wizard-title"))
+            self.body.append(label("While idle, your files are automatically scanned for viruses, "
+                                   "rootkits, cryptominers, and other threats.", "muted"))
+        elif self.page == 5:
+            self.body.append(label("InfinityTerminal, at your service.", "wizard-title"))
+            shortcut = label("", "muted")
+            shortcut.set_markup(tr("Drag the top handle or hit <b>Super + T</b> to drop it in anytime."))
+            self.body.append(shortcut)
+            agents = label("", "message", margin_top=4)
+            agents.set_markup(tr("Supercharge <b>InfinityApps</b> with built-in AI agents - check it out!"))
+            self.body.append(agents)
+        elif self.page == 6:
+            self.team_message()
+        else:
+            self.review()
+        self.body.append(self.notice)
+        self.pages.set_visible_child_full(name, transition)
+        self.footer()
+
+    def welcome(self):
+        title = style(Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER), "wizard-title")
+        title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02'))
+        self.body.append(title)
+        motto = Gtk.Label(
+            label=tr("This creator will help you to set everything up.\n"
+                  "Rules are yours to break, limits are yours to push."),
+            wrap=True, justify=Gtk.Justification.CENTER,
+        )
+        self.body.append(style(motto, "message"))
+        contact = Gtk.Box(orientation=VERTICAL, spacing=3, margin_top=5)
+        line = Adw.WrapBox(align=0.5, child_spacing=4, line_spacing=3)
+        line.append(label("Suggestion or problem? Visit us on", "team"))
+        link = style(Gtk.LinkButton(uri=DISCORD, tooltip_text=DISCORD), "textlink")
+        content = Gtk.Box(spacing=4)
+        content.append(file_icon(ICONS / "com.discordapp.Discord.png", 17))
+        content.append(label("Discord", "team"))
+        link.set_child(content)
+        line.append(link)
+        contact.append(line)
+        contact.append(style(Gtk.Label(label=tr("- Your friends from Poland 🇵🇱 🇪🇺"),
+                                       wrap=True, justify=Gtk.Justification.CENTER), "team"))
+        self.body.append(contact)
+
+    def accounts(self):
+        self.body.append(label("Are there any services You want to login?", "wizard-title"))
+        self.body.append(label("Choose an account to connect, or continue with Next.", "muted"))
+        rows = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                           min_children_per_line=1, max_children_per_line=2,
+                           column_spacing=10, row_spacing=6, margin_top=4)
+        rows.add_css_class("providers")
+        self.body.append(rows)
+        for key, name, detail, logo in PROVIDERS:
+            row = style(Gtk.Button(hexpand=True), "provider")
+            content = Gtk.Box(spacing=10)
+            badge = style(icon(logo, 26), "provider-icon", key)
+            badge.set_valign(CENTER)
+            content.append(badge)
+            text = Gtk.Box(orientation=VERTICAL, spacing=3, hexpand=True, valign=CENTER)
+            text.append(label(name, "item"))
+            text.append(label(detail, "detail"))
+            content.append(text)
+            indicator = style(icon("go-next-symbolic", 12), "provider-status")
+            content.append(indicator)
+            row.set_child(content)
+            row.connect("clicked", self.open_provider, key)
+            rows.append(row)
+            row.get_parent().set_focusable(False)
+            self.provider_rows[key] = (row, indicator)
+        self.update_providers()
+        if self.account_error:
+            self.show_error(self.account_error)
+
+    def systems(self):
+        menu = Adw.WrapBox(child_spacing=7, line_spacing=2)
+        menu.append(label("What’s on the menu today?", "wizard-title"))
+        menu.append(label("Android, Windows, or a splash of both?", "message"))
+        self.body.append(menu)
+        self.body.append(style(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), "menu-divider"))
+        description = label("", "muted")
+        description.set_markup(tr("<b>InfinityOS</b> lets you mix in native Android and Windows layers - "
+                               "so your favorite apps run right alongside your desktop, seamlessly integrated."))
+        self.body.append(description)
+        try:
+            backend, apps = catalog()
+        except (ImportError, KeyError) as error:
+            self.show_error(tr("The InfinityApps system catalog is unavailable. {error}").format(error=error))
+            return
+        self.choice_tiles(RUNTIMES, lambda name: backend.available(apps[name]))
+        self.play_option = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                        transition_duration=220, reveal_child="Android" in self.selected)
+        self.play_check = style(Gtk.CheckButton(active=GOOGLE_PLAY in self.selected), "play-option")
+        self.play_check.set_child(label("Add Google Play and Google services", "item"))
+        self.play_check.set_sensitive(backend.available(apps[GOOGLE_PLAY]))
+        self.play_check.connect("toggled", self.toggle_play)
+        self.play_option.set_child(self.play_check)
+        self.body.append(self.play_option)
+
+    def tv_modes(self):
+        heading = Gtk.Box(orientation=VERTICAL, spacing=4)
+        heading.append(label("COUCH MODE ENGAGED.", "couch-kicker"))
+        heading.append(label("Couch mode: engaged. Grab your controller.", "wizard-title"))
+        self.body.append(heading)
+        self.body.append(style(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), "menu-divider"))
+        description = label("", "muted")
+        description.set_markup(tr("Add a dedicated <b>TV Mode</b> directly to your boot menu. "
+                               "Boot straight into a controller-friendly interface built for the big screen "
+                               "- ready for Steam and your favorite emulators."))
+        self.body.append(description)
+        try:
+            self.choice_tiles(TV_CHOICES, tv_available)
+        except (ImportError, KeyError) as error:
+            self.show_error(tr("The InfinityApps TV modes are unavailable. {error}").format(error=error))
+            return
+        self.emulator_info = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                          transition_duration=220, reveal_child="Emulators" in self.selected)
+        panel = style(Gtk.Box(spacing=10), "emulator-info")
+        panel.append(icon("folder-symbolic", 20))
+        paths = label("", "message", selectable=True)
+        paths.set_markup(tr("Add your games to their system folders in <tt>/emulation/roms</tt>.\n"
+                         "Place system BIOS files in <tt>/emulation/bios</tt>."))
+        panel.append(paths)
+        self.emulator_info.set_child(panel)
+        self.body.append(self.emulator_info)
+
+    def choice_tiles(self, choices, available):
+        tiles = Gtk.Box(spacing=12, homogeneous=True, margin_top=8)
+        self.body.append(tiles)
+        for name, (runtime, filename) in choices.items():
+            tile = style(Gtk.ToggleButton(active=name in self.selected), "tile", name.lower())
+            tile.set_overflow(Gtk.Overflow.HIDDEN)
+            tile.set_sensitive(available(name))
+            artwork = Gtk.Overlay(height_request=152, overflow=Gtk.Overflow.HIDDEN)
+            artwork.set_child(Gtk.Box())
+            mark = style(file_icon(ICONS / filename, 152), "tile-mark")
+            mark.set_halign(Gtk.Align.END)
+            mark.set_valign(CENTER)
+            mark.set_can_target(False)
+            mark.set_accessible_role(Gtk.AccessibleRole.PRESENTATION)
+            artwork.add_overlay(mark)
+            content = style(Gtk.Box(orientation=VERTICAL, spacing=3), "tile-face")
+            check = style(Gtk.Label(label="✓" if tile.get_active() else "",
+                                    halign=Gtk.Align.START), "check")
+            content.append(check)
+            content.append(Gtk.Box(vexpand=True))
+            content.append(label(name, "tile-title"))
+            content.append(label(runtime if tile.get_sensitive() else "Unavailable on this system", "detail"))
+            artwork.add_overlay(content)
+            artwork.set_measure_overlay(content, True)
+            tile.set_child(artwork)
+            tile.connect("toggled", self.toggle_system, name, check)
+            tiles.append(tile)
+
+    def toggle_system(self, tile, name, check):
+        if tile.get_active():
+            self.selected.add(name)
+        else:
+            self.selected.discard(name)
+        check.set_text("✓" if tile.get_active() else "")
+        if name == "Android":
+            if not tile.get_active():
+                self.play_check.set_active(False)
+            self.play_option.set_reveal_child(tile.get_active())
+        elif name == "Emulators":
+            self.emulator_info.set_reveal_child(tile.get_active())
+
+    def toggle_play(self, checkbox):
+        if checkbox.get_active() and "Android" in self.selected:
+            self.selected.add(GOOGLE_PLAY)
+        else:
+            self.selected.discard(GOOGLE_PLAY)
+
+    def team_message(self):
+        self.body.append(label("Your system, your rules.", "wizard-title"))
+        apps = label("", "message")
+        apps.set_markup(tr("Head over to <b>InfinityConfig</b> to dial in your system settings, "
+                        "or browse <b>InfinityApps</b> to load up on awesome apps."))
+        self.body.append(apps)
+        community = label("", "message")
+        community.set_markup(tr("Keep your system updated for fresh bug fixes, and hop into our "
+                             '<a href="{url}">Discord</a> or social channels—we’re building '
+                             "this together, and we need you!").format(url=DISCORD))
+        self.body.append(community)
+        signature = label("", "message", margin_top=6)
+        signature.set_markup(tr("- Love from Poland 🇵🇱, <b>InfinityTeam</b>"))
+        self.body.append(signature)
+
+    def review(self):
+        title = "Preview complete" if self.complete and self.preview else "Setup complete" if self.complete else "Review your setup"
+        self.body.append(label(title, "wizard-title"))
+        if self.complete:
+            hint = "You can close the wizard."
+        elif self.preview:
+            hint = "Preview mode checks your selections without installing software."
+        elif self.selected:
+            hint = "Apply your selected systems and TV modes."
+        else:
+            hint = "Finish to complete your first-run setup."
+        self.body.append(label(hint, "subtitle"))
+        self.statuses = {}
+        group = style(Gtk.Box(orientation=VERTICAL, spacing=14, margin_top=5), "review")
+        self.body.append(group)
+        if not self.selected:
+            group.append(label("No systems or TV modes selected.", "message"))
+        if any(name in self.selected for name in TV_CHOICES):
+            group.append(label("TV mode automatically signs you in to this account.", "message"))
+        for name in CHOICES:
+            if name in self.selected:
+                runtime, filename = CHOICES[name]
+                row = Gtk.Box(spacing=10)
+                row.append(file_icon(ICONS / filename, 26))
+                row.append(label(f"{tr(name)} · {tr(runtime)}", "item", hexpand=True))
+                status = label(self.results.get(name, "Selected"), "detail")
+                row.append(status)
+                self.statuses[name] = status
+                group.append(row)
+
+    def build_footer(self):
+        bar = style(Gtk.CenterBox(), "footer")
+        self.card.append(bar)
+        self.back_btn = style(Gtk.Button(label=tr("Back")), "secondary")
+        self.back_btn.connect("clicked", self.back)
+        bar.set_start_widget(self.back_btn)
+        self.dots = Gtk.Box(spacing=5, valign=CENTER)
+        for _ in range(PAGE_COUNT):
+            self.dots.append(style(Gtk.Box(), "dot"))
+        bar.set_center_widget(self.dots)
+        self.next_btn = style(Gtk.Button(), "primary")
+        self.next_btn.connect("clicked", self.advance)
+        bar.set_end_widget(self.next_btn)
+
+    def footer(self):
+        self.back_btn.set_visible(self.page > 0 and (self.preview or not self.complete))
+        self.back_btn.set_sensitive(not self.busy)
+        self.next_btn.set_sensitive(not self.busy)
+        self.dots.set_tooltip_text(tr("Step {page} of {total}").format(page=self.page + 1, total=PAGE_COUNT))
+        for i, dot in enumerate(self.dots):
+            if i == self.page:
+                dot.add_css_class("current")
+            else:
+                dot.remove_css_class("current")
+        action = "Next"
+        if self.complete:
+            action = "Close"
+        elif self.page == REVIEW_PAGE:
+            action = "Test selections" if self.preview else "Install" if self.selected else "Finish"
+        self.next_btn.set_label(tr(action))
+
+    def back(self, *_):
+        if self.page == 0 or self.busy or (self.complete and not self.preview):
+            return
+        self.complete = False
+        self.page -= 1
+        self.render(Gtk.StackTransitionType.SLIDE_RIGHT)
+        (self.back_btn if self.page else self.next_btn).grab_focus()
+
+    def advance(self, *_):
+        if self.busy:
+            return
+        if self.complete:
+            self.window.close()
+        elif self.page < REVIEW_PAGE:
+            self.page += 1
+            self.results = {}
+            self.render(Gtk.StackTransitionType.SLIDE_LEFT)
+            self.next_btn.grab_focus()
+        else:
+            self.busy = True
+            self.next_btn.set_sensitive(False)
+            self.back_btn.set_sensitive(False)
+            self.next_btn.set_label(tr("Working…"))
+            self.notice.set_visible(False)
+            selected = tuple(k for k in CHOICES if k in self.selected)
+            threading.Thread(target=self.apply, args=(selected,), daemon=True).start()
+
+    def apply(self, selected):
+        try:
+            apply_choices(selected, self.preview, lambda n, s: GLib.idle_add(self.progress, n, s))
+            if not self.preview:
+                MARKER.parent.mkdir(parents=True, exist_ok=True)
+                MARKER.touch()
+            error = None
+        except Exception as exc:
+            error = str(exc) or type(exc).__name__
+        GLib.idle_add(self.finished, error)
+
+    def progress(self, name, status):
+        self.results[name] = status
+        if name in self.statuses:
+            self.statuses[name].set_text(tr(status))
+        return False
+
+    def finished(self, error):
+        self.busy = False
+        self.complete = error is None
+        if error:
+            for name in self.results:
+                if self.results[name] in {"Installing…", "Enabling…"}:
+                    self.results[name] = "Installation interrupted"
+        self.render(Gtk.StackTransitionType.CROSSFADE)
+        if error:
+            self.show_error(tr("Setup could not finish. {error}").format(error=tr(error)))
+            self.next_btn.set_label(tr("Retry"))
+        self.next_btn.grab_focus()
+        return False
+
+    def close_request(self, *_):
+        if self.busy:
+            self.show_error("Please wait for the current installation to finish.")
+        return self.busy
+
+
+def main():
+    parser = argparse.ArgumentParser(description="InfinityOS first-run wizard")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--preview", action="store_true", help="test selections without installing packages")
+    mode.add_argument("--first-run", action="store_true", help="run once on the installed desktop")
+    parser.add_argument("--fullscreen", action="store_true", help="use the full-screen intro")
+    args = parser.parse_args()
+    if args.first_run and (MARKER.exists() or getpass.getuser() in {"gnome-initial-setup", "liveuser"}):
+        return 0
+    return Wizard(args.preview, args.first_run, args.fullscreen).run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

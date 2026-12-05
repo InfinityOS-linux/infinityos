@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="164" viewBox="0 0 640 164">
+  <defs>
+    <linearGradient id="screen" x2=".7" y2="1">
+      <stop stop-color="#262033"/><stop offset="1" stop-color="#14121e"/>
+    </linearGradient>
+    <linearGradient id="rail"><stop stop-color="#433450"/><stop offset=".5" stop-color="#695378"/><stop offset="1" stop-color="#433450"/></linearGradient>
+  </defs>
+  <g>
+    <rect x="123" y="23" width="394" height="113" rx="12" fill="#080610" opacity=".6"/>
+    <rect x="123" y="18" width="394" height="113" rx="12" fill="url(#screen)" stroke="#9277a9" stroke-opacity=".68"/>
+    <!-- The three-line grip and mirrored shoulder curves match the Shell pull handle. -->
+    <path d="M135 18H505Q517 18 517 30V36H410C378 36 362 51 332 51H308C278 51 262 36 230 36H123V30Q123 18 135 18Z" fill="url(#rail)"/>
+    <path d="M123 36H230C262 36 278 51 308 51H332C362 51 378 36 410 36H517" fill="none" stroke="#d4b8ef" stroke-opacity=".54"/>
+    <path d="M315 37h10m-10 3h10m-10 3h10" stroke="#fff1ff" stroke-width="1.25" stroke-linecap="round"/>
+    <path d="M149 72l7 6-7 6m14 0h8" stroke="#d2a7ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="177" y="73" width="6" height="12" rx="1" fill="#cdbbdc" opacity=".75"/>
+    <path d="M320 58v15m-4-4 4 4 4-4" stroke="#bfa6cf" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

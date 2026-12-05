@@ -1,6 +1,6 @@
 # Infinity OS RPM packages
 
-`infinity-config`, `infinity-setup`, `infinity-updater`, `infinityos-repos`, `infinityos-wallpapers`, `infinityos-ramdrive`, and `infinityos-shell-extensions` are `noarch` RPMs. `infinity-terminal` includes the patched Ghostty binary and is built separately for `aarch64` and `x86_64`. InfinityApps replaces the previous application RPM through RPM Obsoletes/Provides. Hidden desktop aliases keep existing user favorites working, while the first-run marker stays in place so an update does not repeat onboarding. The visible application and command are **InfinityApps** and `infinity-setup`.
+`infinity-config`, `infinity-setup`, `infinity-updater`, `infinityos-repos`, `infinityos-wallpapers`, `infinityos-ramdrive`, and `infinityos-shell-extensions` are `noarch` RPMs. `infinity-terminal` includes the patched Ghostty binary and is built separately for `aarch64` and `x86_64`. InfinityApps replaces the previous application RPM through RPM Obsoletes/Provides. Hidden desktop aliases keep existing user favorites working, while the first-run marker stays in place so an update does not repeat onboarding. The package ships **InfinityApps** (`infinity-setup`) and **InfinityOS Welcome** (`infinity-welcome`). GNOME autostarts the wizard with `infinity-welcome --first-run`.
 
 Each RPM contains the source commit in `/usr/share/infinityos/build-revisions/`.
 Commit changes before packaging and publish all eight RPMs from the same commit.

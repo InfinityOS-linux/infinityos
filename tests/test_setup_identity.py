@@ -19,12 +19,14 @@ class SetupIdentityTests(unittest.TestCase):
         self.assertIn("Name=InfinityApps\n", desktop)
         self.assertIn("Exec=infinity-setup\n", desktop)
         self.assertIn("Icon=/usr/share/icons/hicolor/512x512/apps/infinity-setup.png\n", desktop)
-        self.assertIn("Exec=infinity-setup --first-run\n", autostart)
+        self.assertIn("Exec=infinity-welcome --first-run\n", autostart)
         self.assertTrue((PACKAGE / "root/usr/share/infinityos/launcher-icons/infinity-setup.png").is_file())
         self.assertNotIn("NEXT_START", app)
         self.assertNotIn("Run at next startup", app)
-        self.assertIn("MARKER.exists()", app)
-        self.assertIn("MARKER.touch()", app)
+        wizard = (PACKAGE / "root/usr/share/infinityos/welcome/wizard.py").read_text()
+        self.assertIn("MARKER.exists()", wizard)
+        self.assertIn("MARKER.touch()", wizard)
+        self.assertNotIn("MARKER.touch()", app)
         self.assertNotIn("self.applied", app)
 
     def test_upgrade_keeps_first_run_state_and_old_favorites(self):
@@ -32,7 +34,9 @@ class SetupIdentityTests(unittest.TestCase):
         spec = (PACKAGE / "infinity-setup.spec").read_text()
         builder = (ROOT / "packages/build-rpm.sh").read_text()
         alias = (PACKAGE / "legacy.desktop").read_text()
-        self.assertIn('".config/infinityos/launcher-complete"', app)
+        wizard = (PACKAGE / "root/usr/share/infinityos/welcome/wizard.py").read_text()
+        self.assertIn('"infinityos/launcher-complete"', wizard)
+        self.assertIn('os.execv("/usr/bin/infinity-welcome"', app)
         self.assertIn("Obsoletes:      infinity-launcher < 1.0.1", spec)
         self.assertIn("Provides:       infinity-launcher", spec)
         for old_id in ("infinity-launcher.desktop", "org.infinityos.Launcher.desktop"):

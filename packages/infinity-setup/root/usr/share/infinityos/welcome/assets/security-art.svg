@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="164" viewBox="0 0 640 164">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#aa79ff" stop-opacity=".47"/>
+      <stop offset="1" stop-color="#9a63e9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f0ddff"/><stop offset=".46" stop-color="#b58aef"/>
+      <stop offset="1" stop-color="#694ca8"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="320" cy="82" rx="182" ry="80" fill="url(#halo)"/>
+  <g fill="none" stroke="#d3aeff" transform="rotate(-8 320 82)">
+    <ellipse cx="320" cy="82" rx="105" ry="50" opacity=".22"/>
+    <ellipse cx="320" cy="82" rx="126" ry="57" opacity=".09"/>
+    <circle cx="425" cy="82" r="2" fill="#edddff" stroke="none"/>
+  </g>
+  <!-- Silhouette from the InfinityOS security indicator. -->
+  <g transform="translate(260 21) scale(5)">
+    <path fill="url(#glass)" fill-rule="evenodd" d="M12 2.25c-.28 0-.56.06-.82.18L4.68 5.38A2.25 2.25 0 0 0 3.35 7.43v4.39c0 5.14 3.44 9.81 8.39 11.12.17.05.35.05.52 0 4.95-1.31 8.39-5.98 8.39-11.12V7.43a2.25 2.25 0 0 0-1.33-2.05L12.82 2.43a1.98 1.98 0 0 0-.82-.18zm3.78 7.03a.85.85 0 0 1 0 1.2l-4.4 4.4a.85.85 0 0 1-1.2 0l-2.05-2.05a.85.85 0 1 1 1.2-1.2l1.45 1.45 3.8-3.8a.85.85 0 0 1 1.2 0z"/>
+  </g>
+</svg>

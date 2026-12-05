@@ -72,9 +72,18 @@ class ImageProvenanceTests(unittest.TestCase):
                 "picture-uri-dark='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'\n"
                 "picture-options='zoom'\n"
             )
+            autostart = root / "etc/xdg/autostart/infinity-setup.desktop"
+            autostart.parent.mkdir(parents=True)
+            autostart.write_text("Exec=infinity-welcome --first-run\n")
             expected_files = (
                 "usr/bin/infinity-config",
                 "usr/bin/infinity-setup",
+                "usr/bin/infinity-welcome",
+                "usr/share/infinityos/welcome/wizard.py",
+                "usr/share/infinityos/welcome/systems.py",
+                "usr/share/infinityos/welcome/welcome_i18n.py",
+                "usr/share/infinityos/welcome/assets/Installation Groove.mp3",
+                "usr/share/applications/org.infinityos.Welcome.desktop",
                 "usr/bin/infinity-terminal",
                 "usr/bin/infinity-updater",
                 "usr/libexec/infinityos-security-helper",

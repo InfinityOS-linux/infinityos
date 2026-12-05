@@ -28,6 +28,7 @@ class PlymouthAnimationTests(unittest.TestCase):
             ('script_lib_string_setup', [pointer], pointer),
             ('script_lib_string_destroy', [pointer], None),
             ('script_parse_string', [ctypes.c_char_p, ctypes.c_char_p], pointer),
+            ('script_obj_unref', [pointer], None),
             ('script_execute', [pointer, pointer], Result),
             ('script_obj_hash_get_number', [pointer, ctypes.c_char_p], ctypes.c_double),
             ('script_parse_op_free', [pointer], None),
@@ -64,7 +65,9 @@ small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
         operation = lib.script_parse_string(source.encode(), b'infinityos-test')
         self.assertTrue(operation)
         try:
-            self.assertEqual(lib.script_execute(state, operation).type, 0)
+            result = lib.script_execute(state, operation)
+            lib.script_obj_unref(result.object)
+            self.assertEqual(result.type, 0)
             for key, expected in dict(post_ok=1, legacy_post_ok=1, pre_ok=1, legacy_pre_ok=1,
                                       error_ok=1, progress_ok=1, loaded_before_refresh=90, loads=90, frame=89,
                                       result_x=816, result_y=459, small_x=64,
@@ -72,7 +75,8 @@ small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
                 with self.subTest(key=key):
                     self.assertAlmostEqual(lib.script_obj_hash_get_number(state.contents.global_, key.encode()), expected)
         finally:
-            lib.script_parse_op_free(operation)
-            lib.script_lib_string_destroy(strings)
-            lib.script_lib_math_destroy(math)
+            # Global functions reference the script and its native libraries.
             lib.script_state_destroy(state)
+            lib.script_lib_math_destroy(math)
+            lib.script_lib_string_destroy(strings)
+            lib.script_parse_op_free(operation)

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=InfinityOS Welcome
+Name[pl]=Witaj w InfinityOS
+Comment=Set up your InfinityOS desktop
+Comment[pl]=Skonfiguruj swój pulpit InfinityOS
+Exec=infinity-welcome
+Icon=infinityos-logo
+Terminal=false
+Categories=Settings;

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""Infinity OS first-login application chooser."""
+"""InfinityApps application chooser."""
 
-import getpass
+import os
 import sys
 import threading
 from functools import lru_cache
@@ -29,7 +29,6 @@ except ImportError:
     PanelBackdrop = None
 
 
-MARKER = Path.home() / ".config/infinityos/launcher-complete"
 ICON_DIR = Path("/usr/share/infinityos/launcher-icons")
 SECTIONS = (
     ("System", "preferences-system-symbolic", "Everyday essentials"),
@@ -1429,8 +1428,6 @@ class InfinityApps(Gtk.Application):
         self.animation_tick = 0
         self.window.destroy()
         self.window = None
-        MARKER.parent.mkdir(parents=True, exist_ok=True)
-        MARKER.touch()
 
     def _close_requested(self, _window):
         if getattr(self, "active_modal", None) is not None:
@@ -1446,8 +1443,6 @@ class InfinityApps(Gtk.Application):
 
 
 if __name__ == "__main__":
-    first_run = "--first-run" in sys.argv
-    if first_run and (getpass.getuser() in ("gnome-initial-setup", "liveuser") or
-                      MARKER.exists()):
-        raise SystemExit(0)
+    if "--first-run" in sys.argv:
+        os.execv("/usr/bin/infinity-welcome", ["infinity-welcome", *sys.argv[1:]])
     raise SystemExit(InfinityApps().run([sys.argv[0]]))

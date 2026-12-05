@@ -4,7 +4,7 @@ set -euo pipefail
 package=${1:?Usage: packages/build-rpm.sh infinity-config|infinity-setup|infinity-terminal|infinity-updater|infinityos-repos|infinityos-wallpapers|infinityos-ramdrive|infinityos-shell-extensions}
 case "$package" in
   infinity-config) version=1.0.0 ;;
-  infinity-setup) version=1.0.2 ;;
+  infinity-setup) version=1.1.0 ;;
   infinity-terminal) version=1.3.1 ;;
   infinity-updater) version=1.1.1 ;;
   infinityos-repos) version=1.0.0 ;;
