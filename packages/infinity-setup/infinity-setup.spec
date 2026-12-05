@@ -39,6 +39,10 @@ install -d -m 0755 %{buildroot}/etc/gamescope/scripts
 python3 -m py_compile %{buildroot}/usr/bin/infinity-local-ai %{buildroot}/usr/share/infinityos/launcher*.py
 
 %posttrans
+if [ -f /var/lib/infinityos-droidloom/ready.json ] && command -v selinuxenabled >/dev/null && selinuxenabled; then
+    semodule -X 200 -i /usr/share/infinityos/infinityos_droidloom.cil ||
+        printf '%s\n' 'InfinityApps could not refresh the Droidloom SELinux module.' >&2
+fi
 if [ -f /etc/infinityos/refind-installed ] && mountpoint -q /boot/efi; then
     for destination in /boot/efi/EFI/refind/infinity-theme /boot/efi/EFI/BOOT/infinity-theme; do
         [ -d "$destination/icons" ] || continue

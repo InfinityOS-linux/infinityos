@@ -26,11 +26,33 @@ PACKAGE_HELPER = Path("/usr/lib/droidloom/droidloom-package-helper")
 DAEMON = Path("/usr/bin/droidloomd")
 HELPER = "/usr/share/infinityos/launcher_android.py"
 ICON_PATH = "/usr/share/infinityos/launcher-icons/droidloom.svg"
+PLAY_STORE_COMPONENT = "com.android.vending/com.android.vending.AssetBrowserActivity"
+# Match Droidloom's catalog ID for this launcher activity and Android user 0.
+PLAY_STORE_DESKTOP = "droidloom-ee1c6a3d850841b23d498460f894f6e4.desktop"
+PLAY_STORE_ICON = "/usr/share/infinityos/launcher-icons/droidloom-gapps.svg"
+ANDROID_SETTINGS_DESKTOP = "droidloom-5cf79f9d6ba0121521071b65313798c2.desktop"
+ANDROID_FOLDER = "Android"
+ANDROID_FOLDER_PATH = "/org/gnome/desktop/app-folders/folders/Android/"
+ANDROID_CATEGORY = "X-Droidloom"
 SELINUX_POLICY = Path(__file__).with_name("infinityos_droidloom.cil")
 
 DB_URL = "https://denialwm.github.io/droidloom/{arch}/droidloom.db"
 RELEASES_API = "https://api.github.com/repos/denialwm/droidloom/releases/tags/packages"
 DOWNLOAD_PREFIX = "https://github.com/denialwm/droidloom/releases/download/packages/"
+FALLBACK_VERSION = "0.1.0-63"
+FALLBACK_IMAGE_SHA256 = "4c62ba95867aa76fec6286b97c2d596df074a3e3766200663d3fb943f0c5b12f"
+FALLBACK = {
+    "name": "InfinityOS Droidloom fallback",
+    "version": "0.1.0-63.1",
+    "filename": "droidloom-x86_64-infinityos-0.1.0-63.1.tar.zst",
+    "size": 24524801,
+    "sha256": "b9dfbe9f3642c4f53f214772848e8a544d887f2fe2c7f0fb2e450e16d5f36b2a",
+}
+FALLBACK_PREFIX = "https://github.com/InfinityOS-linux/infinityos/releases/download/droidloom-infinityos-0.1.0-63.1/"
+FALLBACK_FILES = {
+    "usr/bin/droidloom-wayland": "b0a38b073e35a21f1a348f811bb1738feacc3f6f6d419037ddbc36534073bb53",
+    "usr/lib/droidloom/images/images/vendor.raw.img": "fc2fdf3055b7e519c9fd15953c73db3428abe23bec5d2f1a81a592eff4224bf2",
+}
 
 SUPPORTED_ARCHES = ("x86_64", "aarch64")
 SUPPORTED_GPUS = {
@@ -254,31 +276,120 @@ def install(home, runner):
         "Comment=Run Android applications as native Wayland windows\n"
         f"Exec=/usr/bin/python3 {HELPER} --launch\n"
         f"Icon={ICON_PATH}\n"
-        "Terminal=false\nCategories=System;Emulator;\n",
+        f"Terminal=false\nCategories={ANDROID_CATEGORY};\n",
         encoding="utf-8",
     )
     temporary.replace(desktop)
+    sync_android_folder(home, True)
     if shutil.which("systemctl"):
         subprocess.run(["systemctl", "--user", "daemon-reload"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-def install_gapps(runner):
+def _gnome_settings(schema_id, path=None):
+    if "GNOME" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+        return None
+    from gi.repository import Gio
+
+    schema_source = Gio.SettingsSchemaSource.get_default()
+    schema = schema_source.lookup(schema_id, True) if schema_source else None
+    return Gio.Settings.new_full(schema, None, path) if schema else None
+
+
+def _play_store_favorite(enabled):
+    settings = _gnome_settings("org.gnome.shell")
+    if settings is None or not settings.is_writable("favorite-apps"):
+        return
+    current = settings.get_strv("favorite-apps")
+    if enabled and PLAY_STORE_DESKTOP not in current:
+        settings.set_strv("favorite-apps", [*current, PLAY_STORE_DESKTOP])
+    elif not enabled and PLAY_STORE_DESKTOP in current:
+        settings.set_strv("favorite-apps", [entry for entry in current if entry != PLAY_STORE_DESKTOP])
+    settings.sync()
+
+
+def _seed_android_launcher(home, desktop_id, name, icon, action, package):
+    desktop = desktop_path(home).with_name(desktop_id)
+    if desktop.exists():
+        return
+    desktop.parent.mkdir(parents=True, exist_ok=True)
+    # Droidloom's catalog will replace the entry with the Android app's own icon.
+    temporary = desktop.with_suffix(".tmp")
+    temporary.write_text(
+        f"[Desktop Entry]\nType=Application\nName={name}\n"
+        f"Exec=/usr/bin/python3 {HELPER} {action}\nIcon={icon}\n"
+        f"Terminal=false\nCategories={ANDROID_CATEGORY};\nStartupWMClass={package}\n",
+        encoding="utf-8",
+    )
+    temporary.replace(desktop)
+
+
+def sync_android_folder(home, enabled):
+    if enabled:
+        _seed_android_launcher(home, ANDROID_SETTINGS_DESKTOP, "Android Settings",
+                               "preferences-system", "--launch", "com.android.settings")
+    else:
+        desktop_path(home).with_name(ANDROID_SETTINGS_DESKTOP).unlink(missing_ok=True)
+
+    folders = _gnome_settings("org.gnome.desktop.app-folders")
+    folder = _gnome_settings("org.gnome.desktop.app-folders.folder", ANDROID_FOLDER_PATH)
+    if folders is None or folder is None:
+        return False
+    children = folders.get_strv("folder-children")
+    apps = folder.get_strv("apps")
+    categories = folder.get_strv("categories")
+    added = enabled and ANDROID_FOLDER not in children
+    if enabled:
+        launcher = desktop_path(home).name
+        if launcher not in apps:
+            folder.set_strv("apps", [*apps, launcher])
+        if ANDROID_CATEGORY not in categories:
+            folder.set_strv("categories", [*categories, ANDROID_CATEGORY])
+        if added:
+            folder.set_string("name", ANDROID_FOLDER)
+            folders.set_strv("folder-children", [*children, ANDROID_FOLDER])
+    elif ANDROID_FOLDER in children:
+        apps = [entry for entry in apps if entry != desktop_path(home).name]
+        categories = [entry for entry in categories if entry != ANDROID_CATEGORY]
+        folder.set_strv("apps", apps)
+        folder.set_strv("categories", categories)
+        if not apps and not categories:
+            folders.set_strv("folder-children", [entry for entry in children if entry != ANDROID_FOLDER])
+    folders.sync()
+    return added
+
+
+def sync_play_store_launcher(home, enabled):
+    if enabled:
+        _seed_android_launcher(home, PLAY_STORE_DESKTOP, "Play Store",
+                               PLAY_STORE_ICON, "--launch-play-store", "com.android.vending")
+    else:
+        desktop = desktop_path(home).with_name(PLAY_STORE_DESKTOP)
+        desktop.unlink(missing_ok=True)
+    _play_store_favorite(enabled)
+
+
+def install_gapps(home, runner):
     runner(["pkexec", "/usr/bin/python3", HELPER, "--initialize-gapps"])
     if not gapps_installed():
         raise RuntimeError("Google Play setup for Droidloom did not finish. Press Apply to retry.")
+    sync_android_folder(home, True)
+    sync_play_store_launcher(home, True)
 
 
 def uninstall(home, runner):
     runner(["pkexec", "/usr/bin/python3", HELPER, "--uninstall"])
     desktop_path(home).unlink(missing_ok=True)
+    sync_play_store_launcher(home, False)
+    sync_android_folder(home, False)
     if shutil.which("systemctl"):
         subprocess.run(["systemctl", "--user", "daemon-reload"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-def uninstall_gapps(runner):
+def uninstall_gapps(home, runner):
     runner(["pkexec", "/usr/bin/python3", HELPER, "--uninstall-gapps"])
+    sync_play_store_launcher(home, False)
 
 
 def _remove_recorded_files(files, root=Path("/")):
@@ -443,9 +554,9 @@ def resolve_packages(arch):
     return packages
 
 
-def download_verified(entry, directory):
+def download_verified(entry, directory, prefix=DOWNLOAD_PREFIX):
     destination = Path(directory) / entry["filename"]
-    url = DOWNLOAD_PREFIX + entry["filename"]
+    url = prefix + entry["filename"]
     print(f"Downloading {entry['name']} ({entry['version']})…", flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "InfinityApps"})
     digest = hashlib.sha256()
@@ -486,13 +597,16 @@ def _validate_archive_members(listing):
     return members
 
 
-def install_archive(archive_path, root=Path("/"), previous_files=()):
+def install_archive(archive_path, root=Path("/"), previous_files=(), *, expected_files=None):
     root = Path(root)
     listing = subprocess.run(
         ["bsdtar", "-tf", str(archive_path)],
         capture_output=True, text=True, check=True,
     ).stdout
-    _validate_archive_members(listing)
+    archive_members = _validate_archive_members(listing)
+    if expected_files is not None and (len(archive_members) != len(expected_files)
+                                       or set(archive_members) != expected_files):
+        raise RuntimeError("The InfinityOS Droidloom fallback has unexpected archive contents.")
     with tempfile.TemporaryDirectory(prefix="droidloom-stage-") as staging_dir:
         staging = Path(staging_dir)
         subprocess.run(
@@ -510,6 +624,8 @@ def install_archive(archive_path, root=Path("/"), previous_files=()):
             rel = item.relative_to(staging)
             rel_posix = rel.as_posix()
             mode = item.lstat().st_mode
+            if expected_files is not None and rel_posix in expected_files and not stat.S_ISREG(mode):
+                raise RuntimeError(f"Expected a regular file in the Droidloom fallback: {rel_posix}")
             if rel_posix in ARCHIVE_ROOT_DIRECTORIES:
                 if not stat.S_ISDIR(mode):
                     raise RuntimeError(f"Expected a directory in Droidloom archive: {rel_posix}")
@@ -829,6 +945,50 @@ def _configure_user(uid, home):
     ])
 
 
+def fallback_matches_release(arch, image_version, runtime_version):
+    return arch == "x86_64" and image_version == runtime_version == FALLBACK_VERSION
+
+
+def fallback_needed(state):
+    return (
+        isinstance(state, dict)
+        and fallback_matches_release(
+            state.get("architecture"), state.get("image_version"), state.get("runtime_version")
+        )
+        and state.get("fallback_sha256") != FALLBACK["sha256"]
+    )
+
+
+def fallback_already_installed(root=Path("/")):
+    for path, digest in FALLBACK_FILES.items():
+        target = root / path
+        if not target.is_file() or target.is_symlink():
+            return False
+        with target.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                return False
+    return True
+
+
+def repair_fallback():
+    uid, _home = _invoking_user()
+    state = read_json(READY)
+    spec = read_json(CELL_SPEC)
+    if not isinstance(spec, dict) or spec.get("host_uid") != uid:
+        raise RuntimeError("Droidloom is configured for a different desktop user.")
+    if not fallback_needed(state):
+        return
+    if not fallback_already_installed():
+        with tempfile.TemporaryDirectory(prefix="infinity-droidloom-fallback-") as download_dir:
+            archive = download_verified(FALLBACK, download_dir, FALLBACK_PREFIX)
+            run([str(PACKAGE_HELPER), "before-upgrade"])
+            install_archive(archive, expected_files=set(FALLBACK_FILES))
+        _restore_selinux_labels()
+    install_selinux_policy()
+    state["fallback_sha256"] = FALLBACK["sha256"]
+    atomic_write_json(READY, state)
+
+
 def initialize():
     uid, home = _invoking_user()
     username = pwd.getpwuid(uid).pw_name
@@ -842,6 +1002,9 @@ def initialize():
             "Droidloom requires an AMD, Intel, NVIDIA, Qualcomm Adreno or Arm Mali GPU."
         )
     packages = resolve_packages(arch)
+    use_fallback = fallback_matches_release(
+        arch, packages["droidloom-image"]["version"], packages["droidloom-runtime"]["version"]
+    ) and packages["droidloom-image"]["sha256"] == FALLBACK_IMAGE_SHA256
     previous = read_json(READY) or {}
     prev_files = previous.get("files") if isinstance(previous.get("files"), dict) else {}
     reuse_base = (
@@ -855,11 +1018,6 @@ def initialize():
     if shutil.disk_usage("/var/lib").free < required_free:
         raise RuntimeError("Not enough free disk space in /var/lib to install Droidloom.")
 
-    READY.unlink(missing_ok=True)
-    install_rpm_groups()
-    if PACKAGE_HELPER.is_file():
-        run([str(PACKAGE_HELPER), "before-upgrade"])
-
     recorded_files = dict(prev_files)
     order = ("droidloom-image", "droidloom-runtime") if reuse_base else (
         "droidloom-base", "droidloom-image", "droidloom-runtime"
@@ -869,10 +1027,17 @@ def initialize():
             (name, download_verified(packages[name], download_dir))
             for name in order
         ]
+        fallback_archive = download_verified(FALLBACK, download_dir, FALLBACK_PREFIX) if use_fallback else None
+        install_rpm_groups()
+        if PACKAGE_HELPER.is_file():
+            run([str(PACKAGE_HELPER), "before-upgrade"])
+        READY.unlink(missing_ok=True)
         for name, archive in downloaded:
             recorded_files[name] = install_archive(
                 archive, Path("/"), prev_files.get(name, ())
             )
+        if fallback_archive is not None:
+            install_archive(fallback_archive, expected_files=set(FALLBACK_FILES))
 
     _restore_selinux_labels()
     install_selinux_policy()
@@ -886,6 +1051,7 @@ def initialize():
         "runtime_version": packages["droidloom-runtime"]["version"],
         "image_version": packages["droidloom-image"]["version"],
         "base_version": packages["droidloom-base"]["version"],
+        **({"fallback_sha256": FALLBACK["sha256"]} if use_fallback else {}),
         "files": recorded_files,
     })
 
@@ -928,13 +1094,25 @@ def initialize_gapps():
     })
 
 
-def launch():
+def launch(play_store=False):
     if not os.environ.get("WAYLAND_DISPLAY"):
         raise RuntimeError(
             "Droidloom requires a Wayland desktop session. Sign in to the standard InfinityOS desktop and try again."
         )
     if not READY.is_file() or not CELL_SPEC.is_file():
         raise RuntimeError("Finish installing Droidloom in InfinityApps before starting Android.")
+    if play_store and not gapps_installed():
+        raise RuntimeError("Enable Google Play for Droidloom in InfinityApps before opening Play Store.")
+    if fallback_needed(read_json(READY)):
+        result = subprocess.run(
+            ["pkexec", "/usr/bin/python3", "-I", HELPER, "--repair-fallback"],
+            capture_output=True, text=True,
+        )
+        if result.returncode or fallback_needed(read_json(READY)):
+            raise RuntimeError(result.stderr.strip() or "Droidloom needs its InfinityOS compatibility update.")
+    home = Path.home()
+    if sync_android_folder(home, True) and gapps_installed():
+        sync_play_store_launcher(home, True)
     if selinux_enabled() and not droidloom_selinux_ready():
         result = subprocess.run(
             ["pkexec", "/usr/bin/python3", "-I", HELPER, "--repair-selinux"],
@@ -945,7 +1123,11 @@ def launch():
                 result.stderr.strip() or
                 "Droidloom needs administrator authorization to set up its SELinux policy."
             )
-    for command in (["droidloomctl", "start"], ["droidloomctl", "launch", "com.android.settings"]):
+    target = (
+        ["droidloomctl", "launch", "com.android.vending", "--component", PLAY_STORE_COMPONENT]
+        if play_store else ["droidloomctl", "launch", "com.android.settings"]
+    )
+    for command in (["droidloomctl", "start"], target):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             raise RuntimeError(
@@ -997,12 +1179,16 @@ if __name__ == "__main__":
             deinitialize_gapps()
         elif sys.argv[1:] == ["--repair-selinux"]:
             repair_selinux_policy()
+        elif sys.argv[1:] == ["--repair-fallback"]:
+            repair_fallback()
         elif sys.argv[1:] == ["--launch"]:
             launch()
+        elif sys.argv[1:] == ["--launch-play-store"]:
+            launch(play_store=True)
         else:
             raise RuntimeError("Unknown Android action.")
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
-        if sys.argv[1:] == ["--launch"]:
+        if sys.argv[1:] in (["--launch"], ["--launch-play-store"]):
             show_error(str(error))
         else:
             print(str(error), file=sys.stderr)
