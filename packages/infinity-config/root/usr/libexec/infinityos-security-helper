@@ -209,15 +209,17 @@ def compile_and_update_yara(
         valid_files = candidates
 
     bundled_meta = sec.read_json(bundled_dir / 'version.json', {})
-    existing_meta = sec.read_json(var_dir / 'version.json', {})
-    version = remote_ver or existing_meta.get('version') or bundled_meta.get('version') or datetime.now(timezone.utc).strftime('%Y.%m.%d')
+    downloaded_meta = {}
+    if any(item.parent == var_dir / 'downloaded' for item in valid_files):
+        downloaded_meta = sec.read_json(var_dir / 'version.json', {})
+    version = remote_ver or downloaded_meta.get('version') or bundled_meta.get('version') or datetime.now(timezone.utc).strftime('%Y.%m.%d')
     rule_count = sec.count_yara_rules(valid_files)
     now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     meta = {
         'version': version,
         'rule_count': rule_count,
         'updated_at': now_str,
-        'source': remote_src or existing_meta.get('source') or bundled_meta.get('source') or 'infinityos-curated',
+        'source': remote_src or downloaded_meta.get('source') or bundled_meta.get('source') or 'infinityos-curated',
     }
     sec.atomic_write_json(var_dir / 'version.json', meta, mode=0o644)
     return meta

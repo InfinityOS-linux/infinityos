@@ -5,7 +5,9 @@ import importlib.machinery
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -84,9 +86,41 @@ class SecurityBackendTests(unittest.TestCase):
                 patch.object(sec, '_command_line', return_value='4.5.2'):
             info = sec.yara_database_info(var_dir=Path('/nonexistent'), bundled_dir=bundled)
         self.assertTrue(info['ready'])
-        self.assertEqual(info['version'], '2026.11.30')
+        self.assertEqual(info['version'], '2026.12.05')
         self.assertEqual(info['rule_count'], 12)
         self.assertEqual(info['engine_version'], '4.5.2')
+
+    @unittest.skipUnless(shutil.which('yara') and shutil.which('yarac'), 'requires YARA tools')
+    def test_curated_yara_rules_do_not_flag_their_own_sources(self):
+        bundled = CONFIG_SHARE / 'security/yara-rules'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            var_dir = path / 'yara'
+            HELPER.compile_and_update_yara(var_dir=var_dir, bundled_dir=bundled, fetch_remote=False)
+            cmd = ['yara', '-C', str(var_dir / 'rules.yarac')]
+            for rules in sec.active_yara_rule_files(var_dir=var_dir, bundled_dir=bundled):
+                result = subprocess.run([*cmd, str(rules)], capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout, '', rules.name)
+
+            fixture = path / 'indicators.yar'
+            fixture.write_bytes(b'kd' b'evtmpfsi\x00/tmp/kin' b'sing\x00cron' b'tab -l')
+            result = subprocess.run([*cmd, str(fixture)], capture_output=True, text=True, check=True)
+            self.assertIn(f'Linux_Malware_Kinsing_Dropper {fixture}', result.stdout)
+
+    def test_legacy_yara_self_matches_clear_without_hiding_other_findings(self):
+        engine, signature, digest = sec.LEGACY_YARA_SELF_MATCH
+        active = {'id': 'self-match', 'engine': engine, 'signature': signature, 'sha256': digest, 'state': 'active'}
+        other_findings = [
+            dict(active, id='other-content', sha256='a' * 64),
+            dict(active, id='other-signature', signature='YARA.Other'),
+            dict(active, id='quarantined', state='quarantined'),
+        ]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'XDG_DATA_HOME': tmp}):
+            sec.save_threats([active, *other_findings])
+            self.assertEqual(sec.load_threats(), other_findings)
+            self.assertEqual(sec.default_state()['threats_count'], 2)
+            with patch.object(sec, 'sha256_file', return_value=digest):
+                self.assertIsNone(sec.record_threat(Path(tmp) / 'legacy.yar', signature, engine))
 
     def test_incremental_scan_index_skips_unchanged_and_rescans_on_db_bump(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +268,7 @@ class SecurityBackendTests(unittest.TestCase):
             (bundled / 'good.yar').write_text('rule Good_Test { condition: true }\n', encoding='utf-8')
             (bundled / 'version.json').write_text('{"version": "2026.11.30", "source": "unit-test"}\n', encoding='utf-8')
             var_dir = Path(tmp) / 'var-yara'
+            sec.atomic_write_json(var_dir / 'version.json', {'version': '2026.11.29', 'source': 'unit-test'})
             with patch.object(HELPER.shutil, 'which', return_value=None):
                 meta = HELPER.compile_and_update_yara(var_dir=var_dir, bundled_dir=bundled, fetch_remote=False)
             self.assertEqual(meta['version'], '2026.11.30')

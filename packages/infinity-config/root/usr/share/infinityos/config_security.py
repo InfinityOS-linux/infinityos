@@ -29,6 +29,11 @@ HELPER_PATH = '/usr/libexec/infinityos-security-helper'
 SECURITY_SCHEMA = 'org.infinityos.security'
 
 RULE_RE = re.compile(r'^\s*(?:private\s+|global\s+)*rule\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULTILINE)
+# The original 10-malware-payloads.yar matched its own Kinsing rule.
+LEGACY_YARA_SELF_MATCH = (
+    'YARA', 'YARA.Linux_Malware_Kinsing_Dropper',
+    '2cdc91f6030f9414f4a2ee5e18a074b43cf89dcbcbf4c775c727749ddf6d7700',
+)
 SKIP_DIR_NAMES = {
     '.git', '.hg', '.svn', '__pycache__', 'mesa_shader_cache',
     'mesa_shader_cache_db', 'nvidia', 'shadercache',
@@ -260,7 +265,14 @@ def save_allowlist(hashes: set[str]) -> None:
 
 def load_threats() -> list[dict]:
     items = read_json(threats_file_path(), [])
-    return items if isinstance(items, list) else []
+    if not isinstance(items, list):
+        return []
+    return [
+        item for item in items if isinstance(item, dict) and (
+            item.get('state') != 'active'
+            or (item.get('engine'), item.get('signature'), item.get('sha256')) != LEGACY_YARA_SELF_MATCH
+        )
+    ]
 
 
 def save_threats(items: list[dict]) -> None:
@@ -280,6 +292,8 @@ def sync_threats_count_in_state(count: int | None = None) -> None:
 
 def record_threat(file_path: Path, signature: str, engine: str) -> dict | None:
     digest = sha256_file(file_path)
+    if (engine, signature, digest) == LEGACY_YARA_SELF_MATCH:
+        return None
     if digest and digest in load_allowlist():
         return None
     items = load_threats()
