@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-05-welcome-and-android-isos",
+    "date": "2026-12-05",
+    "title": "New installer images bring InfinityOS Welcome to first login",
+    "summary": "The x64 and ARM64 images add guided setup in English and Polish. Since the December 1 images, Android setup and recovery, InfinityApps, the terminal drawer, desktop drag and drop, and security alerts have also changed.",
+    "buildSha": "66d5774470c2edb8468b955c60e8682e9ae0fc23",
+    "changes": [
+      {
+        "title": "A first login in your language",
+        "text": "InfinityOS Welcome follows your desktop language and opens in Polish on a Polish desktop. Connect GNOME online accounts, choose Android or Windows where supported, and add Steam or EmulationStation to the boot menu for TV use. Review your choices before installing. The wizard shares its installers with InfinityApps and can pin Play Store and WinBoat near the front of the dock. Open Welcome again from the app grid. Preview mode explains that signing in connects a real desktop account."
+      },
+      {
+        "title": "Android apps, Google Play and reinstalling",
+        "text": "Droidloom, Android Settings and installed Android apps now share an Android folder in the app grid. Play Store joins it when enabled. Android starts with SELinux enforcing, and an existing installation can repair its policy while keeping user data. On affected x64 installations, a verified compatibility image adds Android Gatekeeper and fixes display on NVIDIA graphics. Setup checks free space, retries interrupted maintenance, and backs up Android user data on removal so a fresh install can enable Google Play."
+      },
+      {
+        "title": "Finding, installing and removing apps",
+        "text": "InfinityApps has a two-stage opening animation, translucent dark cards, slimmer tabs and search beside the section heading. Temporary installation failures get a retry, and more catalog entries can be removed from the same screen. System Flatpak removal is limited to catalog apps. The ChatGPT and Codex option installs the official ChatGPT desktop RPM and the Codex CLI, and migrates the old web shortcut."
+      },
+      {
+        "title": "Terminal and desktop",
+        "text": "The InfinityTerminal drawer tracks the pointer from the start of a handle drag. Its hardware readouts use light and dark capsules with more room for memory values. The dock hides background helper windows and refreshes as windows change. App folders stay centered when blur is enabled, and images dragged from Firefox copy correctly to the desktop."
+      },
+      {
+        "title": "Security alerts and release checks",
+        "text": "The scanner no longer flags its bundled Kinsing detection rule as malware. The exact false positive is cleared from active alerts, and the security overlay responds correctly when the screen unlocks. Release checks now exercise Welcome in both languages and verify that the images contain the wizard and its first-login entry."
+      }
+    ]
+  },
+  {
     "id": "2026-11-29-rpm-tweaks-multimedia-and-android",
     "date": "2026-11-29",
     "title": "RPM update: desktop tweaks, multimedia and Android setup",
