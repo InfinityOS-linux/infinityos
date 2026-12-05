@@ -120,6 +120,8 @@ class Wizard(Adw.Application):
         css.load_from_path(str(ROOT / "style.css"))
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.window = style(Gtk.ApplicationWindow(application=self, title=tr("InfinityOS · Preview") if self.preview else "InfinityOS"), "wizard")
+        Gtk.IconTheme.get_for_display(self.window.get_display()).add_search_path(str(ASSETS))
+        self.window.set_icon_name("org.infinityos.Welcome")
         self.window.set_default_size(940, 740)
         if self.fullscreen:
             self.window.set_decorated(False)
@@ -168,7 +170,7 @@ class Wizard(Adw.Application):
 
     def build_topbar(self):
         bar = style(Gtk.Box(spacing=9), "brandline")
-        bar.append(file_icon(ASSETS / "infinity.png", 34))
+        bar.append(file_icon(ASSETS / "org.infinityos.Welcome.png", 34))
         bar.append(label("InfinityOS", "wordmark"))
         bar.append(spacer())
         self.mute = style(Gtk.ToggleButton(icon_name="audio-volume-medium-symbolic",
@@ -359,6 +361,8 @@ class Wizard(Adw.Application):
             self.tv_modes()
         elif self.page == 4:
             self.body.append(label("InfinityOS is secured by default.", "wizard-title"))
+            self.body.append(label("Linux is known for being safe. Still, it’s better to be sure - "
+                                   "and we’ve got you covered.", "message"))
             self.body.append(label("While idle, your files are automatically scanned for viruses, "
                                    "rootkits, cryptominers, and other threats.", "muted"))
         elif self.page == 5:
@@ -367,8 +371,10 @@ class Wizard(Adw.Application):
             shortcut.set_markup(tr("Drag the top handle or hit <b>Super + T</b> to drop it in anytime."))
             self.body.append(shortcut)
             agents = label("", "message", margin_top=4)
-            agents.set_markup(tr("Supercharge <b>InfinityApps</b> with built-in AI agents - check it out!"))
+            agents.set_markup(tr("Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
+                                 "or local models—pick your poison in <b>InfinityApps</b>."))
             self.body.append(agents)
+            self.body.append(label("Plus, check out the cool built-in widgets!", "message"))
         elif self.page == 6:
             self.team_message()
         else:
@@ -381,14 +387,11 @@ class Wizard(Adw.Application):
         title = style(Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER), "wizard-title")
         title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02'))
         self.body.append(title)
-        motto = Gtk.Label(
-            label=tr("This creator will help you to set everything up.\n"
-                  "Rules are yours to break, limits are yours to push."),
+        self.body.append(style(Gtk.Label(
+            label=tr("This creator will help you to set everything up."),
             wrap=True, justify=Gtk.Justification.CENTER,
-        )
-        self.body.append(style(motto, "message"))
-        contact = Gtk.Box(orientation=VERTICAL, spacing=3, margin_top=5)
-        line = Adw.WrapBox(align=0.5, child_spacing=4, line_spacing=3)
+        ), "message"))
+        line = Adw.WrapBox(align=0.5, child_spacing=4, line_spacing=3, margin_top=5)
         line.append(label("Suggestion or problem? Visit us on", "team"))
         link = style(Gtk.LinkButton(uri=DISCORD, tooltip_text=DISCORD), "textlink")
         content = Gtk.Box(spacing=4)
@@ -396,10 +399,11 @@ class Wizard(Adw.Application):
         content.append(label("Discord", "team"))
         link.set_child(content)
         line.append(link)
-        contact.append(line)
-        contact.append(style(Gtk.Label(label=tr("- Your friends from Poland 🇵🇱 🇪🇺"),
-                                       wrap=True, justify=Gtk.Justification.CENTER), "team"))
-        self.body.append(contact)
+        self.body.append(line)
+        self.body.append(style(Gtk.Label(
+            label=tr("Rules are yours to break, limits are yours to push."),
+            wrap=True, justify=Gtk.Justification.CENTER,
+        ), "message"))
 
     def accounts(self):
         self.body.append(label("Are there any services You want to login?", "wizard-title"))
@@ -543,7 +547,7 @@ class Wizard(Adw.Application):
                              "this together, and we need you!").format(url=DISCORD))
         self.body.append(community)
         signature = label("", "message", margin_top=6)
-        signature.set_markup(tr("- Love from Poland 🇵🇱, <b>InfinityTeam</b>"))
+        signature.set_markup(tr("- Love from Poland 🇵🇱  Your friends, <b>InfinityTeam</b>."))
         self.body.append(signature)
 
     def review(self):

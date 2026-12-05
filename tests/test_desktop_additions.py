@@ -22,6 +22,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             marker.touch()
             (marker.parent / 'media-controls-v1').touch()
             (marker.parent / 'security-v1').touch()
+            (marker.parent / 'welcome-folder-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
             gi.Gio.Settings.new.assert_called_once_with('org.gnome.shell')
@@ -49,6 +50,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
             (state / 'security-v1').touch()
+            (state / 'welcome-folder-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
             self.assertFalse(marker.exists())
@@ -99,7 +101,8 @@ class DesktopAdditionsTests(unittest.TestCase):
             )
             folder.set_strv.assert_called_once_with(
                 'apps',
-                ['org.gnome.Logs.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop'],
+                ['org.gnome.Logs.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop',
+                 'org.infinityos.Welcome.desktop'],
             )
             self.assertTrue((state / 'security-v1').exists())
 
@@ -137,7 +140,7 @@ class DesktopAdditionsTests(unittest.TestCase):
         self.assertTrue((sec_folder / 'LICENSE').is_file())
         self.assertIn('/usr/share/gnome-shell/extensions/infinity-security@infinityos.org/', spec)
         self.assertIn('infinity-security@infinityos.org', defaults)
-        for desktop_id in ('org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop'):
+        for desktop_id in ('org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop', 'org.infinityos.Welcome.desktop'):
             self.assertIn(desktop_id, defaults)
         self.assertNotIn('nowplay@LalaloyXyz', defaults)
         self.assertFalse((ROOT / 'root/usr/share/gnome-shell/extensions/nowplay@LalaloyXyz').exists())

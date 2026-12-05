@@ -4,11 +4,10 @@ from gi.repository import GLib
 POLISH = {
     'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':
         'Witaj w Infinity<span foreground="#c5a0f4">OS</span> _02',
-    "This creator will help you to set everything up.\nRules are yours to break, limits are yours to push.":
-        "Ten kreator pomoże Ci wszystko skonfigurować.\nZasady możesz łamać, a granice przesuwać.",
+    "This creator will help you to set everything up.": "Ten kreator pomoże Ci wszystko skonfigurować.",
+    "Rules are yours to break, limits are yours to push.": "Zasady możesz łamać, a granice przesuwać.",
     "Suggestion or problem? Visit us on": "Masz pomysł lub problem? Odwiedź nas na",
     "Discord": "Discordzie",
-    "- Your friends from Poland 🇵🇱 🇪🇺": "– Twoi przyjaciele z Polski 🇵🇱 🇪🇺",
     "Are there any services You want to login?": "Z którymi usługami chcesz połączyć swoje konto?",
     "Choose an account to connect, or continue with Next.":
         "Wybierz konto, które chcesz połączyć, lub kliknij „Dalej”.",
@@ -52,14 +51,19 @@ POLISH = {
         "Umieść gry w folderach poszczególnych systemów w <tt>/emulation/roms</tt>.\n"
         "Pliki BIOS umieść w <tt>/emulation/bios</tt>.",
     "InfinityOS is secured by default.": "InfinityOS chroni Cię od samego początku.",
+    "Linux is known for being safe. Still, it’s better to be sure - and we’ve got you covered.":
+        "Linux ma opinię bezpiecznego systemu. Mimo to warto mieć pewność. My już o to zadbaliśmy.",
     "While idle, your files are automatically scanned for viruses, rootkits, cryptominers, and other threats.":
         "Gdy nie używasz komputera, system automatycznie skanuje Twoje pliki w poszukiwaniu wirusów, "
         "rootkitów, koparek kryptowalut i innych zagrożeń.",
     "InfinityTerminal, at your service.": "InfinityTerminal do usług.",
     "Drag the top handle or hit <b>Super + T</b> to drop it in anytime.":
         "Przeciągnij górny uchwyt lub naciśnij <b>Super + T</b>, aby w każdej chwili wysunąć terminal.",
-    "Supercharge <b>InfinityApps</b> with built-in AI agents - check it out!":
-        "Wypróbuj wbudowanych agentów AI w <b>InfinityApps</b>!",
+    "Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
+    "or local models—pick your poison in <b>InfinityApps</b>.":
+        "Przyspiesz pracę z agentami AI. OpenAI, Anthropic, Google, a może lokalny model? "
+        "Wybierz coś dla siebie w <b>InfinityApps</b>.",
+    "Plus, check out the cool built-in widgets!": "Sprawdź też nasze wbudowane widżety!",
     "Your system, your rules.": "Twój system, Twoje zasady.",
     "Head over to <b>InfinityConfig</b> to dial in your system settings, "
     "or browse <b>InfinityApps</b> to load up on awesome apps.":
@@ -70,7 +74,7 @@ POLISH = {
         'Aktualizuj system, aby otrzymywać najnowsze poprawki. Zajrzyj też na nasz '
         '<a href="{url}">Discord</a> lub do naszych mediów społecznościowych. '
         'Tworzymy ten system razem i liczymy na Ciebie!',
-    "- Love from Poland 🇵🇱, <b>InfinityTeam</b>": "– Uściski z Polski 🇵🇱, <b>InfinityTeam</b>",
+    "- Love from Poland 🇵🇱  Your friends, <b>InfinityTeam</b>.": "– Uściski z Polski 🇵🇱  Twoi przyjaciele z <b>InfinityTeam</b>.",
     "Preview complete": "Podgląd zakończony",
     "Setup complete": "Konfiguracja zakończona",
     "Review your setup": "Sprawdź swój wybór",

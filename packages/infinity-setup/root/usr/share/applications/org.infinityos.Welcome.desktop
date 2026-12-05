@@ -5,6 +5,6 @@ Name[pl]=Witaj w InfinityOS
 Comment=Set up your InfinityOS desktop
 Comment[pl]=Skonfiguruj swój pulpit InfinityOS
 Exec=infinity-welcome
-Icon=infinityos-logo
+Icon=org.infinityos.Welcome
 Terminal=false
 Categories=Settings;

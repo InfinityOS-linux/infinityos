@@ -139,6 +139,7 @@ fi
 /usr/share/polkit-1/actions/org.infinityos.tv-modes.policy
 /usr/share/polkit-1/actions/org.infinityos.install-session.policy
 /usr/share/polkit-1/actions/org.infinityos.tv-enter.policy
+/usr/share/icons/hicolor/256x256/apps/org.infinityos.Welcome.png
 /usr/share/icons/hicolor/512x512/apps/infinity-setup.png
 /usr/share/infinityos/launcher.desktop
 /usr/share/infinityos/launcher-appid.desktop
