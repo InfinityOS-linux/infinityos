@@ -20,8 +20,11 @@ class Gnome51OverlayTests(unittest.TestCase):
         background = ET.parse(OVERLAYS / "background/cc-background-panel.ui").getroot()
         self.assertEqual(background.find(".//object[@id='default_label']/property[@name='label']").text,
                          "_Light")
-        self.assertEqual(background.find(".//object[@id='accent_box']/property[@name='visible']").text,
-                         "false")
+        groups = background.findall(".//object[@class='AdwPreferencesPage']/child/object[@class='AdwPreferencesGroup']")
+        visible_titles = [group.findtext("property[@name='title']") for group in groups
+                          if group.findtext("property[@name='visible']") != "false"]
+        self.assertEqual(visible_titles, ["Style", "Background"])
+        self.assertIsNotNone(background.find(".//object[@id='accent_box']"))
         window = ET.parse(OVERLAYS / "gtk/cc-window.ui").getroot()
         self.assertIsNone(window.find("./menu[@id='primary_menu']"))
         self.assertIsNotNone(window.find(".//object[@id='search_button']"))
