@@ -308,6 +308,49 @@ export function getFilesFromNautilusDnD(selection, type) {
     return retval;
 }
 
+// Stream to a private sibling first so interrupted or duplicate drops never
+// expose a partial file or replace an existing desktop item.
+export async function saveDroppedFile(directory, stream, name, extension, coordinates) {
+    const stem = Array.from(name.replace(/[\x00-\x1f\x7f/\\]/g, '_')
+        .replace(/^\.+/, '').trim()).slice(0, 50).join('') || 'Dropped File';
+    const temp = directory.get_child(`.ding-drop-${GLib.uuid_string_random()}`);
+    const output = temp.create(Gio.FileCreateFlags.PRIVATE, null);
+    try {
+        const flags = Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET;
+        const size = await new Promise((resolve, reject) => {
+            output.splice_async(stream, flags, GLib.PRIORITY_DEFAULT, null, (source, result) => {
+                try {
+                    resolve(source.splice_finish(result));
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+        if (!size)
+            throw new Error('Empty drag data');
+        const info = new Gio.FileInfo();
+        info.set_attribute_string('metadata::nautilus-drop-position', coordinates.join(','));
+        for (let number = 1; ; number++) {
+            const suffix = number === 1 ? '' : ` (${number})`;
+            const file = directory.get_child(stem + suffix + extension);
+            try {
+                temp.move(file, Gio.FileCopyFlags.NO_FALLBACK_FOR_MOVE, null, null);
+            } catch (error) {
+                if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                    continue;
+                throw error;
+            }
+            try {
+                file.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
+            } catch { /* Desktop metadata is optional. */ }
+            return;
+        }
+    } finally {
+        if (temp.query_exists(null))
+            temp.delete(null);
+    }
+}
+
 /**
  *
  * @param {string} text

@@ -206,6 +206,27 @@ export function loadDragData({fileList, specialFilesSelected}) {
     ]);
 }
 
+// Keep browser formats on the desktop background. Folder and trash targets
+// have their own file-operation semantics.
+export function browserDropFormat(drop) {
+    const types = Enums.DndTargetInfo;
+    const formats = drop.get_formats();
+    const offers = type => formats.contain_mime_type(type);
+    if (offers(types.DING_ICON_LIST) || offers(types.GNOME_ICON_LIST))
+        return null;
+
+    for (const type of [types.PNG, types.NETSCAPE_URL, types.MOZ_URL]) {
+        if (offers(type))
+            return type;
+    }
+    return null;
+}
+
+export async function readDropText(drop, type, encoding = 'utf-8') {
+    const [stream] = await drop.read_async_promise([type], GLib.PRIORITY_DEFAULT, null);
+    return new TextDecoder(encoding).decode(await FileUtils.readAll(stream)).replace(/\0+$/, '');
+}
+
 // manages the drop action over an icon (a folder, for example)
 /**
  *

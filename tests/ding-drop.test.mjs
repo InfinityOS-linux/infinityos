@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import vm from 'node:vm';
 
 const app = '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/';
-const DragAction = {COPY: 1, MOVE: 2, ASK: 8};
+const DragAction = {COPY: 1, MOVE: 2, LINK: 4, ASK: 8};
 
 function loadSource(name, context) {
     const source = readFileSync(new URL(app + name + '.js', import.meta.url), 'utf8')
@@ -45,7 +45,11 @@ test('desktop requests a copy for a Firefox URI list and a move for a file manag
     };
     DesktopGrid.prototype.setDropDestination.call(grid, {add_controller() {}});
 
-    for (const [mime, expected] of [[formats.URI_LIST, DragAction.COPY], [formats.GNOME_ICON_LIST, DragAction.MOVE]]) {
+    for (const [mime, expected] of [
+        [formats.URI_LIST, DragAction.COPY], [formats.PNG, DragAction.COPY],
+        [formats.MOZ_URL, DragAction.COPY], [formats.NETSCAPE_URL, DragAction.COPY],
+        [formats.GNOME_ICON_LIST, DragAction.MOVE],
+    ]) {
         const drop = {
             get_drag: () => null,
             get_actions: () => DragAction.COPY | DragAction.MOVE,
@@ -89,4 +93,41 @@ test('a web URI is copied even when a move was selected', async () => {
     drop.get_actions = () => DragAction.MOVE;
     assert.equal(await context.dndClipboardUtils.manageIconDrop({}, drop), null);
     assert.deepEqual(finished, [DragAction.COPY, 0]);
+});
+
+test('Firefox images take priority over the link, and file-manager drops keep file semantics', () => {
+    const {context, formats} = setup();
+    const choose = (...types) => context.dndClipboardUtils.browserDropFormat({
+        get_formats: () => ({contain_mime_type: type => types.includes(type)}),
+    });
+    assert.equal(choose(formats.MOZ_URL, formats.URI_LIST, formats.PNG), formats.PNG);
+    assert.equal(choose(formats.MOZ_URL, formats.TEXT_PLAIN), formats.MOZ_URL);
+    assert.equal(choose(formats.GNOME_ICON_LIST, formats.PNG), null);
+});
+
+test('Firefox bookmark drops use the URL and title field, including UTF-16 titles', async () => {
+    const {DesktopManager, context, formats} = setup();
+    const coordinates = [20, 40];
+    const url = 'https://example.test/path?a=1&b=2';
+    const title = 'Zażółć';
+    for (const [format, encoding] of [[formats.NETSCAPE_URL, 'utf8'], [formats.MOZ_URL, 'utf16le']]) {
+        const result = [];
+        const drop = {read_async_promise: async types => {
+            assert.deepEqual([...types], [format]);
+            return [Buffer.from(`${url}\n${title}\0`, encoding)];
+        }};
+        await DesktopManager.prototype.saveBrowserDrop.call({
+            writeURLlinktoDesktop: (...args) => result.push(args),
+        }, drop, format, coordinates);
+        assert.deepEqual(result, [[url, coordinates, title]]);
+    }
+});
+
+test('ordinary dragged text is saved even when it has no URI scheme', () => {
+    const {DesktopManager, context} = setup();
+    const result = [];
+    context.GLib.uuid_string_random = () => 'unique';
+    context.DesktopIconsUtil = {writeTextFileToDesktop: (...args) => result.push(args)};
+    DesktopManager.prototype.detectURLorText.call({}, 'A few words', [5, 7]);
+    assert.deepEqual(result, [['A few words', 'Dragged Text-unique.txt', [5, 7]]]);
 });

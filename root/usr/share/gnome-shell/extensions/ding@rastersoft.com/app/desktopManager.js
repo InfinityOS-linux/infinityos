@@ -556,44 +556,55 @@ export var DesktopManager = class {
         }
     }
 
-    detectURLorText(fileList, dropCoordinates) {
-        /**
-         *
-         * @param {string} str
-         */
-        function isValidURL(str) {
-            const [ok, scheme] = GLib.Uri.split(str, 0);
-            if (['http', 'https', 'ftp', 'rtsp', 'mms'].includes(scheme.toLowerCase()))
-                return ok;
-            else
-                return false;
+    async saveBrowserDrop(drop, format, coordinates) {
+        const types = Enums.DndTargetInfo;
+        if (format === types.PNG) {
+            let stem = _('Dropped Image');
+            if (drop.get_formats().contain_mime_type(types.MOZ_FILENAME)) {
+                const name = await dndClipboardUtils.readDropText(drop, types.MOZ_FILENAME, 'utf-16le');
+                // Firefox also advertises PNG pixels for other image types.
+                // Preserve the original file when it offers a different extension.
+                if (/\.[a-z0-9]{1,8}$/i.test(name) && !/\.png$/i.test(name) &&
+                    drop.get_formats().contain_mime_type(types.URI_LIST)) {
+                    const list = await dndClipboardUtils.readDropText(drop, types.URI_LIST);
+                    const files = GLib.Uri.list_extract_uris(list);
+                    if (files.length && files.every(uri => /^(https?|file):/i.test(uri))) {
+                        this.clearFileCoordinates(files, coordinates);
+                        DBusUtils.RemoteFileOperations.CopyURIsRemote(files, this._desktopDir.get_uri());
+                        return;
+                    }
+                }
+                stem = name.replace(/\.[^.]*$/, '') || stem;
+            }
+            const [stream] = await drop.read_async_promise([format], GLib.PRIORITY_DEFAULT, null);
+            await DesktopIconsUtil.saveDroppedFile(this._desktopDir, stream, stem, '.png', coordinates);
+            return;
         }
-        const text = fileList.toString();
-        if (isValidURL(text)) {
-            this.writeURLlinktoDesktop(text, dropCoordinates);
+        const encoding = format === types.MOZ_URL ? 'utf-16le' : 'utf-8';
+        const text = await dndClipboardUtils.readDropText(drop, format, encoding);
+        const [link, title] = text.split(/\r?\n/);
+        await this.writeURLlinktoDesktop(link, coordinates, title);
+    }
+
+    detectURLorText(text, coordinates) {
+        if (/^(https?|ftp|rtsp|mms):\/\//i.test(text.trim())) {
+            this.writeURLlinktoDesktop(text.trim(), coordinates).catch(console.error);
         } else {
-            let filename = 'Dragged Text';
-            const now = Date().valueOf().split(' ').join('').replace(/:/g, '-');
-            filename = `${filename}-${now}`;
-            DesktopIconsUtil.writeTextFileToDesktop(text, filename, dropCoordinates);
+            const filename = `Dragged Text-${GLib.uuid_string_random()}.txt`;
+            DesktopIconsUtil.writeTextFileToDesktop(text, filename, coordinates);
         }
     }
 
-    writeURLlinktoDesktop(link, dropCoordinates) {
-        let filename = link.split('?')[0];
-        filename = filename.split('//')[1];
-        filename = filename.split('/')[0];
-        const now = Date().valueOf().split(' ').join('').replace(/:/g, '-');
-        filename = `${filename}-${now}`;
-        this.writeHTMLTypeLink(filename, link, dropCoordinates);
-    }
-
-
-    writeHTMLTypeLink(filename, link, dropCoordinates) {
-        filename += '.html';
-        let body = ['<html>', '<head>', `<meta http-equiv="refresh" content="0; url=${link}" />`, '</head>', '<body>', '</body>', '</html>'];
-        body = body.join('\n');
-        DesktopIconsUtil.writeTextFileToDesktop(body, filename, dropCoordinates);
+    async writeURLlinktoDesktop(link, coordinates, title) {
+        if (!link || /[\x00-\x20\x7f]/.test(link) || !/^(https?|ftp|rtsp|mms):\/\//i.test(link))
+            throw new Error('Invalid dropped URL');
+        const host = GLib.Uri.parse(link, GLib.UriFlags.NONE).get_host();
+        if (!host)
+            throw new Error('Dropped URL has no host');
+        const escaped = GLib.markup_escape_text(link, -1);
+        const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${escaped}"><a href="${escaped}">${escaped}</a>\n`;
+        const stream = Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(new TextEncoder().encode(html)));
+        await DesktopIconsUtil.saveDroppedFile(this._desktopDir, stream, title || host, '.html', coordinates);
     }
 
     clickCaptured() {

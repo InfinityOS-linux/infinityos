@@ -225,13 +225,16 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
 
     setDropDestination(dropDestination) {
         const dropTarget = new Gtk.DropTargetAsync();
-        const validFormats = Gdk.ContentFormats.new(Enums.MIME_TYPES);
-        dropTarget.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.ASK);
+        const validFormats = Gdk.ContentFormats.new([...Enums.MIME_TYPES,
+            Enums.DndTargetInfo.PNG, Enums.DndTargetInfo.NETSCAPE_URL, Enums.DndTargetInfo.MOZ_URL]);
+        dropTarget.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.LINK | Gdk.DragAction.ASK);
         dropTarget.set_formats(validFormats);
 
         const preferredDropAction = drop => {
             const {COPY, MOVE} = Gdk.DragAction;
             const actions = drop.get_actions();
+            if (dndClipboardUtils.browserDropFormat(drop))
+                return (actions & COPY) || (actions & Gdk.DragAction.LINK);
             const formats = drop.get_formats();
             // Browsers offer a web URL through text/uri-list. Prefer copying
             // those drops while keeping the move preference for file managers.
@@ -252,18 +255,27 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
             this._desktopManager.onDragLeave();
         });
 
-        this.connectSignal(dropTarget, 'drop', async (widget, drop, x, y) => {
-            const dropInfo = await dndClipboardUtils.manageIconDrop(this, drop, x, y);
-            if (dropInfo === null)
-                return false;
-
+        this.connectSignal(dropTarget, 'drop', (_widget, drop, x, y) => {
             x = this._elementWidth * Math.floor(x / this._elementWidth);
             y = this._elementHeight * Math.floor(y / this._elementHeight);
             [x, y] = this.coordinatesLocalToGlobal(x, y);
-            try {
-                this._desktopManager.onDragDataReceived(dropInfo, x, y);
-            } catch (e) {
-                print(`Error: ${e}\n`);
+            const format = dndClipboardUtils.browserDropFormat(drop);
+            if (format) {
+                const action = preferredDropAction(drop);
+                if (!action)
+                    return false;
+                this._desktopManager.onDragLeave();
+                this._desktopManager.saveBrowserDrop(drop, format, [x, y]).then(
+                    () => drop.finish(action),
+                    error => {
+                        console.error(error);
+                        drop.finish(0);
+                    });
+            } else {
+                dndClipboardUtils.manageIconDrop(this, drop).then(dropInfo => {
+                    if (dropInfo)
+                        this._desktopManager.onDragDataReceived(dropInfo, x, y);
+                }).catch(console.error);
             }
             this._paintContainer.queue_draw();
             return true;
