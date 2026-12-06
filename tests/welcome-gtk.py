@@ -18,7 +18,8 @@ class WelcomeTests(unittest.TestCase):
     def test_mail_dock_position(self):
         settings = Mock()
         settings.get_strv.return_value = ["first", "play", "boat", "mail", "last"]
-        with patch.object(systems.Gio.Settings, "new_full", return_value=settings), \
+        with patch.object(systems.Gio.SettingsSchemaSource, "get_default", return_value=Mock()), \
+             patch.object(systems.Gio.Settings, "new_full", return_value=settings), \
              patch.object(systems.Gio.Settings, "sync"):
             systems.pin_launchers(["mail"], index=2)
         settings.set_strv.assert_called_once_with("favorite-apps", ["first", "play", "mail", "boat", "last"])
