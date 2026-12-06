@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-12-06-mail-setup-and-desktop-fixes",
+    "date": "2026-12-06",
+    "title": "Mail setup, Firefox desktop drops and threat alerts",
+    "summary": "The December 6 x64 and ARM64 images add mail setup to InfinityOS Welcome and fix dragging images and links from Firefox to the desktop.",
+    "buildSha": "34616e36a9dca9e1cee309854731b3fd329f8d88",
+    "changes": [
+      {
+        "title": "Email",
+        "text": "After connecting a mail account in Welcome, you can install Evolution or Thunderbird. Evolution uses your GNOME sign-in. Thunderbird imports the mailbox settings and opens for sign-in. Welcome pins the client as the third icon in the dock."
+      },
+      {
+        "title": "Firefox",
+        "text": "Drag a PNG from Firefox to save it on the desktop, including images from pages that require a login. Drag a web link to create a shortcut. Dropping the same item again keeps both copies."
+      },
+      {
+        "title": "Security",
+        "text": "If a scan finds an active threat, InfinityConfig opens the Security tab when you log in or unlock the screen. Quarantined items do not trigger this alert."
+      },
+      {
+        "title": "Welcome",
+        "text": "You can reopen Welcome from the System folder in the app grid. Its icon now keeps its proportions. The security page includes the team’s privacy statement. Removed the duplicate TV Mode heading."
+      }
+    ]
+  },
+  {
     "id": "2026-12-05-welcome-and-android-isos",
     "date": "2026-12-05",
     "title": "New installer images bring InfinityOS Welcome to first login",
