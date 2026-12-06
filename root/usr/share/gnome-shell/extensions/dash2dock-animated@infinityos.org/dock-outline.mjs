@@ -31,7 +31,7 @@ export function paintDockOutline(cr, width, height, radius = 0, thickness = 0, l
     cr.clip();
     contour();
     cr.setSourceRGBA(...(light ? [70 / 255, 40 / 255, 100 / 255, .35]
-        : [218 / 255, 199 / 255, 1, .55]));
+        : [218 / 255, 199 / 255, 1, .12]));
     cr.setLineWidth(highlight);
     cr.stroke();
     cr.restore();

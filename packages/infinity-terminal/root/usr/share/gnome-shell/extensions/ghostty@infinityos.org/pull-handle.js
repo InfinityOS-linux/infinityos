@@ -12,6 +12,10 @@ const WIDTH = 180;
 const HEIGHT = 18;
 const SHOULDER = 2;
 const BOTTOM = 17;
+const EDGE_WIDTH = 1;
+const EDGE_ALPHA = .20;
+const EDGE_LIGHT = [70, 40, 100];
+const EDGE_DARK = [184, 166, 217];
 const PANEL_LAYERS = new Set(['wackPanelBackdrop', 'wackPanelBackdropOverlay', 'wackPanelProximityOverlay']);
 
 function handleInset(y) {
@@ -301,7 +305,7 @@ export class TerminalPullHandle {
         if (compact !== this.compact) {
             const initial = this.compact === undefined;
             this.compact = compact;
-            this.actor.set_pivot_point(.5, 0);
+            this.actor.set_pivot_point(.5, SHOULDER / HEIGHT);
             this.actor.ease({scale_x: compact ? .5 : 1, scale_y: compact ? .5 : 1,
                 duration: initial || !St.Settings.get().enable_animations ? 0 : 180,
                 mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
@@ -310,8 +314,8 @@ export class TerminalPullHandle {
         const scheme = this.interfaceSettings.get_string('color-scheme');
         this.light = scheme === 'prefer-light' || (scheme === 'default' &&
             !Main.panel.has_style_pseudo_class?.('dark'));
-        const lineStyle = `background-color: ${this.light
-            ? 'rgba(70, 40, 100, 0.20)' : 'rgba(184, 166, 217, 0.20)'};`;
+        this.edgeColor = this.light ? EDGE_LIGHT : EDGE_DARK;
+        const lineStyle = `background-color: rgba(${this.edgeColor.join(', ')}, ${EDGE_ALPHA});`;
         this.panelLine.style = this.panelLineRight.style = lineStyle;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         this.actor.set_size(WIDTH * scale, HEIGHT * scale);
@@ -330,7 +334,7 @@ export class TerminalPullHandle {
         const width = WIDTH * themeScale * this.actor.scale_x;
         const left = monitor.x + (monitor.width - width) / 2;
         const right = left + width;
-        const height = .75 * themeScale;
+        const height = EDGE_WIDTH * themeScale;
         const y = monitor.y + panelHeight - height;
         this.panelLine.set_size(left - monitor.x, height);
         this.panelLine.set_position(monitor.x, y);
@@ -356,10 +360,15 @@ export class TerminalPullHandle {
             cr.clip();
             this.paintBackdrop(cr, HEIGHT);
             cr.restore();
+            // Align the stroke inside the contour, level with the panel's bottom pixel.
+            const edgeWidth = EDGE_WIDTH / this.actor.scale_y;
+            cr.save();
+            cr.translate(0, -edgeWidth / 2);
             outline();
-            const stroke = this.light ? [70, 40, 100] : [184, 166, 217];
-            cr.setSourceRGBA(...stroke.map(c => c / 255), .20);
-            cr.setLineWidth(.75); cr.stroke();
+            cr.setSourceRGBA(...this.edgeColor.map(channel => channel / 255), EDGE_ALPHA);
+            cr.setLineWidth(edgeWidth);
+            cr.stroke();
+            cr.restore();
             const ink = this.light ? [33 / 255, 27 / 255, 43 / 255] : [1, 1, 1];
             cr.setSourceRGBA(...ink, this.actor.hover ? 1 : .85);
             cr.setLineWidth(1.25);
