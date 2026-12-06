@@ -43,6 +43,22 @@ MONITOR = _load_script(
 
 
 class SecurityBackendTests(unittest.TestCase):
+    def test_login_review_opens_security_only_for_active_findings(self):
+        review = _load_script('infinityos_review_threats',
+                              REPO / 'packages/infinity-config/root/usr/libexec/infinityos-review-threats')
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_DATA_HOME=directory), \
+                patch.object(review.os, 'execl') as launch:
+            review.main()
+            sec.save_threats([{'state': 'quarantined'}, {
+                'state': 'active', 'engine': sec.LEGACY_YARA_SELF_MATCH[0],
+                'signature': sec.LEGACY_YARA_SELF_MATCH[1], 'sha256': sec.LEGACY_YARA_SELF_MATCH[2],
+            }])
+            review.main()
+            launch.assert_not_called()
+            sec.save_threats([{'state': 'active'}, {'state': 'active'}])
+            review.main()
+            launch.assert_called_once_with('/usr/bin/infinity-config', 'infinity-config', '--tab', 'Security')
+
     def test_kiwi_workstation_ships_clamav_and_yara_out_of_the_box(self):
         tree = ET.parse(REPO / 'teams/workstation.xml').getroot()
         pkgs = {

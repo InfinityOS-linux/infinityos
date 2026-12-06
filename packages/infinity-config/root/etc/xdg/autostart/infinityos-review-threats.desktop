@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=InfinityOS security review
+Name[pl]=Przegląd zagrożeń InfinityOS
+Exec=/usr/libexec/infinityos-review-threats
+OnlyShowIn=GNOME;
+NoDisplay=true
+Terminal=false

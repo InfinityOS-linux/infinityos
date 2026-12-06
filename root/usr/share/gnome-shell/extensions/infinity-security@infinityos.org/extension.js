@@ -297,6 +297,11 @@ export default class InfinitySecurityExtension extends Extension {
                 this._syncPowerAndDimming(false);
                 this._stopSpinner();
                 this._animateOutWidget();
+                try {
+                    Gio.Subprocess.new(['/usr/libexec/infinityos-review-threats'], Gio.SubprocessFlags.NONE);
+                } catch (error) {
+                    console.warn(`Could not open InfinityOS security review: ${error}`);
+                }
                 this._maybeNotifyUnlockedThreats();
             }
         } else if (locked) {

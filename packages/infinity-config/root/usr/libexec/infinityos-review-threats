@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+"""Open the Security tab after login or unlock when this user has an active finding."""
+import os
+import sys
+
+sys.path.insert(0, "/usr/share/infinityos")
+from config_security import load_threats
+
+
+def main():
+    if any(item.get("state") == "active" for item in load_threats()):
+        os.execl("/usr/bin/infinity-config", "infinity-config", "--tab", "Security")
+
+
+if __name__ == "__main__":
+    main()

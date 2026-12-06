@@ -29,7 +29,7 @@ InfinityConfig adjusts Infinity OS desktop, dock, and security settings.
 %build
 
 %install
-cp -a usr %{buildroot}/
+cp -a usr etc %{buildroot}/
 python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/libexec/infinityos-security-helper %{buildroot}/usr/libexec/infinityos-security-monitor %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_security*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
 
 %post
@@ -55,6 +55,8 @@ systemctl start --no-block infinityos-security-init.service >/dev/null 2>&1 || :
 gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
+/etc/xdg/autostart/infinityos-review-threats.desktop
+/usr/libexec/infinityos-review-threats
 %license /usr/share/licenses/infinity-config/COPYING
 /usr/share/infinityos/build-revisions/infinity-config
 /usr/bin/infinity-config

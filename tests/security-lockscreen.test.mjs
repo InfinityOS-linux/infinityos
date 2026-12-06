@@ -12,6 +12,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
     let currentState = state;
     let stateFileExists = state !== null;
     const notifications = [];
+    const commands = [];
     const timers = new Map();
     const uiChildren = [];
     const dbusCalls = [];
@@ -162,7 +163,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
         },
         icon_new_for_string: p => ({path: p}),
         File: {new_for_path: () => ({monitor_directory: () => ({connect: () => nextId++, disconnect() {}, cancel() {}})})},
-        Subprocess: {new() {}},
+        Subprocess: {new(argv) { commands.push(Array.from(argv)); }},
     };
 
     const Clutter = {
@@ -185,7 +186,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
     ext.enable();
 
     return {
-        ext, Main, Clutter, timers, notifications, uiChildren, dbusCalls, stageListeners, easeCalls,
+        ext, Main, Clutter, timers, notifications, commands, uiChildren, dbusCalls, stageListeners, easeCalls,
         setState(next, exists = next !== null) {
             currentState = next;
             stateFileExists = exists;
@@ -300,7 +301,7 @@ test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse mo
 });
 
 test('Polish localization formats Skanowanie (5%) and notifies once upon unlock on threats', () => {
-    const {ext, Main, notifications, setState} = createHarness({
+    const {ext, Main, notifications, commands, setState} = createHarness({
         mode: 'unlock-dialog',
         lang: 'pl_PL.UTF-8',
         state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 5, threats_count: 0},
@@ -311,10 +312,14 @@ test('Polish localization formats Skanowanie (5%) and notifies once upon unlock 
     assert.equal(ext._label.text, 'Wykryto zagrożenie');
     assert.ok(ext._shieldIcon.classes.has('infinity-lockscreen-shield-alert'));
     assert.equal(notifications.length, 0);
+    const reviews = () => commands.filter(([program]) => program === '/usr/libexec/infinityos-review-threats');
+    assert.equal(reviews().length, 0);
 
     Main.sessionMode.currentMode = 'user';
     ext._onSessionStateChanged();
     assert.equal(notifications.length, 1);
     assert.equal(notifications[0].title, 'Alert bezpieczeństwa');
+    ext._onSessionStateChanged();
+    assert.equal(reviews().length, 1);
     ext.disable();
 });
