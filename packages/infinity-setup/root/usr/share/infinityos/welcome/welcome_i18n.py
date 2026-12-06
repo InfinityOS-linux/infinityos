@@ -8,6 +8,30 @@ POLISH = {
     "Rules are yours to break, limits are yours to push.": "Zasady możesz łamać, a granice przesuwać.",
     "Suggestion or problem? Visit us on": "Masz pomysł lub problem? Odwiedź nas na",
     "Discord": "Discordzie",
+    "Install and configure:": "Zainstaluj i skonfiguruj:",
+    "Email client": "Klient poczty",
+    "Email": "Poczta",
+    "Evolution uses your GNOME login for {accounts}.": "Evolution użyje konta GNOME do obsługi poczty: {accounts}.",
+    "Thunderbird will set up {accounts} and open so you can sign in.":
+        "Thunderbird skonfiguruje pocztę dla {accounts}, a następnie otworzy okno logowania.",
+    "Would install and configure": "Do instalacji i konfiguracji",
+    "Configuring…": "Trwa konfiguracja…",
+    "Finish sign-in in Thunderbird": "Dokończ logowanie w Thunderbirdzie",
+    "Connected through GNOME": "Połączono przez konto GNOME",
+    "Connect a mail account in GNOME Online Accounts first.": "Najpierw połącz konto pocztowe w ustawieniach kont online GNOME.",
+    "Reconnect your mail account in GNOME Online Accounts and retry.":
+        "Połącz ponownie konto pocztowe w ustawieniach kont online GNOME i spróbuj ponownie.",
+    "Invalid mail server address.": "Nieprawidłowy adres serwera poczty.",
+    "GNOME did not provide an Exchange server.": "GNOME nie podało serwera Exchange.",
+    "GNOME did not provide both incoming and outgoing mail settings.":
+        "GNOME nie podało pełnej konfiguracji poczty przychodzącej i wychodzącej.",
+    "Select a default Thunderbird profile, close Thunderbird and retry.":
+        "Wybierz domyślny profil Thunderbirda, zamknij program i spróbuj ponownie.",
+    "Welcome could not identify a single default Thunderbird profile.":
+        "Kreator nie mógł jednoznacznie określić domyślnego profilu Thunderbirda.",
+    "Close Thunderbird, then retry to finish mail setup.": "Zamknij Thunderbirda i spróbuj ponownie, aby dokończyć konfigurację poczty.",
+    "The installed email launcher could not be found.": "Nie znaleziono skrótu do zainstalowanego klienta poczty.",
+    "The email client could not open.": "Nie udało się otworzyć klienta poczty.",
     "Are there any services You want to login?": "Z którymi usługami chcesz połączyć swoje konto?",
     "Choose an account to connect, or continue with Next.":
         "Wybierz konto, które chcesz połączyć, lub kliknij „Dalej”.",
@@ -36,7 +60,6 @@ POLISH = {
     "Google services": "Usługi Google",
     "The InfinityApps system catalog is unavailable. {error}":
         "Katalog systemów InfinityApps jest niedostępny. {error}",
-    "COUCH MODE ENGAGED.": "TRYB KANAPOWY WŁĄCZONY.",
     "Couch mode: engaged. Grab your controller.": "Czas na kanapę. Chwyć kontroler!",
     "Add a dedicated <b>TV Mode</b> directly to your boot menu. "
     "Boot straight into a controller-friendly interface built for the big screen "
@@ -56,11 +79,16 @@ POLISH = {
     "While idle, your files are automatically scanned for viruses, rootkits, cryptominers, and other threats.":
         "Gdy nie używasz komputera, system automatycznie skanuje Twoje pliki w poszukiwaniu wirusów, "
         "rootkitów, koparek kryptowalut i innych zagrożeń.",
+    "The InfinityOS team believes that an operating system is inherently personal and private. "
+    "Accordingly, we do not engage in user tracking, data collection, or any invasive practices.":
+        "W zespole InfinityOS uważamy, że system operacyjny to z natury osobista i prywatna sprawa. "
+        "Dlatego nie śledzimy użytkowników, nie zbieramy danych ani nie stosujemy praktyk "
+        "naruszających prywatność.",
     "InfinityTerminal, at your service.": "InfinityTerminal do usług.",
     "Drag the top handle or hit <b>Super + T</b> to drop it in anytime.":
         "Przeciągnij górny uchwyt lub naciśnij <b>Super + T</b>, aby w każdej chwili wysunąć terminal.",
     "Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
-    "or local models—pick your poison in <b>InfinityApps</b>.":
+    "or local models. Pick your poison in <b>InfinityApps</b>.":
         "Przyspiesz pracę z agentami AI. OpenAI, Anthropic, Google, a może lokalny model? "
         "Wybierz coś dla siebie w <b>InfinityApps</b>.",
     "Plus, check out the cool built-in widgets!": "Sprawdź też nasze wbudowane widżety!",
@@ -81,9 +109,9 @@ POLISH = {
     "You can close the wizard.": "Możesz już zamknąć kreator.",
     "Preview mode checks your selections without installing software.":
         "W trybie podglądu możesz sprawdzić swój wybór bez instalowania oprogramowania.",
-    "Apply your selected systems and TV modes.": "Zainstaluj wybrane systemy i włącz wybrane tryby TV.",
+    "Apply your selected setup options.": "Zastosuj wybrane opcje konfiguracji.",
     "Finish to complete your first-run setup.": "Kliknij „Zakończ”, aby zapisać pierwszą konfigurację.",
-    "No systems or TV modes selected.": "Nie wybrano żadnych systemów ani trybów TV.",
+    "No optional software selected.": "Nie wybrano dodatkowego oprogramowania.",
     "Back": "Wstecz", "Next": "Dalej", "Close": "Zamknij", "Finish": "Zakończ",
     "Install": "Zainstaluj", "Retry": "Spróbuj ponownie", "Test selections": "Sprawdź wybór",
     "Working…": "Trwa przetwarzanie…", "Selected": "Wybrano", "Installing…": "Trwa instalacja…",

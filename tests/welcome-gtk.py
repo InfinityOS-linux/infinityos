@@ -4,23 +4,84 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SHARE = Path(__file__).resolve().parents[1] / "packages/infinity-setup/root/usr/share/infinityos"
 sys.path[:0] = [str(SHARE / "welcome"), str(SHARE)]
 import systems
 import wizard
+import welcome_mail
 from gi.repository import GLib, Gtk
 
 
 class WelcomeTests(unittest.TestCase):
+    def test_mail_dock_position(self):
+        settings = Mock()
+        settings.get_strv.return_value = ["first", "play", "boat", "mail", "last"]
+        with patch.object(systems.Gio.Settings, "new_full", return_value=settings), \
+             patch.object(systems.Gio.Settings, "sync"):
+            systems.pin_launchers(["mail"], index=2)
+        settings.set_strv.assert_called_once_with("favorite-apps", ["first", "play", "mail", "boat", "last"])
+
+    def test_mail_apply(self):
+        import launcher_backend as backend
+
+        accounts = ({"id": "demo"},)
+        report = Mock()
+        with patch.object(systems, "verify_mail_accounts") as verify, patch.object(backend, "install") as install:
+            systems.apply_mail("Mozilla Thunderbird", accounts, True, report)
+            verify.assert_not_called()
+            install.assert_not_called()
+        with tempfile.TemporaryDirectory() as temp:
+            appdir = Path(temp) / "export/share/applications"
+            appdir.mkdir(parents=True)
+            desktop = appdir / "org.mozilla.thunderbird.desktop"
+            desktop.touch()
+            with patch.object(systems, "verify_mail_accounts", return_value=accounts), \
+                 patch.object(backend, "installed", side_effect=[False, True]), \
+                 patch.object(backend, "install") as install, \
+                 patch.object(systems.subprocess, "run", return_value=Mock(returncode=0, stdout=temp)), \
+                 patch.object(systems, "configure_thunderbird", side_effect=[RuntimeError("retry"), None]) as configure, \
+                 patch.object(systems, "pin_launchers") as pin, \
+                 patch.object(systems.Gio.DesktopAppInfo, "new_from_filename") as info:
+                with self.assertRaisesRegex(RuntimeError, "retry"):
+                    systems.apply_mail("Mozilla Thunderbird", accounts, False, report)
+                pin.assert_not_called()
+                systems.apply_mail("Mozilla Thunderbird", accounts, False, report)
+                self.assertEqual(install.call_count, 1)
+                configure.assert_called_with("org.mozilla.thunderbird", accounts)
+                pin.assert_called_once_with([desktop.name], index=2)
+                info.return_value.launch.assert_called_once()
+
+    def test_thunderbird_keeps_existing_mail_and_skips_duplicates(self):
+        with tempfile.TemporaryDirectory() as temp:
+            profile = Path(temp)
+            prefs = profile / "prefs.js"
+            prefs.write_text('user_pref("mail.accountmanager.accounts", "account7");\n'
+                             'user_pref("mail.account.lastKey", 9);\n'
+                             'user_pref("mail.accountmanager.defaultaccount", "account7");\n'
+                             'user_pref("mail.account.account7.server", "server1");\n'
+                             'user_pref("mail.account.account7.identities", "id1");\n'
+                             'user_pref("mail.identity.id1.useremail", "existing@example.test");\n')
+            existing = {"address": "Existing@example.test"}
+            new = {"provider": "ms_graph", "address": "new@example.test", "name": "Example"}
+            welcome_mail.provision_profile(profile, [existing, new])
+            contents = prefs.read_text()
+            self.assertIn('"mail.account.lastKey", 10', contents)
+            self.assertIn('"mail.accountmanager.accounts", "account7,account10"', contents)
+            self.assertIn('"mail.accountmanager.defaultaccount", "account7"', contents)
+            self.assertIn('"mail.server.server2.authMethod", 10', contents)
+            self.assertIn('"mail.smtpserver.smtp1.try_ssl", 2', contents)
+            welcome_mail.provision_profile(profile, [existing, new])
+            self.assertEqual(contents, prefs.read_text())
+
     def test_onboarding(self):
         polish = os.environ.get("LANGUAGE") == "pl"
         pages = (
             ("Welcome to InfinityOS _02", "Witaj w InfinityOS _02"),
             ("Are there any services You want to login?", "Z którymi usługami chcesz połączyć swoje konto?"),
             ("What’s on the menu today?", "Co dziś w menu?"),
-            ("COUCH MODE ENGAGED.", "TRYB KANAPOWY WŁĄCZONY."),
+            ("Couch mode: engaged. Grab your controller.", "Czas na kanapę. Chwyć kontroler!"),
             ("InfinityOS is secured by default.", "InfinityOS chroni Cię od samego początku."),
             ("InfinityTerminal, at your service.", "InfinityTerminal do usług."),
             ("Your system, your rules.", "Twój system, Twoje zasady."),
@@ -50,6 +111,33 @@ class WelcomeTests(unittest.TestCase):
                     app.supported["google"] = True
                     app.update_providers()
                     self.assertTrue(row.get_sensitive())
+                    self.assertFalse(app.mail_option.get_reveal_child())
+                    obj = wizard.Goa.ObjectSkeleton.new("/org/gnome/OnlineAccounts/Accounts/sample")
+                    account = wizard.Goa.AccountSkeleton(provider_type="google", id="sample",
+                                                         identity="mail@example.test")
+                    obj.set_account(account)
+                    app.client = Mock()
+                    app.client.get_accounts.return_value = [obj]
+                    app.sync_accounts()
+                    self.assertFalse(app.mail_option.get_reveal_child())
+                    obj.set_mail(wizard.Goa.MailSkeleton(email_address="mail@example.test"))
+                    app.sync_accounts()
+                    self.assertTrue(app.mail_option.get_reveal_child())
+                    self.assertFalse(app.mail_check.get_active())
+                    app.mail_check.set_active(True)
+                    self.assertIn("GNOME Evolution", app.selected)
+                    app.mail_dropdown.set_selected(1)
+                    self.assertEqual(app.selected, {"Mozilla Thunderbird"})
+                    self.assertIn("mail@example.test", app.mail_hint.get_text())
+                    app.next_btn.emit("clicked")
+                    app.back_btn.emit("clicked")
+                    self.assertTrue(app.mail_check.get_active())
+                    self.assertEqual(app.mail_dropdown.get_selected(), 1)
+                    account.props.mail_disabled = True
+                    app.sync_accounts()
+                    self.assertFalse(app.mail_option.get_reveal_child())
+                    self.assertFalse(app.selected)
+
                 if index == 2:
                     tile = app.play_option.get_prev_sibling().get_first_child()
                     tile.set_active(True)
@@ -59,6 +147,7 @@ class WelcomeTests(unittest.TestCase):
                     copy = " ".join(labels(app.body))
                     self.assertIn("Tworzymy ten system razem" if polish else "social channels. We’re building", copy)
                 if index == 3:
+                    self.assertNotIn("TRYB KANAPOWY WŁĄCZONY." if polish else "COUCH MODE ENGAGED.", list(labels(app.body)))
                     app.back_btn.emit("clicked")
                     self.assertTrue(app.play_check.get_active())
                     app.next_btn.emit("clicked")

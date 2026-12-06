@@ -17,6 +17,7 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk
 
 from welcome_i18n import tr
+from welcome_mail import MAIL_CLIENTS, connected_mail
 from systems import GOOGLE_PLAY, SYSTEM_DIR, apply_choices, catalog, tv_available
 
 ROOT = Path(__file__).resolve().parent
@@ -40,7 +41,8 @@ TV_CHOICES = {
     "Steam": ("Steam Big Picture", ICONS / "com.valvesoftware.Steam.png"),
 }
 CHOICES = {"Android": RUNTIMES["Android"], GOOGLE_PLAY: ("Google services", "droidloom-gapps.svg"),
-           "Windows": RUNTIMES["Windows"], **TV_CHOICES}
+           "Windows": RUNTIMES["Windows"], **TV_CHOICES,
+           **{name: ("Email", app_id + ".png") for name, app_id in MAIL_CLIENTS.items()}}
 PAGE_COUNT = 8
 REVIEW_PAGE = PAGE_COUNT - 1
 CENTER = Gtk.Align.CENTER
@@ -106,6 +108,9 @@ class Wizard(Adw.Application):
         self.connected = set()
         self.supported = {}
         self.provider_rows = {}
+        self.mail_accounts = ()
+        self.mail_client = next(iter(MAIL_CLIENTS))
+        self.mail_option = None
         self.client = None
         self.account_error = ""
         self.busy = False
@@ -260,6 +265,7 @@ class Wizard(Adw.Application):
             self.client = Goa.Client.new_finish(result)
             self.client.connect("account-added", self.sync_accounts)
             self.client.connect("account-removed", self.sync_accounts)
+            self.client.connect("account-changed", self.sync_accounts)
             self.sync_accounts()
             manager = self.client.get_manager()
             if manager is None:
@@ -284,7 +290,17 @@ class Wizard(Adw.Application):
         self.update_providers()
 
     def sync_accounts(self, *_):
-        self.connected = {obj.get_account().get_provider_type() for obj in self.client.get_accounts() if obj.get_account()}
+        objects = self.client.get_accounts()
+        self.connected = {obj.get_account().props.provider_type for obj in objects if obj.get_account()}
+        mail = connected_mail(objects)
+        changed = self.mail_accounts != mail
+        self.mail_accounts = mail
+        if not mail and not self.busy and not self.complete:
+            self.selected.difference_update(MAIL_CLIENTS)
+        if self.page == 1 and self.mail_option:
+            self.refresh_mail_option()
+        elif self.page == REVIEW_PAGE and changed and not self.busy and not self.complete:
+            self.render()
         self.update_providers()
 
     def update_providers(self):
@@ -324,6 +340,7 @@ class Wizard(Adw.Application):
             content.remove(child)
         self.scroll.get_vadjustment().set_value(0)
         self.provider_rows.clear()
+        self.mail_option = None
         if self.page in (0, 4, 5, 6):
             hero = style(Gtk.Overlay(height_request=166, overflow=Gtk.Overflow.HIDDEN), "hero")
             picture = Gtk.Picture.new_for_paintable(hero_texture("orbit.jpg"))
@@ -365,6 +382,9 @@ class Wizard(Adw.Application):
                                    "and we’ve got you covered.", "message"))
             self.body.append(label("While idle, your files are automatically scanned for viruses, "
                                    "rootkits, cryptominers, and other threats.", "muted"))
+            self.body.append(label("The InfinityOS team believes that an operating system is inherently "
+                                   "personal and private. Accordingly, we do not engage in user tracking, "
+                                   "data collection, or any invasive practices.", "message"))
         elif self.page == 5:
             self.body.append(label("InfinityTerminal, at your service.", "wizard-title"))
             shortcut = label("", "muted")
@@ -372,7 +392,7 @@ class Wizard(Adw.Application):
             self.body.append(shortcut)
             agents = label("", "message", margin_top=4)
             agents.set_markup(tr("Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
-                                 "or local models—pick your poison in <b>InfinityApps</b>."))
+                                 "or local models. Pick your poison in <b>InfinityApps</b>."))
             self.body.append(agents)
             self.body.append(label("Plus, check out the cool built-in widgets!", "message"))
         elif self.page == 6:
@@ -432,9 +452,44 @@ class Wizard(Adw.Application):
             rows.append(row)
             row.get_parent().set_focusable(False)
             self.provider_rows[key] = (row, indicator)
+        self.mail_option = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                       transition_duration=220)
+        panel = style(Gtk.Box(orientation=VERTICAL, spacing=6), "mail-option")
+        line = Adw.WrapBox(child_spacing=10, line_spacing=5)
+        self.mail_check = Gtk.CheckButton(label=tr("Install and configure:"),
+                                         active=self.mail_client in self.selected)
+        self.mail_dropdown = Gtk.DropDown.new_from_strings(list(MAIL_CLIENTS))
+        self.mail_dropdown.set_selected(list(MAIL_CLIENTS).index(self.mail_client))
+        self.mail_dropdown.update_property([Gtk.AccessibleProperty.LABEL], [tr("Email client")])
+        self.mail_check.connect("toggled", self.mail_changed)
+        self.mail_dropdown.connect("notify::selected", self.mail_changed)
+        line.append(self.mail_check)
+        line.append(self.mail_dropdown)
+        panel.append(line)
+        self.mail_hint = label("", "detail")
+        panel.append(self.mail_hint)
+        self.mail_option.set_child(panel)
+        self.body.append(self.mail_option)
+        self.refresh_mail_option()
         self.update_providers()
         if self.account_error:
             self.show_error(self.account_error)
+
+    def refresh_mail_option(self):
+        self.mail_option.set_reveal_child(bool(self.mail_accounts))
+        self.mail_check.set_active(self.mail_client in self.selected)
+        self.mail_dropdown.set_sensitive(self.mail_check.get_active())
+        addresses = ", ".join(dict.fromkeys(mail["address"] for mail in self.mail_accounts))
+        hint = ("Evolution uses your GNOME login for {accounts}." if self.mail_client == "GNOME Evolution" else
+                "Thunderbird will set up {accounts} and open so you can sign in.")
+        self.mail_hint.set_text(tr(hint).format(accounts=addresses))
+
+    def mail_changed(self, *_):
+        self.mail_client = list(MAIL_CLIENTS)[self.mail_dropdown.get_selected()]
+        self.selected.difference_update(MAIL_CLIENTS)
+        if self.mail_accounts and self.mail_check.get_active():
+            self.selected.add(self.mail_client)
+        self.refresh_mail_option()
 
     def systems(self):
         menu = Adw.WrapBox(child_spacing=7, line_spacing=2)
@@ -462,10 +517,7 @@ class Wizard(Adw.Application):
         self.body.append(self.play_option)
 
     def tv_modes(self):
-        heading = Gtk.Box(orientation=VERTICAL, spacing=4)
-        heading.append(label("COUCH MODE ENGAGED.", "couch-kicker"))
-        heading.append(label("Couch mode: engaged. Grab your controller.", "wizard-title"))
-        self.body.append(heading)
+        self.body.append(label("Couch mode: engaged. Grab your controller.", "wizard-title"))
         self.body.append(style(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), "menu-divider"))
         description = label("", "muted")
         description.set_markup(tr("Add a dedicated <b>TV Mode</b> directly to your boot menu. "
@@ -558,7 +610,7 @@ class Wizard(Adw.Application):
         elif self.preview:
             hint = "Preview mode checks your selections without installing software."
         elif self.selected:
-            hint = "Apply your selected systems and TV modes."
+            hint = "Apply your selected setup options."
         else:
             hint = "Finish to complete your first-run setup."
         self.body.append(label(hint, "subtitle"))
@@ -566,7 +618,7 @@ class Wizard(Adw.Application):
         group = style(Gtk.Box(orientation=VERTICAL, spacing=14, margin_top=5), "review")
         self.body.append(group)
         if not self.selected:
-            group.append(label("No systems or TV modes selected.", "message"))
+            group.append(label("No optional software selected.", "message"))
         if any(name in self.selected for name in TV_CHOICES):
             group.append(label("TV mode automatically signs you in to this account.", "message"))
         for name in CHOICES:
@@ -636,11 +688,11 @@ class Wizard(Adw.Application):
             self.next_btn.set_label(tr("Working…"))
             self.notice.set_visible(False)
             selected = tuple(k for k in CHOICES if k in self.selected)
-            threading.Thread(target=self.apply, args=(selected,), daemon=True).start()
+            threading.Thread(target=self.apply, args=(selected, self.mail_accounts), daemon=True).start()
 
-    def apply(self, selected):
+    def apply(self, selected, mail_accounts):
         try:
-            apply_choices(selected, self.preview, lambda n, s: GLib.idle_add(self.progress, n, s))
+            apply_choices(selected, self.preview, lambda n, s: GLib.idle_add(self.progress, n, s), mail_accounts)
             if not self.preview:
                 MARKER.parent.mkdir(parents=True, exist_ok=True)
                 MARKER.touch()
@@ -660,7 +712,7 @@ class Wizard(Adw.Application):
         self.complete = error is None
         if error:
             for name in self.results:
-                if self.results[name] in {"Installing…", "Enabling…"}:
+                if self.results[name] in {"Installing…", "Enabling…", "Configuring…"}:
                     self.results[name] = "Installation interrupted"
         self.render(Gtk.StackTransitionType.CROSSFADE)
         if error:

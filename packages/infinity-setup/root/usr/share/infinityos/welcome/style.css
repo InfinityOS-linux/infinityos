@@ -26,7 +26,6 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .music-control { background: transparent; color: #d3c4e6; border: 0; border-radius: 50%; min-width: 32px; min-height: 32px; padding: 0; box-shadow: none; }
 .wizard .music-control:hover, .wizard .music-control:checked { background: #352c40; color: #f3e7ff; }
 .wizard .menu-divider { min-height: 1px; background: #3d3546; }
-.wizard .couch-kicker { color: #c7a6eb; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
 .wizard .emulator-info { background: #2a2433; border-radius: 10px; padding: 11px 14px; color: #cdb3eb; }
 .wizard .providers, .wizard .providers > flowboxchild { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .wizard .provider { background: transparent; border: 0; border-radius: 12px; box-shadow: none; padding: 8px; min-height: 48px; }
@@ -64,6 +63,7 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .play-option:hover { background: #2a3229; }
 .wizard .play-option check { margin-right: 8px; }
 .wizard .play-option:focus-visible { outline: 2px solid #d5b9ff; outline-offset: -2px; }
+.wizard .mail-option { border-radius: 12px; background: #2a2532; padding: 12px 14px; }
 .wizard .review { border-radius: 12px; background: #232029; border: 1px solid #413a48; padding: 14px; }
 .wizard .error { color: #ffb9c9; }
 

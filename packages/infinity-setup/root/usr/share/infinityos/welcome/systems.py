@@ -7,6 +7,7 @@ from pathlib import Path
 from gi.repository import Gio
 
 from welcome_i18n import tr
+from welcome_mail import MAIL_CLIENTS, THUNDERBIRD_IDS, configure_thunderbird, verify_mail_accounts
 
 SYSTEM_DIR = Path("/usr/share/infinityos")
 sys.path.append(str(SYSTEM_DIR))
@@ -40,7 +41,7 @@ def dock_launcher(app):
     raise RuntimeError("WinBoat is installed, but its desktop launcher could not be found.")
 
 
-def pin_launchers(desktop_ids):
+def pin_launchers(desktop_ids, index=1):
     source = Gio.SettingsSchemaSource.get_default()
     schema = source.lookup("org.gnome.shell", True) if source else None
     if not schema:
@@ -48,27 +49,30 @@ def pin_launchers(desktop_ids):
     settings = Gio.Settings.new_full(schema, None, None)
     current = settings.get_strv("favorite-apps")
     others = [entry for entry in current if entry not in desktop_ids]
-    updated = others[:1] + desktop_ids + others[1:]
+    updated = others[:index] + desktop_ids + others[index:]
     if current != updated:
         if not settings.set_strv("favorite-apps", updated):
             raise RuntimeError("GNOME could not save the selected dock icons.")
         Gio.Settings.sync()
 
 
-def apply_choices(selected, preview, report):
+def apply_choices(selected, preview, report, mail_accounts=()):
     if not selected:
         return
     from launcher_backend import privileged_transaction
     with privileged_transaction():
-        _apply_selected(selected, preview, report)
+        _apply_selected(selected, preview, report, mail_accounts)
 
 
-def _apply_selected(selected, preview, report):
+def _apply_selected(selected, preview, report, mail_accounts):
     if GOOGLE_PLAY in selected:
         selected = ("Android", GOOGLE_PLAY, *selected)
     backend, apps = catalog() if any(name in KINDS for name in selected) else (None, {})
     dock_ids = []
     for name in dict.fromkeys(selected):
+        if name in MAIL_CLIENTS:
+            apply_mail(name, mail_accounts, preview, report)
+            continue
         if name in TV_MODES:
             apply_tv_mode(name, preview, report)
             continue
@@ -86,6 +90,40 @@ def _apply_selected(selected, preview, report):
         if not preview and name in (GOOGLE_PLAY, "Windows"):
             dock_ids.append(dock_launcher(app))
             pin_launchers(dock_ids)
+
+
+def apply_mail(name, accounts, preview, report):
+    import launcher_backend as backend
+
+    if not accounts:
+        raise RuntimeError(tr("Connect a mail account in GNOME Online Accounts first."))
+    if preview:
+        report(name, "Would install and configure")
+        return
+    accounts = verify_mail_accounts(accounts)
+    app = next(app for app in backend.APPS if app.source == MAIL_CLIENTS[name])
+    if not backend.installed(app):
+        report(name, "Installing…")
+        backend.install(app)
+    report(name, "Configuring…")
+    ids = THUNDERBIRD_IDS if name == "Mozilla Thunderbird" else (app.source,)
+    for app_id in ids:
+        location = subprocess.run(["flatpak", "info", "--show-location", app_id],
+                                  capture_output=True, text=True, timeout=15)
+        if location.returncode:
+            continue
+        desktop = Path(location.stdout.strip()) / "export/share/applications" / (app_id + ".desktop")
+        if desktop.is_file():
+            break
+    else:
+        raise RuntimeError(tr("The installed email launcher could not be found."))
+    if name == "Mozilla Thunderbird":
+        configure_thunderbird(app_id, accounts)
+    pin_launchers([desktop.name], index=2)
+    info = Gio.DesktopAppInfo.new_from_filename(str(desktop))
+    if not info or not info.launch([], None):
+        raise RuntimeError(tr("The email client could not open."))
+    report(name, "Finish sign-in in Thunderbird" if name == "Mozilla Thunderbird" else "Connected through GNOME")
 
 
 def tv_available(name):
