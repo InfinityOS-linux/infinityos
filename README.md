@@ -19,6 +19,19 @@ This repository is the source for the Infinity OS KIWI images, desktop configura
 - [Third-party components](THIRD_PARTY.md) and [redistribution review](docs/REDISTRIBUTION.md) for sources, font licenses, codecs, and driver obligations.
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
 
+## Security and privacy
+
+InfinityOS scans files locally with **ClamAV** and **YARA**. ClamAV checks for known malware and YARA looks for patterns associated with threats such as cryptominers. Automatic scans run while the screen is locked and pause when you unlock it. Open **InfinityConfig → Security** to run a scan yourself, inspect a finding, or move a file into quarantine. Once you have seen a finding, it stays available for review without opening the window on every login.
+
+We believe an operating system is personal and private. The InfinityOS team does not track users or collect personal data about how they use their desktop. Scanned files and findings stay on your computer.
+
+## Android and Windows apps on your desktop
+
+Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start the selected installations with one click on the final screen. You can add either later from **InfinityApps → Systems**.
+
+- **Android** uses Droidloom on x86_64 and ARM64. Select **Add Google Play and Google services** during setup if you want the Play Store. Installed Android apps appear in the Android folder in the GNOME app grid.
+- **Windows** uses WinBoat on x86_64. Open WinBoat after installation to set up its Windows virtual machine and install your Windows applications.
+
 ## What ships
 
 | Area | Configuration |
