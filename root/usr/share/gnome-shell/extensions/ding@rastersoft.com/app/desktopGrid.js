@@ -259,6 +259,17 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
             x = this._elementWidth * Math.floor(x / this._elementWidth);
             y = this._elementHeight * Math.floor(y / this._elementHeight);
             [x, y] = this.coordinatesLocalToGlobal(x, y);
+            if (drop.get_formats().contain_mime_type(Enums.DndTargetInfo.DING_ICON_LIST)) {
+                const source = this._desktopManager.dragItem;
+                if (!source || !drop.get_drag() || !(drop.get_actions() & Gdk.DragAction.MOVE))
+                    return false;
+                // Finish after repositioning. Drag-end clears the source.
+                const [originX, originY] = source.getCoordinates();
+                this._desktopManager.onDragLeave();
+                this._desktopManager.doMoveWithDragAndDrop(originX, originY, x, y);
+                drop.finish(Gdk.DragAction.MOVE);
+                return true;
+            }
             const format = dndClipboardUtils.browserDropFormat(drop);
             if (format) {
                 const action = preferredDropAction(drop);

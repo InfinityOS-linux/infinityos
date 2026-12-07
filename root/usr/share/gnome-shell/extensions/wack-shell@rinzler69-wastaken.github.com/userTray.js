@@ -250,8 +250,10 @@ export default class UserTray {
                     actor.setQuickSettingsSize(APP_ICON_SIZE);
                 } else {
                     const icon = actor.gicon;
-                    const custom = icon && (icon instanceof Gio.FileIcon || icon instanceof Gio.BytesIcon);
-                    const size = custom ? APP_ICON_SIZE : 18;
+                    const filename = icon instanceof Gio.FileIcon ? icon.get_file().get_basename() : null;
+                    const symbolic = filename?.endsWith('-symbolic.svg') || filename?.endsWith('.symbolic.png');
+                    const artwork = icon instanceof Gio.BytesIcon || (filename && !symbolic);
+                    const size = artwork ? APP_ICON_SIZE : 18;
                     actor.icon_size = size;
                     const original = entry.icons.get(actor).style ?? '';
                     actor.set_style(`${original}; icon-size: ${size}px !important;`);

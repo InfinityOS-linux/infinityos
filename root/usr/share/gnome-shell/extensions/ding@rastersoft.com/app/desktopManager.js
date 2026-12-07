@@ -520,14 +520,6 @@ export var DesktopManager = class {
     onDragDataReceived(dropInfo, xDestination, yDestination) {
         this.onDragLeave();
         switch (dropInfo.mimetype) {
-        case Enums.DndTargetInfo.DING_ICON_LIST:
-            {
-                if (dropInfo.filelist.length === 0)
-                    return;
-                const [xOrigin, yOrigin] = this.dragItem.getCoordinates();
-                this.doMoveWithDragAndDrop(xOrigin, yOrigin, xDestination, yDestination);
-            }
-            break;
         case Enums.DndTargetInfo.GNOME_ICON_LIST:
         case Enums.DndTargetInfo.URI_LIST:
             {

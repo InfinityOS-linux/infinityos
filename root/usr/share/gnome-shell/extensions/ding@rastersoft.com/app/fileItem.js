@@ -643,15 +643,15 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         });
 
         this.connectSignal(dropTarget, 'accept', (widget, drop) => {
-            print(`Asking to drop formats: ${drop.get_formats().get_mime_types()}`);
-            return drop.get_formats().match(validFormats);
+            const formats = drop.get_formats();
+            // A selected folder is part of the moving group, even under the pointer.
+            if (this.isSelected && this._desktopManager.dragItem && drop.get_drag() &&
+                formats.contain_mime_type(Enums.DndTargetInfo.DING_ICON_LIST))
+                return false;
+            return formats.match(validFormats);
         });
 
         dropDestination.add_controller(dropTarget);
-    }
-
-    _hasToRouteDragToGrid() {
-        return this._isSelected && (this._desktopManager.dragItem !== null) && (this._desktopManager.dragItem.uri !== this._file.get_uri());
     }
 
     /** *********************

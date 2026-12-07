@@ -99,7 +99,10 @@ function setup(initialPreferences = {}) {
     const Main = {panel, sessionMode: new Actor({currentMode: 'user', isLocked: false}),
         uiGroup: new Actor(), notifyError() {}};
     const context = vm.createContext({console, TextEncoder, TextDecoder,
-        Main, Gio: {FileIcon: class {}, BytesIcon: class {}, File: {new_for_path: () => file}, FileCreateFlags: {PRIVATE: 1}},
+        Main, Gio: {FileIcon: class {
+            constructor(name = 'app.png') { this.name = name; }
+            get_file() { return {get_basename: () => this.name}; }
+        }, BytesIcon: class {}, File: {new_for_path: () => file}, FileCreateFlags: {PRIVATE: 1}},
         GLib: {get_user_config_dir: () => '/test', build_filenamev: parts => parts.join('/'),
             get_language_names: () => ['pl_PL.UTF-8', 'pl'], mkdir_with_parents() {},
             idle_add: (_priority, callback) => { pending.set(++id, callback); return id; },
@@ -184,14 +187,19 @@ test('custom artwork and notifier pixmaps use menu dimensions and restore on pin
     const requests = [];
     const notifier = new s.Icon({setQuickSettingsSize: size => requests.push(size)});
     const file = new s.Icon({icon_size: 16, gicon: new s.context.Gio.FileIcon()});
+    const symbols = ['warp-symbolic.svg', 'indicator-symbolic.svg'].map(name =>
+        new s.Icon({icon_size: 16, gicon: new s.context.Gio.FileIcon(name)}));
+    symbols.forEach(icon => app.container.add_child(icon));
     app.container.add_child(notifier);
     app.container.add_child(file);
     const tray = s.create();
     assert.equal(requests.at(-1), 24);
     assert.equal(file.icon_size, 24);
+    symbols.forEach(icon => assert.equal(icon.icon_size, 18));
     tray._setLocation(tray._entries.get(app), 'panel');
     assert.equal(requests.at(-1), null);
     assert.equal(file.icon_size, 16);
+    symbols.forEach(icon => assert.equal(icon.icon_size, 16));
     tray.destroy();
 });
 

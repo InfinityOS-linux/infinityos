@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as Enums from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/enums.js';
 import * as MonitorLayouts from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/monitorLayouts.js';
 
 const directory = '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/';
-const Enums = {StoredCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2}};
 const context = {
     MonitorLayouts, Enums,
     Prefs: {desktopSettings: {get_boolean: () => false}, getStartCorner: () => [false, false]},
@@ -20,7 +20,8 @@ const context = {
         }},
     desktopIconItem: {desktopIconItem: class {}},
     SignalManager: {SignalManager: class {}},
-    Gtk: {Widget: class {}}, GObject: {registerClass() {}},
+    Gdk: {DragAction: {MOVE: 2, COPY: 1}, ContentFormats: {new() {}}},
+    Gtk: {Widget: class {}, DropTargetAsync: class { set_actions() {} set_formats() {} }}, GObject: {registerClass() {}},
     print: text => { throw new Error(text); }, console,
 };
 function prototype(name, filename) {
@@ -29,6 +30,7 @@ function prototype(name, filename) {
     return vm.runInNewContext(`${source}\n${name}.prototype`, {...context});
 }
 const Manager = prototype('DesktopManager', 'desktopManager.js');
+context.desktopIconItem.desktopIconItem = prototype('desktopIconItem', 'desktopIconItem.js').constructor;
 const File = prototype('FileItem', 'fileItem.js');
 const Grid = prototype('DesktopGrid', 'desktopGrid.js');
 const laptop = {x: 0, y: 0, width: 800, height: 600, scaleFactor: 1, monitorIndex: 0};
@@ -40,7 +42,7 @@ function makeGrid(manager, area) {
         _desktopManager: manager, _x: area.x, _y: area.y,
         _width: 800, _height: 600, _windowWidth: 800, _windowHeight: 600, _zoom: 1,
         _maxColumns: 8, _maxRows: 6, _elementWidth: 100, _elementHeight: 100,
-        _gridStatus: Array(48).fill(false), _fileItems: {}, _container: {put() {}},
+        _gridStatus: Array(48).fill(false), _fileItems: {}, _container: {put() {}, remove() {}}, _paintContainer: {selectedList: null},
         _coordinatesBelongToThisGrid: (x, y) => x >= area.x && x < area.x + 800 &&
             y >= area.y && y < area.y + 600,
         coordinatesGlobalToLocal: (x, y) => [x - area.x, y - area.y],
@@ -88,6 +90,42 @@ function placeMany(areas, records) {
     manager._placeAllFilesOnGrids();
     return items;
 }
+
+test('a selected folder yields the drop so the group can move one row and retain its layout', () => {
+    const records = [{legacy: '102,102'}, {legacy: '102,202'}, {legacy: '202,202'}];
+    const [top, bottom, neighbor] = placeMany([laptop], records);
+    const manager = top._desktopManager;
+    const grid = top._grid;
+    top._isSelected = bottom._isSelected = true;
+    bottom._isDirectory = neighbor._isDirectory = true;
+    manager.onDragBegin(top);
+
+    function handlers(item, method) {
+        const signals = {};
+        item.connectSignal = (_target, signal, callback) => { signals[signal] = callback; };
+        item[method]({add_controller() {}});
+        return signals;
+    }
+    const local = {
+        get_drag: () => ({}),
+        get_actions: () => context.Gdk.DragAction.MOVE,
+        get_formats: () => ({match: () => true,
+            contain_mime_type: type => type === Enums.DndTargetInfo.DING_ICON_LIST}),
+        finish(action) {
+            assert.equal(action, context.Gdk.DragAction.MOVE);
+            manager.onDragEnd();
+        },
+    };
+    const target = handlers(bottom, '_setDropDestination');
+    assert.equal(target.accept(null, local), false);
+    assert.equal(target.accept(null, {...local, get_drag: () => null}), true);
+    assert.equal(handlers(neighbor, '_setDropDestination').accept(null, local), true);
+    const expected = [[102, 202], [102, 302], [202, 202]];
+    assert.equal(handlers(grid, 'setDropDestination').drop(null, local, 145, 245), true);
+    assert.equal(manager.dragItem, null);
+    assert.deepEqual([top, bottom, neighbor].map(item => item.actual), expected);
+    assert.deepEqual(placeMany([laptop], records).map(item => item.actual), expected);
+});
 
 test('undocking keeps icons visible; reconnecting restores the external layout after edits and restart', () => {
     const metadata = {legacy: '1102,202'};
