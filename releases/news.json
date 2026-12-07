@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-07-boot-menu-and-terminal-widgets",
+    "date": "2026-12-07",
+    "title": "One Launch system entry and clearer terminal widgets",
+    "summary": "The new x64 and ARM64 images include a revised boot menu, fixes for the InfinityTerminal widget strip, and fullscreen Welcome when opened from the app grid.",
+    "buildSha": "bc8bda7ab9695357907f445f157bbf4791b08dec",
+    "changes": [
+      {
+        "title": "Boot menu",
+        "text": "Launch system appears once. Its submenu lets you start an older installed kernel. The system, Emulation, Steam, Recovery, Live, Safe mode and Media check icons now share a white finish with a violet inner glow."
+      },
+      {
+        "title": "InfinityTerminal",
+        "text": "Widgets and their background slide with the terminal when it opens or closes. Reopening it mid-slide resumes from its current position. Right-click menus and submenus have readable text in dark mode."
+      },
+      {
+        "title": "Widget readouts",
+        "text": "Weather shows a larger temperature, a condition icon and the location. The stopwatch and world clock have dropped their progress bars. Network shows download and upload rates in KiB/s or MiB/s. The timer indicates when it finishes, and Battery shows when charging is complete."
+      },
+      {
+        "title": "Desktop and Quick Settings",
+        "text": "You can move a group of desktop files or folders by one grid cell even when the destination overlaps its original position. Symbolic tray icons such as Warp and Tiles now match the size of other icons in Quick Settings."
+      },
+      {
+        "title": "InfinityOS Welcome",
+        "text": "Welcome opens fullscreen from the app grid as well as on first login. Selecting Emulators shows where to put your files. ROMs go in each system’s subfolder under ~/Emulation/roms, and BIOS files go in ~/Emulation/bios."
+      }
+    ]
+  },
+  {
     "id": "2026-12-07-desktop-controls-and-offline-updates",
     "date": "2026-12-07",
     "title": "Desktop customization, offline update fixes and quieter security alerts",
