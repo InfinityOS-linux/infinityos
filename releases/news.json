@@ -3,8 +3,8 @@
     "id": "2026-12-07-desktop-controls-and-offline-updates",
     "date": "2026-12-07",
     "title": "Desktop customization, offline update fixes and quieter security alerts",
-    "summary": "Since the December 6 release, InfinityConfig has gained app grid controls and a live desktop preview. This release also fixes two offline update problems and repeated alerts for the same security finding.",
-    "buildSha": "abce79645de499a84caf5b14891a212c9829e57b",
+    "summary": "The December 7 x64 and ARM64 images add app grid controls and a live desktop preview, fix offline updates and repeated security alerts, and improve NVIDIA video previews and custom tray icons.",
+    "buildSha": "1a4b7944be27f31f4671aa4c13cf4e79a8fe688c",
     "changes": [
       {
         "title": "InfinityConfig Design",
