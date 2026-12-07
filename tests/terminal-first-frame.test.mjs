@@ -352,7 +352,7 @@ test('minimized terminal hides widgets even if Mutter still reports the actor ma
     assert.equal(f.controller._resizeHandle.visible, false);
 });
 
-test('collapse hides widgets immediately and settles if Shell interrupts the animation', () => {
+test('collapse keeps widgets with the drawer, closes the menu and cleans up on interruption', () => {
     const f = fixture();
     const hardware = f.monitor();
     f.controller._window = f.window;
@@ -361,11 +361,15 @@ test('collapse hides widgets immediately and settles if Shell interrupts the ani
     hardware._menu.isOpen = true;
 
     f.controller._hide(f.window);
-    assert.equal(hardware.actor.visible, false);
+    assert.equal(hardware.actor.visible, true);
     assert.equal(hardware._menu.isOpen, false);
     assert.equal(f.window.minimized, false);
+    f.actor.translation_y = -120;
+    f.actor.emit('notify::translation-y');
     f.controller._syncResizeHandle();
-    assert.equal(hardware.actor.visible, false);
+    assert.equal(hardware.actor.translation_y, -120);
+    assert.equal(hardware.actor.visible, true);
+    assert.equal(f.controller._resizeHandle.visible, false);
     f.animations[0].onStopped(false);
     assert.equal(f.window.minimized, true);
     assert.equal(f.actor.translation_y, 0);
@@ -378,7 +382,9 @@ test('reopening during collapse cancels the stale collapse callback', () => {
     f.controller._window = f.window;
     f.controller._syncResizeHandle();
     f.controller._hide(f.window);
+    f.actor.translation_y = -140;
     f.controller._toggle();
+    assert.equal(f.actor.translation_y, -140);
     f.animations[0].onStopped(false);
     assert.equal(f.window.minimized, false);
     assert.equal(hardware.actor.visible, true);

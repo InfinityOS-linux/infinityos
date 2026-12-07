@@ -289,15 +289,15 @@ export default class InfinityTerminal extends Extension {
         const window = this._window;
         const actor = window?.get_compositor_private() ?? null;
         const visible = !!(actor?.mapped && actor.opacity > 0 &&
-            !window.minimized && window !== this._closingWindow && window.showing_on_its_workspace() &&
+            !window.minimized && window.showing_on_its_workspace() &&
             !this._firstFrame && !Main.overview.visible && !Main.sessionMode.isLocked &&
             !Main.sessionMode.isGreeter && !Main.layoutManager.screenShieldGroup.visible);
         const rect = visible ? window.get_frame_rect() : null;
         this._resizeHandle.visible = visible && !this._sliding;
-        this._hardware?.sync(rect, visible, actor);
+        this._hardware?.sync(rect, visible, actor, visible && window === this._closingWindow);
         // Keep the blur under the client until the closing slide actually ends.
         if (actor?.mapped && !window.minimized)
-            this._drawerBackdrop?.attach(window, null, this._hardware?.actor);
+            this._drawerBackdrop?.attach(window, null, this._hardware);
         else if (window)
             this._drawerBackdrop?.detach(window);
         if (rect) {
@@ -740,19 +740,20 @@ export default class InfinityTerminal extends Extension {
     }
 
     _reveal(window, {bounce = true} = {}) {
+        const reversing = window === this._closingWindow;
         this._selectMonitor();
         this._closingWindow = null;
         this._sliding = true;
         const actor = window.get_compositor_private();
         if (actor) {
             actor.remove_all_transitions();
-            actor.opacity = 0;
+            if (!reversing) actor.opacity = 0;
             Main.wm.skipNextEffect(actor);
         }
         window.unminimize();
         this._place(window);
         if (actor) {
-            actor.translation_y = this._offscreenOffset(window);
+            if (!reversing) actor.translation_y = this._offscreenOffset(window);
             actor.opacity = 255;
         }
         this._syncResizeHandle();

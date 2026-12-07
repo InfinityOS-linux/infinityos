@@ -38,7 +38,7 @@ export class MonitorWidgets {
             const running = this.stopwatch.running;
             return {...choice, text: this.stopwatch.text,
                 detail: running ? tr('Running', 'Działa') : tr('Paused', 'Pauza'),
-                scale: {mode: 'bar', ratio: (this.stopwatch.seconds % 60) / 60, tone: running ? 'amber' : 'muted', active: running}};
+                tone: running ? 'amber' : 'muted'};
         }
         if (this.timers[id]) {
             const timer = this.timers[id];
@@ -47,7 +47,7 @@ export class MonitorWidgets {
                 : timer.minutes) * 60);
             const tone = !timer.running ? (timer.seconds > 0 ? 'accent' : 'muted')
                 : (id === 'widget:pomodoro' && timer.phase === 'break' ? 'green' : 'amber');
-            return {...choice, text: timer.text, detail: !timer.running ? tr('Paused', 'Pauza') :
+            return {...choice, text: timer.text, detail: !timer.running ? (timer.seconds ? tr('Paused', 'Pauza') : tr('Finished', 'Koniec')) :
                 id === 'widget:pomodoro' ? (timer.phase === 'work' ? tr('Focus', 'Praca') : tr('Break', 'Przerwa')) : tr('Running', 'Działa'),
                 scale: {mode: 'bar', ratio: Math.max(0, Math.min(1, timer.seconds / duration)), tone, active: timer.running}};
         }
@@ -55,22 +55,24 @@ export class MonitorWidgets {
             const zone = this.settings.get_string('monitor-timezone');
             const timezone = GLib.TimeZone.new_identifier(zone);
             const now = timezone ? GLib.DateTime.new_now(timezone) : null;
-            const second = now?.get_second?.() ?? 0;
             return {...choice, text: now ? now.format('%H:%M:%S') : '—', detail: zone,
-                scale: {mode: 'bar', ratio: now ? second / 60 : 0, tone: now ? 'accent' : 'muted', active: Boolean(now)}};
+                tone: now ? 'accent' : 'muted'};
         }
         if (id === 'widget:network') {
-            const rate = value => value >= 1048576 ? `${(value / 1048576).toFixed(1)} M` : `${(value / 1024).toFixed(0)} K`;
-            const total = this._rate ? this._rate.rx + this._rate.tx : 0;
-            const ratio = total > 0 ? Math.min(1, Math.log10(1 + total / 1024) / 4) : 0;
-            return {...choice, text: this._rate ? `↓${rate(this._rate.rx)} ↑${rate(this._rate.tx)}` : '—', detail: 'B/s',
-                scale: {mode: 'bar', ratio, tone: total >= 1048576 ? 'amber' : (total > 0 ? 'green' : 'muted'), active: total > 0}};
+            const rate = this._rate;
+            const mib = rate && Math.max(rate.rx, rate.tx) >= 1048576;
+            const divisor = mib ? 1048576 : 1024;
+            const format = bytes => bytes > 0 && bytes / divisor < 0.1 ? '<0.1'
+                : (bytes / divisor).toFixed(mib || (bytes > 0 && bytes < divisor) ? 1 : 0);
+            return {...choice, text: rate ? `↓${format(rate.rx)} ↑${format(rate.tx)}` : '—',
+                detail: mib ? 'MiB/s' : 'KiB/s', tone: rate && (rate.rx || rate.tx) ? 'green' : 'muted'};
         }
         if (id === 'widget:battery') {
             const property = name => this._battery?.get_cached_property(name)?.deepUnpack();
             const present = property('IsPresent');
             const percentage = property('Percentage');
-            const charging = property('State') === 1;
+            const state = property('State');
+            const charging = state === 1;
             const seconds = property(charging ? 'TimeToFull' : 'TimeToEmpty') ?? 0;
             const valid = Boolean(present && Number.isFinite(percentage));
             const text = present === false ? tr('No battery', 'Brak baterii') :
@@ -78,7 +80,8 @@ export class MonitorWidgets {
             const tone = !valid ? 'muted' : charging ? 'green' : percentage <= 12 ? 'red' : percentage <= 25 ? 'amber' : 'accent';
             return {...choice, text,
                 icon: property('IconName') || choice.icon,
-                detail: present && Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m` :
+                detail: present && state === 4 ? tr('Fully charged', 'Naładowana') :
+                    present && Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m` :
                     present ? (charging ? tr('Charging', 'Ładowanie') : tr('Time unavailable', 'Brak szacunku')) : tr('Unavailable', 'Niedostępna'),
                 scale: {mode: 'bar', ratio: valid ? Math.max(0, Math.min(1, percentage / 100)) : 0, tone, active: Boolean(valid && charging)}};
         }
@@ -98,8 +101,7 @@ export class MonitorWidgets {
                 } else text = client.loading ? tr('Loading…', 'Wczytywanie…') : tr('No data', 'Brak danych');
             }
         }
-        return {...choice, text, detail, icon,
-            scale: {mode: 'ticks', ratio: valid ? 0.5 : 0, tone: valid ? 'accent' : 'muted', active: valid}};
+        return {...choice, text, detail, icon, hasTemperature: valid};
     }
 
     refreshWeather() {

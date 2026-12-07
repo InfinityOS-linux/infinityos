@@ -257,6 +257,20 @@ export default class Smoke extends Extension {
                         await checkOpenMenu(indicator.menu);
                     }
                     monitor._openMenu(-1);
+                    const submenu = monitor._menu._getMenuItems().find(item => item.menu);
+                    submenu.menu.open({animate: false});
+                    await wait();
+                    const action = submenu.menu._getMenuItems().find(item => item.reactive && item.label);
+                    for (const row of [submenu, action]) {
+                        check(row?.label, 'missing terminal menu action');
+                        for (const state of ['focus', 'active', 'insensitive']) {
+                            row.add_style_pseudo_class(state);
+                            const ink = row.label.get_theme_node().get_foreground_color();
+                            check(variant === 'Dark' ? ink.red > 165 : ink.red < 130,
+                                `${variant} terminal menu label unreadable in ${state}`);
+                            row.remove_style_pseudo_class(state);
+                        }
+                    }
                     await checkOpenMenu(monitor._menu);
                 } finally {
                     theme.unload_stylesheet(css);
@@ -358,6 +372,24 @@ export default class Smoke extends Extension {
         for (const cell of monitor._cells.filter(cell => cell.actor.visible)) {
             check(cell.label.height > 0, `caption clipped: ${cell.id}`);
             check(cell.canvas?.mapped && cell.shell?.visible, `widget capsule missing: ${cell.id}`);
+        }
+        const weather = monitor._cells.find(cell => cell.id === 'widget:weather');
+        check(weather.value.mapped && !weather.graph.visible, 'weather must display a reading without a meter');
+        const weatherClient = monitor._widgets.weather;
+        try {
+            monitor._widgets.weather = {available: true, hasLocation: true, update() {},
+                info: {get_location: () => ({get_name: () => 'Warszawa'}), is_valid: () => true,
+                    get_temp: () => '−12 °C', get_symbolic_icon_name: () => 'weather-snow-symbolic'}};
+            monitor._updateWidgets();
+            await wait();
+            check(weather.value.text === '−12 °C' && weather.value.has_style_class_name('temperature') &&
+                weather.label.text === 'Warszawa' && !weather.graph.visible && !weather.pip.visible,
+                'weather failed to show its temperature and location');
+            check(weather.value.get_width() >= weather.value.get_preferred_width(-1)[1],
+                'weather temperature is clipped');
+        } finally {
+            monitor._widgets.weather = weatherClient;
+            monitor._updateWidgets();
         }
         check(monitor._divider?.mapped && monitor._divider.height >= 1, 'terminal widget section divider missing');
         const visibleCells = monitor._cells.filter(cell => cell.actor.visible);
@@ -854,8 +886,18 @@ export default class Smoke extends Extension {
                     'terminal window or widget strip lacks a mapped native blur');
             check(monitor.actor.get_children()[0] === entry.stripSurface.container,
                 'terminal blur covers the widget strip contents');
+            terminalController._closingWindow = drawer.meta_window;
+            terminalController._sliding = true;
+            terminalController._syncResizeHandle();
+            drawer.translation_y = -24;
+            await wait();
+            check(monitor.actor.translation_y === drawer.translation_y && monitor.actor.mapped &&
+                entry.stripSurface?.backdrop?.background.is_mapped(), 'closing slide lost its widget strip or backdrop');
             check(!readBackdrop().transparent, 'terminal claimed updater backdrop readiness');
         } finally {
+            drawer.translation_y = 0;
+            terminalController._closingWindow = null;
+            terminalController._sliding = false;
             terminalController._drawerBackdrop.destroy();
             terminalController._drawerBackdrop = null;
             terminalController._resizeHandle.destroy();

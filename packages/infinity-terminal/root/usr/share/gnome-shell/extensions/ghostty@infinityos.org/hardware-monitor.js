@@ -80,7 +80,9 @@ export class HardwareMonitor {
     get menuOpen() { return this._menu.isOpen || this._dragging; }
     contains(actor) { return actor && (this.actor.contains(actor) || this._menu.actor.contains(actor)); }
 
-    sync(rect, visible, windowActor = null) {
+    sync(rect, visible, windowActor = null, closing = false) {
+        if (closing && !this._closing) this._menu.close({animate: false});
+        this._closing = closing;
         if (this._windowActor !== windowActor) {
             this._unfollow();
             this._windowActor = windowActor;
@@ -318,10 +320,8 @@ export class HardwareMonitor {
             const [width, height] = cell.graph.get_surface_size();
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
             if (cell.id.startsWith('widget:')) {
-                paintInstrumentScale(cr, width, height, {
-                    ...(cell.scale ?? {mode: 'ticks', tone: 'muted'}),
-                    light: Boolean(this._light), scale,
-                });
+                if (cell.scale)
+                    paintInstrumentScale(cr, width, height, {...cell.scale, light: Boolean(this._light), scale});
                 return;
             }
             const metric = cell.metric;
@@ -341,6 +341,7 @@ export class HardwareMonitor {
     }
 
     _openMenu(index, coordinates = null) {
+        if (this._closing) return;
         this._menu.close();
         const [x, y] = coordinates ?? global.get_pointer();
         this._menuAnchor.set_position(x, y);
@@ -456,6 +457,10 @@ export class HardwareMonitor {
         const pip = new St.BoxLayout({style_class: 'infinity-monitor-pip tone-muted', x_expand: false, y_expand: false, y_align: Clutter.ActorAlign.CENTER});
         const graph = new St.DrawingArea({style_class: 'infinity-monitor-graph', x_expand: true, y_expand: false});
         const label = new St.Label({style_class: 'infinity-monitor-label', y_expand: false});
+        if (id === 'widget:weather') {
+            actor.add_style_class_name('weather');
+            pip.visible = false;
+        }
         top.add_child(icon); top.add_child(value); top.add_child(pip);
         box.add_child(top); box.add_child(graph); box.add_child(label);
         actor.set_child(box);
@@ -474,15 +479,20 @@ export class HardwareMonitor {
             if (!cell.id.startsWith('widget:')) continue;
             const widget = this._widgets.read(cell.id);
             cell.metric = {...widget, group: tr('Widgets', 'Widgety')};
-            cell.scale = widget.scale ?? {mode: 'ticks', ratio: 0, tone: 'muted', active: false};
+            cell.scale = widget.scale;
             cell.value.text = widget.text;
-            cell.label.text = `${widget.label} · ${widget.detail}`.toUpperCase();
+            cell.label.text = cell.id === 'widget:weather' || cell.id === 'widget:clock' ? widget.detail
+                : `${widget.label.toUpperCase()} · ${widget.detail}`;
+            if (cell.id === 'widget:weather') {
+                if (widget.hasTemperature) cell.value.add_style_class_name('temperature');
+                else cell.value.remove_style_class_name('temperature');
+            }
             cell.icon.icon_name = widget.icon;
             cell.actor.accessible_name = `${widget.label}: ${widget.text}. ${widget.detail}`;
-            this._setPipTone(cell.pip, cell.scale.tone);
+            this._setPipTone(cell.pip, cell.scale?.tone ?? widget.tone);
             if (cell.graph) {
-                cell.graph.visible = showGraphs;
-                cell.graph.queue_repaint();
+                cell.graph.visible = Boolean(showGraphs && cell.scale);
+                if (cell.graph.visible) cell.graph.queue_repaint();
             }
             if (cell.id === 'widget:weather' && this.actor.visible) this._widgets.refreshWeather();
         }

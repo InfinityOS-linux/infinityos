@@ -52,6 +52,15 @@
   color: #cbb6f8;
 }
 
+.infinity-monitor-cell.weather .temperature {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.infinity-monitor-cell.weather .infinity-widget-icon {
+  icon-size: 21px;
+}
+
 .infinity-monitor-label {
   color: #bfb6d2;
   font-size: 9.5px;
@@ -164,24 +173,25 @@
 
 /* ---------- Context Menu ---------- */
 
-.infinity-monitor-menu .popup-menu-content,
-.infinity-monitor-menu .popup-sub-menu {
+.infinity-monitor-menu .popup-menu-item StLabel {
   color: #f4f0fa;
 }
 
-.infinity-monitor-menu.light .popup-menu-content,
-.infinity-monitor-menu.light .popup-sub-menu {
+.infinity-monitor-menu .popup-separator-menu-item StLabel,
+.infinity-monitor-menu .popup-menu-item:insensitive StLabel {
+  color: #c8bdd7;
+}
+
+.infinity-monitor-menu.light .popup-menu-item StLabel {
   color: #211b2b;
 }
 
-.infinity-monitor-menu.light .popup-menu-item {
-  color: #211b2b;
-}
-
+.infinity-monitor-menu.light .popup-menu-item:checked,
 .infinity-monitor-menu.light .popup-menu-item:active {
   background-color: #e4d9f1;
 }
 
-.infinity-monitor-menu.light .popup-separator-menu-item {
+.infinity-monitor-menu.light .popup-separator-menu-item StLabel,
+.infinity-monitor-menu.light .popup-menu-item:insensitive StLabel {
   color: #625370;
 }

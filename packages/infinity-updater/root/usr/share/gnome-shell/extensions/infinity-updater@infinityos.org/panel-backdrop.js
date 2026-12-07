@@ -65,6 +65,9 @@ export class PanelBackdrop {
             if (window.minimized) this.detach(window);
         })]);
         entry.signals.push([actor, actor.connect('destroy', () => this.detach(window))]);
+        if (strip) {
+            entry.signals.push([actor, actor.connect('notify::translation-y', () => this._followSlide(entry))]);
+        }
         this.sync(window);
         // Pipelines update their parameters directly. Poll only while the drawer
         // exists to reconnect after panel/BMS rebuilds and copy changing tints.
@@ -122,14 +125,29 @@ export class PanelBackdrop {
         entry.container.set_position(frame.x - buffer.x, frame.y - buffer.y);
         this._paintSurface(entry, frame, monitorIndex, monitor);
         this._suppressWindowDimmer(entry);
-        if (entry.strip?.visible) {
-            entry.stripSurface ??= this._createSurface(entry.strip);
-            this._paintSurface(entry.stripSurface, entry.strip, monitorIndex, monitor);
+        if (entry.strip?.actor.visible) {
+            entry.stripSurface ??= this._createSurface(entry.strip.actor);
+            // The strip may not have its first allocation yet. Use the same
+            // target geometry as HardwareMonitor.sync for the opening frame.
+            const height = entry.strip.height;
+            this._paintSurface(entry.stripSurface, {x: frame.x, y: frame.y - height,
+                width: frame.width, height}, monitorIndex, monitor);
         } else if (entry.stripSurface) {
             this._destroySurface(entry.stripSurface);
             entry.stripSurface = null;
         }
+        if (entry.strip) this._followSlide(entry);
         this.syncReady();
+    }
+
+    _followSlide(entry) {
+        // Static backdrops sample a monitor-sized wallpaper. Keep it in
+        // stage coordinates while the two drawer surfaces slide together.
+        for (const surface of [entry, entry.stripSurface]) {
+            const backdrop = surface?.backdrop;
+            if (backdrop?.staticBlur && !backdrop.destroyed)
+                backdrop.background.translation_y = -entry.actor.translation_y;
+        }
     }
 
     _paintSurface(entry, frame, monitorIndex, monitor) {

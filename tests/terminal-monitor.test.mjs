@@ -211,10 +211,16 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
     const widgets = new Widgets(() => {});
     assert.equal(widgets.read('widget:weather').text, '72 °F');
     assert.equal(widgets.read('widget:weather').detail, 'Warsaw');
+    assert.equal(widgets.read('widget:weather').hasTemperature, true);
+    assert.equal(widgets.read('widget:weather').scale, undefined);
+    widgets._rate = {rx: 2097152, tx: 512};
+    assert.equal(widgets.read('widget:network').text, '↓2.0 ↑<0.1');
+    assert.equal(widgets.read('widget:network').detail, 'MiB/s');
     widgets.refreshWeather(); widgets.refreshWeather();
     assert.equal(requests, 1);
     now = 600; widgets.refreshWeather(); assert.equal(requests, 2);
     client.hasLocation = false;
+    assert.equal(widgets.read('widget:weather').hasTemperature, false);
     assert.match(widgets.read('widget:weather').detail, /Choose a location/);
     client.available = false;
     assert.match(widgets.read('widget:weather').detail, /not installed/);
@@ -223,12 +229,16 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
     assert.equal(alarms.size, 1);
     now += 300; alarms.get(nextAlarm)();
     assert.equal(notices.length, 1); assert.equal(widgets.timers['widget:timer'].running, false);
+    assert.equal(widgets.read('widget:timer').detail, 'Finished');
     widgets._battery = {get_cached_property: name => ({deepUnpack: () => ({IsPresent: true, Percentage: 65,
         State: 2, TimeToEmpty: 5400, IconName: 'battery-good-symbolic'})[name]})};
     assert.equal(widgets.read('widget:battery').text, '65%');
     assert.equal(widgets.read('widget:battery').detail, '1h 30m');
     widgets._battery = {get_cached_property: name => name === 'IsPresent' ? {deepUnpack: () => true} : null};
     assert.equal(widgets.read('widget:battery').text, '—');
+    widgets._battery = {get_cached_property: name => ({deepUnpack: () =>
+        ({IsPresent: true, Percentage: 100, State: 4})[name]})};
+    assert.equal(widgets.read('widget:battery').detail, 'Fully charged');
     widgets._battery = null;
     assert.equal(widgets.read('widget:battery').text, '—');
     widgets._battery = {get_cached_property: name => name === 'IsPresent' ? {deepUnpack: () => false} : null};

@@ -12,7 +12,7 @@ function fixture(options) {
     const bus = {export() {}, unexport() {this.unexported = true;},
         emit_property_changed(name, value) {properties.push([name, value.value]);}};
     class Actor {
-        constructor(props = {}) { Object.assign(this, {children: [], signals: new Map(), visible: true, opacity: 255}, props); }
+        constructor(props = {}) { Object.assign(this, {children: [], signals: new Map(), visible: true, opacity: 255, translation_y: 0}, props); }
         connect(name, callback) { const id = next++; this.signals.set(id, {name, callback}); return id; }
         disconnect(id) { this.signals.delete(id); }
         insert_child_at_index(child, i) { this.children.splice(i, 0, child); child.parent = this; }
@@ -154,13 +154,20 @@ test('disabled blur uses an opaque fallback and restores matching tint when reen
 
 test('terminal and widget strip share the panel pipeline without claiming updater readiness', () => {
     const f = fixture({exportReadiness: false});
-    const strip = new f.Actor({x: f.frame.x, y: f.frame.y - 72, width: f.frame.width, height: 72});
+    const strip = new f.Actor({width: 0, height: 0});
+    const hardware = {actor: strip, height: 72};
     const widgets = new f.Actor();
     strip.add_child(widgets);
-    f.helper.attach(f.window, null, strip);
+    f.helper.attach(f.window, null, hardware);
     const entry = f.helper._entries.get(f.window);
     assert.deepEqual(strip.children, [entry.stripSurface.container, widgets]);
-    assert.ok(Math.abs(entry.stripSurface.backdrop.background.y - entry.backdrop.background.y - strip.height) < .001);
+    assert.ok(Math.abs(entry.stripSurface.backdrop.background.y - entry.backdrop.background.y - hardware.height) < .001);
+    assert.equal(entry.stripSurface.container.width, f.frame.width);
+    f.actor.translation_y = -98;
+    for (const signal of f.actor.signals.values())
+        if (signal.name === 'notify::translation-y') signal.callback();
+    assert.equal(entry.backdrop.background.translation_y, 98);
+    assert.equal(entry.stripSurface.backdrop.background.translation_y, 98);
     assert.deepEqual(f.properties, []);
     f.blur.enabled = false;
     f.theme('prefer-light');
@@ -172,7 +179,7 @@ test('terminal and widget strip share the panel pipeline without claiming update
     f.helper.syncAll();
     assert.equal(entry.stripSurface.tint.style, entry.tint.style);
     assert.equal(entry.tint.style, 'background-color: rgba(226,222,233,0.82);');
-    assert.equal(entry.stripSurface.backdrop.background.height, strip.height);
+    assert.equal(entry.stripSurface.backdrop.background.height, hardware.height);
     const stripBlur = entry.stripSurface.backdrop;
     strip.visible = false;
     f.helper.syncAll();
