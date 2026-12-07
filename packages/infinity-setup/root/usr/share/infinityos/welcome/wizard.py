@@ -97,11 +97,11 @@ class SplashLogo(Gtk.Widget):
 
 
 class Wizard(Adw.Application):
-    def __init__(self, preview=False, first_run=False, fullscreen=False):
+    def __init__(self, preview=False, fullscreen=False):
         suffix = ".Preview" if preview else ""
         super().__init__(application_id="org.infinityos.Welcome" + suffix)
         self.preview = preview
-        self.fullscreen = fullscreen or first_run
+        self.fullscreen = fullscreen or not preview
         self.page = 0
         self.selected = set()
         self.results = {}
@@ -534,8 +534,8 @@ class Wizard(Adw.Application):
         panel = style(Gtk.Box(spacing=10), "emulator-info")
         panel.append(icon("folder-symbolic", 20))
         paths = label("", "message", selectable=True)
-        paths.set_markup(tr("Add your games to their system folders in <tt>/emulation/roms</tt>.\n"
-                         "Place system BIOS files in <tt>/emulation/bios</tt>."))
+        paths.set_markup(tr("Open <tt>Emulation</tt> in your home folder.\n"
+                         "Put each ROM in its system’s folder under <tt>roms</tt> and BIOS files in <tt>bios</tt>."))
         panel.append(paths)
         self.emulator_info.set_child(panel)
         self.body.append(self.emulator_info)
@@ -732,11 +732,11 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--preview", action="store_true", help="test selections without installing packages")
     mode.add_argument("--first-run", action="store_true", help="run once on the installed desktop")
-    parser.add_argument("--fullscreen", action="store_true", help="use the full-screen intro")
+    parser.add_argument("--fullscreen", action="store_true", help="also use full screen in preview mode")
     args = parser.parse_args()
     if args.first_run and (MARKER.exists() or getpass.getuser() in {"gnome-initial-setup", "liveuser"}):
         return 0
-    return Wizard(args.preview, args.first_run, args.fullscreen).run([sys.argv[0]])
+    return Wizard(preview=args.preview, fullscreen=args.fullscreen).run([sys.argv[0]])
 
 
 if __name__ == "__main__":

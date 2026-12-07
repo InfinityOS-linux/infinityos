@@ -98,7 +98,9 @@ class WelcomeTests(unittest.TestCase):
         app.register(None)
         with tempfile.TemporaryDirectory() as temp, patch.object(wizard, "MARKER", Path(temp) / "complete"):
             with patch.object(wizard.Goa.Client, "new"), patch.object(wizard, "ICONS", SHARE / "launcher-icons"):
-                app.activate()
+                with patch.object(Gtk.Window, "fullscreen", autospec=True) as fullscreen:
+                    app.activate()
+                    fullscreen.assert_called_once()
             for index, titles in enumerate(pages):
                 self.assertEqual(app.page, index)
                 self.assertIn(titles[polish], list(labels(app.body)))
@@ -148,6 +150,18 @@ class WelcomeTests(unittest.TestCase):
                     copy = " ".join(labels(app.body))
                     self.assertIn("Tworzymy ten system razem" if polish else "social channels. We’re building", copy)
                 if index == 3:
+                    info = app.emulator_info
+                    emulators = info.get_prev_sibling().get_first_child()
+                    self.assertFalse(info.get_reveal_child())
+                    emulators.set_active(True)
+                    self.assertTrue(info.get_reveal_child())
+                    hint = " ".join(labels(info))
+                    self.assertIn("W katalogu domowym znajdziesz folder Emulation." if polish else
+                                  "Open Emulation in your home folder.", hint)
+                    self.assertIn("roms", hint)
+                    self.assertIn("bios", hint)
+                    emulators.set_active(False)
+                    self.assertFalse(info.get_reveal_child())
                     self.assertNotIn("TRYB KANAPOWY WŁĄCZONY." if polish else "COUCH MODE ENGAGED.", list(labels(app.body)))
                     app.back_btn.emit("clicked")
                     self.assertTrue(app.play_check.get_active())

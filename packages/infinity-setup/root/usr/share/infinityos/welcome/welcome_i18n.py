@@ -69,10 +69,10 @@ POLISH = {
     "TV mode automatically signs you in to this account.": "Tryb TV automatycznie loguje Cię na to konto.",
     "The InfinityApps TV modes are unavailable. {error}": "Tryby TV z InfinityApps są niedostępne. {error}",
     "Emulators": "Emulatory",
-    "Add your games to their system folders in <tt>/emulation/roms</tt>.\n"
-    "Place system BIOS files in <tt>/emulation/bios</tt>.":
-        "Umieść gry w folderach poszczególnych systemów w <tt>/emulation/roms</tt>.\n"
-        "Pliki BIOS umieść w <tt>/emulation/bios</tt>.",
+    "Open <tt>Emulation</tt> in your home folder.\n"
+    "Put each ROM in its system’s folder under <tt>roms</tt> and BIOS files in <tt>bios</tt>.":
+        "W katalogu domowym znajdziesz folder <tt>Emulation</tt>.\n"
+        "W <tt>roms</tt> umieść pliki ROM w podfolderze danej konsoli lub systemu, a pliki BIOS w <tt>bios</tt>.",
     "InfinityOS is secured by default.": "InfinityOS chroni Cię od samego początku.",
     "Linux is known for being safe. Still, it’s better to be sure - and we’ve got you covered.":
         "Linux ma opinię bezpiecznego systemu. Mimo to warto mieć pewność. My już o to zadbaliśmy.",
