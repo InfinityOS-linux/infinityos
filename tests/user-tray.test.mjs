@@ -99,7 +99,7 @@ function setup(initialPreferences = {}) {
     const Main = {panel, sessionMode: new Actor({currentMode: 'user', isLocked: false}),
         uiGroup: new Actor(), notifyError() {}};
     const context = vm.createContext({console, TextEncoder, TextDecoder,
-        Main, Gio: {File: {new_for_path: () => file}, FileCreateFlags: {PRIVATE: 1}},
+        Main, Gio: {FileIcon: class {}, BytesIcon: class {}, File: {new_for_path: () => file}, FileCreateFlags: {PRIVATE: 1}},
         GLib: {get_user_config_dir: () => '/test', build_filenamev: parts => parts.join('/'),
             get_language_names: () => ['pl_PL.UTF-8', 'pl'], mkdir_with_parents() {},
             idle_add: (_priority, callback) => { pending.set(++id, callback); return id; },
@@ -176,6 +176,23 @@ test('oversized and late nested icons fit their cells and restore on pin/disable
     tray.destroy();
     assert.equal(icon.icon_size, 48);
     assert.equal(late.icon_size, 64);
+});
+
+test('custom artwork and notifier pixmaps use menu dimensions and restore on pin', () => {
+    const s = setup();
+    const app = s.add('appindicator-chat');
+    const requests = [];
+    const notifier = new s.Icon({setQuickSettingsSize: size => requests.push(size)});
+    const file = new s.Icon({icon_size: 16, gicon: new s.context.Gio.FileIcon()});
+    app.container.add_child(notifier);
+    app.container.add_child(file);
+    const tray = s.create();
+    assert.equal(requests.at(-1), 24);
+    assert.equal(file.icon_size, 24);
+    tray._setLocation(tray._entries.get(app), 'panel');
+    assert.equal(requests.at(-1), null);
+    assert.equal(file.icon_size, 16);
+    tray.destroy();
 });
 
 test('pin/hide/show are persisted per app and survive extension reload', () => {

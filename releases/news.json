@@ -35,6 +35,14 @@
         "text": "The updater stays against the right edge of its monitor if it is moved or resized. It adjusts when the monitor work area changes."
       },
       {
+        "title": "Video previews on NVIDIA",
+        "text": "Press Space in Files to preview a screencast. On systems using the NVIDIA driver, the previewer uses OpenGL to avoid a crash while displaying video frames."
+      },
+      {
+        "title": "Custom icons in Quick Settings",
+        "text": "App-provided tray icons such as ChatGPT now render at 24 px in the menu next to volume and power. The indicator requests artwork at the display scale and returns to panel sizing when pinned."
+      },
+      {
         "title": "Security alerts",
         "text": "Opening the Security tab records which active findings it displays for your user account. Seeing the same finding in a later scan no longer reopens InfinityConfig at login or unlock. A new finding still opens Security. Reviewed findings stay listed until you take action."
       }

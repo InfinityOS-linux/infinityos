@@ -1024,6 +1024,8 @@ class AppIndicatorsIconActor extends St.Icon {
         this.set_style(AppIndicatorsIconActor.DEFAULT_STYLE);
 
         const themeContext = St.ThemeContext.get_for_stage(global.stage);
+        this._panelIconSize = iconSize;
+        this._quickSettingsSize = null;
         this.height = iconSize * themeContext.scale_factor;
 
         this._indicator     = indicator;
@@ -1059,9 +1061,8 @@ class AppIndicatorsIconActor extends St.Icon {
         else
             this.connect('notify::resource-scale', () => this._invalidateIcon());
 
-        Util.connectSmart(themeContext, 'notify::scale-factor', this, tc => {
+        Util.connectSmart(themeContext, 'notify::scale-factor', this, () => {
             this._updateIconSize();
-            this.height = this._iconSize * tc.scale_factor;
             this.width = -1;
             this._invalidateIcon();
         });
@@ -1664,19 +1665,21 @@ class AppIndicatorsIconActor extends St.Icon {
         this._updateOverlayIcon().catch(e => logError(e));
     }
 
+    // Render the source at its destination size, including raw pixmaps and overlays.
+    setQuickSettingsSize(size) {
+        if (this._quickSettingsSize === size)
+            return;
+        this._quickSettingsSize = size;
+        this._updateIconSize();
+        this._invalidateIconWhenFullyReady();
+    }
+
     _updateIconSize() {
         const settings = SettingsManager.getDefaultGSettings();
         const sizeValue = settings.get_int('icon-size');
-
-        if (sizeValue > 0) {
-            if (!this._defaultIconSize)
-                this._defaultIconSize = this._iconSize;
-
-            this._iconSize = sizeValue;
-        } else if (this._defaultIconSize) {
-            this._iconSize = this._defaultIconSize;
-            delete this._defaultIconSize;
-        }
+        this._iconSize = this._quickSettingsSize ??
+            (sizeValue > 0 ? sizeValue : this._panelIconSize);
+        this.height = this._iconSize * St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
         const themeIconSize = Math.round(
             this.get_theme_node().get_length('icon-size'));

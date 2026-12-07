@@ -8,6 +8,22 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 
 class DesktopAdditionsTests(unittest.TestCase):
+    def test_nvidia_preview_switches_back_and_preserves_custom_services(self):
+        configure = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['configure_preview']
+        service = ROOT / 'root/usr/share/infinityos/nvidia-preview.service'
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            target = data / 'dbus-1/services/org.gnome.NautilusPreviewer.service'
+            self.assertFalse(configure(data, use_gl=False, service=service))
+            self.assertTrue(configure(data, use_gl=True, service=service))
+            self.assertEqual(target.readlink(), service)
+            self.assertFalse(configure(data, use_gl=True, service=service))
+            self.assertTrue(configure(data, use_gl=False, service=service))
+            target.write_text('user service')
+            for enabled in (True, False):
+                self.assertFalse(configure(data, use_gl=enabled, service=service))
+            self.assertEqual(target.read_text(), 'user service')
+
     def test_existing_account_drops_only_the_retired_system_lockscreen(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         retired = funcs['RETIRED_LOCKSCREEN']

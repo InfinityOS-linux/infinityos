@@ -9,6 +9,8 @@ import {isUserIndicator, readPreferences, topItems, trayLocation, trayPreference
 import {trayText} from './trayStrings.js';
 
 // Move the actual actors, preserving app menus, icons, badges and scroll actions.
+const APP_ICON_SIZE = 24;
+
 export default class UserTray {
     constructor() {
         this._entries = new Map();
@@ -244,9 +246,16 @@ export default class UserTray {
             if (actor instanceof St.Icon) {
                 if (!entry.icons.has(actor))
                     entry.icons.set(actor, {size: actor.icon_size, style: actor.get_style()});
-                actor.icon_size = 18;
-                const original = entry.icons.get(actor).style ?? '';
-                actor.set_style(`${original}; icon-size: 18px !important;`);
+                if (typeof actor.setQuickSettingsSize === 'function') {
+                    actor.setQuickSettingsSize(APP_ICON_SIZE);
+                } else {
+                    const icon = actor.gicon;
+                    const custom = icon && (icon instanceof Gio.FileIcon || icon instanceof Gio.BytesIcon);
+                    const size = custom ? APP_ICON_SIZE : 18;
+                    actor.icon_size = size;
+                    const original = entry.icons.get(actor).style ?? '';
+                    actor.set_style(`${original}; icon-size: ${size}px !important;`);
+                }
             }
             actor.get_children().forEach(visit);
         };
@@ -261,8 +270,12 @@ export default class UserTray {
             Object.assign(actor, original);
         entry.alignments.clear();
         for (const [icon, original] of entry.icons) {
-            icon.icon_size = original.size;
-            icon.set_style(original.style);
+            if (typeof icon.setQuickSettingsSize === 'function') {
+                icon.setQuickSettingsSize(null);
+            } else {
+                icon.icon_size = original.size;
+                icon.set_style(original.style);
+            }
         }
         entry.icons.clear();
     }

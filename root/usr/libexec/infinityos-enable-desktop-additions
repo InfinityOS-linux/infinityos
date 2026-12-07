@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Enable bundled desktop additions once without resetting existing preferences."""
 import os
+import sys
 from pathlib import Path
 
 MEDIA_CONTROLS = 'media-controller@infinityos.org'
@@ -20,8 +21,23 @@ def without_launcher_conflict(shortcuts):
     return ['<Super><Alt>space' if key.lower() in ('<super>space', '<mod4>space') else key
             for key in shortcuts]
 
+def configure_preview(user_data, *, use_gl, service):
+    """Own only our activation symlink, leaving local D-Bus overrides intact."""
+    link = user_data / 'dbus-1/services/org.gnome.NautilusPreviewer.service'
+    if use_gl and service.is_file():
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(service)
+        except FileExistsError:
+            return False
+        return True
+    if link.is_symlink() and link.readlink() == service:
+        link.unlink(missing_ok=True)
+        return True
+    return False
+
 def main():
-    from gi.repository import Gio
+    from gi.repository import Gio, GLib
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
     marker = state / 'desktop-additions-v1'
     media_marker = state / 'media-controls-v1'
@@ -31,6 +47,21 @@ def main():
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
     user_data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+    # Sushi uploads video frames through GTK. On the NVIDIA driver its Vulkan
+    # renderer can crash during that upload. Only this D-Bus service needs GL.
+    preview_service = Path('/usr/share/infinityos/nvidia-preview.service')
+    use_gl = (not os.environ.get('GSK_RENDERER')
+              and Path('/usr/libexec/org.gnome.NautilusPreviewer').is_file()
+              and any(Path('/proc/driver/nvidia/gpus').glob('*/information')))
+    try:
+        if configure_preview(user_data, use_gl=use_gl, service=preview_service):
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                          'org.freedesktop.DBus', 'ReloadConfig', None, None,
+                          Gio.DBusCallFlags.NONE, 5000, None)
+    except (OSError, GLib.Error) as error:
+        print(f'Could not update the Files preview service: {error}', file=sys.stderr)
+
     if RETIRED_LOCKSCREEN in enabled and not (user_data / 'gnome-shell/extensions' / RETIRED_LOCKSCREEN).exists():
         updated = [uuid for uuid in updated if uuid != RETIRED_LOCKSCREEN]
 
