@@ -107,8 +107,13 @@ export const Services = class {
       (fileMonitor, file, otherFile, eventType) => {
         switch (eventType) {
           case Gio.FileMonitorEvent.CHANGED:
+            return;
           case Gio.FileMonitorEvent.CREATED:
           case Gio.FileMonitorEvent.MOVED_IN:
+            if (!this.trashFull) {
+              this.trashFull = true;
+              this.extension.animate({ refresh: true });
+            }
             return;
         }
         this.checkTrash();
@@ -367,7 +372,11 @@ export const Services = class {
       null
     );
     let prev = this.trashFull;
-    this.trashFull = iter.next_file(null) != null;
+    try {
+      this.trashFull = iter.next_file(null) != null;
+    } finally {
+      iter.close(null);
+    }
     if (prev != this.trashFull) {
       this.extension.animate({ refresh: true });
     }

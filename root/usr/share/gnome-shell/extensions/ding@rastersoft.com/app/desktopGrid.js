@@ -219,6 +219,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
 
     destroy() {
         this._destroying = true;
+        this._container._finishBinImpact?.();
         this.disconnectAllSignals();
         this._window.destroy();
     }

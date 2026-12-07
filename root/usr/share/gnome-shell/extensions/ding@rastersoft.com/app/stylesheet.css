@@ -123,3 +123,43 @@ popover.fileitemmenu modelbutton {
     padding-top: 3px;
     padding-bottom: 3px;
 }
+
+/* Keep a nonempty Wayland buffer even with a fully transparent GTK theme. */
+window.infinity-bin-target, window.infinity-bin-target > decoration {
+    background: rgba(45, 22, 60, 0.01);
+    border: 0;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+}
+
+.infinity-bin-animating .infinity-bin-artwork { opacity: 0; }
+
+.infinity-bin-impact {
+    transform-origin: 50% 91%;
+    animation: infinity-bin-impact 565ms linear 140ms;
+}
+
+@keyframes infinity-bin-impact {
+    0% { transform: scale(1.00000, 1.00000); }
+    5% { transform: scale(1.05869, 0.94131); }
+    10% { transform: scale(1.05072, 0.94928); }
+    15% { transform: scale(1.01047, 0.98953); }
+    20% { transform: scale(0.98022, 1.01978); }
+    25% { transform: scale(0.97696, 1.02304); }
+    30% { transform: scale(0.99133, 1.00867); }
+    35% { transform: scale(1.00560, 0.99440); }
+    40% { transform: scale(1.00977, 0.99023); }
+    45% { transform: scale(1.00526, 0.99474); }
+    50% { transform: scale(0.99899, 1.00101); }
+    55% { transform: scale(0.99614, 1.00386); }
+    60% { transform: scale(0.99724, 1.00276); }
+    65% { transform: scale(0.99981, 1.00019); }
+    70% { transform: scale(1.00140, 0.99860); }
+    75% { transform: scale(1.00132, 0.99868); }
+    80% { transform: scale(1.00034, 0.99966); }
+    85% { transform: scale(0.99955, 1.00045); }
+    90% { transform: scale(0.99941, 1.00059); }
+    95% { transform: scale(0.99975, 1.00025); }
+    100% { transform: scale(1.00000, 1.00000); }
+}

@@ -25,6 +25,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as desktopIconItem from './desktopIconItem.js';
+import {addBinTarget, animateDesktopBin, showPoof} from './binDrop.js';
 import * as MonitorLayouts from './monitorLayouts.js';
 import * as ShowErrorPopup from './showErrorPopup.js';
 
@@ -590,6 +591,27 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             !this._isDirectory &&
             !this.trustedDesktopFile)
             return;
+
+        if (this._fileExtra === Enums.FileType.USER_DIRECTORY_TRASH) {
+            this._icon.add_css_class('infinity-bin-artwork');
+            addBinTarget(dropDestination, () => {
+                const grid = this._grid;
+                const [valid, bounds] = this._icon.compute_bounds(grid._container);
+                if (!valid)
+                    return null;
+                const before = this._icon.get_paintable();
+                const size = Math.min(bounds.get_width(), bounds.get_height());
+                const [x, y] = grid.coordinatesLocalToGlobal(bounds.get_x() + bounds.get_width() / 2,
+                    bounds.get_y() + bounds.get_height() / 2);
+                return sourceIcon => {
+                    if (!grid._destroying) {
+                        animateDesktopBin(grid._container, bounds, before);
+                        showPoof(x, y, size, sourceIcon, false);
+                    }
+                };
+            });
+            return;
+        }
 
         const dropTarget = new Gtk.DropTargetAsync();
         const validFormats = Gdk.ContentFormats.new(Enums.MIME_TYPES);

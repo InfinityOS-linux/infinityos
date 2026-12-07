@@ -605,7 +605,7 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                 'timestamp': Gdk.CURRENT_TIME,
             };
             const parentWindow = eventParameters.parentWindow;
-            const topLevel = parentWindow.get_surface();
+            const topLevel = parentWindow?.get_surface();
             const windowPosition = 'center';
             const timestamp = eventParameters.timestamp;
             let parentHandle = '';
@@ -629,7 +629,8 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                     'window-position': new GLib.Variant('s', windowPosition),
                 },
                 freePlatformData: () => {
-                    topLevel.unexport_handle();
+                    if (parentHandle)
+                        topLevel.unexport_handle();
                 },
             };
         };
@@ -694,22 +695,26 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
         );
     }
 
-    TrashURIsRemote(fileList, callback) {
-        if (!this.fileOperationsManager.proxy) {
+    async TrashURIsRemote(fileList, callback) {
+        const proxy = this.fileOperationsManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
             return;
         }
-        this.fileOperationsManager.proxy.TrashURIsRemote(
-            fileList,
-            this.platformData(),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
+        let platform;
+        try {
+            platform = await this.platformData();
+            proxy.TrashURIsRemote(fileList, platform.data, (result, error) => {
+                platform.freePlatformData();
+                callback?.(result, error);
                 if (error)
-                    console.log(`Error moving files: ${error.message}`);
-            }
-        );
+                    console.error(error);
+            });
+        } catch (error) {
+            platform?.freePlatformData();
+            callback?.(null, error);
+            console.error(error);
+        }
     }
 
     DeleteURIsRemote(fileList, callback) {

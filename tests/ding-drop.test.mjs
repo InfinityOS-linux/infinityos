@@ -131,3 +131,45 @@ test('ordinary dragged text is saved even when it has no URI scheme', () => {
     DesktopManager.prototype.detectURLorText.call({}, 'A few words', [5, 7]);
     assert.deepEqual(result, [['A few words', 'Dragged Text-unique.txt', [5, 7]]]);
 });
+
+test('Bin feedback matches the original path and runs once for a batch', () => {
+    let changed, expire, cancelled = 0;
+    const monitor = {
+        connect(_name, cb) { changed = cb; },
+        cancel() { ++cancelled; },
+    };
+    const context = loadSource('binDrop', {
+        Gio: {
+            File: {new_for_uri: () => ({monitor_directory: () => monitor})},
+            FileMonitorFlags: {NONE: 0}, FileMonitorEvent: {CREATED: 1, MOVED_IN: 2},
+            FileQueryInfoFlags: {NOFOLLOW_SYMLINKS: 1},
+        },
+        GLib: {
+            timeout_add_seconds(_priority, _seconds, callback) { expire = callback; return 1; },
+            source_remove() {},
+        },
+    });
+    const files = ['/first/note', '/second/music'].map(path => ({get_path: () => path}));
+    const played = [];
+    function emit(path, type) {
+        changed(monitor, {
+            query_info_async(_attrs, _flags, _priority, _cancel, cb) { cb(this, null); },
+            query_info_finish() {
+                return {get_attribute_byte_string: () => path, get_icon: () => ({to_string: () => 'audio'})};
+            },
+        }, null, type);
+    }
+    context.watchTrashDrop(files, icon => played.push(icon));
+    emit('/other/note', 1);
+    emit('/first/note', 3);
+    assert.deepEqual(played, []);
+    emit('/second/music', 2);
+    emit('/first/note', 1);
+    assert.deepEqual(played, ['audio']);
+    assert.equal(cancelled, 1);
+
+    context.watchTrashDrop(files, () => assert.fail('expired drop played'));
+    expire();
+    emit('/first/note', 1);
+    assert.equal(cancelled, 2);
+});
