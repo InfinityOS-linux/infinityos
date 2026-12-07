@@ -40,7 +40,8 @@ class DesignPageTests(unittest.TestCase):
         self.addCleanup(self.page.close)
 
     def settings(self, schema):
-        return Gio.Settings.new_full(self.source.lookup(schema, True), self.backend, None)
+        found = self.source.lookup(schema, True)
+        return Gio.Settings.new_full(found, self.backend, None) if found else None
 
     def control(self, index):
         rows = [child for child in self.page.sheet if isinstance(child, Gtk.Box)]
