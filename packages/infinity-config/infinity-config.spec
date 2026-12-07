@@ -30,7 +30,7 @@ InfinityConfig adjusts Infinity OS desktop, dock, and security settings.
 
 %install
 cp -a usr etc %{buildroot}/
-python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/libexec/infinityos-security-helper %{buildroot}/usr/libexec/infinityos-security-monitor %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_security*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
+python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/libexec/infinityos-security-helper %{buildroot}/usr/libexec/infinityos-security-monitor %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_security*.py %{buildroot}/usr/share/infinityos/config_design*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
 
 %post
 systemctl daemon-reload >/dev/null 2>&1 || :
@@ -62,6 +62,8 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/bin/infinity-config
 /usr/share/infinityos/config.py
 /usr/share/infinityos/config_backend.py
+/usr/share/infinityos/config_design*.py
+/usr/share/infinityos/__pycache__/config_design*.pyc
 /usr/share/infinityos/config_tweaks*.py
 /usr/share/infinityos/__pycache__/config_tweaks*.pyc
 /usr/lib/systemd/system/infinityos-cec-sleep.service

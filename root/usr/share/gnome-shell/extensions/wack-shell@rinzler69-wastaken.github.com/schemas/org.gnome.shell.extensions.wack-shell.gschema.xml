@@ -2,6 +2,12 @@
 <schemalist>
   <schema path="/org/gnome/shell/extensions/wack-shell/" id="org.gnome.shell.extensions.wack-shell">
 
+    <key type="i" name="panel-height">
+      <default>0</default>
+      <range min="0" max="40"/>
+      <summary>Top bar height in logical pixels (0 follows the theme)</summary>
+    </key>
+
     <!-- Visibility Switches -->
     <key type="b" name="show-logo-menu">
       <default>true</default>

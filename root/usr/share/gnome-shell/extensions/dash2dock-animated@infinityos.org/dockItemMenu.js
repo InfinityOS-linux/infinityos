@@ -4,10 +4,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { trySpawnCommandLine } from './utils.js';
-import { folderItemsOrOpen } from './folderClick.js';
+import { downloadsFan, folderItemsOrOpen } from './folderClick.js';
 // import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
@@ -74,23 +75,34 @@ export const DockItemList = GObject.registerClass(
           return;
         }
         if (!files || !target._menu) return;
-        if (files.length < dock.extension.services[f.itemsLength]) {
-          files = [
-            {
-              index: -1,
+        let step;
+        if (f.icon === '_downloadsIcon') {
+          const monitor = dock._monitor;
+          const scale = monitor.geometry_scale;
+          const size = dock._iconSizeScaledDown * scale;
+          const [, targetY] = target.get_transformed_position();
+          // Reserve the first slot and clearance for the dock's hover translation.
+          const room = dock._position === DockPosition.BOTTOM
+            ? targetY - monitor.y - 1.5 * size
+            : monitor.y + monitor.height - targetY - 3 * size;
+          const openFolder = {
+            name: GLib.get_language_names()[0].startsWith('pl') ? 'Otwórz Pobrane' : 'Open Downloads',
+            exec: '/usr/libexec/infinityos-open-downloads',
+            icon: target._icon.gicon ?? target._icon.icon_name,
+            type: 'exec',
+          };
+          ({ items: files, step } = downloadsFan(files, openFolder, size, scale, room));
+        } else {
+          files.sort((a, b) => b.index - a.index);
+          if (files.length < dock.extension.services[f.itemsLength]) {
+            files.push({
               name: 'More...',
-              exec: f.icon === '_downloadsIcon'
-                ? '/usr/libexec/infinityos-open-downloads'
-                : `${file_explorer} "${f.folder}"`,
+              exec: `${file_explorer} "${f.folder}"`,
               icon: target._icon.gicon ?? target._icon.icon_name,
               type: 'exec',
-            },
-            ...files,
-          ];
+            });
+          }
         }
-        files = files.sort(function (a, b) {
-          return a.index > b.index ? 1 : -1;
-        });
 
         if (!dock._list) {
           dock._list = new DockItemList();
@@ -106,14 +118,14 @@ export const DockItemList = GObject.registerClass(
         }
 
         if (dock._list && dock._list.visible && !dock._list._hidden) {
-          dock._list.slideIn(target, files);
+          dock._list.slideIn(target, files, step);
         }
       };
 
       return target;
     }
 
-    slideIn(target, list) {
+    slideIn(target, list, step) {
       if (this._box) {
         this.remove_child(this._box);
         this._box = null;
@@ -252,7 +264,6 @@ export const DockItemList = GObject.registerClass(
       }
 
       let children = this._box.get_children();
-      children.reverse();
       children.forEach((l) => {
         let hX = Math.cos((angle + dir_angle) * 0.0174533);
         let hY = Math.sin((angle + dir_angle) * 0.0174533);
@@ -260,7 +271,7 @@ export const DockItemList = GObject.registerClass(
         hX /= hl;
         hY /= hl;
         hX *= rad;
-        hY *= rad;
+        hY *= Math.sign(rad) * (step ?? iconSize);
 
         l.x = tp[0] - this.x + ox;
         l.y = tp[1] - this.y + oy;

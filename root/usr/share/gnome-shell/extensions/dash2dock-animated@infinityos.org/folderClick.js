@@ -12,3 +12,12 @@ export async function folderItemsOrOpen({ items, prepare, refresh, open }) {
   }
   return files;
 }
+
+// Items are returned in the order the fan opens, starting at the dock.
+export function downloadsFan(files, openFolder, iconSize, scale, roomForSteps) {
+  const step = iconSize + Math.max(8 * scale, iconSize * 0.35);
+  const fileCount = Math.max(0, Math.floor(roomForSteps / step));
+  // Keep the newest files when space is tight, with their existing visual order.
+  const visibleFiles = [...files].sort((a, b) => a.index - b.index).slice(0, fileCount);
+  return { items: [openFolder, ...visibleFiles.reverse()], step };
+}

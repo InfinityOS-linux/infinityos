@@ -28,6 +28,8 @@ export default class WackShellExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._limitDashIconSize();
+        this._syncPanelHeight();
+        this._settings.connectObject('changed::panel-height', () => this._syncPanelHeight(), this);
 
 
         // Hide native activities button and suppress it from showing up
@@ -183,6 +185,9 @@ this._settings.connectObject(
         Main.panel.set_style(null);
         Main.panel.remove_style_class_name('light-contrast');
 
+        if (this._heightClass)
+            Main.panel.remove_style_class_name(this._heightClass);
+        this._heightClass = null;
         this._settings.disconnectObject(this);
         this._settings = null;
 
@@ -217,6 +222,15 @@ this._settings.connectObject(
         this._appDashboard?.destroy();
         this._appDashboard = null;
         this._destroyWorkspacesAppGrid();
+    }
+
+    _syncPanelHeight() {
+        if (this._heightClass)
+            Main.panel.remove_style_class_name(this._heightClass);
+        const height = this._settings.get_int('panel-height');
+        this._heightClass = height ? `infinity-height-${height}` : null;
+        if (this._heightClass)
+            Main.panel.add_style_class_name(this._heightClass);
     }
 
     _limitDashIconSize() {

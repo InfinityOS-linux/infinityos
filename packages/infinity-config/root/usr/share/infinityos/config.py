@@ -10,11 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
-from config_backend import (
-    CURSOR_SCHEMA, DOCK_SCHEMA, DOCK_SCHEMA_DIR, cursor_percent,
-    cursor_size, dock_percent, dock_size, percent_to_slider,
-    slider_to_percent,
-)
+from config_design import DesignPage, DESIGN_CSS
 from diagnostics import write_report
 from launcher_i18n import tr
 from config_ai_i18n import tr as ai_tr
@@ -54,10 +50,6 @@ box.infinity-row { background: #211b2b; border: 1px solid #3d314e; border-radius
 label.infinity-setting-name { color: #f3eef8; font-size: 16px; font-weight: 700; }
 label.infinity-value { color: #d7b6ff; font-size: 17px; font-weight: 700; }
 label.infinity-muted { color: #a99db8; font-size: 13px; }
-scale.infinity-scale trough { min-height: 8px; border-radius: 8px; background: #3c304e; }
-scale.infinity-scale highlight { border-radius: 8px; background: #a77bdb; }
-scale.infinity-scale slider { min-width: 20px; min-height: 20px; margin: -6px; border-radius: 50%; background: #f4eaff; border: 0; box-shadow: 0 0 0 2px #a77bdb; }
-scale.infinity-scale marks label { color: #aa9bbd; font-size: 12px; }
 button.infinity-action { background: #211b2b; border: 1px solid #3d314e; border-radius: 12px; padding: 14px 18px; color: #f3eef8; box-shadow: none; }
 button.infinity-action image { color: #f3eef8; }
 button.infinity-action:hover { background: #352942; border-color: #8c6db5; }
@@ -71,8 +63,7 @@ window.infinity-window.light-mode label.infinity-title,
 window.infinity-window.light-mode label.infinity-page-title,
 window.infinity-window.light-mode label.infinity-setting-name { color: #291f36; }
 window.infinity-window.light-mode label.infinity-subtitle,
-window.infinity-window.light-mode label.infinity-muted,
-window.infinity-window.light-mode scale.infinity-scale marks label { color: #5c5269; }
+window.infinity-window.light-mode label.infinity-muted { color: #5c5269; }
 window.infinity-window.light-mode box.infinity-nav { background: #f2edf8; border-color: #ddd1e9; }
 window.infinity-window.light-mode button.infinity-tab,
 window.infinity-window.light-mode button.infinity-tab label,
@@ -91,9 +82,6 @@ window.infinity-window.light-mode box.infinity-row,
 window.infinity-window.light-mode button.infinity-action { background: #f8f5fb; border-color: #e0d6ea; color: #291f36; }
 window.infinity-window.light-mode button.infinity-action image { color: #291f36; }
 window.infinity-window.light-mode button.infinity-action:hover { background: #f0e9f7; border-color: #baa4cf; }
-window.infinity-window.light-mode scale.infinity-scale trough { background: #e4d9ed; }
-window.infinity-window.light-mode scale.infinity-scale highlight { background: #654287; }
-window.infinity-window.light-mode scale.infinity-scale slider { background: #ffffff; box-shadow: 0 0 0 2px #654287; }
 window.infinity-window.light-mode box.infinity-footer { border-color: #e0d6ea; }
 """
 
@@ -106,25 +94,12 @@ def label(text, style=None):
     return widget
 
 
-def dock_settings():
-    parent = Gio.SettingsSchemaSource.get_default()
-    source = Gio.SettingsSchemaSource.new_from_directory(DOCK_SCHEMA_DIR, parent, False)
-    schema = source.lookup(DOCK_SCHEMA, False)
-    if schema is None:
-        raise RuntimeError("Dash2Dock Animated settings are unavailable")
-    return Gio.Settings.new_full(schema, None, None)
-
-
 class InfinityConfig(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="org.infinityos.Config",
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.window = None
-        self.controls = {}
         self.tabs = {}
-        self.syncing = False
-        self.writing = False
-        self.undo_values = {}
 
     def do_command_line(self, command_line):
         parser = argparse.ArgumentParser(add_help=False)
@@ -154,7 +129,7 @@ class InfinityConfig(Gtk.Application):
         self._sync_color_scheme()
         self.window.maximize()
         css = Gtk.CssProvider()
-        css.load_from_data(CSS + (PanelBackdrop.CSS if PanelBackdrop else b""))
+        css.load_from_data(CSS + DESIGN_CSS + (PanelBackdrop.CSS if PanelBackdrop else b""))
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
@@ -167,8 +142,8 @@ class InfinityConfig(Gtk.Application):
         card.set_valign(Gtk.Align.CENTER)
         monitor = self.window.get_display().get_monitors().get_item(0)
         geometry = monitor.get_geometry()
-        card.set_size_request(min(820, max(400, geometry.width - 48)),
-                              min(540, max(360, geometry.height - 48)))
+        card.set_size_request(min(900, max(400, geometry.width - 48)),
+                              min(650, max(360, geometry.height - 48)))
         card.add_css_class("infinity-card")
         overlay.add_overlay(card)
         self.window.set_child(overlay)
@@ -225,26 +200,11 @@ class InfinityConfig(Gtk.Application):
             button.connect("toggled", self._select_tab, name)
             self.tabs[name] = button
             nav.append(button)
-            page = self._page(name, description)
             if name == "Design":
-                scroll = Gtk.ScrolledWindow(vexpand=True)
-                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-                page.set_margin_bottom(18)
-                scroll.set_child(page)
-                self.stack.add_named(scroll, name)
-                self._add_control(page, "Cursor size", "Scale the system pointer.",
-                                  CURSOR_SCHEMA, "cursor-size", Gio.Settings.new(CURSOR_SCHEMA),
-                                  cursor_percent, cursor_size, "int")
-                try:
-                    settings = dock_settings()
-                except Exception as exc:
-                    page.append(label(f"Dock settings unavailable: {exc}", "infinity-muted"))
-                else:
-                    self._add_control(page, "Dock size", "Scale dock icons and their spacing.",
-                                      DOCK_SCHEMA, "icon-size", settings,
-                                      dock_percent, dock_size, "double")
-                self._add_scroll_direction(page)
+                self.design = DesignPage(compact=geometry.width < 760)
+                self.stack.add_named(self.design, name)
             else:
+                page = self._page(name, description)
                 scroll = Gtk.ScrolledWindow()
                 scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
                 scroll.set_child(page)
@@ -298,6 +258,8 @@ class InfinityConfig(Gtk.Application):
         security = getattr(self, "security_page", None)
         if security is not None and security.close():
             return True
+        if design := getattr(self, "design", None):
+            design.close()
         self.backups_page.alive = False
         self.ai_page.close()
         return False
@@ -340,24 +302,6 @@ class InfinityConfig(Gtk.Application):
             button.connect("clicked", self._save_diagnostics)
         page.append(button)
 
-    def _add_scroll_direction(self, page):
-        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        row.add_css_class("infinity-row")
-        row.append(label("Scroll direction", "infinity-setting-name"))
-        description = label("With natural scrolling, content follows your scrolling motion.",
-                            "infinity-muted")
-        description.set_wrap(True)
-        row.append(description)
-        for title, schema in (
-            ("Natural scrolling for mouse", "org.gnome.desktop.peripherals.mouse"),
-            ("Natural scrolling for touchpad", "org.gnome.desktop.peripherals.touchpad"),
-        ):
-            toggle = Gtk.CheckButton(label=tr(title))
-            settings = Gio.Settings.new(schema)
-            settings.bind("natural-scroll", toggle, "active", Gio.SettingsBindFlags.DEFAULT)
-            row.append(toggle)
-        page.append(row)
-
     def _launch_tool(self, _button, command):
         try:
             subprocess.Popen(command, start_new_session=True)
@@ -376,84 +320,6 @@ class InfinityConfig(Gtk.Application):
                 GLib.idle_add(self.status.set_text, tr("Saved private report: {path}").format(path=path))
 
         threading.Thread(target=work, daemon=True).start()
-
-    def _add_control(self, page, title, description, schema, key, settings,
-                     to_percent, to_value, value_type):
-        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        row.add_css_class("infinity-row")
-        row.set_margin_top(14)
-        heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        name = label(title, "infinity-setting-name")
-        name.set_hexpand(True)
-        heading.append(name)
-        value = label("", "infinity-value")
-        heading.append(value)
-        row.append(heading)
-        row.append(label(description, "infinity-muted"))
-        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        scale.add_css_class("infinity-scale")
-        scale.set_draw_value(False)
-        scale.set_hexpand(True)
-        for position, caption in ((0, "20%"), (50, "100%"), (100, "200%")):
-            scale.add_mark(position, Gtk.PositionType.BOTTOM, caption)
-        getter = settings.get_int if value_type == "int" else settings.get_double
-        current = to_percent(getter(key))
-        scale.set_value(percent_to_slider(current))
-        value.set_text(f"{current}%")
-        scale.connect("value-changed", self._value_changed, schema)
-        settings.connect(f"changed::{key}", self._setting_changed, schema)
-        self.controls[schema] = (settings, key, scale, value, getter, to_percent,
-                                 to_value, value_type)
-        row.append(scale)
-        actions = Gtk.Box(spacing=8)
-        reset = Gtk.Button(label=tr("Restore default"))
-        reset.connect("clicked", lambda _button: scale.set_value(percent_to_slider(100)))
-        undo = Gtk.Button(label=tr("Undo"))
-        undo.connect("clicked", self._undo_control, schema)
-        actions.append(reset)
-        actions.append(undo)
-        row.append(actions)
-        page.append(row)
-
-    def _value_changed(self, scale, schema):
-        if self.syncing:
-            return
-        settings, key, _scale, value, _getter, _to_percent, to_value, value_type = self.controls[schema]
-        # Keep the pre-edit value until Undo, including a continuous slider drag.
-        self.undo_values.setdefault(schema, _getter(key))
-        percent = slider_to_percent(scale.get_value())
-        value.set_text(f"{percent}%")
-        if value_type == "int":
-            self.writing = True
-            try:
-                settings.set_int(key, to_value(percent))
-            finally:
-                self.writing = False
-        else:
-            self.writing = True
-            try:
-                settings.set_double(key, to_value(percent))
-            finally:
-                self.writing = False
-
-    def _undo_control(self, _button, schema):
-        if schema not in self.undo_values:
-            return
-        settings, key, _scale, _label, _getter, _percent, _value, value_type = self.controls[schema]
-        value = self.undo_values.pop(schema)
-        setter = settings.set_int if value_type == "int" else settings.set_double
-        setter(key, value)
-
-    def _setting_changed(self, _settings, _key, schema):
-        if self.writing:
-            return
-        settings, key, scale, value, getter, to_percent, _to_value, _value_type = self.controls[schema]
-        percent = to_percent(getter(key))
-        self.syncing = True
-        scale.set_value(percent_to_slider(percent))
-        value.set_text(f"{percent}%")
-        self.syncing = False
-
 
 if __name__ == "__main__":
     raise SystemExit(InfinityConfig().run(sys.argv))
