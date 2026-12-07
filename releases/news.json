@@ -1,5 +1,46 @@
 [
   {
+    "id": "2026-12-07-desktop-controls-and-offline-updates",
+    "date": "2026-12-07",
+    "title": "Desktop customization, offline update fixes and quieter security alerts",
+    "summary": "Since the December 6 release, InfinityConfig has gained app grid controls and a live desktop preview. This release also fixes two offline update problems and repeated alerts for the same security finding.",
+    "buildSha": "abce79645de499a84caf5b14891a212c9829e57b",
+    "changes": [
+      {
+        "title": "InfinityConfig Design",
+        "text": "The Design tab opens on App grid. Appearance, Dock, Top bar, and Pointer & scrolling each have their own compact controls and a live preview. Scrolling over a setting now scrolls the page without changing the value. You can undo an edit or restore defaults for one category. The new app icon is a gloved hand holding a purple wrench."
+      },
+      {
+        "title": "App grid",
+        "text": "Choose an icon size from 32 to 128 px and a layout from 3 to 10 columns, or let GNOME choose automatically. Set tight, standard or roomy spacing. App names can stay visible or appear when you hover."
+      },
+      {
+        "title": "Dock and Downloads",
+        "text": "Adjust dock size, hover magnification and running-app indicators in Design. The expanded Downloads stack puts Open Downloads nearest the dock, with more space between files. On a short screen, it shows the newest files that fit. The top edge of the dock is darker in dark mode."
+      },
+      {
+        "title": "Top bar, pointer and appearance",
+        "text": "Adjust the top bar height, switch between 12- and 24-hour time, and choose whether to show weekdays and seconds. Resize the pointer and set natural scrolling separately for the mouse and touchpad. Appearance offers light and dark styles and the Flow and Glass wallpapers. The terminal handle border follows the top bar color in both themes. GNOME Settings no longer shows the empty Accent Color section."
+      },
+      {
+        "title": "Offline updates and the system clock",
+        "text": "If the clock moves backward on reboot, the updater can advance it to the time DNF prepared the update before checking RPM signatures. This works offline for clock differences up to 24 hours. If the clock needs manual correction, the updater explains what to do and keeps the packages available to retry."
+      },
+      {
+        "title": "Restarting after a driver update",
+        "text": "Fixed an update that could sit at Cleaning up even after the packages had installed. When akmods is still building or installing a kernel module, such as the NVIDIA driver, the updater waits and retries the reboot after the shutdown block clears. The failure cleanup path uses the same behavior."
+      },
+      {
+        "title": "Updater window",
+        "text": "The updater stays against the right edge of its monitor if it is moved or resized. It adjusts when the monitor work area changes."
+      },
+      {
+        "title": "Security alerts",
+        "text": "Opening the Security tab records which active findings it displays for your user account. Seeing the same finding in a later scan no longer reopens InfinityConfig at login or unlock. A new finding still opens Security. Reviewed findings stay listed until you take action."
+      }
+    ]
+  },
+  {
     "id": "2026-12-06-mail-setup-and-desktop-fixes",
     "date": "2026-12-06",
     "title": "Mail setup, Firefox desktop drops and threat alerts",
