@@ -101,8 +101,9 @@ function drawer(area, deferred = false, animations = true) {
             add(_type, callback) { const id = nextId++; if (deferred) redraws.set(id, callback); else callback(); return id; },
             remove(id) { redraws.delete(id); },
         })}},
-        Main: {layoutManager: {getWorkAreaForMonitor: () => area}, wm: {skipNextEffect() {}}},
+        Main: {layoutManager: {monitors: [{}, {}], primaryIndex: 0, getWorkAreaForMonitor: index => index === 1 ? area : {x: -800, y: 32, width: 800, height: 568}}, wm: {skipNextEffect() {}}},
     });
+    extension._anchors = new Map();
     return {extension, window, actor, calls, timers, signals, redraws};
 }
 
@@ -249,7 +250,8 @@ for (const reason of ['reopen', 'unmanaged']) {
         else
             [...signals.values()].find(signal => signal.name === 'unmanaged').callback();
         assert.equal(timers.size, 0);
-        assert.equal(signals.size, 0);
+        assert.equal(extension._closeTimers.size, 0);
+        assert.equal(signals.size, reason === 'reopen' ? 3 : 0);
         assert.equal(calls.includes('closed'), false);
     });
 }
@@ -371,4 +373,26 @@ test('opening uses one decelerating transition and respects reduced motion', () 
         assert.equal(transitions[0].duration, animations ? 420 : 0);
         assert.equal(transitions[0].onComplete, undefined);
     }
+});
+
+
+test('a moved or resized drawer returns to its original monitor and work area', () => {
+    const area = {x: 0, y: 32, width: 1280, height: 688};
+    const {extension, window, signals, calls, redraws} = drawer(area, true);
+    extension._placeDrawer(window);
+    const notify = name => [...signals.values()].find(s => s.name === name).callback();
+    window.get_monitor = () => 0;
+    window.get_frame_rect = () => ({x: -600, y: 80, width: 320, height: 400});
+    notify('position-changed');
+    notify('size-changed');
+    assert.equal(redraws.size, 1);
+    area.height = 650;
+    [...redraws.values()][0]();
+    assert.deepEqual(calls.at(-1), [false, 820, 32, 460, 650]);
+    notify('size-changed');
+    const pending = extension._anchors.get(window).pending;
+    notify('unmanaged');
+    assert.equal(redraws.has(pending), false);
+    assert.equal(signals.size, 0);
+    assert.equal(extension._anchors.size, 0);
 });

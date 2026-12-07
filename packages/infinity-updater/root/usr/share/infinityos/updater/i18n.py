@@ -37,6 +37,7 @@ POLISH = {
         'Updater pomija wstrzymane wersje i automatycznie sprawdza nowsze wydania pakietów.',
     'The last offline update failed.': 'Ostatnia aktualizacja podczas rozruchu nie powiodła się.',
     'The last offline update was interrupted.': 'Ostatnia aktualizacja podczas rozruchu została przerwana.',
+    'The offline clock could not be corrected. Check the date and time, then retry the update.': 'Nie udało się skorygować zegara podczas aktualizacji offline. Sprawdź datę i godzinę, a następnie ponów aktualizację.',
     'The saved RPM transaction could not be read.': 'Nie udało się odczytać zapisanej transakcji RPM.',
     'A complete Btrfs backup could not be created.': 'Nie udało się utworzyć pełnej kopii zapasowej Btrfs.',
     'DNF could not complete the system package installation.': 'DNF nie ukończył instalacji pakietów systemowych.',

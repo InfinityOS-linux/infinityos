@@ -5,11 +5,32 @@ import json
 import os
 import re
 from pathlib import Path
+import stat
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, '/usr/share/infinityos/updater')
 from pending import failed_result, read_result, record_holds, transaction_packages, write_result
+
+
+def restore_staging_time(metadata, log):
+    """The system clock may roll back when systemd interprets a local-time RTC."""
+    now = time.time_ns()
+    staged = metadata.st_mtime_ns
+    if now >= staged:
+        return
+    # Only use the local DNF transaction we opened from its root-owned state
+    # directory. A package or remote repository must never set the clock.
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0 or metadata.st_mode & 0o022:
+        raise RuntimeError('Cannot trust the saved transaction timestamp')
+    # Covers UTC/local-time and DST offsets. A larger disagreement needs a
+    # synchronized online clock before the transaction is prepared again.
+    if staged - now > 24 * 3600 * 1_000_000_000:
+        raise RuntimeError('System clock differs from staging time by more than one day')
+    time.clock_settime_ns(time.CLOCK_REALTIME, staged)
+    print(f'Advanced the offline system clock by {(staged - now) / 1e9:.1f}s to staging time.',
+          file=log, flush=True)
 
 
 def transaction_failure(log_path, packages):
@@ -43,7 +64,10 @@ def main():
               'attempted_packages': [], 'held_packages': failed_result(previous, directory).get('held_packages', [])}
     log_path = directory / 'offline-update.log'
     try:
-        transaction = (pending / 'transaction.json').read_bytes()
+        fd = os.open(pending / 'transaction.json', os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, 'rb') as saved:
+            metadata = os.fstat(saved.fileno())
+            transaction = saved.read()
         digest = hashlib.sha256(transaction).hexdigest()
         if previous.get('status') == 'running' and previous.get('transaction') == digest:
             # A power loss can leave the trigger armed before DNF gets to remove it.
@@ -52,12 +76,14 @@ def main():
             return 1
         result['transaction'] = digest
         result['attempted_packages'] = transaction_packages(json.loads(transaction))
-        result['phase'] = 'backup'
         # A power loss while copying /var must not replay the update, and the
         # recovery snapshot must not contain an in-progress update result.
         trigger.unlink()
         with os.fdopen(os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as log:
             os.fchmod(log.fileno(), 0o600)
+            result['phase'] = 'clock'
+            restore_staging_time(metadata, log)
+            result['phase'] = 'backup'
             backup = subprocess.run(['/usr/libexec/infinityos-backups-snapshot'],
                                     text=True, stdout=subprocess.PIPE, stderr=log, check=True)
             number = next((line for line in backup.stdout.splitlines() if line.isdecimal()), None)
@@ -85,7 +111,7 @@ def main():
     except Exception as error:
         result['status'] = 'failed'
         result['error'] = str(error)
-        if not result['release']:
+        if not result['release'] and result['phase'] != 'clock':
             attempted = result['attempted_packages']
             if result['phase'] == 'transaction':
                 result['phase'], attempted = transaction_failure(log_path, attempted)

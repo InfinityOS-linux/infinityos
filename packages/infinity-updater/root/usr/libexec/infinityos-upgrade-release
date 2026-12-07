@@ -93,7 +93,7 @@ def prepare(argv):
     transaction = hashlib.sha256(TRANSACTION.read_bytes()).hexdigest()
     previous = read_result()
     if (previous.get('release') and previous.get('status') in ('failed', 'running') and
-            previous.get('transaction') == transaction):
+            previous.get('phase') != 'clock' and previous.get('transaction') == transaction):
         raise ValueError('This release transaction already failed. See the offline update details.')
     write_atomic(PENDING, json.dumps({'version': requested, 'fedora': requested_fedora, 'arch': arch,
                                       'transaction': transaction}))

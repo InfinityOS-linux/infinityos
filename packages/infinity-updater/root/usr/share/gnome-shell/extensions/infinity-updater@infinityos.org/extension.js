@@ -17,14 +17,16 @@ export default class InfinityUpdater extends Extension {
     enable() {
         this._configureUpdateNotifications();
         this._pendingWindows = new Map();
+        this._anchors = new Map();
         this._windowCreatedId = global.display.connect('window-created', (_display, window) => this._watchDrawer(window));
         this._drawerBackdrop = new PanelBackdrop();
         for (const actor of global.get_window_actors()) {
             const window = actor.meta_window;
             if (window && !window.minimized) {
-                if (this._isUpdater(window))
+                if (this._isUpdater(window)) {
+                    this._placeDrawer(window);
                     this._drawerBackdrop.attach(window);
-                else
+                } else
                     this._attachAppBackdrop(window);
             }
         }
@@ -50,10 +52,14 @@ export default class InfinityUpdater extends Extension {
                 this._attachAppBackdrop(actor.meta_window);
         });
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
-            for (const actor of global.get_window_actors()) {
-                if (this._isUpdater(actor.meta_window))
-                    this._placeDrawer(actor.meta_window);
+            for (const [window, anchor] of this._anchors) {
+                anchor.monitor = window.get_monitor();
+                this._queuePlacement(window);
             }
+        });
+        this._workareasId = global.display.connect('workareas-changed', () => {
+            for (const window of this._anchors.keys())
+                this._queuePlacement(window);
         });
         this._directory = GLib.build_filenamev([GLib.get_user_cache_dir(), 'infinityos']);
         this._stateFile = GLib.build_filenamev([this._directory, 'updates.json']);
@@ -247,13 +253,57 @@ export default class InfinityUpdater extends Extension {
         prepare();
     }
 
-    _placeDrawer(window) {
-        const area = Main.layoutManager.getWorkAreaForMonitor(window.get_monitor() >= 0 ? window.get_monitor() : Main.layoutManager.primaryIndex);
+    _forgetAnchor(window) {
+        const anchor = this._anchors.get(window);
+        if (anchor.pending)
+            global.compositor.get_laters().remove(anchor.pending);
+        for (const id of anchor.signals)
+            window.disconnect(id);
+        this._anchors.delete(window);
+    }
+
+    _drawerRect(window) {
+        const anchor = this._anchors.get(window);
+        if (anchor.monitor < 0)
+            anchor.monitor = window.get_monitor();
+        const monitor = anchor.monitor;
+        const area = Main.layoutManager.getWorkAreaForMonitor(
+            monitor >= 0 && monitor < Main.layoutManager.monitors.length ? monitor : Main.layoutManager.primaryIndex);
         const width = Math.min(460, area.width);
-        window.unmaximize();
-        window.move_resize_frame(false, area.x + area.width - width, area.y,
-            width, area.height);
         return {x: area.x + area.width - width, y: area.y, width, height: area.height};
+    }
+
+    _queuePlacement(window) {
+        const anchor = this._anchors.get(window);
+        if (anchor.pending || window.minimized)
+            return;
+        anchor.pending = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            anchor.pending = 0;
+            if (!window.minimized) {
+                const target = this._drawerRect(window);
+                const frame = window.get_frame_rect();
+                if (frame.x !== target.x || frame.y !== target.y ||
+                    frame.width !== target.width || frame.height !== target.height)
+                    this._placeDrawer(window);
+            }
+            return false;
+        });
+    }
+
+    _placeDrawer(window) {
+        if (!this._anchors.has(window)) {
+            this._anchors.set(window, {monitor: window.get_monitor(), pending: 0, signals: [
+                window.connect('position-changed', () => this._queuePlacement(window)),
+                window.connect('size-changed', () => this._queuePlacement(window)),
+                window.connect('unmanaged', () => this._forgetAnchor(window)),
+            ]});
+        }
+        const target = this._drawerRect(window);
+        if (window.fullscreen)
+            window.unmake_fullscreen();
+        window.unmaximize();
+        window.move_resize_frame(false, target.x, target.y, target.width, target.height);
+        return target;
     }
 
     _toggleDrawer(window) {
@@ -301,6 +351,7 @@ export default class InfinityUpdater extends Extension {
             }
             // Wayland resize is asynchronous. A single redraw can still contain
             // the small initial GTK surface, so keep it hidden until configured.
+            const target = this._drawerRect(window);
             const frame = window.get_frame_rect();
             const rect = window.get_buffer_rect();
             if (rect.width < target.width || rect.height < target.height || frame.x !== target.x || frame.y !== target.y ||
@@ -449,6 +500,9 @@ export default class InfinityUpdater extends Extension {
         global.window_manager.disconnect(this._mapId);
         global.window_manager.disconnect(this._unminimizeId);
         Main.layoutManager.disconnect(this._monitorsId);
+        global.display.disconnect(this._workareasId);
+        for (const window of this._anchors.keys())
+            this._forgetAnchor(window);
         for (const actor of global.get_window_actors()) {
             if (this._isUpdater(actor.meta_window)) {
                 actor.remove_transition('translation-x');

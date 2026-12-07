@@ -46,6 +46,7 @@ class UpdaterTests(unittest.TestCase):
         lock = patch.object(upgrade_release, "LOCK", Path(directory.name) / "update.lock")
         lock.start()
         self.addCleanup(lock.stop)
+        self.enterContext(patch.object(upgrade_release, 'TRANSACTION', self.home / 'transaction.json'))
         current = patch.object(checker, 'installed_version', return_value=('1.0', 44))
         latest = patch.object(checker, 'load_manifest', return_value={
             'version': '1.0', 'fedora_release': 44})
@@ -243,10 +244,11 @@ class UpdaterTests(unittest.TestCase):
                     upgrade_release, 'MARKER', root / 'infinityos-release'), patch.object(
                     upgrade_release, 'OS_RELEASE', os_release), patch.object(
                     upgrade_release, 'PENDING', root / 'pending.json'), patch.object(
-                    upgrade_release, 'TRANSACTION', transaction):
+                    upgrade_release, 'TRANSACTION', transaction), patch.object(
+                    upgrade_release, 'read_result', return_value={'status': 'failed', 'release': True,
+                    'phase': 'clock', 'transaction': hashlib.sha256(b'transaction').hexdigest()}):
                 upgrade_release.main(['upgrader', '1.1', '44'])
                 self.assertFalse((root / 'infinityos-release').exists())
-                import hashlib
                 digest = hashlib.sha256(transaction.read_bytes()).hexdigest()
                 with patch.object(upgrade_release.Path, 'read_text', side_effect=[
                         (root / 'pending.json').read_text(), digest, os_release.read_text()]):

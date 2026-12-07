@@ -203,6 +203,7 @@ def network_is_offline(monitor, gio):
 
 
 OFFLINE_FAILURE_PHASES = {
+    'clock': 'The offline clock could not be corrected. Check the date and time, then retry the update.',
     'prepare': 'The saved RPM transaction could not be read.',
     'backup': 'A complete Btrfs backup could not be created.',
     'transaction': 'DNF could not complete the system package installation.',

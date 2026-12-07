@@ -1,12 +1,15 @@
 """Offline orchestration must never install without a complete backup."""
 import hashlib
 import importlib.util
+import io
 import json
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +62,38 @@ class OfflineTests(unittest.TestCase):
             self.assertEqual(result_path.stat().st_mode & 0o777, 0o644)
             result = json.loads(result_path.read_text())
             return code, commands, result, trigger.is_symlink()
+
+    def test_rtc_rollbacks_use_trusted_staging_time_without_rewinding(self):
+        staged = 1_800_000_000_000_000_000
+        saved = SimpleNamespace(st_mtime_ns=staged, st_uid=0, st_mode=stat.S_IFREG | 0o644)
+        for seconds_behind in (3600, 7200, 0, -3600):
+            with self.subTest(seconds_behind=seconds_behind), \
+                    patch.object(offline.time, 'time_ns', return_value=staged - seconds_behind * 10**9), \
+                    patch.object(offline.time, 'clock_settime_ns') as set_clock:
+                offline.restore_staging_time(saved, io.StringIO())
+                if seconds_behind > 0:
+                    set_clock.assert_called_once_with(offline.time.CLOCK_REALTIME, staged)
+                else:
+                    set_clock.assert_not_called()
+
+    def test_clock_rejects_untrusted_or_implausible_timestamps(self):
+        for uid, mode, seconds in [(1000, 0o644, 3600), (0, 0o664, 3600), (0, 0o644, 86401)]:
+            with self.subTest(uid=uid, mode=mode, seconds=seconds), \
+                    patch.object(offline.time, 'time_ns', return_value=0), \
+                    patch.object(offline.time, 'clock_settime_ns') as set_clock:
+                saved = SimpleNamespace(st_mtime_ns=seconds * 10**9, st_uid=uid, st_mode=stat.S_IFREG | mode)
+                with self.assertRaises(RuntimeError):
+                    offline.restore_staging_time(saved, io.StringIO())
+                set_clock.assert_not_called()
+
+    def test_unrepairable_clock_leaves_packages_retryable_without_snapshot_or_install(self):
+        with patch.object(offline, 'restore_staging_time', side_effect=PermissionError('setting clock denied')):
+            code, commands, result, trigger = self.exercise(None)
+        self.assertEqual(code, 1)
+        self.assertFalse(trigger)
+        self.assertEqual(commands, [])
+        self.assertEqual(result['phase'], 'clock')
+        self.assertEqual(result['held_packages'], [])
 
     def test_failed_backup_does_not_run_dnf(self):
         code, commands, result, trigger = self.exercise('/usr/libexec/infinityos-backups-snapshot')

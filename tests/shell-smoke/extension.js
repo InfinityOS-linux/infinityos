@@ -792,6 +792,12 @@ export default class Smoke extends Extension {
         const area = Main.layoutManager.getWorkAreaForMonitor(drawer.meta_window.get_monitor());
         check(frame.width === Math.min(460, area.width) && frame.height === area.height, 'updater remained at initial size');
         check(drawer.opacity === 255 && Math.abs(drawer.translation_x) < 1, 'updater did not finish its spring slide');
+        drawer.meta_window.move_resize_frame(true, area.x + 20, area.y + 60, 350, 400);
+        await wait();
+        const anchored = drawer.meta_window.get_frame_rect();
+        check(anchored.x === area.x + area.width - frame.width && anchored.y === area.y &&
+            anchored.width === frame.width && anchored.height === frame.height,
+            'updater could be moved or resized away from its right-hand position');
         const trackedDrawer = Shell.WindowTracker.get_default().get_window_app(drawer.meta_window);
         check(trackedDrawer && excludeFromDock(trackedDrawer), 'drawer appears as a running dock application');
         for (let i = 0; i < 3; i++) {
