@@ -275,6 +275,26 @@ def load_threats() -> list[dict]:
     ]
 
 
+def review_markers(items):
+    directory = user_data_dir() / 'reviewed'
+    for item in items:
+        finding_id = item.get('id')
+        if item.get('state') == 'active' and isinstance(finding_id, str) and finding_id:
+            # A path-independent key stays stable when a rescan updates detected_at.
+            yield directory / hashlib.sha256(finding_id.encode()).hexdigest()
+
+
+def has_unseen_threats() -> bool:
+    return any(not marker.is_file() for marker in review_markers(load_threats()))
+
+
+def acknowledge_displayed_threats(items) -> None:
+    for marker in review_markers(items):
+        if not marker.exists():
+            marker.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            marker.touch(mode=0o600, exist_ok=True)
+
+
 def save_threats(items: list[dict]) -> None:
     atomic_write_json(threats_file_path(), items)
 

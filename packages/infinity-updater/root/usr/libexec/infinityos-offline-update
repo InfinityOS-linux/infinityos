@@ -52,6 +52,31 @@ def transaction_failure(log_path, packages):
     return ('file_conflict', conflicts) if conflicts else ('transaction', packages)
 
 
+def reboot_when_ready():
+    # Kernel RPM scriptlets can launch akmods asynchronously. Its shutdown
+    # inhibitor outlives the DNF transaction while it installs the driver.
+    waiting = False
+    while True:
+        reboot = subprocess.run(['systemctl', 'reboot', '--no-block', '--check-inhibitors=yes'],
+                                text=True, stderr=subprocess.PIPE,
+                                env={**os.environ, 'LC_ALL': 'C', 'SYSTEMD_LOG_TARGET': 'console'})
+        if reboot.returncode == 0:
+            return 0
+        if not any(reason in reboot.stderr.lower() for reason in ('block inhibitor', 'inhibited by')):
+            print(reboot.stderr, file=sys.stderr, end='')
+            return reboot.returncode
+        if not waiting:
+            print(reboot.stderr.strip(), file=sys.stderr, flush=True)
+            message = 'Waiting for system tasks to finish before restarting…'
+            print(message, flush=True)
+            try:
+                subprocess.run(['plymouth', 'display-message', '--text=' + message], timeout=2, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            waiting = True
+        time.sleep(5)
+
+
 def main():
     trigger = Path('/system-update')
     pending = Path('/usr/lib/sysimage/libdnf5/offline')
@@ -125,9 +150,10 @@ def main():
     if result['status'] != 'success':
         print('Offline update failed. See /var/lib/infinityos/offline-update.log.', file=sys.stderr)
         return 1  # DNF's existing failure service cleans up and reboots.
-    subprocess.run(['systemctl', 'reboot', '--no-block'], check=True)
-    return 0
+    return reboot_when_ready()
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--reboot']:
+        sys.exit(reboot_when_ready())
     sys.exit(main())

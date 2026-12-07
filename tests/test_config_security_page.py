@@ -77,6 +77,18 @@ class SecurityPageTests(unittest.TestCase):
         self.assertEqual(self.page.yara_version_badge.get_text(), 'v2026.11.30')
         self.assertIn('12', self.page.yara_details.get_text())
 
+    def test_only_the_visible_security_page_acknowledges_findings(self):
+        self.sec.save_threats([{'id': 'first', 'state': 'active'}])
+        self.page._render_threats()
+        self.assertTrue(self.sec.has_unseen_threats())
+        with patch.object(self.window, 'is_suspended', return_value=False), \
+                patch.object(self.page.scroll, 'get_mapped', return_value=True), \
+                patch.object(self.page, 'refresh'):
+            self.page._review_if_visible()
+            self.assertTrue(self.sec.has_unseen_threats())
+            self.page.focus_engine(None)
+            self.assertFalse(self.sec.has_unseen_threats())
+
     def test_polish_update_feedback_and_busy_close_guard(self):
         from config import InfinityConfig
         with patch.object(self.i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):

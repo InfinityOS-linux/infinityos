@@ -4,12 +4,12 @@ import os
 import sys
 
 sys.path.insert(0, "/usr/share/infinityos")
-from config_security import load_threats
+from config_security import has_unseen_threats
 
 
 def main():
-    if any(item.get("state") == "active" for item in load_threats()):
-        os.execl("/usr/bin/infinity-config", "infinity-config", "--tab", "Security")
+    if has_unseen_threats():
+        os.execl("/usr/bin/infinity-config", "infinity-config", "--review-threats")
 
 
 if __name__ == "__main__":

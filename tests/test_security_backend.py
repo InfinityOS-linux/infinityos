@@ -55,9 +55,23 @@ class SecurityBackendTests(unittest.TestCase):
             }])
             review.main()
             launch.assert_not_called()
-            sec.save_threats([{'state': 'active'}, {'state': 'active'}])
+            active = {'id': 'finding-a', 'state': 'active'}
+            sec.save_threats([active])
             review.main()
-            launch.assert_called_once_with('/usr/bin/infinity-config', 'infinity-config', '--tab', 'Security')
+            launch.assert_called_once_with('/usr/bin/infinity-config', 'infinity-config', '--review-threats')
+            self.assertTrue(sec.has_unseen_threats(), 'spawning the application is not a review')
+            sec.acknowledge_displayed_threats(sec.load_threats())
+            active['detected_at'] = 'later scan'
+            sec.save_threats([active, {'id': 'quarantine', 'state': 'quarantined'}])
+            launch.reset_mock()
+            review.main()
+            launch.assert_not_called()
+            self.assertEqual(sec.load_threats()[0]['state'], 'active')
+            sec.save_threats([active, {'id': 'finding-b', 'state': 'active'}])
+            review.main()
+            launch.assert_called_once()
+            sec.acknowledge_displayed_threats(sec.load_threats())
+            self.assertFalse(sec.has_unseen_threats())
 
     def test_kiwi_workstation_ships_clamav_and_yara_out_of_the_box(self):
         tree = ET.parse(REPO / 'teams/workstation.xml').getroot()

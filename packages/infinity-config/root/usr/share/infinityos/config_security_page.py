@@ -57,6 +57,8 @@ class SecurityPage:
 
         self._build_ui()
         self._watch_state_file()
+        self.scroll.connect('map', self._review_if_visible)
+        app.window.connect('notify::suspended', self._review_if_visible)
         app.stack.connect('notify::visible-child-name', self.selected)
 
     @property
@@ -256,6 +258,7 @@ class SecurityPage:
 
     def focus_engine(self, engine: str | None, quick_scan: bool = False) -> None:
         self.tab.set_active(True)
+        self._review_if_visible()
         self.focused_engine = engine
         if engine == 'clamav':
             self.engine_dropdown.set_selected(1)
@@ -582,6 +585,14 @@ class SecurityPage:
             self.pause_btn.set_label(tr('Resume' if paused else 'Pause'))
         return False
 
+    def _can_review(self) -> bool:
+        return (self.alive and self.scroll.get_mapped() and not self.app.window.is_suspended()
+                and self.app.stack.get_visible_child_name() == 'Security')
+
+    def _review_if_visible(self, *_args):
+        if self._can_review():
+            self._render_threats()
+
     def _render_threats(self) -> None:
         while self.threats_box.get_first_child():
             self.threats_box.remove(self.threats_box.get_first_child())
@@ -611,6 +622,11 @@ class SecurityPage:
             actions.append(dbtn)
             row.append(actions)
             self.threats_box.append(row)
+        if self._can_review():
+            try:
+                sec.acknowledge_displayed_threats(items)
+            except OSError as error:
+                self.app.status.set_text(str(error))
 
     def _action_quarantine(self, threat_id: str) -> None:
         try:

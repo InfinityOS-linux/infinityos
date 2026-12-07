@@ -73,6 +73,7 @@ fi
 /usr/lib/systemd/system-preset/00-infinityos-backups.preset
 /usr/lib/systemd/system/infinityos-backups*
 /usr/lib/systemd/system/dnf5-offline-transaction.service.d/
+/usr/lib/systemd/system/dnf5-offline-transaction-cleanup.service.d/
 /usr/libexec/infinityos-upgrade-release
 /usr/libexec/__pycache__/infinityos-upgrade-release*.pyc
 /usr/libexec/__pycache__/infinityos-offline-update*.pyc

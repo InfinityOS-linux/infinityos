@@ -95,6 +95,26 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(result['phase'], 'clock')
         self.assertEqual(result['held_packages'], [])
 
+    def test_reboot_retries_only_after_shutdown_inhibitor(self):
+        for error in ['Call to Reboot failed: Operation denied due to active block inhibitor',
+                      'Operation inhibited by "akmods", reason is "Akmods Transaction running".']:
+            denied = subprocess.CompletedProcess([], 1, stderr=error)
+            ok = subprocess.CompletedProcess([], 0, stderr='')
+            with self.subTest(error=error), patch.object(offline.subprocess, 'run',
+                    side_effect=[denied, ok, denied, ok]) as run, patch.object(offline.time, 'sleep') as sleep:
+                self.assertEqual(offline.reboot_when_ready(), 0)
+                self.assertEqual(sleep.call_count, 2)
+                self.assertEqual([call.args[0][0] for call in run.call_args_list],
+                                 ['systemctl', 'plymouth', 'systemctl', 'systemctl'])
+                for call in (run.call_args_list[0], run.call_args_list[-1]):
+                    self.assertIn('--check-inhibitors=yes', call.args[0])
+
+    def test_other_reboot_failures_are_reported_without_retry(self):
+        failure = subprocess.CompletedProcess([], 1, stderr='Failed to connect to system bus')
+        with patch.object(offline.subprocess, 'run', return_value=failure) as run:
+            self.assertEqual(offline.reboot_when_ready(), 1)
+            run.assert_called_once()
+
     def test_failed_backup_does_not_run_dnf(self):
         code, commands, result, trigger = self.exercise('/usr/libexec/infinityos-backups-snapshot')
         self.assertEqual(code, 1)

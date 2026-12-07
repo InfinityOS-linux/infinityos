@@ -18,6 +18,7 @@ from config_ai_page import AiPage
 from config_proton_page import ProtonPage
 from config_backups_page import BackupsPage
 from config_security_page import SecurityPage
+from config_security import has_unseen_threats
 from config_tweaks_page import TweaksControls
 from config_backups_i18n import tr as backups_tr
 
@@ -103,10 +104,16 @@ class InfinityConfig(Gtk.Application):
 
     def do_command_line(self, command_line):
         parser = argparse.ArgumentParser(add_help=False)
+        parser.add_argument("--review-threats", action="store_true")
         parser.add_argument("--tab")
         parser.add_argument("--focus", choices=("clamav", "yara"))
         parser.add_argument("--quick-scan", action="store_true")
         parsed, _unknown = parser.parse_known_args(command_line.get_arguments()[1:])
+        if parsed.review_threats:
+            # Login and unlock can both reach the same running application.
+            if not has_unseen_threats():
+                return 0
+            parsed.tab = "Security"
         self.activate()
         if parsed.focus or parsed.quick_scan or parsed.tab == "Security":
             self.security_page.focus_engine(parsed.focus, quick_scan=parsed.quick_scan)
