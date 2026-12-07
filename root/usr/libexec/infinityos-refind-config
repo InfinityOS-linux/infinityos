@@ -59,23 +59,20 @@ fallback_tmp=$(mktemp "$esp/EFI/BOOT/.refind.conf.XXXXXX")
 trap 'rm -f "$tmp" "$fallback_tmp"' EXIT
 {
 	printf 'timeout 5\ndefault_selection "%s"\nscanfor manual\ninclude infinity-theme/theme.conf\n\n' "$default"
-	entry=0
-	for version in "${versions[@]}"; do
-		(( ++entry ))
-		if [[ $version == "${versions[0]}" ]]; then
-			title='Launch system'
-		else
-			title="Launch system ($entry)"
-		fi
-		printf 'menuentry "%s" {\n' "$title"
-		printf '    graphics on\n'
-		printf '    loader /os/vmlinuz-%s\n' "$version"
-		printf '    icon /EFI/refind/infinity-theme/icons/os_infinityos.png\n'
-		printf '    initrd /os/initramfs-%s.img\n' "$version"
-		printf '    options "%s"\n' "$options"
-		printf '}\n\n'
-	done
 	version=${versions[0]}
+	printf 'menuentry "Launch system" {\n'
+	printf '    graphics on\n'
+	printf '    loader /os/vmlinuz-%s\n' "$version"
+	printf '    icon /EFI/refind/infinity-theme/icons/os_infinityos.png\n'
+	printf '    initrd /os/initramfs-%s.img\n' "$version"
+	printf '    options "%s"\n' "$options"
+	for previous in "${versions[@]:1}"; do
+		printf '    submenuentry "Kernel %s" {\n' "$previous"
+		printf '        loader /os/vmlinuz-%s\n' "$previous"
+		printf '        initrd /os/initramfs-%s.img\n' "$previous"
+		printf '    }\n'
+	done
+	printf '}\n\n'
 	for mode in esde steam; do
 		[[ -s $tv_modes/$mode ]] || continue
 		case $mode in

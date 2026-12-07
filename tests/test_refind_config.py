@@ -138,6 +138,44 @@ class RefindConfigTests(unittest.TestCase):
             self.assertIn("max_tags 3", THEME.read_text())
             self.assertIn("use_graphics_for linux", THEME.read_text())
 
+    def test_kernel_updates_keep_one_launch_entry_in_both_efi_menus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            kernels = root / "os"
+            kernels.mkdir()
+            (root / "EFI/refind").mkdir(parents=True)
+            cmdline = root / "cmdline"
+            cmdline.write_text("root=UUID=test rw\n")
+            command = [CONFIG, root, cmdline, root / "marker", root / "modes", root / "next"]
+            def check_menu(current, older):
+                subprocess.run(command, check=True)
+                primary = (root / "EFI/refind/refind.conf").read_text()
+                self.assertEqual(primary, (root / "EFI/BOOT/refind.conf").read_text())
+                self.assertEqual([line for line in primary.splitlines() if line.startswith("menuentry ")],
+                                 ['menuentry "Launch system" {', 'menuentry "Recovery" {', 'menuentry "Backups" {'])
+                system, recovery = primary.split('menuentry "Recovery"')
+                default = system.split("submenuentry")[0]
+                self.assertIn(f"loader /os/vmlinuz-{current}\n", default)
+                self.assertIn(f"initrd /os/initramfs-{current}.img\n", default)
+                self.assertEqual(system.count("submenuentry"), len(older))
+                for version in older:
+                    self.assertIn(f'submenuentry "Kernel {version}" {{\n'
+                                  f'        loader /os/vmlinuz-{version}\n'
+                                  f'        initrd /os/initramfs-{version}.img\n', system)
+                self.assertEqual(recovery.count(f"loader /os/vmlinuz-{current}\n"), 2)
+                return primary
+
+            for version in ("7.3.8", "7.3.9", "7.3.10"):
+                (kernels / f"vmlinuz-{version}").write_bytes(b"kernel")
+                (kernels / f"initramfs-{version}.img").write_bytes(b"initrd")
+            (kernels / "vmlinuz-7.3.11").write_bytes(b"incomplete update")
+            (root / "EFI/refind/refind.conf").write_text('menuentry "Launch system (2)" {}\n')
+            self.assertNotIn("7.3.11", check_menu("7.3.10", ["7.3.9", "7.3.8"]))
+            (kernels / "initramfs-7.3.11.img").write_bytes(b"initrd")
+            check_menu("7.3.11", ["7.3.10", "7.3.9", "7.3.8"])
+            (kernels / "vmlinuz-7.3.11").unlink()
+            self.assertNotIn("7.3.11", check_menu("7.3.10", ["7.3.9", "7.3.8"]))
+
     def test_infinity_boot_icons_match_their_native_menu_size(self):
         icons = ROOT / "root/usr/share/infinityos/refind-theme/icons"
         spec = (ROOT / "packages/infinity-setup/infinity-setup.spec").read_text()
