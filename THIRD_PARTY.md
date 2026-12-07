@@ -56,3 +56,11 @@ The Warp application is installed from its official Flathub distribution.
 ### Security signatures and launchers
 
 ClamAV (`clamav`, `clamav-freshclam`, `clamav-data`) and YARA (`yara`) are installed from Fedora's signed package repositories. First-party curated YARA rootkit and malware detection rules in `packages/infinity-config/root/usr/share/infinityos/security/yara-rules/` and lock-screen shield vectors in `root/usr/share/gnome-shell/extensions/infinity-security@infinityos.org/icons/` are original Infinity OS files distributed under GPL-3.0-or-later.
+
+## Windows and Android trademarks
+
+Windows is a Microsoft product. Windows and the Windows logo are trademarks of the Microsoft group of companies. A Windows license is separate from InfinityOS. [Microsoft trademark guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks).
+
+Android is a trademark of Google LLC. Google Play is also a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/). [Android brand guidelines](https://developer.android.com/distribute/marketing-tools/brand-guidelines).
+
+InfinityOS is an independent project. Neither Microsoft nor Google sponsors or endorses these integrations.

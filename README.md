@@ -155,6 +155,10 @@ Published x86_64 and aarch64 live ISOs boot through rEFInd. The ISO finalizer en
 
 Infinity OS is based on Fedora's [KIWI descriptions](https://forge.fedoraproject.org/releng/kiwi-descriptions) from the `f44` branch, ported to Fedora 45 in this branch. Project-authored and Fedora-derived build code follows GPL-3.0-or-later in [`LICENSE`](LICENSE); bundled software, fonts, icons, and artwork retain their own licenses. See [`THIRD_PARTY.md`](THIRD_PARTY.md) for component attribution. The image definition requests `generic-release`, `generic-logos`, and `generic-release-notes` in place of Fedora's identity packages. Review the finished image's package manifest for each new release. The [redistribution review](docs/REDISTRIBUTION.md) records the Fedora Remix, RPM Fusion, codec, NVIDIA, font, and Proview conditions relevant to a release from Poland.
 
+### Windows and Android trademarks
+
+Windows is a Microsoft product. Windows and the Windows logo are trademarks of the Microsoft group of companies. Android is a trademark of Google LLC. Google Play is also a trademark of Google LLC. InfinityOS is an independent project. Neither company sponsors or endorses these integrations. See the [platform notices and Android robot attribution](THIRD_PARTY.md#windows-and-android-trademarks).
+
 ### Steam packaging
 
 InfinityApps installs Steam from RPM Fusion on x86_64, together with 32-bit and
