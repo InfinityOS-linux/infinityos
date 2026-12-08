@@ -1,5 +1,22 @@
 [
   {
+    "id": "2026-12-08-file-drop-animations",
+    "date": "2026-12-08",
+    "title": "File drops into folders and the Bin",
+    "summary": "The new x64 and ARM64 images add visual feedback when you drop files on the desktop or dock.",
+    "buildSha": "d42aaa9691b4c5b6e21f8c22f83ba7bdfeaaa1f5",
+    "changes": [
+      {
+        "title": "Bin",
+        "text": "Drop a file onto the desktop or dock Bin and its icon shrinks into the Bin. The Bin bounces and a violet puff rises from the rim."
+      },
+      {
+        "title": "Folders and Downloads",
+        "text": "When a file arrives in a desktop folder or the dock’s Downloads folder, its icon shrinks into the folder and a violet ripple marks the drop. Moving or copying several files together plays the animation once. Cancelling a drag leaves the files in place. Both effects respect GNOME’s reduced-motion setting."
+      }
+    ]
+  },
+  {
     "id": "2026-12-07-boot-menu-and-terminal-widgets",
     "date": "2026-12-07",
     "title": "One Launch system entry and clearer terminal widgets",
