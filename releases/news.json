@@ -1,5 +1,26 @@
 [
   {
+    "id": "2026-12-08-connect-your-phone",
+    "date": "2026-12-08",
+    "title": "Connect your Android phone or iPhone",
+    "summary": "Pair your phone from InfinityOS Welcome or InfinityApps to share files and links with your desktop. Both apps now recognize setup choices made in the other.",
+    "buildSha": "6d0931bcf798e82d18c121a7e2d17dc44d4b068f",
+    "changes": [
+      {
+        "title": "Connect your phone",
+        "text": "Choose Connect your phone in Welcome or under System → Device tools in InfinityApps. Scan the Android or iOS QR code in Welcome to get KDE Connect. Connect both devices to the same local network, request pairing on your phone, and accept on the desktop."
+      },
+      {
+        "title": "Phone settings and the top bar",
+        "text": "Phone settings open when setup finishes. If GSConnect is missing from the desktop menu after installation, sign out and back in to load the top-bar indicator for your connected phone."
+      },
+      {
+        "title": "Shared installation status",
+        "text": "Welcome and InfinityApps show the current installation status for phone integration, Android, Google Play, Windows, email clients and TV modes. The apps also explain when a change needs a new login or a restart."
+      }
+    ]
+  },
+  {
     "id": "2026-12-08-file-drop-animations",
     "date": "2026-12-08",
     "title": "File drops into folders and the Bin",
