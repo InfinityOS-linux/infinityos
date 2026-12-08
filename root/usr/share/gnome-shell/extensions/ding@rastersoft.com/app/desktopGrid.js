@@ -74,6 +74,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
         });
 
         this._container = new Gtk.Fixed();
+        this._container.add_css_class('desktop-grid');
         this._window.set_child(this._container);
         this.gridGlobalRectangle = new Gdk.Rectangle();
         this.setDropDestination(this._container);

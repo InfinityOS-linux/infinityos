@@ -61,6 +61,12 @@ window.desktopwindow {
     background-color: rgba(0, 0, 0, 0.005);
 }
 
+/* The background drop target spans the monitor. */
+.desktop-grid:drop(active) {
+    box-shadow: none;
+    border-color: transparent;
+}
+
 window.testwindow {
     background-color: rgba(0, 0, 0, 1);
 }
