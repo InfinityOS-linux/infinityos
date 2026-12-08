@@ -158,6 +158,9 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
     "$repo/root/usr/share/infinityos/gtk4-adaptive.css" \
     "$repo/root/usr/share/infinityos/gtk4-menus.css" \
     "$source_root/usr/share/infinityos/"
+  cp -a "$repo/root/usr/share/infinityos/settings-overlays" "$source_root/usr/share/infinityos/"
+  install -Dm 0644 "$repo/root/etc/environment.d/91-infinityos-settings.conf" \
+    "$source_root/etc/environment.d/91-infinityos-settings.conf"
   for variant in Light Dark; do
     theme_css="usr/share/themes/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css"
     install -Dm 0644 "$repo/root/$theme_css" "$source_root/$theme_css"

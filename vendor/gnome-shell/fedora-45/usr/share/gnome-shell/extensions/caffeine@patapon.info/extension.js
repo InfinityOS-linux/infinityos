@@ -484,7 +484,7 @@ const CaffeineToggle = GObject.registerClass({
 }, class CaffeineToggle extends QuickSettings.QuickMenuToggle {
     _init(Me) {
         super._init({
-            'title': _('Caffeine'),
+            'title': _("Don't sleep"),
             toggleMode: false
         });
 
@@ -509,7 +509,7 @@ const CaffeineToggle = GObject.registerClass({
         this.updateIcon();
 
         // Set up entry
-        this.menu.setHeader(this.finalTimerMenuIcon, _('Caffeine Timer'), null);
+        this.menu.setHeader(this.finalTimerMenuIcon, this.title, null);
 
         // Add elements
         this._itemsSection = new PopupMenu.PopupMenuSection();
@@ -917,7 +917,7 @@ class Caffeine extends QuickSettings.SystemIndicator {
     _updateLabelTimer(text) {
         this._timerLabel.text = text;
         this._caffeineToggle.menu.setHeader(this._caffeineToggle.finalTimerMenuIcon,
-            _('Caffeine Timer'), text);
+            this._caffeineToggle.title, text);
         this._caffeineToggle.subtitle = text;
     }
 

@@ -96,6 +96,8 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label
 /usr/share/infinityos/build-revisions/infinityos-shell-extensions
 /usr/share/infinityos/gnome-defaults
+/usr/share/infinityos/settings-overlays/
+/etc/environment.d/91-infinityos-settings.conf
 /usr/share/infinityos/nvidia-preview.service
 /usr/share/infinityos/blur-defaults
 /usr/share/infinityos/gtk4-adaptive.css
