@@ -11,7 +11,8 @@ from urllib.parse import urlsplit
 
 from welcome_i18n import tr
 
-MAIL_CLIENTS = {"GNOME Evolution": "org.gnome.Evolution", "Mozilla Thunderbird": "org.mozilla.thunderbird"}
+from launcher_shared import MAIL_CLIENTS
+
 THUNDERBIRD_IDS = ("org.mozilla.thunderbird", "org.mozilla.Thunderbird", "org.mozilla.thunderbird_esr")
 
 

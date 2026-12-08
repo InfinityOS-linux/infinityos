@@ -17,8 +17,9 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk
 
 from welcome_i18n import tr
+from systems import GOOGLE_PLAY, PHONE, SYSTEM_DIR, apply_choices, catalog, tv_available
+import launcher_shared as shared
 from welcome_mail import MAIL_CLIENTS, connected_mail
-from systems import GOOGLE_PLAY, SYSTEM_DIR, apply_choices, catalog, tv_available
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
@@ -40,10 +41,11 @@ TV_CHOICES = {
     "Emulators": ("EmulationStation (ES-DE)", SYSTEM_DIR / "refind-theme/icons/os_infinityos_esde.png"),
     "Steam": ("Steam Big Picture", ICONS / "com.valvesoftware.Steam.png"),
 }
+PHONE_CHOICE = {PHONE: ("GSConnect", "phone-platforms.svg")}
 CHOICES = {"Android": RUNTIMES["Android"], GOOGLE_PLAY: ("Google services", "droidloom-gapps.svg"),
-           "Windows": RUNTIMES["Windows"], **TV_CHOICES,
+           "Windows": RUNTIMES["Windows"], **TV_CHOICES, **PHONE_CHOICE,
            **{name: ("Email", app_id + ".png") for name, app_id in MAIL_CLIENTS.items()}}
-PAGE_COUNT = 8
+PAGE_COUNT = 9
 REVIEW_PAGE = PAGE_COUNT - 1
 CENTER = Gtk.Align.CENTER
 VERTICAL = Gtk.Orientation.VERTICAL
@@ -67,6 +69,12 @@ def file_icon(path, size):
 
 def icon(name, size):
     return Gtk.Image(icon_name=name, pixel_size=size)
+
+
+def choice_icon(filename, size):
+    if str(filename).endswith("-symbolic"):
+        return icon(filename, size)
+    return file_icon(ICONS / filename, size)
 
 
 def spacer():
@@ -103,7 +111,10 @@ class Wizard(Adw.Application):
         self.preview = preview
         self.fullscreen = fullscreen or not preview
         self.page = 0
+        self.phone_platform = "Android"
         self.selected = set()
+        self.installed_choices = set()
+        self.session_messages = {}
         self.results = {}
         self.connected = set()
         self.supported = {}
@@ -171,6 +182,7 @@ class Wizard(Adw.Application):
             self.root.add_tick_callback(self.animate)
         else:
             self.end_intro()
+        self.catalog_watch = shared.CatalogWatch(self.window, self.shared_state_changed)
         Goa.Client.new(None, self.accounts_ready)
 
     def build_topbar(self):
@@ -341,19 +353,19 @@ class Wizard(Adw.Application):
         self.scroll.get_vadjustment().set_value(0)
         self.provider_rows.clear()
         self.mail_option = None
-        if self.page in (0, 4, 5, 6):
+        if self.page in (0, 5, 6, 7):
             hero = style(Gtk.Overlay(height_request=166, overflow=Gtk.Overflow.HIDDEN), "hero")
             picture = Gtk.Picture.new_for_paintable(hero_texture("orbit.jpg"))
             picture.set_content_fit(Gtk.ContentFit.COVER)
             # An overlay image contributes no intrinsic size to the card.
             hero.set_child(Gtk.Box())
             hero.add_overlay(picture)
-            if self.page == 6:
+            if self.page == 7:
                 mark = Gtk.Box(spacing=8, halign=CENTER, valign=CENTER)
                 mark.append(style(icon("infinity-config", 118), "team-config-art"))
                 mark.append(style(icon("infinity-setup", 132), "team-apps-art"))
             else:
-                artwork = {0: "infinity.png", 4: "security-art.svg", 5: "terminal-handle.svg"}
+                artwork = {0: "infinity.png", 5: "security-art.svg", 6: "terminal-handle.svg"}
                 mark = Gtk.Picture.new_for_paintable(hero_texture(artwork[self.page]))
                 if self.page == 0:
                     mark.set_size_request(190, 100)
@@ -377,6 +389,8 @@ class Wizard(Adw.Application):
         elif self.page == 3:
             self.tv_modes()
         elif self.page == 4:
+            self.phone()
+        elif self.page == 5:
             self.body.append(label("InfinityOS is secured by default.", "wizard-title"))
             self.body.append(label("Linux is known for being safe. Still, it’s better to be sure - "
                                    "and we’ve got you covered.", "message"))
@@ -385,7 +399,7 @@ class Wizard(Adw.Application):
             self.body.append(label("The InfinityOS team believes that an operating system is inherently "
                                    "personal and private. Accordingly, we do not engage in user tracking, "
                                    "data collection, or any invasive practices.", "message"))
-        elif self.page == 5:
+        elif self.page == 6:
             self.body.append(label("InfinityTerminal, at your service.", "wizard-title"))
             shortcut = label("", "muted")
             shortcut.set_markup(tr("Drag the top handle or hit <b>Super + T</b> to drop it in anytime."))
@@ -395,7 +409,7 @@ class Wizard(Adw.Application):
                                  "or local models. Pick your poison in <b>InfinityApps</b>."))
             self.body.append(agents)
             self.body.append(label("Plus, check out the cool built-in widgets!", "message"))
-        elif self.page == 6:
+        elif self.page == 7:
             self.team_message()
         else:
             self.review()
@@ -482,6 +496,8 @@ class Wizard(Adw.Application):
         addresses = ", ".join(dict.fromkeys(mail["address"] for mail in self.mail_accounts))
         hint = ("Evolution uses your GNOME login for {accounts}." if self.mail_client == "GNOME Evolution" else
                 "Thunderbird will set up {accounts} and open so you can sign in.")
+        self.mail_check.set_label(tr("Configure installed email client" if self.mail_client in self.installed_choices
+                                     else "Install and configure:"))
         self.mail_hint.set_text(tr(hint).format(accounts=addresses))
 
     def mail_changed(self, *_):
@@ -490,6 +506,24 @@ class Wizard(Adw.Application):
         if self.mail_accounts and self.mail_check.get_active():
             self.selected.add(self.mail_client)
         self.refresh_mail_option()
+
+    def shared_state_changed(self, states, modes, notices):
+        if self.busy:
+            return
+        _, apps = catalog()
+        installed = {name for name, app in apps.items() if states.get(app)}
+        installed.update(name for name, mode in shared.TV_MODES.items() if modes.get(mode))
+        messages = {name: notices[app] for name, app in apps.items() if app in notices}
+        if (installed, messages) == (self.installed_choices, self.session_messages):
+            return
+        self.installed_choices, self.session_messages = installed, messages
+        if not self.complete and not self.results:
+            self.selected.difference_update(installed - MAIL_CLIENTS.keys())
+        # Leave an installation or launch error visible until the user acts.
+        if self.page == REVIEW_PAGE and self.notice.get_visible():
+            return
+        if self.page in (1, 2, 3, 4, REVIEW_PAGE):
+            self.render()
 
     def systems(self):
         menu = Adw.WrapBox(child_spacing=7, line_spacing=2)
@@ -508,10 +542,11 @@ class Wizard(Adw.Application):
             return
         self.choice_tiles(RUNTIMES, lambda name: backend.available(apps[name]))
         self.play_option = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
-                                        transition_duration=220, reveal_child="Android" in self.selected)
-        self.play_check = style(Gtk.CheckButton(active=GOOGLE_PLAY in self.selected), "play-option")
-        self.play_check.set_child(label("Add Google Play and Google services", "item"))
-        self.play_check.set_sensitive(backend.available(apps[GOOGLE_PLAY]))
+                                        transition_duration=220, reveal_child="Android" in self.selected | self.installed_choices)
+        self.play_check = style(Gtk.CheckButton(active=GOOGLE_PLAY in self.selected | self.installed_choices), "play-option")
+        self.play_check.set_child(label("Google Play and Google services · Installed" if GOOGLE_PLAY in self.installed_choices
+                                        else "Add Google Play and Google services", "item"))
+        self.play_check.set_sensitive(GOOGLE_PLAY not in self.installed_choices and backend.available(apps[GOOGLE_PLAY]))
         self.play_check.connect("toggled", self.toggle_play)
         self.play_option.set_child(self.play_check)
         self.body.append(self.play_option)
@@ -530,7 +565,7 @@ class Wizard(Adw.Application):
             self.show_error(tr("The InfinityApps TV modes are unavailable. {error}").format(error=error))
             return
         self.emulator_info = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
-                                          transition_duration=220, reveal_child="Emulators" in self.selected)
+                                          transition_duration=220, reveal_child="Emulators" in self.selected | self.installed_choices)
         panel = style(Gtk.Box(spacing=10), "emulator-info")
         panel.append(icon("folder-symbolic", 20))
         paths = label("", "message", selectable=True)
@@ -539,17 +574,67 @@ class Wizard(Adw.Application):
         panel.append(paths)
         self.emulator_info.set_child(panel)
         self.body.append(self.emulator_info)
+        if self.installed_choices.intersection(TV_CHOICES):
+            self.body.append(label(shared.TV_BOOT, "message"))
+
+    def phone(self):
+        self.body.append(label(PHONE, "wizard-title"))
+        self.body.append(style(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), "menu-divider"))
+        self.body.append(label("Share files and links with an Android phone or iPhone.", "muted"))
+        self.choice_tiles(PHONE_CHOICE, lambda name: True)
+        self.phone_info = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                       transition_duration=220, reveal_child=PHONE in self.selected | self.installed_choices)
+        panel = style(Gtk.Box(spacing=10), "emulator-info")
+        panel.append(icon("dialog-information-symbolic", 20))
+        instructions = label("", "message", selectable=True, hexpand=True)
+        panel.append(instructions)
+        stores = Gtk.Box(orientation=VERTICAL, spacing=6, valign=CENTER)
+        qr = Gtk.Picture(can_shrink=False, halign=CENTER)
+        stores.append(qr)
+        selector = style(Gtk.Box(homogeneous=True), "linked", "phone-stores")
+        stores.append(selector)
+        panel.append(stores)
+        self.phone_info.set_child(panel)
+        self.body.append(self.phone_info)
+
+        def select_store(button, platform, filename, alt, install):
+            if button.get_active():
+                self.phone_platform = platform
+                qr.set_filename(str(ASSETS / filename))
+                qr.set_alternative_text(tr(alt))
+                instructions.set_text(
+                    tr(install) + " " + tr("Connect both devices to the same local network.") + "\n\n" +
+                    tr("In KDE Connect, select this computer and request pairing. Accept the request on your desktop.") +
+                    "\n\n" + tr("If GSConnect is missing from the desktop menu, sign out and back in."))
+
+        first = None
+        for platform, filename, alt, install in (
+            ("Android", "kde-connect-google-play-qr.svg", "Scan to get KDE Connect on Google Play",
+             "Install KDE Connect from Google Play or F-Droid."),
+            ("iOS", "kde-connect-app-store-qr.svg", "Scan to get KDE Connect on the App Store",
+             "Install KDE Connect from the App Store and allow local network access."),
+        ):
+            button = Gtk.ToggleButton(label=platform)
+            if first is None:
+                first = button
+            else:
+                button.set_group(first)
+            button.connect("toggled", select_store, platform, filename, alt, install)
+            selector.append(button)
+            button.set_active(platform == self.phone_platform)
 
     def choice_tiles(self, choices, available):
         tiles = Gtk.Box(spacing=12, homogeneous=True, margin_top=8)
         self.body.append(tiles)
         for name, (runtime, filename) in choices.items():
-            tile = style(Gtk.ToggleButton(active=name in self.selected), "tile", name.lower())
+            already = name in self.installed_choices
+            tile = style(Gtk.ToggleButton(active=already or name in self.selected), "tile", name.lower().replace(" ", "-"))
             tile.set_overflow(Gtk.Overflow.HIDDEN)
-            tile.set_sensitive(available(name))
+            supported = available(name)
+            tile.set_sensitive(supported and not already)
             artwork = Gtk.Overlay(height_request=152, overflow=Gtk.Overflow.HIDDEN)
             artwork.set_child(Gtk.Box())
-            mark = style(file_icon(ICONS / filename, 152), "tile-mark")
+            mark = style(choice_icon(filename, 216 if name == PHONE else 152), "tile-mark")
             mark.set_halign(Gtk.Align.END)
             mark.set_valign(CENTER)
             mark.set_can_target(False)
@@ -561,7 +646,11 @@ class Wizard(Adw.Application):
             content.append(check)
             content.append(Gtk.Box(vexpand=True))
             content.append(label(name, "tile-title"))
-            content.append(label(runtime if tile.get_sensitive() else "Unavailable on this system", "detail"))
+            detail = tr(runtime) if supported else tr("Unavailable on this system")
+            if already:
+                status = "Already enabled" if name in TV_CHOICES else "Already installed"
+                detail = f"{tr(runtime)} · {tr(status)}"
+            content.append(label(detail, "detail"))
             artwork.add_overlay(content)
             artwork.set_measure_overlay(content, True)
             tile.set_child(artwork)
@@ -578,11 +667,13 @@ class Wizard(Adw.Application):
             if not tile.get_active():
                 self.play_check.set_active(False)
             self.play_option.set_reveal_child(tile.get_active())
+        elif name == PHONE:
+            self.phone_info.set_reveal_child(tile.get_active())
         elif name == "Emulators":
             self.emulator_info.set_reveal_child(tile.get_active())
 
     def toggle_play(self, checkbox):
-        if checkbox.get_active() and "Android" in self.selected:
+        if checkbox.get_active() and "Android" in self.selected | self.installed_choices:
             self.selected.add(GOOGLE_PLAY)
         else:
             self.selected.discard(GOOGLE_PLAY)
@@ -621,11 +712,16 @@ class Wizard(Adw.Application):
             group.append(label("No optional software selected.", "message"))
         if any(name in self.selected for name in TV_CHOICES):
             group.append(label("TV mode automatically signs you in to this account.", "message"))
+            group.append(label(shared.TV_BOOT, "message"))
+            if self.results.get("Steam") == "Enabled":
+                group.append(label("TV Mode is installed. Open Steam from the desktop to finish its first update.", "message"))
+        for message in self.session_messages.values():
+            group.append(label(message, "message"))
         for name in CHOICES:
             if name in self.selected:
                 runtime, filename = CHOICES[name]
                 row = Gtk.Box(spacing=10)
-                row.append(file_icon(ICONS / filename, 26))
+                row.append(choice_icon(filename, 26))
                 row.append(label(f"{tr(name)} · {tr(runtime)}", "item", hexpand=True))
                 status = label(self.results.get(name, "Selected"), "detail")
                 row.append(status)
@@ -718,6 +814,13 @@ class Wizard(Adw.Application):
         if error:
             self.show_error(tr("Setup could not finish. {error}").format(error=tr(error)))
             self.next_btn.set_label(tr("Retry"))
+        elif not self.preview and PHONE in self.selected:
+            try:
+                shared.phone_settings(self.window.get_display())
+            except (GLib.Error, RuntimeError) as exc:
+                self.show_error(str(exc))
+        if self.selected and not self.preview:
+            shared.notify_changed()
         self.next_btn.grab_focus()
         return False
 

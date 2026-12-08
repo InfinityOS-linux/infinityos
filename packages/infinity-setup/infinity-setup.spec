@@ -93,6 +93,7 @@ fi
 /usr/bin/infinity-welcome
 /usr/share/infinityos/welcome/
 /usr/share/applications/org.infinityos.Welcome.desktop
+/usr/share/applications/org.infinityos.AndroidPhoneConnect.desktop
 /usr/bin/infinity-local-ai
 /usr/bin/__pycache__/infinity-local-ai*.pyc
 /usr/share/infinityos/launcher.py
@@ -100,6 +101,8 @@ fi
 /usr/share/infinityos/launcher_backend.py
 /usr/share/infinityos/launcher_tv.py
 /usr/share/infinityos/launcher_media.py
+/usr/share/infinityos/launcher_phone.py
+/usr/share/infinityos/launcher_shared.py
 /usr/share/infinityos/launcher_android.py
 /usr/share/infinityos/infinityos_droidloom.cil
 /usr/share/infinityos/__pycache__/launcher*.pyc

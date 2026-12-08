@@ -20,6 +20,7 @@ except ImportError:
 from launcher_backend import (APPS, CRAFT_SUITE, active_local_model, configured_apps, available, deactivate_local_model,
                               install, progress_reporting, privileged_transaction, installed, installed_flatpaks, catalog_state, selected_ai, downloaded_local_models,
                               open_lutris_installer, removable, uninstall)
+import launcher_shared as shared
 from launcher_i18n import tr
 from launcher_tv import enabled as tv_enabled, set_enabled as set_tv_enabled
 
@@ -370,6 +371,10 @@ class InfinityApps(Gtk.Application):
         self.switches = {}
         self.initial_active = {}
         self.notes = {}
+        self.notice_rows = {}
+        self.last_changed = set()
+        self.pending_phone_open = False
+        self.syncing_shared = False
         self.tv_switches = {}
         self.tv_initial = {}
         self.tv_notes = {}
@@ -475,6 +480,7 @@ class InfinityApps(Gtk.Application):
         self.card.remove(self.loading_label)
         self.card.remove(self.retry_catalog)
         self._build_catalog()
+        self.catalog_watch = shared.CatalogWatch(self.window, self._shared_state_changed)
         return False
 
     def _build_toolbar(self):
@@ -579,6 +585,12 @@ class InfinityApps(Gtk.Application):
         footer.append(self.details_button)
         footer.append(self.stop_button)
         footer.append(self.save_button)
+        self.session_notice = label("", "infinity-muted")
+        self.session_notice.set_wrap(True)
+        self.session_notice.set_margin_start(28)
+        self.session_notice.set_margin_end(28)
+        self.session_notice.set_visible(False)
+        backdrop.append(self.session_notice)
         backdrop.append(footer)
         self.progress = Gtk.ProgressBar()
         self.progress.add_css_class("infinity-install-progress")
@@ -743,7 +755,7 @@ class InfinityApps(Gtk.Application):
             details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
             details.set_hexpand(True)
             details.set_valign(Gtk.Align.START)
-            details.append(label(app.name, "infinity-app-name"))
+            details.append(label(tr(app.name), "infinity-app-name"))
             note = label(tr(app.description), "infinity-muted")
             note.set_wrap(True)
             note.set_max_width_chars(68)
@@ -756,6 +768,12 @@ class InfinityApps(Gtk.Application):
                 status.set_ellipsize(Pango.EllipsizeMode.END)
             status.set_visible(False)
             details.append(status)
+            if app.kind == "gsconnect" or app.source == "openrazer-meta":
+                extra = label("", "infinity-muted")
+                extra.set_wrap(True)
+                extra.set_visible(False)
+                details.append(extra)
+                self.notice_rows[app] = extra
             if app.website.startswith("https://github.com/storytold/"):
                 link = Gtk.LinkButton(uri=app.website, label=tr("View source and releases"))
                 link.add_css_class("infinity-link")
@@ -844,6 +862,11 @@ class InfinityApps(Gtk.Application):
                 note.set_wrap(True)
                 note.set_max_width_chars(68)
                 details.append(note)
+                extra = label(tr(shared.TV_BOOT), "infinity-muted")
+                extra.set_wrap(True)
+                extra.set_visible(tv_enabled(mode))
+                details.append(extra)
+                self.notice_rows[mode] = extra
                 status = label(tr("Enabled") if tv_enabled(mode) else "", "infinity-app-status")
                 status.set_single_line_mode(True)
                 status.set_width_chars(1)
@@ -864,6 +887,36 @@ class InfinityApps(Gtk.Application):
                 row.append(switch)
                 body.append(row)
         return scroller
+
+    def _shared_state_changed(self, states, modes, notices):
+        if self.busy or self.closing:
+            return
+        self.syncing_shared = True
+        try:
+            for app, active in states.items():
+                if app not in self.switches or self.initial_active[app] == active:
+                    continue
+                switch = self.switches[app]
+                self._installed(app, active)
+                switch.set_active(active)
+                self._app_switch_changed(switch, None, app)
+                switch.set_sensitive(available(app) and (not active or removable(app, known_installed=True)))
+            for mode, active in modes.items():
+                if self.tv_initial.get(mode) != active:
+                    self._tv_applied(mode, active)
+                    self.tv_switches[mode].set_active(active)
+        finally:
+            self.syncing_shared = False
+        messages = dict(notices)
+        messages.update({mode: shared.TV_BOOT for mode, active in modes.items() if active})
+        for item, row in self.notice_rows.items():
+            message = messages.get(item)
+            row.set_text(tr(message) if message else "")
+            row.set_visible(bool(message))
+        recent = list(dict.fromkeys(tr(message) for item, message in messages.items()
+                                    if item in self.last_changed))
+        self.session_notice.set_text("\n".join(recent))
+        self.session_notice.set_visible(bool(recent))
 
     def _app_switch_changed(self, switch, _property, app):
         note = self.notes.get(app)
@@ -889,10 +942,14 @@ class InfinityApps(Gtk.Application):
             note.set_visible(False)
 
     def _steam_toggled(self, switch, _property):
+        if getattr(self, "syncing_shared", False):
+            return
         if not switch.get_active() and "steam" in self.tv_switches:
             self.tv_switches["steam"].set_active(False)
 
     def _steam_tv_toggled(self, switch, _property):
+        if getattr(self, "syncing_shared", False):
+            return
         if switch.get_active():
             for app, steam_switch in self.switches.items():
                 if app.source == "com.valvesoftware.Steam":
@@ -900,6 +957,8 @@ class InfinityApps(Gtk.Application):
                     break
 
     def _droidloom_toggled(self, switch, _property):
+        if getattr(self, "syncing_shared", False):
+            return
         if not switch.get_active():
             for app, gapps_switch in self.switches.items():
                 if app.kind == "droidloom-gapps" and gapps_switch.get_sensitive():
@@ -907,6 +966,8 @@ class InfinityApps(Gtk.Application):
                     break
 
     def _droidloom_gapps_toggled(self, switch, _property):
+        if getattr(self, "syncing_shared", False):
+            return
         if switch.get_active():
             for app, droidloom_switch in self.switches.items():
                 if app.kind == "droidloom" and droidloom_switch.get_sensitive():
@@ -998,7 +1059,7 @@ class InfinityApps(Gtk.Application):
             matches.append("office")
         visible_rows = set()
         for app, row in self.rows.items():
-            visible = query in (app.name + " " + tr(app.description) + " " + app.category).casefold()
+            visible = query in (app.name + " " + tr(app.name) + " " + tr(app.description) + " " + app.category).casefold()
             if visible:
                 visible_rows.add(row)
                 matches.append(app.category.lower())
@@ -1051,7 +1112,7 @@ class InfinityApps(Gtk.Application):
 
         installs, removals, enables, disables = [], [], [], []
         for app, enabled in changes:
-            (installs if enabled else removals).append((app.name, self._app_icon(app)))
+            (installs if enabled else removals).append((tr(app.name), self._app_icon(app)))
         for mode, enabled in tv_changes:
             name, icon, _description = TV_MODES[mode]
             (enables if enabled else disables).append((tr(name), Gtk.Image.new_from_icon_name(icon)))
@@ -1080,6 +1141,12 @@ class InfinityApps(Gtk.Application):
             message.set_max_width_chars(62)
             notice.append(message)
             content.append(notice)
+
+        if any(enabled and app.kind == "gsconnect" for app, enabled in changes):
+            hint = label(tr("If the phone icon does not appear in the top bar, sign out and back in."),
+                         "infinity-muted")
+            hint.set_wrap(True)
+            content.append(hint)
 
         cancel = dialog.add_button(tr("Back"), Gtk.ResponseType.CANCEL)
         action = dialog.add_button(tr("Install" if installs and not removals and not tv_changes
@@ -1179,6 +1246,8 @@ class InfinityApps(Gtk.Application):
 
     def _start_install(self, changes, tv_changes):
         self.last_errors = []
+        self.last_changed = {item for item, active in [*changes, *tv_changes] if active}
+        self.session_notice.set_visible(False)
         if hasattr(self, "details_button"):
             self.details_button.set_visible(False)
         self.search.set_sensitive(False)
@@ -1240,6 +1309,7 @@ class InfinityApps(Gtk.Application):
         steam_tv_selected = ("steam", True) in tv_changes
         steam_tv_installed = False
         steam_tv_disable_failed = False
+        dock_ids = []
         steam_install_failed = False
         droidloom_install_failed = False
         for index, (kind, item, enabled) in enumerate(operations, 1):
@@ -1268,6 +1338,9 @@ class InfinityApps(Gtk.Application):
                         install(item, defer_system_dependencies=True)
                     else:
                         install(item)
+                    if item.kind in ("droidloom-gapps", "winboat-rpm"):
+                        dock_ids.append(shared.dock_launcher(item))
+                        shared.pin_launchers(dock_ids)
                 elif item.kind == "local-model":
                     deactivate_local_model()
                 else:
@@ -1281,6 +1354,8 @@ class InfinityApps(Gtk.Application):
                 if kind == "app" and item.kind == "droidloom" and enabled:
                     droidloom_install_failed = True
             else:
+                if kind == "app" and item.kind == "gsconnect":
+                    self.pending_phone_open = enabled
                 if kind == "app" and item.kind == "local-model" and enabled:
                     for old in old_models:
                         GLib.idle_add(self._installed, old, False)
@@ -1311,6 +1386,7 @@ class InfinityApps(Gtk.Application):
 
     def _finished(self, errors, steam_tv_installed=False):
         self.busy = False
+        shared.notify_changed()
         if self.progress_source:
             GLib.source_remove(self.progress_source)
             self.progress_source = 0
@@ -1354,6 +1430,12 @@ class InfinityApps(Gtk.Application):
                 self._show_error_dialog(self.last_errors)
         else:
             self._complete(steam_tv_installed)
+            if getattr(self, "pending_phone_open", False):
+                self.pending_phone_open = False
+                try:
+                    shared.phone_settings(self.window.get_display())
+                except (GLib.Error, RuntimeError) as error:
+                    self.status.set_text(tr(str(error)))
         return False
 
     def _complete(self, steam_tv_installed=False):

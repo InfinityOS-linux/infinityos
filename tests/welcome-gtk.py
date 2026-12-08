@@ -83,6 +83,7 @@ class WelcomeTests(unittest.TestCase):
             ("Are there any services You want to login?", "Z którymi usługami chcesz połączyć swoje konto?"),
             ("What’s on the menu today?", "Co dziś w menu?"),
             ("Couch mode: engaged. Grab your controller.", "Czas na kanapę. Chwyć kontroler!"),
+            ("Connect your phone", "Połącz telefon"),
             ("InfinityOS is secured by default.", "InfinityOS chroni Cię od samego początku."),
             ("InfinityTerminal, at your service.", "InfinityTerminal do usług."),
             ("Your system, your rules.", "Twój system, Twoje zasady."),
@@ -97,7 +98,7 @@ class WelcomeTests(unittest.TestCase):
         app = wizard.Wizard()
         app.register(None)
         with tempfile.TemporaryDirectory() as temp, patch.object(wizard, "MARKER", Path(temp) / "complete"):
-            with patch.object(wizard.Goa.Client, "new"), patch.object(wizard, "ICONS", SHARE / "launcher-icons"):
+            with patch.object(wizard.shared, "CatalogWatch"), patch.object(wizard.Goa.Client, "new"), patch.object(wizard, "ICONS", SHARE / "launcher-icons"):
                 with patch.object(Gtk.Window, "fullscreen", autospec=True) as fullscreen:
                     app.activate()
                     fullscreen.assert_called_once()
@@ -142,11 +143,56 @@ class WelcomeTests(unittest.TestCase):
                     self.assertFalse(app.selected)
 
                 if index == 2:
+                    _, apps = systems.catalog()
+                    app.shared_state_changed({apps["Android"]: True, apps["Windows"]: True}, {}, {})
+                    tile = app.play_option.get_prev_sibling().get_first_child()
+                    self.assertTrue(tile.get_active())
+                    self.assertFalse(tile.get_sensitive())
+                    self.assertTrue(tile.get_next_sibling().get_active())
+                    self.assertIn("Już zainstalowano" if polish else "Already installed", " ".join(labels(tile)))
+                    self.assertTrue(app.play_check.get_sensitive())
+                    app.play_check.set_active(True)
+                    self.assertEqual(app.selected, {systems.GOOGLE_PLAY})
+                    app.shared_state_changed({apps["Android"]: True, apps[systems.GOOGLE_PLAY]: True}, {}, {})
+                    self.assertTrue(app.play_check.get_active())
+                    self.assertFalse(app.play_check.get_sensitive())
+                    self.assertFalse(app.selected)
+                    app.shared_state_changed({}, {}, {})
                     tile = app.play_option.get_prev_sibling().get_first_child()
                     tile.set_active(True)
                     self.assertTrue(app.play_option.get_reveal_child())
                     app.play_check.set_active(True)
-                if index == 6:
+                if index == 4:
+                    self.assertFalse(app.phone_info.get_reveal_child())
+                    tile = app.phone_info.get_prev_sibling().get_first_child()
+                    tile.set_active(True)
+                    self.assertTrue(app.phone_info.get_reveal_child())
+                    self.assertIn("KDE Connect", " ".join(labels(app.phone_info)))
+                    self.assertIn("sparowanie" if polish else "request pairing", " ".join(labels(app.phone_info)))
+                    store_box = app.phone_info.get_child().get_last_child()
+                    qr, selector = store_box.get_first_child(), store_box.get_last_child()
+                    self.assertTrue(qr.get_file().get_path().endswith("google-play-qr.svg"))
+                    selector.get_last_child().set_active(True)
+                    self.assertEqual(app.phone_platform, "iOS")
+                    self.assertTrue(qr.get_file().get_path().endswith("app-store-qr.svg"))
+                    self.assertIn("App Store", qr.get_alternative_text())
+                    help_text = " ".join(labels(app.phone_info))
+                    self.assertIn("App Store", help_text)
+                    self.assertNotIn("F-Droid", help_text)
+                    self.assertIn("\n\nJeśli" if polish else "\n\nIf GSConnect", help_text)
+                    tile.set_active(False)
+                    self.assertFalse(app.phone_info.get_reveal_child())
+                    self.assertNotIn(systems.PHONE, app.selected)
+                    tile.set_active(True)
+                    app.next_btn.emit("clicked")
+                    app.back_btn.emit("clicked")
+                    self.assertTrue(app.phone_info.get_reveal_child())
+                    self.assertEqual(app.phone_platform, "iOS")
+                    store_box = app.phone_info.get_child().get_last_child()
+                    self.assertTrue(store_box.get_last_child().get_last_child().get_active())
+                    store_box.get_last_child().get_first_child().set_active(True)
+                    self.assertIn("F-Droid", " ".join(labels(app.phone_info)))
+                if index == 7:
                     copy = " ".join(labels(app.body))
                     self.assertIn("Tworzymy ten system razem" if polish else "social channels. We’re building", copy)
                 if index == 3:
@@ -168,7 +214,7 @@ class WelcomeTests(unittest.TestCase):
                     app.next_btn.emit("clicked")
                 if index < len(pages) - 1:
                     app.next_btn.emit("clicked")
-            self.assertEqual(app.selected, {"Android", systems.GOOGLE_PLAY})
+            self.assertEqual(app.selected, {"Android", systems.GOOGLE_PLAY, systems.PHONE})
             backend, _ = systems.catalog()
             installed = set()
             attempts = []
@@ -184,9 +230,11 @@ class WelcomeTests(unittest.TestCase):
             with patch.object(backend, "installed", side_effect=lambda app: app.kind in installed), \
                  patch.object(backend, "install", side_effect=install), \
                  patch.object(systems, "dock_launcher", return_value="play.desktop"), \
-                 patch.object(systems, "pin_launchers") as pin:
+                 patch.object(systems, "pin_launchers") as pin, \
+                 patch.object(wizard.Gio.DesktopAppInfo, "new") as phone_shortcut:
                 app.preview = True
                 finish()
+                phone_shortcut.assert_not_called()
                 self.assertEqual(attempts, [])
                 self.assertFalse(wizard.MARKER.exists())
                 app.back_btn.emit("clicked")
@@ -194,11 +242,14 @@ class WelcomeTests(unittest.TestCase):
                 app.preview = False
                 finish()
                 self.assertFalse(wizard.MARKER.exists())
+                phone_shortcut.assert_not_called()
                 self.assertEqual(app.next_btn.get_label(), "Spróbuj ponownie" if polish else "Retry")
                 finish()
                 self.assertTrue(wizard.MARKER.exists())
-                self.assertEqual(attempts, ["droidloom", "droidloom-gapps", "droidloom-gapps"])
+                self.assertEqual(attempts, ["droidloom", "droidloom-gapps", "droidloom-gapps", "gsconnect"])
                 pin.assert_called_once_with(["play.desktop"])
+                phone_shortcut.assert_called_once_with("org.infinityos.AndroidPhoneConnect.desktop")
+                phone_shortcut.return_value.launch.assert_called_once()
             app.stop_music()
             app.window.destroy()
 

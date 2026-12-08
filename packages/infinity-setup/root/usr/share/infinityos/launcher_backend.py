@@ -104,6 +104,9 @@ APPS = (
     App("System", "Mailspring", "flatpak", "com.getmailspring.Mailspring", "Read and organize email from several accounts.", group="Email clients", icon="mail-unread-symbolic"),
     App("System", "Safe Disk Cleaner", "github-appimage", "cyb3rl00m/safe-disk-cleaner", "See what uses disk space and remove unneeded files.", website="https://github.com/cyb3rl00m/safe-disk-cleaner", group="System maintenance", icon="io.github.cyb3rl00m.SafeDiskCleaner"),
     App("System", "TwinDesk", "github-appimage", "InukaAsith/TwinDesk", "Share screens, files and controls between devices.", True, website="https://github.com/InukaAsith/TwinDesk", group="Device tools", icon="twindesk"),
+    App("System", "Connect your phone", "gsconnect", "gnome-shell-extension-gsconnect",
+        "Share files and links with an Android phone or iPhone. Install KDE Connect on your phone, connect both devices to the same local network, and accept the pairing request on your desktop.",
+        website="https://kdeconnect.kde.org/download.html", group="Device tools", icon="phone-platforms"),
     App("System", "OpenLogi", "github-rpm", "AprilNEA/OpenLogi", "Set up Logitech mouse buttons and sensitivity.", website="https://github.com/AprilNEA/OpenLogi", group="Device tools", icon="openlogi"),
     App("System", "OpenRazer", "dnf", "openrazer-meta", "Enable and configure Razer gaming devices.", website="https://github.com/openrazer/openrazer", group="Device tools", icon="openrazer"),
     App("Systems", "Windows", "winboat-rpm", "winboat-org/winboat", "Run Microsoft Windows on this machine using Winboat.", True, website="https://github.com/winboat-org/winboat", group="Windows", icon="windows11", package="winboat"),
@@ -268,7 +271,7 @@ def removable(app, home=None, known_installed=None):
     if app.kind in (
         "flatpak", "dnf", "github-rpm", "winboat-rpm", "discord-rpm",
         "github-appimage", "antigravity", "epic-native", "streaming",
-        "droidloom", "droidloom-gapps",
+        "droidloom", "droidloom-gapps", "gsconnect",
     ):
         return installed(app, home) if known_installed is None else known_installed
     if app.kind == "npm":
@@ -346,6 +349,10 @@ def uninstall(app, home=None):
             (home / ".local/share/applications/steam-arm64.desktop").unlink(missing_ok=True)
         else:
             _run(["pkexec", "rpm", "-e", "--", "steam"])
+        return
+    if app.kind == "gsconnect":
+        from launcher_phone import remove
+        remove(home, _run)
         return
     if app.kind in ("github-rpm", "winboat-rpm", "dnf"):
         # rpm refuses dependent removals instead of cascading to other apps.
@@ -431,6 +438,10 @@ def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None
         return _driver_module_installed(app.source, DRIVERS[app.source][4]) and (
             app.source != "xone" or _xone_firmware_valid())
     package = _rpm_package_name(app)
+    if app.kind == "gsconnect":
+        from launcher_phone import enabled
+        if not enabled(home):
+            return False
     if rpm_names is not None:
         return package in rpm_names
     return subprocess.run(["rpm", "-q", package], stdout=subprocess.DEVNULL,
@@ -1075,6 +1086,10 @@ def install(app, home=None, *, defer_system_dependencies=False):
             raise ValueError(f"Unknown controller driver: {app.source}")
         _run(["pkexec", "/usr/bin/python3", str(Path(__file__).resolve()),
               "--install-driver", app.source])
+    elif app.kind == "gsconnect":
+        from launcher_phone import configure
+        _run(["pkexec", "dnf", "-y", "install", app.source])
+        configure(home, _run)
     elif app.kind == "dnf":
         if app.source == "mpv":
             _run(["pkexec", "dnf", "-y", "install", "mpv"])

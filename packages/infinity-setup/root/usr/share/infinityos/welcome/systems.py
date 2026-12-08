@@ -7,53 +7,11 @@ from pathlib import Path
 from gi.repository import Gio
 
 from welcome_i18n import tr
-from welcome_mail import MAIL_CLIENTS, THUNDERBIRD_IDS, configure_thunderbird, verify_mail_accounts
 
-SYSTEM_DIR = Path("/usr/share/infinityos")
+SYSTEM_DIR = Path(__file__).resolve().parents[1]
 sys.path.append(str(SYSTEM_DIR))
-GOOGLE_PLAY = "Google Play"
-KINDS = {"Android": "droidloom", GOOGLE_PLAY: "droidloom-gapps", "Windows": "winboat-rpm"}
-
-TV_MODES = {"Emulators": "esde", "Steam": "steam"}
-
-
-def catalog():
-    import launcher_backend as backend
-    by_kind = {app.kind: app for app in backend.APPS if app.kind in KINDS.values()}
-    return backend, {name: by_kind[kind] for name, kind in KINDS.items()}
-
-
-def dock_launcher(app):
-    if app.kind == "droidloom-gapps":
-        from launcher_android import PLAY_STORE_DESKTOP, desktop_path, sync_play_store_launcher
-        if not desktop_path().with_name(PLAY_STORE_DESKTOP).is_file():
-            sync_play_store_launcher(Path.home(), True)
-        return PLAY_STORE_DESKTOP
-    # Use the desktop ID shipped by the installed WinBoat RPM.
-    files = subprocess.run(["rpm", "-ql", app.package], capture_output=True,
-                           text=True, check=True, timeout=15).stdout.splitlines()
-    directory = Path("/usr/share/applications")
-    for path in map(Path, files):
-        if path.suffix == ".desktop" and path.is_relative_to(directory) and path.is_file():
-            info = Gio.DesktopAppInfo.new_from_filename(str(path))
-            if info and (path.stem.casefold() == "winboat" or info.get_name().casefold() == "winboat"):
-                return "-".join(path.relative_to(directory).parts)
-    raise RuntimeError("WinBoat is installed, but its desktop launcher could not be found.")
-
-
-def pin_launchers(desktop_ids, index=1):
-    source = Gio.SettingsSchemaSource.get_default()
-    schema = source.lookup("org.gnome.shell", True) if source else None
-    if not schema:
-        raise RuntimeError("GNOME Shell dock settings are unavailable.")
-    settings = Gio.Settings.new_full(schema, None, None)
-    current = settings.get_strv("favorite-apps")
-    others = [entry for entry in current if entry not in desktop_ids]
-    updated = others[:index] + desktop_ids + others[index:]
-    if current != updated:
-        if not settings.set_strv("favorite-apps", updated):
-            raise RuntimeError("GNOME could not save the selected dock icons.")
-        Gio.Settings.sync()
+from welcome_mail import MAIL_CLIENTS, THUNDERBIRD_IDS, configure_thunderbird, verify_mail_accounts
+from launcher_shared import GOOGLE_PLAY, PHONE, KINDS, TV_MODES, catalog, dock_launcher, pin_launchers
 
 
 def apply_choices(selected, preview, report, mail_accounts=()):
@@ -80,6 +38,9 @@ def _apply_selected(selected, preview, report, mail_accounts):
         if not backend.available(app):
             raise RuntimeError(tr("{name} is unavailable on this architecture.").format(name=tr(name)))
         if backend.installed(app):
+            if name == PHONE and not preview:
+                subprocess.run(["gsettings", "set", "org.gnome.Shell.Extensions.GSConnect",
+                                "show-indicators", "true"], check=True)
             report(name, "Already installed")
         elif preview:
             report(name, "Would install")

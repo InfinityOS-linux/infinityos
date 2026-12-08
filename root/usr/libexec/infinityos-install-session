@@ -53,7 +53,7 @@ def allowed(command):
             'designcraft', 'cadcraft', 'figcraft', 'solidcraft', 'materialcraft',
             'texturecraft', 'soundcraft', 'craft-anything', 'pinokio', 'Pinokio',
             'euro-office-euro-office', 'openlogi', 'winboat', 'mpv',
-            'docker-ce', 'openrazer-meta',
+            'docker-ce', 'openrazer-meta', 'gnome-shell-extension-gsconnect',
         }
     if program == 'flatpak':
         catalog_flatpaks = {
@@ -75,6 +75,8 @@ def allowed(command):
                 args[4] in catalog_flatpaks) or args == [
                     'update', '--system', '--noninteractive', '--assumeyes']
     if program == '/usr/bin/python3':
+        if args[:1] == ['/usr/share/infinityos/launcher_phone.py']:
+            return args[1:] in (['--enable-firewall'], ['--remove-firewall'])
         if args in (['/usr/share/infinityos/launcher_android.py', '--initialize'],
                     ['/usr/share/infinityos/launcher_android.py', '--initialize-gapps'],
                     ['/usr/share/infinityos/launcher_android.py', '--uninstall'],

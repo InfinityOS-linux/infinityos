@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Connect your phone
+Name[pl]=Połącz telefon
+Comment=Pair an Android phone or iPhone and manage connected devices
+Comment[pl]=Sparuj telefon z Androidem lub iPhone’a i zarządzaj połączonymi urządzeniami
+Exec=gapplication action org.gnome.Shell.Extensions.GSConnect preferences
+TryExec=/usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io/service/daemon.js
+Icon=org.gnome.Shell.Extensions.GSConnect
+Terminal=false
+Categories=Network;
+Keywords=Android;iOS;iPhone;Apple;Phone;GSConnect;KDE Connect;Pair;
+Keywords[pl]=Android;iOS;iPhone;Apple;Telefon;GSConnect;KDE Connect;Parowanie;

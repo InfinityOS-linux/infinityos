@@ -2,6 +2,13 @@
 from gi.repository import GLib
 
 POLISH = {
+    "TV Mode is installed. Open Steam from the desktop to finish its first update.":
+        "Tryb TV jest zainstalowany. Otwórz Steam na pulpicie, aby dokończyć pierwszą aktualizację.",
+    "Configure installed email client": "Skonfiguruj zainstalowany program pocztowy",
+    "Google Play and Google services · Installed": "Google Play i usługi Google · Zainstalowano",
+    "Sign out and back in to show your connected phone in the top bar.": "Wyloguj się i zaloguj ponownie, aby zobaczyć połączony telefon na górnym pasku.",
+    "Sign out and back in to use your new Razer device permissions.": "Wyloguj się i zaloguj ponownie, aby uzyskać dostęp do urządzeń Razer.",
+    "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
     'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':
         'Witaj w Infinity<span foreground="#c5a0f4">OS</span> _02',
     "This creator will help you to set everything up.": "Ten kreator pomoże Ci wszystko skonfigurować.",
@@ -73,6 +80,19 @@ POLISH = {
     "Put each ROM in its system’s folder under <tt>roms</tt> and BIOS files in <tt>bios</tt>.":
         "W katalogu domowym znajdziesz folder <tt>Emulation</tt>.\n"
         "W <tt>roms</tt> umieść pliki ROM w podfolderze danej konsoli lub systemu, a pliki BIOS w <tt>bios</tt>.",
+    "Scan to get KDE Connect on Google Play": "Zeskanuj kod, aby pobrać KDE Connect z Google Play",
+    "Phone settings could not open.": "Nie udało się otworzyć ustawień telefonu.",
+    "Connect your phone": "Połącz telefon",
+    "Share files and links with an Android phone or iPhone.": "Przesyłaj pliki i linki między komputerem a telefonem z Androidem lub iPhone’em.",
+    "Scan to get KDE Connect on the App Store": "Zeskanuj kod, aby pobrać KDE Connect z App Store",
+    "Install KDE Connect from Google Play or F-Droid.": "Zainstaluj KDE Connect z Google Play lub F-Droid.",
+    "Install KDE Connect from the App Store and allow local network access.":
+        "Zainstaluj KDE Connect z App Store i zezwól aplikacji na dostęp do sieci lokalnej.",
+    "Connect both devices to the same local network.": "Połącz oba urządzenia z tą samą siecią lokalną.",
+    "In KDE Connect, select this computer and request pairing. Accept the request on your desktop.":
+        "W KDE Connect wybierz ten komputer i poproś o sparowanie. Zaakceptuj prośbę na komputerze.",
+    "If GSConnect is missing from the desktop menu, sign out and back in.":
+        "Jeśli w menu pulpitu nie ma GSConnect, wyloguj się i zaloguj ponownie.",
     "InfinityOS is secured by default.": "InfinityOS chroni Cię od samego początku.",
     "Linux is known for being safe. Still, it’s better to be sure - and we’ve got you covered.":
         "Linux ma opinię bezpiecznego systemu. Mimo to warto mieć pewność. My już o to zadbaliśmy.",

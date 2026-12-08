@@ -91,6 +91,22 @@ class SetupPageTests(unittest.TestCase):
         with patch.object(app, '_animate'), patch.object(app, '_refresh_ai'), \
              patch.object(launcher, 'tv_enabled', return_value=False):
             app._build_catalog()
+        _, shared_apps = launcher.shared.catalog()
+        android, windows, phone = (shared_apps[k] for k in ("Android", "Windows", launcher.shared.PHONE))
+        app.switches[windows].set_active(True)  # Pending local choice.
+        app._shared_state_changed({android: True, windows: False, phone: True}, {"esde": True},
+                                  {phone: launcher.shared.PHONE_LOGIN})
+        self.assertTrue(app.initial_active[android])
+        self.assertTrue(app.switches[android].get_active())
+        self.assertTrue(app.switches[windows].get_active())
+        self.assertFalse(app.initial_active[windows])
+        self.assertEqual(app.notes[phone].get_text(), launcher.tr("Installed"))
+        self.assertEqual(app.notice_rows[phone].get_text(), launcher.tr(launcher.shared.PHONE_LOGIN))
+        self.assertTrue(app.tv_switches["esde"].get_active())
+        app._shared_state_changed({android: False, phone: False}, {"esde": False}, {})
+        self.assertFalse(app.switches[phone].get_active())
+        self.assertFalse(app.notice_rows[phone].get_visible())
+        app.switches[windows].set_active(False)
         self.assertEqual(list(app.tabs)[0], 'system')
         self.assertEqual(list(app.tabs)[-1], 'ai')
         self.assertEqual(app.stack.get_visible_child_name(), 'system')

@@ -1,0 +1,157 @@
+"""Desktop integration and state shared by InfinityApps and Welcome."""
+import grp
+import logging
+import os
+import pwd
+import subprocess
+import threading
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+GOOGLE_PLAY = "Google Play"
+PHONE = "Connect your phone"
+KINDS = {PHONE: "gsconnect", "Android": "droidloom", GOOGLE_PLAY: "droidloom-gapps", "Windows": "winboat-rpm"}
+
+TV_MODES = {"Emulators": "esde", "Steam": "steam"}
+MAIL_CLIENTS = {"GNOME Evolution": "org.gnome.Evolution", "Mozilla Thunderbird": "org.mozilla.thunderbird"}
+PHONE_LOGIN = "Sign out and back in to show your connected phone in the top bar."
+RAZER_LOGIN = "Sign out and back in to use your new Razer device permissions."
+TV_BOOT = "Restart and select TV Mode from the boot menu."
+BUS_INTERFACE = "org.infinityos.Setup"
+BUS_PATH = "/org/infinityos/Setup"
+
+
+def catalog():
+    import launcher_backend as backend
+    by_kind = {app.kind: app for app in backend.APPS if app.kind in KINDS.values()}
+    by_source = {app.source: app for app in backend.APPS}
+    apps = {name: by_kind[kind] for name, kind in KINDS.items()}
+    apps.update({name: by_source[source] for name, source in MAIL_CLIENTS.items()})
+    return backend, apps
+
+
+def phone_settings(display):
+    entry = Gio.DesktopAppInfo.new("org.infinityos.AndroidPhoneConnect.desktop")
+    if not entry or not entry.launch([], display.get_app_launch_context()):
+        raise RuntimeError("Phone settings could not open.")
+
+
+def session_notices(installed_apps):
+    notices = {}
+    for app in installed_apps:
+        if app.kind == "gsconnect":
+            # An RPM installed after Shell starts is discovered at next login.
+            from launcher_phone import UUID
+            try:
+                bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+                info = bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions",
+                                     "org.gnome.Shell.Extensions", "GetExtensionInfo",
+                                     GLib.Variant("(s)", (UUID,)), None, Gio.DBusCallFlags.NONE,
+                                     2500, None).unpack()[0]
+            except GLib.Error as error:
+                logging.warning("Could not check the GNOME session: %s", error)
+                continue
+            if not info:
+                notices[app] = PHONE_LOGIN
+        elif app.source == "openrazer-meta":
+            try:
+                group = grp.getgrnam("plugdev")
+            except KeyError:
+                continue
+            if group.gr_gid not in {*os.getgroups(), os.getgid()}:
+                if pwd.getpwuid(os.getuid()).pw_name in group.gr_mem:
+                    notices[app] = RAZER_LOGIN
+    return notices
+
+
+def read_state():
+    import launcher_tv
+    backend, apps = catalog()
+    tracked = set(apps.values())
+    tracked.update(app for app in backend.APPS if app.source in ("openrazer-meta", "com.valvesoftware.Steam"))
+    flatpaks = backend.installed_flatpaks()
+    states = {app: backend.available(app) and backend.installed(app, flatpak_ids=flatpaks) for app in tracked}
+    modes = {mode: launcher_tv.enabled(mode) for mode in TV_MODES.values()}
+    notices = session_notices(app for app, active in states.items() if active)
+    return states, modes, notices
+
+
+def notify_changed():
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION).emit_signal(None, BUS_PATH, BUS_INTERFACE, "CatalogChanged", None)
+    except GLib.Error as error:
+        logging.warning("Could not notify the other installer: %s", error)
+
+
+class CatalogWatch:
+    """Re-read actual state on focus or after either installer applies a transaction."""
+    def __init__(self, window, update):
+        self.update = update
+        self.generation = 0
+        self.running = False
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.subscription = self.bus.signal_subscribe(None, BUS_INTERFACE, "CatalogChanged", BUS_PATH,
+                                                     None, Gio.DBusSignalFlags.NONE, self.refresh)
+        window.connect("notify::is-active", lambda w, _p: self.refresh() if w.is_active() else None)
+        window.connect("destroy", self.close)
+        self.refresh()
+
+    def close(self, *_):
+        self.bus.signal_unsubscribe(self.subscription)
+        self.update = None
+
+    def refresh(self, *_):
+        self.generation += 1
+        if not self.running and self.update:
+            self.running = True
+            threading.Thread(target=self._read, args=(self.generation,), daemon=True).start()
+
+    def _read(self, generation):
+        try:
+            state = read_state()
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, GLib.Error) as error:
+            logging.warning("Could not refresh shared installations: %s", error)
+            state = None
+        GLib.idle_add(self._ready, generation, state)
+
+    def _ready(self, generation, state):
+        self.running = False
+        if self.update and generation != self.generation:
+            self.refresh()
+        elif self.update and state is not None:
+            self.update(*state)
+        return False
+
+
+def dock_launcher(app):
+    if app.kind == "droidloom-gapps":
+        from launcher_android import PLAY_STORE_DESKTOP, desktop_path, sync_play_store_launcher
+        if not desktop_path().with_name(PLAY_STORE_DESKTOP).is_file():
+            sync_play_store_launcher(Path.home(), True)
+        return PLAY_STORE_DESKTOP
+    # Use the desktop ID shipped by the installed WinBoat RPM.
+    files = subprocess.run(["rpm", "-ql", app.package], capture_output=True,
+                           text=True, check=True, timeout=15).stdout.splitlines()
+    directory = Path("/usr/share/applications")
+    for path in map(Path, files):
+        if path.suffix == ".desktop" and path.is_relative_to(directory) and path.is_file():
+            info = Gio.DesktopAppInfo.new_from_filename(str(path))
+            if info and (path.stem.casefold() == "winboat" or info.get_name().casefold() == "winboat"):
+                return "-".join(path.relative_to(directory).parts)
+    raise RuntimeError("WinBoat is installed, but its desktop launcher could not be found.")
+
+
+def pin_launchers(desktop_ids, index=1):
+    source = Gio.SettingsSchemaSource.get_default()
+    schema = source.lookup("org.gnome.shell", True) if source else None
+    if not schema:
+        raise RuntimeError("GNOME Shell dock settings are unavailable.")
+    settings = Gio.Settings.new_full(schema, None, None)
+    current = settings.get_strv("favorite-apps")
+    others = [entry for entry in current if entry not in desktop_ids]
+    updated = others[:index] + desktop_ids + others[index:]
+    if current != updated:
+        if not settings.set_strv("favorite-apps", updated):
+            raise RuntimeError("GNOME could not save the selected dock icons.")
+        Gio.Settings.sync()

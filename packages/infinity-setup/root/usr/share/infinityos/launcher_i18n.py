@@ -4,6 +4,13 @@ import locale
 
 
 POLISH = {
+    "If the phone icon does not appear in the top bar, sign out and back in.":
+        "Jeśli ikona telefonu nie pojawi się na górnym pasku, wyloguj się i zaloguj ponownie.",
+    "Sign out and back in to show your connected phone in the top bar.": "Wyloguj się i zaloguj ponownie, aby zobaczyć połączony telefon na górnym pasku.",
+    "Sign out and back in to use your new Razer device permissions.": "Wyloguj się i zaloguj ponownie, aby uzyskać dostęp do urządzeń Razer.",
+    "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
+    "Phone settings could not open.": "Nie udało się otworzyć ustawień telefonu.",
+    "Connect your phone": "Połącz telefon",
     'Weather': 'Pogoda',
     'Appearance': 'Wygląd',
     'App grid': 'Siatka aplikacji',
@@ -197,6 +204,8 @@ POLISH = {
     "Web browsers": "Przeglądarki internetowe", "Media players": "Odtwarzacze multimedialne",
     "Download managers": "Menedżery pobierania", "Email clients": "Klienci poczty",
     "System maintenance": "Konserwacja systemu",
+    "Share files and links with an Android phone or iPhone. Install KDE Connect on your phone, connect both devices to the same local network, and accept the pairing request on your desktop.":
+        "Przesyłaj pliki i linki między komputerem a telefonem z Androidem lub iPhone’em. Zainstaluj KDE Connect na telefonie, połącz oba urządzenia z tą samą siecią lokalną i zaakceptuj prośbę o sparowanie na komputerze.",
     "Device tools": "Narzędzia urządzeń", "Windows apps": "Aplikacje Windows",
     "Game launchers": "Launchery gier",
     "Selecting a TV boot entry signs in to your account automatically.":

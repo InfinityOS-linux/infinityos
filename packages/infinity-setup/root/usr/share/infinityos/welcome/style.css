@@ -46,9 +46,13 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .tile.android { background: linear-gradient(120deg, #162620, #203e32); }
 .wizard .tile.windows { background: linear-gradient(120deg, #172331, #1d3858); }
 .wizard .tile.emulators { background: linear-gradient(120deg, #282036, #423153); }
+.wizard .tile.connect-your-phone { background: linear-gradient(120deg, #182a32, #28515b); }
 .wizard .tile.steam { background: linear-gradient(120deg, #142630, #1d4054); }
 .wizard .tile-mark { opacity: .31; transform: translate(10px, -7px) rotate(-12deg); transition: opacity 160ms ease; }
 .wizard .windows .tile-mark { opacity: .48; }
+.wizard .connect-your-phone .tile-mark { opacity: .63; transform: translate(-12px, -2px) rotate(-8deg); }
+.wizard .phone-stores button { padding: 3px 8px; min-height: 24px; font-size: 13px; }
+.wizard .phone-stores button:checked { background: #705298; color: white; }
 .wizard .steam .tile-mark { opacity: .55; }
 .wizard .tile-face { padding: 13px 15px 16px; background: linear-gradient(28deg, rgba(10,11,16,.72), transparent 70%); }
 .wizard .tile-title { font-size: 19px; font-weight: 700; color: #fbf9fd; }

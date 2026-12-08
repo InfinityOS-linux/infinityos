@@ -17,7 +17,7 @@ def controller():
                 '_apply_ai_refresh', '_complete', '_close_requested', '_request_stop',
                 '_set_operation_status', '_installer_opened')]
     module = ast.Module(body=[ast.ClassDef(name='Callbacks', bases=[], keywords=[], body=methods, decorator_list=[])], type_ignores=[])
-    context = {'progress_reporting': lambda callback: nullcontext(), 'privileged_transaction': nullcontext, 'threading': SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)), 'GLib': SimpleNamespace(idle_add=lambda fn, *args: fn(*args), source_remove=Mock()),
+    context = {'shared': Mock(), 'progress_reporting': lambda callback: nullcontext(), 'privileged_transaction': nullcontext, 'threading': SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)), 'GLib': SimpleNamespace(idle_add=lambda fn, *args: fn(*args), source_remove=Mock()),
                'tr': lambda value: value, 'install': Mock(), 'uninstall': Mock(),
                'deactivate_local_model': Mock(), 'set_tv_enabled': Mock(),
                'configured_apps': lambda **kwargs: (),
