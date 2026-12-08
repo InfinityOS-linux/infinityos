@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the NVIDIA driver after login and updates
+PartOf=graphical-session.target
+ConditionPathExists=/sys/module/nvidia/version
+
+[Timer]
+OnActiveSec=20s
+OnUnitInactiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=graphical-session.target

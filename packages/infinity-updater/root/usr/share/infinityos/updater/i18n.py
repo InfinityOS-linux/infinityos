@@ -4,6 +4,14 @@ import locale
 
 
 POLISH = {
+    'NVIDIA graphics driver mismatch':
+        'Niezgodne wersje sterownika NVIDIA',
+    'The desktop is using driver {loaded}, but apps need {expected}. Wait for the driver build to finish. If this message persists, check the akmods build log in /var/cache/akmods/nvidia/.':
+        'Pulpit używa sterownika {loaded}, ale aplikacje wymagają wersji {expected}. Poczekaj na zakończenie budowania sterownika. Jeśli komunikat nadal się pojawia, sprawdź dziennik akmods w /var/cache/akmods/nvidia/.',
+    'Driver {expected} is installed for this kernel, but {loaded} is still loaded. Save your work and restart after updates finish to restore smooth graphics.':
+        'Sterownik {expected} jest zainstalowany dla tego jądra, ale nadal działa wersja {loaded}. Zapisz pracę i po zakończeniu aktualizacji uruchom komputer ponownie, aby przywrócić płynność obrazu.',
+    'The same mismatch returned after restarting. The loaded driver is {loaded} and apps need {expected}. Have the startup image for kernel {kernel} checked, including the EFI copy on rEFInd systems.':
+        'Po ponownym uruchomieniu nadal występuje niezgodność. Działa sterownik {loaded}, a aplikacje wymagają wersji {expected}. Sprawdź obraz startowy dla jądra {kernel}, w tym kopię na partycji EFI w systemach z rEFInd.',
     'Updates with problems ({count})': 'Aktualizacje z problemami ({count})',
     'Retry this update': 'Ponów tę aktualizację',
     'Flatpak could not verify the update plan.': 'Flatpak nie mógł zweryfikować planu aktualizacji.',

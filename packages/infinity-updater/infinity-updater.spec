@@ -23,6 +23,8 @@ Requires:       infinity-setup >= 1.0.1
 Requires:       infinityos-flatpak-ref-update
 Requires:       python3-rpm
 Requires:       python3-libdnf5
+Requires:       /usr/bin/notify-send
+Requires:       kmod
 Requires:       dracut
 
 %description
@@ -36,6 +38,8 @@ Infinity OS styled update window from the GNOME top panel.
 
 %install
 cp -a usr %{buildroot}/
+mkdir -p %{buildroot}%{_userunitdir}/graphical-session.target.wants
+ln -s ../infinity-nvidia-notice.timer %{buildroot}%{_userunitdir}/graphical-session.target.wants/
 python3 -m py_compile %{buildroot}/usr/libexec/infinityos-upgrade-release %{buildroot}/usr/libexec/infinityos-offline-update %{buildroot}/usr/libexec/infinityos-backups-manage
 
 %post
@@ -87,6 +91,9 @@ fi
 /usr/share/gnome-shell/extensions/infinity-updater@infinityos.org/
 /usr/lib/systemd/user/infinity-updater.service
 /usr/lib/systemd/user/infinity-updater.timer
+%{_userunitdir}/infinity-nvidia-notice.service
+%{_userunitdir}/infinity-nvidia-notice.timer
+%{_userunitdir}/graphical-session.target.wants/infinity-nvidia-notice.timer
 
 %changelog
 * Sat Nov 14 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.1-1
