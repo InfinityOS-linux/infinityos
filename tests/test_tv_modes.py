@@ -103,18 +103,19 @@ class TVModeTests(unittest.TestCase):
 
     def test_pinned_esde_download_is_verified_before_install(self):
         payload = b"AppImage test content"
-        metadata = ("123", len(payload), hashlib.sha256(payload).hexdigest())
+        metadata = ("ES-DE_x64.AppImage", len(payload), hashlib.sha256(payload).hexdigest())
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(launcher_tv.os, "uname", return_value=SimpleNamespace(machine="x86_64")), \
              patch.dict(launcher_tv.ESDE, {"x86_64": metadata}), \
-             patch.object(launcher_tv.urllib.request, "urlopen", return_value=io.BytesIO(payload)):
+             patch.object(launcher_tv.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as fetch:
             binary = _install_esde(Path(directory))
+            fetch.assert_called_once_with("https://packages.es-de.org/release/3.5.0/ES-DE_x64.AppImage", timeout=60)
             self.assertEqual(binary.read_bytes(), payload)
             self.assertTrue(os.access(binary, os.X_OK))
 
     def test_changed_esde_download_leaves_no_binary(self):
         payload = b"changed"
-        metadata = ("123", len(payload), hashlib.sha256(b"original").hexdigest())
+        metadata = ("ES-DE_x64.AppImage", len(payload), hashlib.sha256(b"original").hexdigest())
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(launcher_tv.os, "uname", return_value=SimpleNamespace(machine="x86_64")), \
              patch.dict(launcher_tv.ESDE, {"x86_64": metadata}), \

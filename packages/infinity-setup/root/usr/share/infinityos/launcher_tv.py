@@ -17,9 +17,9 @@ from launcher_backend import APPS, _run, install, installed
 CONTROL = "/usr/libexec/infinityos-tv-control"
 STATE = Path("/etc/infinityos/tv-modes")
 ESDE = {
-    "x86_64": ("357718352", 124827104,
+    "x86_64": ("ES-DE_x64.AppImage", 124827104,
                "abc2999a12385f85775bd3f986fa891c76b69df3791f7c12e4c783cf3c3630f5"),
-    "aarch64": ("357718204", 132372640,
+    "aarch64": ("ES-DE_aarch64.AppImage", 132372640,
                 "b6d34657842db89628d5bc42ed465b605108b45cb1d16b15332d6c9f60136a4b"),
 }
 THEME_URL = "https://github.com/Siddy212/canvas-es-de.git"
@@ -101,12 +101,12 @@ def _install_esde(home):
     arch = os.uname().machine
     if arch not in ESDE:
         raise RuntimeError("ES-DE is available only on x64 and ARM64")
-    package_id, size, expected = ESDE[arch]
+    filename, size, expected = ESDE[arch]
     binary = home / ".local/share/infinityos/tv/ES-DE.AppImage"
     if binary.is_file() and hashlib.sha256(binary.read_bytes()).hexdigest() == expected:
         return binary
     binary.parent.mkdir(parents=True, exist_ok=True)
-    url = f"https://gitlab.com/es-de/emulationstation-de/-/package_files/{package_id}/download"
+    url = f"https://packages.es-de.org/release/3.5.0/{filename}"
     with tempfile.NamedTemporaryFile(prefix=".es-de-", dir=binary.parent, delete=False) as file:
         temporary = Path(file.name)
         digest = hashlib.sha256()

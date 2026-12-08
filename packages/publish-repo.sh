@@ -63,6 +63,33 @@ for arch in aarch64 x86_64; do
   fi
 done
 
+# InfinityConfig reads this feed for manual and scheduled YARA rule updates.
+python3 - "$repo/packages/infinity-config/root/usr/share/infinityos/security/yara-rules" "$public/security" <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+
+source, output = map(Path, sys.argv[1:])
+manifest = json.loads((source / 'version.json').read_text())
+rules = []
+for rule in sorted(source.iterdir()):
+    if rule.suffix not in ('.yar', '.yara'):
+        continue
+    digest = hashlib.sha256(rule.read_bytes()).hexdigest()
+    relative = Path('rules') / digest / rule.name
+    target = output / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(rule, target)
+    rules.append({'name': rule.name, 'sha256': digest,
+                  'url': f'https://infinityos-linux.github.io/infinityos/security/{relative}'})
+if not rules:
+    raise SystemExit('The InfinityConfig YARA feed contains no rules')
+manifest['rules'] = rules
+(output / 'yara-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+PYTHON
+
 install -d "$public/releases"
 install -m 0644 "$repo/releases/stable.json" "$public/releases/stable.json"
 gpg --batch --yes --armor --detach-sign -o "$public/releases/stable.json.asc" \
