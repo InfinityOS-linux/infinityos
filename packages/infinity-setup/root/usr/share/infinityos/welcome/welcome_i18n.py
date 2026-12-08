@@ -6,7 +6,8 @@ POLISH = {
         "Tryb TV jest zainstalowany. Otwórz Steam na pulpicie, aby dokończyć pierwszą aktualizację.",
     "Configure installed email client": "Skonfiguruj zainstalowany program pocztowy",
     "Google Play and Google services · Installed": "Google Play i usługi Google · Zainstalowano",
-    "Sign out and back in to show your connected phone in the top bar.": "Wyloguj się i zaloguj ponownie, aby zobaczyć połączony telefon na górnym pasku.",
+    "Sign out and back in to load the updated phone controls.": "Wyloguj się i zaloguj ponownie, aby wczytać nowe elementy sterowania telefonem.",
+    "The phone extension could not start. Check its status in Extensions.": "Nie udało się uruchomić rozszerzenia telefonu. Sprawdź jego stan w aplikacji Rozszerzenia.",
     "Sign out and back in to use your new Razer device permissions.": "Wyloguj się i zaloguj ponownie, aby uzyskać dostęp do urządzeń Razer.",
     "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
     'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':

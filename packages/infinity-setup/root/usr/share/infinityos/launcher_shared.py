@@ -15,7 +15,8 @@ KINDS = {PHONE: "gsconnect", "Android": "droidloom", GOOGLE_PLAY: "droidloom-gap
 
 TV_MODES = {"Emulators": "esde", "Steam": "steam"}
 MAIL_CLIENTS = {"GNOME Evolution": "org.gnome.Evolution", "Mozilla Thunderbird": "org.mozilla.thunderbird"}
-PHONE_LOGIN = "Sign out and back in to show your connected phone in the top bar."
+PHONE_LOGIN = "Sign out and back in to load the updated phone controls."
+PHONE_EXTENSION_ERROR = "The phone extension could not start. Check its status in Extensions."
 RAZER_LOGIN = "Sign out and back in to use your new Razer device permissions."
 TV_BOOT = "Restart and select TV Mode from the boot menu."
 BUS_INTERFACE = "org.infinityos.Setup"
@@ -51,7 +52,14 @@ def session_notices(installed_apps):
             except GLib.Error as error:
                 logging.warning("Could not check the GNOME session: %s", error)
                 continue
-            if UUID not in extensions or PANEL_UUID not in extensions:
+            gsconnect = extensions.get(UUID, {})
+            panel = extensions.get(PANEL_UUID, {})
+            # ListExtensions describes the running Shell, which can still be
+            # using v1 after DNF installs the new phone controls on disk.
+            states = [extension.get("state") for extension in (gsconnect, panel)]
+            if any(state in (3, 4) for state in states):  # ERROR or OUT_OF_DATE
+                notices[app] = PHONE_EXTENSION_ERROR
+            elif states != [1, 1] or panel.get("version", 0) < 2:
                 notices[app] = PHONE_LOGIN
         elif app.source == "openrazer-meta":
             try:

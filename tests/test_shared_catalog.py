@@ -23,7 +23,13 @@ class SharedCatalogTests(unittest.TestCase):
             self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
             reply.unpack.return_value = ({UUID: {"state": 1}},)
             self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
-            reply.unpack.return_value = ({UUID: {"state": 1}, PANEL_UUID: {"state": 1}},)
+            reply.unpack.return_value = ({UUID: {"state": 1}, PANEL_UUID: {"state": 1, "version": 1}},)
+            self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
+            reply.unpack.return_value = ({UUID: {"state": 2}, PANEL_UUID: {"state": 1, "version": 2}},)
+            self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
+            reply.unpack.return_value = ({UUID: {"state": 3}, PANEL_UUID: {"state": 1, "version": 2}},)
+            self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_EXTENSION_ERROR})
+            reply.unpack.return_value = ({UUID: {"state": 1}, PANEL_UUID: {"state": 1, "version": 2}},)
             self.assertEqual(shared.session_notices([phone]), {})
 
     def test_both_live_windows_reread_on_install_and_removal(self):

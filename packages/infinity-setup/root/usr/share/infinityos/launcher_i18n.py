@@ -18,7 +18,8 @@ POLISH = {
         "Wyloguj się i zaloguj ponownie, aby zastosować zmiany MacCurves. Ustawienia nacisku i rozmiaru dłoni dotyczą zgodnych touchpadów Apple.",
     "If the phone icon does not appear in the top bar, sign out and back in.":
         "Jeśli ikona telefonu nie pojawi się na górnym pasku, wyloguj się i zaloguj ponownie.",
-    "Sign out and back in to show your connected phone in the top bar.": "Wyloguj się i zaloguj ponownie, aby zobaczyć połączony telefon na górnym pasku.",
+    "Sign out and back in to load the updated phone controls.": "Wyloguj się i zaloguj ponownie, aby wczytać nowe elementy sterowania telefonem.",
+    "The phone extension could not start. Check its status in Extensions.": "Nie udało się uruchomić rozszerzenia telefonu. Sprawdź jego stan w aplikacji Rozszerzenia.",
     "Sign out and back in to use your new Razer device permissions.": "Wyloguj się i zaloguj ponownie, aby uzyskać dostęp do urządzeń Razer.",
     "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
     "Phone settings could not open.": "Nie udało się otworzyć ustawień telefonu.",

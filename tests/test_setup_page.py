@@ -180,7 +180,7 @@ class SetupPageTests(unittest.TestCase):
         self.assertEqual(app.save_button.get_valign(), Gtk.Align.CENTER)
         self.assertTrue(app.details_button.get_visible())
         self.assertTrue(app.status.get_text().startswith(
-            'Could not apply changes: Droidloom requires'))
+            f"{launcher.tr('Could not apply changes:')} Droidloom requires"))
         self.assertNotIn('[1/30]', app.status.get_text())
 
         close_btn = app.error_dialog.get_widget_for_response(Gtk.ResponseType.CLOSE)
