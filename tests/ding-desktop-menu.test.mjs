@@ -12,6 +12,7 @@ const managerSource = readFileSync(new URL('../root/usr/share/gnome-shell/extens
 
 test('desktop menu closes immediately and reopens cleanly', async () => {
   let now = 1_000_000;
+  let animate = true;
   const popovers = [];
   const GLib = {
     get_monotonic_time: () => now,
@@ -21,26 +22,37 @@ test('desktop menu closes immediately and reopens cleanly', async () => {
     source_remove() {},
   };
   const Gtk = {
-    Settings: { get_default: () => ({ gtk_enable_animations: true }) },
+    Settings: { get_default: () => ({ gtk_enable_animations: animate }) },
     PopoverMenuFlags: { NESTED: 1 },
     PopoverMenu: { new_from_model_full: () => {
       const classes = new Set();
       const handlers = {};
+      const surface = {
+        connect_after(signal, callback) { handlers[signal] = callback; },
+        get_mapped: () => popover.visible,
+      };
       const popover = {
         classes,
         visible: false,
         popdowns: 0,
         add_css_class: name => classes.add(name),
         remove_css_class: name => classes.delete(name),
+        has_css_class: name => classes.has(name),
+        get_surface: () => surface,
         get_visible() { return this.visible; },
         connect(signal, handler) { handlers[signal] = handler; },
-        popup() { this.visible = true; },
+        popup() {
+          this.visible = true;
+          handlers.realize();
+          handlers.layout(surface, 320, 420);
+        },
         popdown() {
           this.popdowns++;
           this.visible = false;
           handlers.closed?.();
         },
-        set_pointing_to() {},
+        set_pointing_to(rect) { this.rect = rect; },
+        get_pointing_to() { return [true, this.rect]; },
         set_menu_model() {},
       };
       popovers.push(popover);
@@ -69,13 +81,17 @@ test('desktop menu closes immediately and reopens cleanly', async () => {
   const menu = new Menu({ updateClipboard: () => Promise.resolve(false) }, {}, {});
   menu._syncUndoRedo = () => ({ undo: false, redo: false });
   menu._createDesktopBackgroundMenu = () => ({});
-  const grid = { put() {}, move() {} };
+  let origin = [0, 0];
+  const grid = { put() {}, move() {},
+    translate_coordinates: (_popup, x, y) => [true, x - origin[0], y - origin[1]],
+  };
 
   menu.showDesktopMenu(20, 30, grid);
   const popover = popovers[0];
   assert.equal(popover.visible, true);
   assert.equal(popover.classes.has('menu-enter'), true);
 
+  assert.deepEqual([...popover.classes].filter(c => c.startsWith('from-')).sort(), ['from-left', 'from-top']);
   menu.hideDesktopMenu();
   assert.equal(popover.visible, false, 'closing must release the GTK popover before the next click');
   assert.equal(popover.popdowns, 1);
@@ -83,12 +99,25 @@ test('desktop menu closes immediately and reopens cleanly', async () => {
   assert.equal(popover.classes.has('menu-enter'), false);
 
   now += 200_000;
-  menu.showDesktopMenu(40, 50, grid);
+  origin = [20, 10];
+  menu.showDesktopMenu(330, 425, grid);
   assert.equal(popovers.length, 1, 'reuse the menu for the same desktop grid');
   assert.equal(popover.visible, true);
   assert.equal(popover.classes.has('menu-enter'), true);
+  assert.deepEqual([...popover.classes].filter(c => c.startsWith('from-')).sort(), ['from-bottom', 'from-right']);
   popover.popdown();
   assert.equal(menu._lastBgMenu, null, 'GTK outside-click dismissal clears menu state');
+  assert.equal(popover.classes.has('menu-enter'), false);
+  for (const [x, y, expected] of [[180, 20, 'from-top'], [180, 410, 'from-bottom'],
+    [30, 220, 'from-left'], [330, 220, 'from-right']]) {
+    now += 200_000;
+    menu.showDesktopMenu(x, y, grid);
+    assert.deepEqual([...popover.classes].filter(c => c.startsWith('from-')), [expected]);
+    popover.popdown();
+  }
+  animate = false;
+  now += 200_000;
+  menu.showDesktopMenu(30, 20, grid);
   assert.equal(popover.classes.has('menu-enter'), false);
   await Promise.resolve();
 });

@@ -142,6 +142,35 @@ export var DesktopMenu = class extends MenuHelper.MenuHelper {
         });
     }
 
+    _animateMenuAtPointer(popover, grid, surface, width, height) {
+        if (!popover.get_visible() || popover.has_css_class('menu-enter') || !Gtk.Settings.get_default().gtk_enable_animations)
+            return;
+
+        const [hasPoint, rect] = popover.get_pointing_to();
+        if (!hasPoint || !surface.get_mapped() || width <= 1 || height <= 1)
+            return;
+
+        const [ok, x, y] = grid.translate_coordinates(popover, rect.x, rect.y);
+        if (!ok)
+            return;
+
+        // GTK may flip or slide the popup on either axis to keep it on screen.
+        // Compare in popup-local coordinates after the compositor places it.
+        const edges = {
+            'from-left': x < width / 3,
+            'from-right': x > 2 * width / 3,
+            'from-top': y < height / 3,
+            'from-bottom': y > 2 * height / 3,
+        };
+        for (const [edge, active] of Object.entries(edges)) {
+            if (active)
+                popover.add_css_class(edge);
+            else
+                popover.remove_css_class(edge);
+        }
+        popover.add_css_class('menu-enter');
+    }
+
     hideDesktopMenu() {
         if (this._lastBgMenu === null)
             return;
@@ -181,6 +210,12 @@ export var DesktopMenu = class extends MenuHelper.MenuHelper {
         if (!bgMenu) {
             const menuPopover = Gtk.PopoverMenu.new_from_model_full(menu, Gtk.PopoverMenuFlags.NESTED);
             menuPopover.add_css_class('desktopmenu');
+            let layoutId;
+            menuPopover.connect('realize', () => {
+                layoutId = menuPopover.get_surface().connect_after('layout', (surface, width, height) =>
+                    this._animateMenuAtPointer(menuPopover, grid, surface, width, height));
+            });
+            menuPopover.connect('unrealize', () => menuPopover.get_surface().disconnect(layoutId));
             grid.put(menuPopover, x, y);
             bgMenu = {menuPopover, menuKey};
             this._bgMenus.set(grid, bgMenu);
@@ -205,8 +240,6 @@ export var DesktopMenu = class extends MenuHelper.MenuHelper {
         rect.width = 1;
         rect.height = 1;
         bgMenu.menuPopover.set_pointing_to(rect);
-        if (Gtk.Settings.get_default()?.gtk_enable_animations)
-            bgMenu.menuPopover.add_css_class('menu-enter');
         this._lastBgMenu = bgMenu;
         bgMenu.menuPopover.popup();
         const request = ++this._menuRequest;
