@@ -2096,20 +2096,26 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 /* Notifications & Message Tray */
+.message-notification-group .message { border-radius: 18px; }
+.popup-menu .message-notification-group .message { background-color: rgba(249,246,253, 0.72) !important; }
+.popup-menu .message-notification-group .message:hover,
+.popup-menu .message-notification-group .message:focus { background-color: rgba(250,247,255, 0.90) !important; }
+.notification-banner.infinity-urgent { border-color: #9a441e; }
+
 .notification-banner {
   min-height: 64px;
   width: 30em;
   margin: 8px;
-  padding: 6px;
-  border-radius: 16px;
+  padding: 9px;
+  border-radius: 24px;
   border: 1px solid rgba(126, 92, 176, 0.35);
   box-shadow: 0 8px 24px rgba(36, 24, 52, 0.2);
   color: rgba(0, 0, 0, 0.87);
-  background-color: rgba(250, 247, 255, 0.97);
+  background-color: rgba(249,246,253, 0.80);
 }
 
 .notification-banner:hover, .notification-banner:focus, .notification-banner:active {
-  background-color: #FFFFFF;
+  background-color: rgba(250,247,255, 0.88);
 }
 
 .notification-buttons-bin {
@@ -2125,7 +2131,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   color: rgba(36, 24, 52, 0.8);
   font-weight: 500;
   border: none;
-  border-radius: 8px;
+  border-radius: 16px;
 }
 
 .popup-menu .notification-button {
@@ -4569,11 +4575,11 @@ StWidget.focused .app-grid-running-dot {
 
 .unlock-dialog-notifications-container .notification,
 .unlock-dialog-notifications-container .unlock-dialog-notification-source {
-  padding: 12px 6px;
+  padding: 12px 16px;
   border: none;
-  background-color: rgba(52, 52, 52, 0.9);
+  background-color: rgba(34, 28, 43, 0.76);
   color: white;
-  border-radius: 10px;
+  border-radius: 20px;
 }
 
 .unlock-dialog-notifications-container .notification.critical,

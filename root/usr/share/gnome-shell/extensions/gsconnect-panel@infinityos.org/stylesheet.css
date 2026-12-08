@@ -34,3 +34,10 @@
     box-shadow: none;
     border: none;
 }
+
+.infinity-phone-menu .gsconnect-device-name { font-size: 1.12em; }
+.infinity-phone-menu .infinity-phone-tile { spacing: 5px; }
+.infinity-phone-menu .infinity-phone-tile StLabel {
+    max-width: 8em;
+    font-size: 0.88em;
+}

@@ -6,7 +6,7 @@ License:        GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-only AND GPL-2.0-o
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-shell-extensions-%{version}.tar.gz
 BuildArch:      noarch
-Provides:       infinityos-phone-panel = 1
+Provides:       infinityos-phone-panel = 2
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
 Requires:       gpaste-ui >= 51.0
@@ -97,6 +97,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/infinityos/build-revisions/infinityos-shell-extensions
 /usr/share/infinityos/gnome-defaults
 /usr/share/infinityos/settings-overlays/
+/usr/share/infinityos/gsconnect-overlays/
 /etc/environment.d/91-infinityos-settings.conf
 /usr/share/infinityos/nvidia-preview.service
 /usr/share/infinityos/blur-defaults

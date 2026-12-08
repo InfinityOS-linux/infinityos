@@ -10,6 +10,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {PhoneWindows} from './phoneWindows.js';
+
 const DEVICE_PATH = '/org/gnome/Shell/Extensions/GSConnect/Device/';
 
 // GSConnect attaches a press-time gesture to each action button to dismiss its
@@ -19,24 +21,62 @@ class PhoneMenu {
     constructor(item) {
         this.actor = item.menu.actor;
         this.actor.add_style_class_name('infinity-phone-menu');
-        this.boxes = [];
+        this.boxes = new Map();
+        this.tiles = new Map();
         this.gestures = new Map();
         const visit = actor => {
-            if (actor.has_style_class_name?.('gsconnect-icon-box')) {
-                this.boxes.push(actor);
-                actor.connectObject('child-added', (_box, button) => this.prepare(button), this);
-                for (const button of actor.get_children())
-                    this.prepare(button);
-            } else {
+            if (actor.has_style_class_name?.('gsconnect-icon-box') && actor._delegate?.box === actor)
+                this.makeGrid(actor);
+            else
                 actor.get_children().forEach(visit);
-            }
         };
         visit(this.actor);
+    }
+
+    makeGrid(original) {
+        // GSConnect indexes this exact list when its Gio.Menu changes. Keep
+        // the native action buttons as direct children, in model order.
+        const layout = new Clutter.GridLayout({column_spacing: 6, row_spacing: 6, column_homogeneous: true});
+        const grid = new St.Widget({style_class: 'gsconnect-icon-box', layout_manager: layout, x_expand: true});
+        const section = original._delegate;
+        grid._delegate = section;
+        original.get_parent().insert_child_above(grid, original);
+        original.hide();
+        section.box = grid;
+        const reflow = () => {
+            let index = 0;
+            for (const button of grid.get_children().filter(child => child.visible)) {
+                const cell = layout.get_child_meta(grid, button);
+                cell.left_attach = index % 3;
+                cell.top_attach = Math.floor(index++ / 3);
+            }
+        };
+        grid.connectObject('child-added', (_grid, button) => {
+            this.prepare(button);
+            button.connectObject('notify::visible', reflow, this);
+            reflow();
+        }, 'child-removed', reflow, this);
+        for (const button of original.get_children()) {
+            original.remove_child(button);
+            grid.add_child(button);
+        }
+        this.boxes.set(grid, original);
     }
 
     prepare(button) {
         if (!button.has_style_class_name?.('gsconnect-icon-button') || button.tooltip?.parent !== button)
             return;
+        const icon = button.child;
+        if (icon && button.accessible_name) {
+            const tile = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
+                style_class: 'infinity-phone-tile'});
+            button.set_child(null);
+            tile.add_child(icon);
+            tile.add_child(new St.Label({text: button.accessible_name, x_align: Clutter.ActorAlign.CENTER}));
+            button.set_child(tile);
+            this.tiles.set(button, {tile, icon});
+            button.connectObject('destroy', () => this.tiles.delete(button), this);
+        }
         const gesture = button.get_actions().find(action => action instanceof Clutter.ClickGesture &&
             action.get_recognize_on_press() && action.get_enabled());
         if (!gesture)
@@ -48,8 +88,24 @@ class PhoneMenu {
 
     restore() {
         this.actor.remove_style_class_name('infinity-phone-menu');
-        for (const box of this.boxes)
-            box.disconnectObject(this);
+        for (const [grid, original] of this.boxes) {
+            grid.disconnectObject(this);
+            original._delegate.box = original;
+            for (const button of grid.get_children()) {
+                button.disconnectObject(this);
+                grid.remove_child(button);
+                original.add_child(button);
+            }
+            grid._delegate = null;
+            grid.destroy();
+            original.show();
+        }
+        for (const [button, {tile, icon}] of this.tiles) {
+            tile.remove_child(icon);
+            button.set_child(icon);
+            tile.destroy();
+        }
+        this.tiles.clear();
         for (const [button, gesture] of this.gestures) {
             button.disconnectObject(this);
             gesture.set_enabled(true);
@@ -61,6 +117,7 @@ class PhoneMenu {
 export default class PhonePanel extends Extension {
     enable() {
         this._menus = new Map();
+        this._windows = new PhoneWindows();
         this._right = Main.panel._rightBox;
         this._grid = Main.panel.statusArea.quickSettings.menu._grid;
         // Shell registers the role after adding its actor. Reconcile once after
@@ -145,6 +202,8 @@ export default class PhonePanel extends Extension {
     }
 
     disable() {
+        this._windows.destroy();
+        this._windows = null;
         this._right.disconnect(this._rightSignal);
         this._grid.disconnect(this._gridSignal);
         if (this._idle)

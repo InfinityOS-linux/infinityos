@@ -9,7 +9,7 @@ BuildArch:      noarch
 Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
 Obsoletes:      infinity-launcher < 1.0.1
-Requires:       infinityos-phone-panel >= 1
+Requires:       infinityos-phone-panel >= 2
 Requires:       python3-gobject
 Requires:       libadwaita >= 1.7
 Requires:       gnome-online-accounts

@@ -1,8 +1,8 @@
 {
   "uuid": "gsconnect-panel@infinityos.org",
   "name": "InfinityOS Phone Panel",
-  "description": "Keep GSConnect device controls beside the system indicators in the top bar.",
-  "version": 1,
+  "description": "Phone actions in the top bar and frosted GSConnect windows for InfinityOS.",
+  "version": 2,
   "shell-version": [
     "51"
   ],

@@ -1178,6 +1178,13 @@ export default class Smoke extends Extension {
                 check(button.mapped && button.width >= 48 && button.child.width >= 26,
                     'GSConnect action icon or click target was too small');
                 const storageButton = button.get_next_sibling();
+                const tiles = button.get_parent();
+                check(tiles.layout_manager instanceof Clutter.GridLayout &&
+                    button.child.get_last_child().text === 'Share', 'phone actions lack their labeled grid');
+                device.action_group.lookup_action('share').enabled = false;
+                check(!button.visible && tiles.layout_manager.get_child_meta(tiles, storageButton).left_attach === 0,
+                    'disabled phone action left a hole in the grid');
+                device.action_group.lookup_action('share').enabled = true;
                 await click(storageButton);
                 check(storageButton.submenu.actor.mapped &&
                     storageButton.submenu.actor.get_theme_node().get_background_color().alpha === 0,

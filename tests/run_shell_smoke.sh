@@ -42,6 +42,8 @@ mkdir -p "$GSETTINGS_SCHEMA_DIR"
 cp "$repo/vendor/gnome-shell/fedora-45/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.blur-my-shell.gschema.xml" "$GSETTINGS_SCHEMA_DIR/"
 glib-compile-schemas --strict "$GSETTINGS_SCHEMA_DIR"
 export INFINITY_DING_CSS="$repo/root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/stylesheet.css"
+export INFINITY_PHONE_OVERLAY="$repo/root/usr/share/infinityos/gsconnect-overlays"
+export INFINITY_PHONE_REPLY_TEST="$repo/tests/gsconnect-reply.gjs"
 export INFINITY_DING_TEST="$repo/tests/ding-menu-backdrop.gjs"
 export SMOKE_LOG="$sandbox/shell.log"
 # The persistent terminal binary is not installed in this disposable Shell.
@@ -70,6 +72,9 @@ dbus-run-session -- bash -euo pipefail -c '
     for attempt in $(seq 1 150); do
         if grep -q INFINITY_SMOKE_PASS "$SMOKE_LOG"; then
             if grep -q "JS ERROR" "$SMOKE_LOG"; then cat "$SMOKE_LOG"; exit 1; fi
+            WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
+                G_RESOURCE_OVERLAYS="/org/gnome/Shell/Extensions/GSConnect=$INFINITY_PHONE_OVERLAY" \
+                gjs -m "$INFINITY_PHONE_REPLY_TEST"
             for mode in DARK LIGHT; do
                 log="$XDG_RUNTIME_DIR/ding-$mode.log"
                 WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode" 2>"$log" || { tail -80 "$log"; exit 1; }

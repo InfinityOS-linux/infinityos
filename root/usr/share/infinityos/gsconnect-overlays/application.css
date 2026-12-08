@@ -1,0 +1,59 @@
+/* GSConnect loads this provider only in its GTK service and preferences.
+ * Based on its application.css (GSConnect Developers, GPL-2.0-or-later). */
+.background.csd {
+  background-color: alpha(@theme_bg_color, 0.83);
+  border-radius: 24px;
+}
+.csd decoration { border-radius: 24px; }
+.csd.maximized, .csd.fullscreen, .csd.tiled { border-radius: 0; }
+headerbar {
+  background: alpha(@theme_bg_color, 0.83);
+  border-radius: 24px 24px 0 0;
+  border-bottom: 1px solid alpha(@theme_fg_color, 0.10);
+  box-shadow: none;
+  padding: 5px 10px;
+}
+headerbar .subtitle, .placeholder-description { opacity: 0.78; }
+.background button, .background entry, .contact-list row, .thread-list row { border-radius: 12px; }
+.background button.suggested-action { border-radius: 18px; padding: 6px 20px; }
+.badge-button { border: 0; padding: 0; background: transparent; }
+.placeholder { margin-bottom: 30px; }
+.placeholder-image { margin-bottom: 16px; opacity: 0.65; }
+.placeholder-title { font-size: larger; font-weight: bold; margin-bottom: 3px; }
+.contact-window, .message-scrolled { border-color: alpha(@theme_fg_color, 0.13); }
+.contact-list, .thread-list, window stack, .placeholder { background-color: transparent; }
+.contact-list row, .thread-list row { padding: 5px; }
+.message-list > label { font-size: small; margin-bottom: 1em; }
+.message-in, .message-out {
+  color: @theme_fg_color;
+  border-radius: 15px;
+  padding: 8px 13px;
+}
+.message-in { background-color: alpha(@theme_fg_color, 0.10); }
+.message-out { background-color: alpha(@theme_selected_bg_color, 0.23); }
+.message-in *:link, .message-out *:link { color: @theme_fg_color; }
+.message-in selection, .message-out selection { background: @theme_selected_bg_color; color: @theme_selected_fg_color; }
+.message-pending .message-out { opacity: 0.6; }
+.error-stack-frame > * { border-top-width: 0; }
+.phone-quote { padding: 12px; border-radius: 15px; background: alpha(@theme_selected_bg_color, 0.11); }
+.phone-quote image { color: @theme_selected_bg_color; }
+.phone-quote viewport, .phone-composer textview, .phone-composer text { background: transparent; }
+.phone-composer { border: 1px solid alpha(@theme_selected_bg_color, 0.48); background: alpha(@theme_base_color, 0.75); border-radius: 14px; }
+.phone-warning { padding: 8px; border-radius: 10px; background: alpha(@warning_color, 0.20); }
+
+/* SMS threads, device preferences and the phone's native file chooser. */
+window .message-scrolled > viewport, window .message-list, window .message-list.view,
+window .thread-list, window .contact-list, .phone-quote scrolledwindow {
+  background-color: transparent;
+}
+window .conversation-row, window .preferences-row, window .contacts-address-row {
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+window .conversation-row:selected, window .contact-list row:selected {
+  background-color: @theme_selected_bg_color;
+  color: @theme_selected_fg_color;
+}
+.background filechooser placessidebar { background-color: alpha(@theme_base_color, 0.62); }
+.background infobar { border-radius: 12px; }
+window progressbar progress { border-radius: 6px; }
