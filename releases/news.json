@@ -1,5 +1,47 @@
 [
   {
+    "id": "2026-12-09-desktop-menu-animation",
+    "date": "2026-12-09",
+    "title": "Desktop menus open from the pointer",
+    "summary": "The desktop update makes the right-click menu follow its actual position on screen.",
+    "buildSha": "36ee30755f6b1c1b2fdf0b6d751ea951ff86621d",
+    "changes": [
+      {
+        "title": "Right-click at a screen edge",
+        "text": "Near the bottom edge, the menu expands upward. At the sides and corners, it expands away from the click in the direction it opens. The menu opens immediately with animations disabled."
+      },
+      {
+        "title": "Getting the update",
+        "text": "Install the desktop extensions update through InfinityUpdater, then sign out and back in to load it."
+      }
+    ]
+  },
+  {
+    "id": "2026-12-09-maccurves-touchpad-images",
+    "date": "2026-12-09",
+    "title": "MacCurves touchpad controls in GNOME Settings and InfinityConfig",
+    "summary": "The new x64 and ARM64 images add Mac-style touchpad acceleration and momentum scrolling. You can tune both in GNOME Settings or the new Touchpad tab in InfinityConfig.",
+    "changes": [
+      {
+        "title": "Touchpad settings",
+        "text": "Open Settings → Mouse & Touchpad → Touchpad, or open InfinityConfig → Touchpad. Choose MacCurves, Standard or Flat acceleration and adjust momentum scrolling and scroll distance. Both apps show the same preferences. Sign out and back in to apply MacCurves driver changes."
+      },
+      {
+        "title": "Apple touchpads",
+        "text": "On compatible Apple touchpads, you can adjust palm rejection using finger pressure, front-edge pressure and contact size."
+      },
+      {
+        "title": "Desktop and Quick Settings",
+        "text": "Dragging a file across the desktop no longer outlines the entire monitor in purple. The Quick Settings toggle that keeps the computer awake is now called Don’t sleep. The desktop update also hides the empty Accent Color section in Settings."
+      },
+      {
+        "title": "NVIDIA updates",
+        "text": "If the loaded NVIDIA driver and installed graphics libraries differ, InfinityUpdater explains when to wait for the driver build or restart the computer. If the mismatch survives a restart, the notification identifies the startup image to check."
+      }
+    ],
+    "buildSha": "d3d48b9425d7c83f02ce55231ab5b8f88898d403"
+  },
+  {
     "id": "2026-12-08-phone-integration-images",
     "date": "2026-12-08",
     "title": "Phone pairing and top-bar controls in the new ISOs",
