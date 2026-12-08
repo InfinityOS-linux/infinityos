@@ -1,0 +1,36 @@
+.infinity-phone-menu .gsconnect-icon-box {
+    margin: 4px 12px 10px;
+    spacing: 6px;
+}
+
+.infinity-phone-menu .gsconnect-icon-button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px;
+    border-radius: 12px;
+    background-color: rgba(136, 128, 150, 0.16);
+}
+
+.infinity-phone-menu .gsconnect-icon-button StIcon {
+    icon-size: 26px;
+}
+
+.infinity-phone-menu .gsconnect-icon-button:hover,
+.infinity-phone-menu .gsconnect-icon-button:focus,
+.infinity-phone-menu .gsconnect-icon-button:active,
+.infinity-phone-menu .gsconnect-icon-button:checked {
+    background-color: rgba(161, 133, 201, 0.36);
+}
+
+.infinity-phone-spinner {
+    color: #dec6ff;
+    border-radius: 8px;
+    background-color: #292330;
+}
+
+.popup-menu.infinity-phone-menu .gsconnect-device-menu .popup-sub-menu {
+    background-color: transparent !important;
+    background-image: none;
+    box-shadow: none;
+    border: none;
+}

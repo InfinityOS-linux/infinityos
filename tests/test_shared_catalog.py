@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 SHARE = Path(__file__).resolve().parents[1] / "packages/infinity-setup/root/usr/share/infinityos"
 sys.path.insert(0, str(SHARE))
 import launcher_shared as shared
+from launcher_phone import PANEL_UUID, UUID
 from gi.repository import GLib
 
 
@@ -20,7 +21,9 @@ class SharedCatalogTests(unittest.TestCase):
         with patch.object(shared.Gio, "bus_get_sync", return_value=bus):
             reply.unpack.return_value = ({},)
             self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
-            reply.unpack.return_value = ({"state": 1},)
+            reply.unpack.return_value = ({UUID: {"state": 1}},)
+            self.assertEqual(shared.session_notices([phone]), {phone: shared.PHONE_LOGIN})
+            reply.unpack.return_value = ({UUID: {"state": 1}, PANEL_UUID: {"state": 1}},)
             self.assertEqual(shared.session_notices([phone]), {})
 
     def test_both_live_windows_reread_on_install_and_removal(self):

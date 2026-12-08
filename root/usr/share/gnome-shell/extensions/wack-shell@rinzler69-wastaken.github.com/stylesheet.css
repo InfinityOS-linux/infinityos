@@ -194,3 +194,11 @@
 #panel.infinity-height-32 { height: 32px; }
 #panel.infinity-height-36 { height: 36px; }
 #panel.infinity-height-40 { height: 40px; }
+
+/* Local players and GSConnect's remote players both use GNOME's media card. */
+#unlockDialogNotifications .media-message {
+    background-color: transparent !important;
+    background-image: none;
+    box-shadow: none;
+    border-color: transparent;
+}

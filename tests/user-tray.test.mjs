@@ -393,3 +393,15 @@ test('an app hiding its own indicator cannot leave an empty tray slot', () => {
     assert.deepEqual(tray._entries.get(last).wrapper.gridPosition, [2, 0]);
     tray.destroy();
 });
+
+test('GSConnect phones keep their native actionable panel menus, even with a saved tray preference', () => {
+    const role = '/org/gnome/Shell/Extensions/GSConnect/Device/paired_phone';
+    const s = setup({[role]: 'menu'});
+    const tray = s.create();
+    const phone = s.add(role);
+    s.flush();
+    assert.equal(phone.container.get_parent(), s.panel._rightBox);
+    assert.ok(s.panel.menuManager.menus.has(phone.menu));
+    assert.equal(tray._entries.has(phone), false);
+    tray.destroy();
+});

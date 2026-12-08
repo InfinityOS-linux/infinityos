@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 UUID = "gsconnect@andyholmes.github.io"
+PANEL_UUID = "gsconnect-panel@infinityos.org"
 APP_ID = "org.gnome.Shell.Extensions.GSConnect"
 HELPER = "/usr/share/infinityos/launcher_phone.py"
 RULES = Path("/var/lib/infinityos/phone-connect-firewall.json")
@@ -21,17 +22,17 @@ def enabled(home):
         return False
     settings = shell_settings()
     return (not settings.get_boolean("disable-user-extensions")
-            and UUID in settings.get_strv("enabled-extensions")
-            and UUID not in settings.get_strv("disabled-extensions"))
+            and {UUID, PANEL_UUID}.issubset(settings.get_strv("enabled-extensions"))
+            and {UUID, PANEL_UUID}.isdisjoint(settings.get_strv("disabled-extensions")))
 
 
-def set_enabled(settings, enable):
+def set_enabled(settings, enable, uuid=UUID):
     from gi.repository import Gio
     for key in ("disabled-extensions", "enabled-extensions"):
         current = settings.get_strv(key)
         include = enable == (key == "enabled-extensions")
-        if (UUID in current) != include:
-            updated = [*current, UUID] if include else [item for item in current if item != UUID]
+        if (uuid in current) != include:
+            updated = [*current, uuid] if include else [item for item in current if item != uuid]
             if not settings.set_strv(key, updated):
                 raise RuntimeError(f"GNOME could not save {key}.")
     Gio.Settings.sync()
@@ -48,6 +49,7 @@ def configure(home, run):
          "--object-path", "/org/freedesktop/DBus", "--method",
          "org.freedesktop.DBus.StartServiceByName", APP_ID, "0"])
     run(["gsettings", "set", APP_ID, "show-indicators", "true"])
+    set_enabled(settings, True, PANEL_UUID)
     set_enabled(settings, True)
     marker = home / ".local/state/infinityos/phone-connect-ready"
     marker.parent.mkdir(parents=True, exist_ok=True)

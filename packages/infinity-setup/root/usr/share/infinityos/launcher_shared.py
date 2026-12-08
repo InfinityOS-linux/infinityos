@@ -42,17 +42,16 @@ def session_notices(installed_apps):
     for app in installed_apps:
         if app.kind == "gsconnect":
             # An RPM installed after Shell starts is discovered at next login.
-            from launcher_phone import UUID
+            from launcher_phone import PANEL_UUID, UUID
             try:
                 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-                info = bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions",
-                                     "org.gnome.Shell.Extensions", "GetExtensionInfo",
-                                     GLib.Variant("(s)", (UUID,)), None, Gio.DBusCallFlags.NONE,
-                                     2500, None).unpack()[0]
+                extensions = bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions",
+                                           "org.gnome.Shell.Extensions", "ListExtensions",
+                                           None, None, Gio.DBusCallFlags.NONE, 2500, None).unpack()[0]
             except GLib.Error as error:
                 logging.warning("Could not check the GNOME session: %s", error)
                 continue
-            if not info:
+            if UUID not in extensions or PANEL_UUID not in extensions:
                 notices[app] = PHONE_LOGIN
         elif app.source == "openrazer-meta":
             try:

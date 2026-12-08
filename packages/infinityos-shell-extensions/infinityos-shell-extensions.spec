@@ -6,6 +6,7 @@ License:        GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-only AND GPL-2.0-o
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-shell-extensions-%{version}.tar.gz
 BuildArch:      noarch
+Provides:       infinityos-phone-panel = 1
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
 Requires:       gpaste-ui >= 51.0
@@ -86,6 +87,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /etc/xdg/autostart/infinityos-automount.desktop
 /usr/share/gnome-shell/extensions/infinity-security@infinityos.org/
 /usr/share/gnome-shell/extensions/media-controller@infinityos.org/
+/usr/share/gnome-shell/extensions/gsconnect-panel@infinityos.org/
 /usr/share/gnome-shell/extensions/raccoonlauncher@shimafallah.github.io/
 /usr/bin/infinityos-shell-recover
 /usr/libexec/infinityos-enable-global-menu

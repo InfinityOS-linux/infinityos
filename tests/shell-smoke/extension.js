@@ -1,4 +1,5 @@
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Clutter from 'gi://Clutter';
@@ -784,6 +785,7 @@ export default class Smoke extends Extension {
         this._objects.push(updater); updater.enable();
         check(Main.panel.statusArea['infinity-updater'], 'updater indicator failed');
         await this._checkMediaControls(wait);
+        await this._checkPhonePanel(wait);
         const updaterTray = new UserTray();
         this._objects.push({disable: () => updaterTray.destroy()});
         updaterTray._preferences['infinity-updater'] = 'hidden';
@@ -1085,6 +1087,109 @@ export default class Smoke extends Extension {
             security.disable();
         }
         console.log('INFINITY_SMOKE_PASS');
+    }
+
+    async _checkPhonePanel(wait) {
+        const uuid = 'gsconnect-panel@infinityos.org';
+        // Exercise the Fedora package's actual widget and Gio.Menu dispatch.
+        // The target action belongs to this test, so no phone or network is needed.
+        const {Indicator} = await import(
+            'file:///usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io/shell/device.js');
+        const device = new St.Label({text: 'Test phone'});
+        device.name = 'Test phone';
+        device.icon_name = 'smartphone-symbolic';
+        device.action_group = new Gio.SimpleActionGroup();
+        const action = new Gio.SimpleAction({name: 'share', parameter_type: new GLib.VariantType('s')});
+        let received;
+        action.connect('activate', (_action, target) => { received = target.get_string()[0]; });
+        device.action_group.add_action(action);
+        device.menu = new Gio.Menu();
+        const share = Gio.MenuItem.new('Share', null);
+        share.set_icon(Gio.ThemedIcon.new('document-send-symbolic'));
+        share.set_action_and_target_value('device.share', new GLib.Variant('s', 'test target'));
+        device.menu.append_item(share);
+        const storage = new Gio.Menu();
+        storage.append_item(share);
+        const drive = Gio.MenuItem.new_submenu('Storage', storage);
+        drive.set_icon(Gio.ThemedIcon.new('folder-symbolic'));
+        device.menu.append_item(drive);
+        const role = '/org/gnome/Shell/Extensions/GSConnect/Device/test_phone';
+        const tray = new UserTray();
+        tray._preferences[role] = 'menu';
+        const phone = new Indicator({device});
+        const quick = Main.panel.statusArea.quickSettings;
+        const Toggle = GObject.registerClass({GTypeName: 'GSConnectServiceIndicator'}, class extends St.Button {});
+        const toggle = new Toggle();
+        toggle.settings = new Gio.Settings({schema_id: 'org.gnome.Shell.Extensions.GSConnect'});
+        const original = toggle.settings.get_boolean('show-indicators');
+        try {
+            quick.menu.addItem(toggle);
+            toggle.settings.set_boolean('show-indicators', true);
+            check(Main.extensionManager.enableExtension(uuid), 'could not enable InfinityOS Phone Panel');
+            await wait();
+            const waiting = () => Main.panel.statusArea['infinity-phone-connect'];
+            check(waiting()?.mapped && waiting().container.get_next_sibling() === Main.panel.statusArea['infinity-updater'].container,
+                'no accessible phone indicator before the first device connected');
+            const spinner = waiting().get_first_child().get_children().find(actor =>
+                actor.has_style_class_name?.('infinity-phone-spinner'));
+            check(spinner?.mapped && spinner.content, 'waiting phone has no active spinner');
+            waiting().menu.open();
+            await wait();
+            check(waiting().menu.numMenuItems === 2, 'offline indicator has no settings action');
+            Main.panel.addToStatusArea(role, phone);
+            await wait();
+            check(!waiting(), 'duplicate phone indicator after connection');
+            phone.hide();
+            await wait();
+            check(waiting()?.mapped, 'disconnect hid the only phone indicator');
+            phone.show();
+            await wait();
+            check(!waiting(), 'reconnect left the offline indicator in the panel');
+            check(!toggle.visible, 'GSConnect tile duplicated the phone in Quick Settings');
+            check(phone.container.get_parent() === Main.panel._rightBox &&
+                phone.container.get_next_sibling() === Main.panel.statusArea['infinity-updater'].container,
+                'GSConnect was moved away from the system indicators');
+            const seat = global.stage.get_context().get_backend().get_default_seat();
+            seat.inhibit_unfocus();
+            const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            try {
+                const click = async actor => {
+                    const [left, top] = actor.get_transformed_position();
+                    const x = left + actor.width / 2, y = top + actor.height / 2;
+                    pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+                    seat.warp_pointer(x, y);
+                    await wait();
+                    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+                    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+                    await wait();
+                };
+                await click(phone);
+                check(phone.menu.isOpen && !quick.menu.isOpen, 'phone click did not open its own popup');
+                const button = phone.menu.firstMenuItem._getMenuItems().at(-1).box.get_first_child();
+                check(button.mapped && button.width >= 48 && button.child.width >= 26,
+                    'GSConnect action icon or click target was too small');
+                const storageButton = button.get_next_sibling();
+                await click(storageButton);
+                check(storageButton.submenu.actor.mapped &&
+                    storageButton.submenu.actor.get_theme_node().get_background_color().alpha === 0,
+                    'storage submenu paints a second background');
+                await click(storageButton);
+                await click(button);
+                check(received === 'test target' && !phone.menu.isOpen, 'phone action did not dispatch from its popup');
+            } finally {
+                pointer.run_dispose();
+                seat.uninhibit_unfocus();
+            }
+            toggle.settings.set_boolean('show-indicators', false);
+            check(toggle.visible, 'explicit GSConnect list mode was hidden');
+        } finally {
+            Main.extensionManager.disableExtension(uuid);
+            toggle.settings.set_boolean('show-indicators', original);
+            toggle.destroy();
+            phone.destroy();
+            device.destroy();
+            tray.destroy();
+        }
     }
 
     async _checkMediaControls(wait) {

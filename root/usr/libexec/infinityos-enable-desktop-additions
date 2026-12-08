@@ -41,6 +41,7 @@ def main():
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
     marker = state / 'desktop-additions-v1'
     media_marker = state / 'media-controls-v1'
+    phone_panel_marker = state / 'phone-panel-v1'
     security_marker = state / 'security-v1'
     welcome_marker = state / 'welcome-folder-v1'
     shell = Gio.Settings.new('org.gnome.shell')
@@ -82,6 +83,11 @@ def main():
             and MEDIA_CONTROLS not in shell.get_strv('disabled-extensions')):
         updated.append(MEDIA_CONTROLS)
 
+    migrate_phone_panel = not phone_panel_marker.exists()
+    phone_panel = 'gsconnect-panel@infinityos.org'
+    if migrate_phone_panel and phone_panel not in updated and phone_panel not in shell.get_strv('disabled-extensions'):
+        updated.append(phone_panel)
+
     migrate_security = not security_marker.exists()
     if (migrate_security and SECURITY_EXTENSION not in updated
             and SECURITY_EXTENSION not in shell.get_strv('disabled-extensions')):
@@ -99,14 +105,16 @@ def main():
 
     if updated != enabled and not shell.set_strv('enabled-extensions', updated):
         return 1
-    if first_run or migrate_media or migrate_security or migrate_welcome or updated != enabled:
+    if first_run or migrate_phone_panel or migrate_media or migrate_security or migrate_welcome or updated != enabled:
         Gio.Settings.sync()
-    if first_run or migrate_media or migrate_security or migrate_welcome:
+    if first_run or migrate_phone_panel or migrate_media or migrate_security or migrate_welcome:
         state.mkdir(parents=True, exist_ok=True)
     if first_run:
         marker.touch()
     if migrate_media:
         media_marker.touch()
+    if migrate_phone_panel:
+        phone_panel_marker.touch()
     if migrate_security:
         security_marker.touch()
     if migrate_welcome:

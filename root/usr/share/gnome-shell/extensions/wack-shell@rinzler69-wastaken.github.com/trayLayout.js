@@ -1,11 +1,14 @@
 // System indicators, including the updater, always stay in the top panel.
 const SYSTEM_ROLES = new Set([
     'activities', 'appMenu', 'dateMenu', 'quickSettings', 'a11y', 'keyboard',
-    'dwellClick', 'screenRecording', 'screenSharing', 'infinity-updater', 'infinity-media-controls',
+    'dwellClick', 'screenRecording', 'screenSharing', 'infinity-updater', 'infinity-media-controls', 'infinity-phone-connect',
 ]);
 
 export function isUserIndicator(role, parent, panel) {
-    return !SYSTEM_ROLES.has(role) && parent === panel._rightBox;
+    // GSConnect uses the device's D-Bus object path as its status-area role.
+    // Its actionable popup must keep the native panel menu manager and grab.
+    return parent === panel._rightBox && !SYSTEM_ROLES.has(role) &&
+        !role.startsWith('/org/gnome/Shell/Extensions/GSConnect/Device/');
 }
 
 function legacyPreferenceKey(role) {

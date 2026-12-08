@@ -38,6 +38,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             marker.touch()
             (marker.parent / 'media-controls-v1').touch()
             (marker.parent / 'security-v1').touch()
+            (marker.parent / 'phone-panel-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
@@ -66,6 +67,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
             (state / 'security-v1').touch()
+            (state / 'phone-panel-v1').touch()
             (state / 'welcome-folder-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
@@ -110,6 +112,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state = Path(directory) / 'infinityos'
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
+            (state / 'phone-panel-v1').touch()
             (state / 'media-controls-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_called_once_with(

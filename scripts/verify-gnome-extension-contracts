@@ -55,6 +55,10 @@ if new_media not in enabled or retired_media in enabled or (extensions / retired
 if not source_tree and not (extensions / new_media / "schemas/gschemas.compiled").is_file():
     raise SystemExit("Media Controls schema was not compiled")
 
+phone_panel = "gsconnect-panel@infinityos.org"
+if phone_panel not in enabled or not (extensions / phone_panel / "stylesheet.css").is_file():
+    raise SystemExit("InfinityOS Phone Panel must be shipped and enabled for optional GSConnect installations")
+
 new_dock = "dash2dock-animated@infinityos.org"
 old_dock = "dash2dock-lite@icedman.github.com"
 if new_dock not in enabled or old_dock in enabled:

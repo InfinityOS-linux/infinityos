@@ -1,0 +1,10 @@
+{
+  "uuid": "gsconnect-panel@infinityos.org",
+  "name": "InfinityOS Phone Panel",
+  "description": "Keep GSConnect device controls beside the system indicators in the top bar.",
+  "version": 1,
+  "shell-version": [
+    "51"
+  ],
+  "url": "https://github.com/InfinityOS-linux/infinityos"
+}

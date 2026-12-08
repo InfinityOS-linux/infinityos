@@ -18,7 +18,7 @@ class PhoneConnectTests(unittest.TestCase):
     def test_partial_install_can_retry_and_preserves_extension_preferences(self):
         app = next(item for item in backend.APPS if item.kind == "gsconnect")
         self.assertEqual((app.category, app.group, app.name), ("System", "Device tools", "Connect your phone"))
-        values = {"enabled-extensions": ["other"], "disabled-extensions": ["another", phone.UUID]}
+        values = {"enabled-extensions": ["other"], "disabled-extensions": ["another", phone.UUID, phone.PANEL_UUID]}
         settings = Mock()
         settings.get_boolean.return_value = False
         settings.get_strv.side_effect = lambda key: list(values[key])
@@ -39,11 +39,11 @@ class PhoneConnectTests(unittest.TestCase):
                                      "org.freedesktop.DBus.StartServiceByName", phone.APP_ID, "0"])
                 run.assert_any_call(["gsettings", "set", phone.APP_ID, "show-indicators", "true"])
                 self.assertTrue(backend.installed(app, home, rpm_names=rpms))
-                self.assertEqual(values["enabled-extensions"], ["other", phone.UUID])
+                self.assertEqual(values["enabled-extensions"], ["other", phone.PANEL_UUID, phone.UUID])
                 self.assertEqual(values["disabled-extensions"], ["another"])
                 phone.remove(home, run)
                 self.assertFalse(backend.installed(app, home, rpm_names=rpms))
-                self.assertEqual(values["enabled-extensions"], ["other"])
+                self.assertEqual(values["enabled-extensions"], ["other", phone.PANEL_UUID])
 
     def test_owned_firewall_rules_survive_retry_and_leave_existing_rules(self):
         existing = {(True, "home"), (False, "home")}
