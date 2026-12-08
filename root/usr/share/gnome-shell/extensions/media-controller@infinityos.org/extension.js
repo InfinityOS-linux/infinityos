@@ -18,7 +18,6 @@ import {LyricsSource} from './lyrics.js';
 import {MediaCard} from './mediaCard.js';
 import {MprisManager} from './mpris.js';
 import {PlayerVolume, scrollSteps} from './playerVolume.js';
-import {QuickSettingsPlayer} from './quickSettingsPlayer.js';
 import {ScrollingLabel} from './scrollingLabel.js';
 import {ShellMediaControls} from './shellMediaControls.js';
 import {SoundOutputs} from './soundOutputs.js';
@@ -376,9 +375,8 @@ class MediaIndicator extends PanelMenu.Button {
          * controlled. */
         this._card.setPlayers(this._manager.controllablePlayers, player);
 
-        // A running MPRIS service may be stopped or restored paused at login.
-        // Keep it available in Quick Settings, but only show active playback here.
-        if (prefs.hideWhenInactive && !player?.isPlaying) {
+        // Paused media keeps its top-bar controls so it can be resumed in place.
+        if (prefs.hideWhenInactive && (!player || player.status === 'Stopped')) {
             this._label.setText('');
             if (this.menu.isOpen)
                 this.menu.close();
@@ -480,7 +478,6 @@ export default class MediaControlsExtension extends Extension {
         /* addToStatusArea always shows the container, undoing a "hide when
          * nothing is playing" state set during construction. */
         this._indicator.sync();
-        this._quickSettingsPlayer = new QuickSettingsPlayer(this._manager);
 
         /* disable() hands GNOME its own media controls back. */
         this._shellMedia = new ShellMediaControls(
@@ -559,9 +556,6 @@ export default class MediaControlsExtension extends Extension {
 
         this._updateNotice?.destroy();
         this._updateNotice = null;
-
-        this._quickSettingsPlayer?.destroy();
-        this._quickSettingsPlayer = null;
 
         this._indicator?.destroy();
         this._indicator = null;

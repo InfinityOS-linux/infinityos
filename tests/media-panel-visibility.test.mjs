@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/me
 const sync = new Function('playPauseIconName', 'loopIconName', 'setToggleStyle', 'return function () {' + source.slice(source.indexOf('    sync() {') + 12, source.indexOf('\n    _setSensitive(')).replace(/}\s*$/, '') + '}')(() => '', () => '', () => {});
 
 for (const [status, hideWhenInactive, visible] of [
-  ['Stopped', true, false], ['Paused', true, false], [null, true, false],
+  ['Stopped', true, false], ['Paused', true, true], [null, true, false],
   ['Playing', true, true], ['Paused', false, true], [null, false, true],
 ]) {
   test(`panel visibility for ${status}, hideWhenInactive=${hideWhenInactive}`, () => {

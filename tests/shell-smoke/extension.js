@@ -1125,12 +1125,14 @@ export default class Smoke extends Extension {
             for (let attempt = 0; attempt < 8 && !Main.panel.statusArea['infinity-media-controls']; attempt++)
                 await wait();
             const media = extensionManager.lookup(uuid).stateObj;
-            check(media?._quickSettingsPlayer, 'bundled Media Controls did not start');
+            check(media?._indicator, 'bundled Media Controls did not start');
             settings = media.getSettings();
             check(settings.get_string('panel-position') === 'right', 'media panel default is not right');
             check(!settings.get_boolean('hide-shell-media-controls'), 'native media controls hidden by default');
             const indicator = Main.panel.statusArea['infinity-media-controls'];
-            const player = media._quickSettingsPlayer;
+            const checkDropdown = () => check(!quick.menu._grid.get_children().some(
+                actor => actor.has_style_class_name?.('mc-quick-settings-player')),
+                'media controls added a duplicate row to Quick Settings');
             const checkOrder = () => {
                 const children = Main.panel._rightBox.get_children();
                 const updater = Main.panel.statusArea['infinity-updater'].container;
@@ -1144,7 +1146,7 @@ export default class Smoke extends Extension {
             updaterExtension.disable();
             updaterExtension.enable();
             checkOrder();
-            check(!player.actor.visible, 'Quick Settings showed a player with no media');
+            checkDropdown();
 
             check(!indicator.container.visible, 'media panel visible without a player after enable');
 
@@ -1152,41 +1154,42 @@ export default class Smoke extends Extension {
             exported = true;
             nameId = Gio.bus_own_name_on_connection(Gio.DBus.session,
                 'org.mpris.MediaPlayer2.infinitySmoke', Gio.BusNameOwnerFlags.NONE, null, null);
-            for (let attempt = 0; attempt < 8 && !player.actor.visible; attempt++)
+            for (let attempt = 0; attempt < 8 && !media._manager.activePlayer; attempt++)
                 await wait();
             check(!indicator.container.visible, 'stopped startup player left the media panel visible');
             playback = 'Playing';
             service.emit_property_changed('PlaybackStatus', new GLib.Variant('s', playback));
             for (let attempt = 0; attempt < 8 && !indicator.container.visible; attempt++)
                 await wait();
-            check(player._label.text === 'InfinityOS test · CI', 'Quick Settings media metadata did not load');
+            check(media._manager.activePlayer?.displayTitle === 'InfinityOS test', 'panel media metadata did not load');
             check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
                 'tray preferences hid or moved the media panel indicator');
 
             quick.menu.open();
             await wait();
-            check(player.actor.mapped && player.actor.get_parent() === quick.menu._grid,
-                'the right-side media indicator removed the player from Quick Settings');
-            player._playPause.emit('clicked', 1);
-            for (let attempt = 0; attempt < 8 && player._playPause.child.icon_name !== 'media-playback-start-symbolic'; attempt++)
+            checkDropdown();
+            indicator._playButton.emit('clicked', 1);
+            for (let attempt = 0; attempt < 8 && media._manager.activePlayer?.status !== 'Paused'; attempt++)
                 await wait();
-            check(playback === 'Paused' && player._playPause.child.icon_name === 'media-playback-start-symbolic',
-                'Quick Settings play/pause did not control the active player');
-            check(!indicator.container.visible, 'paused player left the media panel visible');
-            player._playPause.emit('clicked', 1);
-            for (let attempt = 0; attempt < 8 && !indicator.container.visible; attempt++)
+            check(playback === 'Paused' && indicator._playButton.child.icon_name === 'media-playback-start-symbolic',
+                'the top-bar control did not pause playback and offer resume');
+            check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
+                'pausing hid or moved the top-bar indicator');
+            checkDropdown();
+            indicator._playButton.emit('clicked', 1);
+            for (let attempt = 0; attempt < 8 && media._manager.activePlayer?.status !== 'Playing'; attempt++)
                 await wait();
-            check(indicator.container.visible, 'resuming playback did not restore the media panel');
+            check(playback === 'Playing' && indicator.container.visible, 'the top-bar control did not resume playback');
             settings.set_string('panel-position', 'far-right');
             await wait();
-            check(player.actor.mapped && indicator.container.get_parent() === Main.panel._rightBox,
-                'moving the panel indicator hid the Quick Settings player');
+            check(indicator.container.get_parent() === Main.panel._rightBox, 'panel placement did not apply');
+            checkDropdown();
 
             Gio.bus_unown_name(nameId);
             nameId = 0;
-            for (let attempt = 0; attempt < 8 && player.actor.visible; attempt++)
+            for (let attempt = 0; attempt < 8 && indicator.container.visible; attempt++)
                 await wait();
-            check(!player.actor.visible && !indicator.container.visible, 'closed player left stale media controls');
+            check(!indicator.container.visible, 'closed player left stale media controls');
         } finally {
             quick.menu.close();
             settings?.reset('panel-position');
