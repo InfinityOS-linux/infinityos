@@ -163,3 +163,8 @@ window.infinity-bin-target, window.infinity-bin-target > decoration {
     95% { transform: scale(0.99975, 1.00025); }
     100% { transform: scale(1.00000, 1.00000); }
 }
+
+.file-item-drop-target {
+    background-color: alpha(@theme_selected_bg_color, 0.22);
+    border-radius: 8px;
+}

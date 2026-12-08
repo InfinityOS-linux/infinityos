@@ -25,6 +25,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as desktopIconItem from './desktopIconItem.js';
+import {transferToFolder, showFolderDrop} from './folderDrop.js';
 import {addBinTarget, animateDesktopBin, showPoof} from './binDrop.js';
 import * as MonitorLayouts from './monitorLayouts.js';
 import * as ShowErrorPopup from './showErrorPopup.js';
@@ -584,6 +585,18 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
      * Drag and Drop *
      ***********************/
 
+    _dropIconBounds() {
+        const grid = this._grid;
+        if (!grid || grid._destroying)
+            return null;
+        const [valid, bounds] = this._icon.compute_bounds(grid._container);
+        if (!valid)
+            return null;
+        const [x, y] = grid.coordinatesLocalToGlobal(bounds.get_x() + bounds.get_width() / 2,
+            bounds.get_y() + bounds.get_height() / 2);
+        return {grid, bounds, x, y, size: Math.min(bounds.get_width(), bounds.get_height())};
+    }
+
     _setDropDestination(dropDestination) {
         if ((this._fileExtra !== Enums.FileType.USER_DIRECTORY_TRASH) &&
             (this._fileExtra !== Enums.FileType.USER_DIRECTORY_HOME) &&
@@ -595,14 +608,11 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         if (this._fileExtra === Enums.FileType.USER_DIRECTORY_TRASH) {
             this._icon.add_css_class('infinity-bin-artwork');
             addBinTarget(dropDestination, () => {
-                const grid = this._grid;
-                const [valid, bounds] = this._icon.compute_bounds(grid._container);
-                if (!valid)
+                const position = this._dropIconBounds();
+                if (!position)
                     return null;
+                const {grid, bounds, size, x, y} = position;
                 const before = this._icon.get_paintable();
-                const size = Math.min(bounds.get_width(), bounds.get_height());
-                const [x, y] = grid.coordinatesLocalToGlobal(bounds.get_x() + bounds.get_width() / 2,
-                    bounds.get_y() + bounds.get_height() / 2);
                 return sourceIcon => {
                     if (!grid._destroying) {
                         animateDesktopBin(grid._container, bounds, before);
@@ -642,25 +652,23 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             this.unHighLightDropTarget();
         });
 
-        this.connectSignal(dropTarget, 'drop', async (widget, drop, x, y) => {
-            const dropInfo = await dndClipboardUtils.manageIconDrop(this, drop, x, y);
-            if (dropInfo === null)
-                return false;
-
-
-            if (this.trustedDesktopFile) {
-                this.doOpen(null, dropInfo.filelist);
-                return true;
-            }
-
-            try {
-                if (dropInfo.action === Gdk.DragAction.MOVE)
-                    DBusUtils.RemoteFileOperations.MoveURIsRemote(dropInfo.filelist, this.uri);
-                else
-                    DBusUtils.RemoteFileOperations.CopyURIsRemote(dropInfo.filelist, this.uri);
-            } catch (e) {
-                print(`Error: ${e}\n`);
-            }
+        this.connectSignal(dropTarget, 'drop', (_, drop) => {
+            // Moving a desktop file can rebuild the grid before the transfer
+            // reports back. Anchor feedback to the folder the user released on.
+            const position = this._dropIconBounds();
+            const folder = this.file;
+            dndClipboardUtils.manageIconDrop(this, drop).then(info => {
+                if (!info)
+                    return;
+                if (this.trustedDesktopFile) {
+                    this.doOpen(null, info.filelist);
+                    return;
+                }
+                transferToFolder(info, folder, icon => {
+                    if (position && !position.grid._destroying)
+                        showFolderDrop(position.x, position.y, position.size, icon);
+                });
+            }).catch(console.error);
             return true;
         });
 

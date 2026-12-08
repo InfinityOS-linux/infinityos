@@ -66,7 +66,7 @@ function paintBurst(cr, seconds) {
 
 // The caller supplies the current Bin geometry so dock magnification can move
 // while the animation is running. Nothing here participates in drag picking.
-export function playBinPoof(geometry, sourceIcon, onFrame, onDone) {
+export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = false) {
     if (!St.Settings.get().enable_animations || Main.sessionMode.isLocked)
         return null;
     const group = new Clutter.Actor({reactive: false});
@@ -82,13 +82,26 @@ export function playBinPoof(geometry, sourceIcon, onFrame, onDone) {
             const [w, h] = smoke.get_surface_size();
             cr.scale(w / 120, h / 150);
             cr.translate(60, 80);
-            paintBurst(cr, t - .14);
+            if (folder) {
+                // A short ripple follows the file into the folder opening.
+                const p = (t - .19) / .25;
+                if (p > 0 && p < 1) {
+                    cr.translate(0, 1);
+                    cr.scale(1, .28);
+                    cr.arc(0, 0, 9 + 22 * smooth(p), 0, 2 * Math.PI);
+                    cr.setLineWidth(3 * (1 - .5 * p));
+                    cr.setSourceRGBA(.84, .71, 1, .84 * Math.sin(Math.PI * p));
+                    cr.stroke();
+                }
+            } else {
+                paintBurst(cr, t - .14);
+            }
         } finally {
             cr.$dispose();
         }
     });
     paper.set_pivot_point(.5, .5);
-    const timeline = new Clutter.Timeline({duration: 705, actor: group});
+    const timeline = new Clutter.Timeline({duration: folder ? 440 : 705, actor: group});
     function frame(ms) {
         const bounds = geometry();
         if (!bounds || Main.sessionMode.isLocked) {
@@ -99,15 +112,16 @@ export function playBinPoof(geometry, sourceIcon, onFrame, onDone) {
         t = ms / 1000;
         group.set_position(cx - size * .6, cy - size * .8);
         smoke.set_size(size * 1.2, size * 1.5);
-        const f = Math.min(t / .14, 1);
-        const width = Math.max(1, Math.round(size * .5696));
+        const impact = folder ? .19 : .14;
+        const f = Math.min(t / impact, 1);
+        const width = Math.max(1, Math.round(size * (folder ? .68 : .5696)));
         paper.icon_size = width;
         paper.set_size(width, width);
-        paper.set_position(size * .57 - width / 2, size * (.58 + .12 * f * f) - width / 2);
+        paper.set_position(size * .57 - width / 2, size * (folder ? .42 + .39 * smooth(f) : .58 + .12 * f * f) - width / 2);
         paper.set_scale(1 - f ** 1.35, 1 - f ** 1.35);
         paper.rotation_angle_z = -.17 * f * 180 / Math.PI;
         paper.visible = f < 1;
-        const v = Math.max(0, t - .14);
+        const v = Math.max(0, t - impact);
         onFrame?.(.095 * Math.sin(v * 34) * Math.exp(-v * 10));
         smoke.queue_repaint();
     }

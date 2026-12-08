@@ -3,6 +3,9 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
+import * as Enums from './enums.js';
+import {manageIconDrop} from './dndClipboardUtils.js';
+import {transferToFolder, showFolderDrop} from './folderDrop.js';
 import * as DBusUtils from './dbusUtils.js';
 
 // Nautilus owns the move and its Undo history. Its D-Bus reply only acknowledges
@@ -115,22 +118,49 @@ export function showPoof(x, y, size, icon, dock) {
 }
 
 // Shell cannot receive native file lists. A transparent GTK surface at the
-// optional dock Bin gives Wayland a real drop target during a file drag.
-export function registerDockBin(app) {
+// dock icon gives Wayland a real drop target during a file drag.
+export function registerDockFileTarget(app) {
     let window = null;
-    const action = Gio.SimpleAction.new('dock-bin-target', new GLib.VariantType('(iii)'));
+    const action = Gio.SimpleAction.new('dock-file-target', new GLib.VariantType('(iiis)'));
     action.connect('activate', (_, param) => {
         window?.destroy();
         window = null;
-        const [x, y, size] = param.deepUnpack();
+        const [x, y, size, uri] = param.deepUnpack();
         if (size <= 0 || size > 512)
             return;
-        window = new Gtk.Window({application: app, title: `Bin drop ${x},${y}@!T`,
+        window = new Gtk.Window({application: app, title: `File drop ${x},${y}@!T`,
             decorated: false, resizable: false, focusable: false,
             default_width: size, default_height: size});
         window.set_child(new Gtk.Box({width_request: size, height_request: size}));
         window.add_css_class('infinity-bin-target');
-        addBinTarget(window, () => icon => showPoof(x + size / 2, y + size / 2, size, icon, true));
+        const cx = x + size / 2, cy = y + size / 2;
+        if (uri === 'trash:///') {
+            addBinTarget(window, () => icon => showPoof(cx, cy, size, icon, true));
+        } else {
+            const target = new Gtk.DropTargetAsync();
+            target.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY);
+            target.set_formats(Gdk.ContentFormats.new([Enums.DndTargetInfo.URI_LIST]));
+            const action = (_, drop) => {
+                const allowed = drop.get_actions() & target.get_actions();
+                const selected = drop.get_drag()?.get_selected_action();
+                const preferred = (selected && (selected & allowed)) ||
+                    (drop.get_drag() && (allowed & Gdk.DragAction.MOVE)) ||
+                    (allowed & Gdk.DragAction.COPY) || (allowed & Gdk.DragAction.MOVE);
+                drop.status(allowed, preferred);
+                return preferred;
+            };
+            target.connect('drag-enter', action);
+            target.connect('drag-motion', action);
+            target.connect('drop', (_, drop) => {
+                manageIconDrop({uri}, drop).then(info => {
+                    if (info)
+                        transferToFolder(info, Gio.File.new_for_uri(uri),
+                            icon => showFolderDrop(cx, cy, size, icon, true));
+                }).catch(console.error);
+                return true;
+            });
+            window.add_controller(target);
+        }
         window.set_visible(true);
     });
     app.add_action(action);

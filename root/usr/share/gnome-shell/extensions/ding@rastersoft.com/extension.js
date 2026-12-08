@@ -27,8 +27,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as EmulateX11 from './emulateX11WindowType.js';
-import {playBinPoof} from './binPoof.js';
-import {DockBin} from './dockBin.js';
+import {playDropEffect} from './binPoof.js';
+import {DockFileTargets} from './dockBin.js';
 import * as VisibleArea from './visibleArea.js';
 
 export default class DING extends Extension {
@@ -78,8 +78,8 @@ export default class DING extends Extension {
             this.data.launcherWaitId = 0;
         }
         this.binEffect?.destroy();
-        this.dockBin?.destroy();
-        this.dockBin = null;
+        this.dockTargets?.destroy();
+        this.dockTargets = null;
         this.killCurrentProcess();
         this.data.x11Manager.disable();
         this.data.visibleArea.disable();
@@ -193,21 +193,26 @@ export default class DING extends Extension {
                     this.data.currentProcess.cancel_timer();
             });
             this.data.actionGroup = new Gio.SimpleActionGroup();
-            this.dockBin = new DockBin();
-            const poof = Gio.SimpleAction.new('binPoof', new GLib.VariantType('(iiisb)'));
-            poof.connect('activate', (_, parameter) => {
-                const [x, y, size, icon, onDock] = parameter.deepUnpack();
-                if (size <= 0 || size > 512)
-                    return;
-                const dock = onDock && this.dockBin.feedbackAt(x, y);
-                this.binEffect?.destroy();
-                this.binEffect = playBinPoof(dock?.geometry ?? (() => [x, y, size]),
-                    icon, dock?.squash, () => {
-                        dock?.reset?.();
-                        this.binEffect = null;
-                    });
-            });
-            this.data.actionGroup.add_action(poof);
+            this.dockTargets = new DockFileTargets();
+            for (const name of ['binPoof', 'folderDrop']) {
+                const action = Gio.SimpleAction.new(name, new GLib.VariantType('(iiisb)'));
+                action.connect('activate', (_, parameter) => {
+                    const [x, y, size, icon, onDock] = parameter.deepUnpack();
+                    if (size <= 0 || size > 512)
+                        return;
+                    const folder = name === 'folderDrop';
+                    const dock = onDock && this.dockTargets.feedbackAt(x, y, folder ? '_downloadsIcon' : '_trashIcon');
+                    if (onDock && !dock)
+                        return;
+                    this.binEffect?.destroy();
+                    this.binEffect = playDropEffect(dock?.geometry ?? (() => [x, y, size]), icon,
+                        dock?.squash, () => {
+                            dock?.reset?.();
+                            this.binEffect = null;
+                        }, folder);
+                });
+                this.data.actionGroup.add_action(action);
+            }
             this.data.actionGroup.add_action(this.data.disableTimer);
             this.data.actionGroup.add_action(this.data.toggleOverview);
             this.data.actionGroup.add_action(this.data.desktopGeometry);

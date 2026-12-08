@@ -27,7 +27,7 @@ import GObject from 'gi://GObject';
 import Adw from 'gi://Adw?version=1';
 
 import * as dndClipboardUtils from './dndClipboardUtils.js';
-import {registerDockBin} from './binDrop.js';
+import {registerDockFileTarget} from './binDrop.js';
 import * as FileItem from './fileItem.js';
 import * as stackItem from './stackItem.js';
 import * as DesktopGrid from './desktopGrid.js';
@@ -53,7 +53,7 @@ export var DesktopManager = class {
     constructor(mainApp, dbusManager, desktopList, codePath, asDesktop, primaryIndex) {
         this.mainApp = mainApp;
         if (asDesktop)
-            registerDockBin(mainApp);
+            registerDockFileTarget(mainApp);
         this.dbusManager = dbusManager;
         this._lastSelected = null;
         this._fileList = [];

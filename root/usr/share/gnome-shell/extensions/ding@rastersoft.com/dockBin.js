@@ -6,22 +6,32 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-function binAt(x, y, margin = 0) {
+function targetAt(x, y, margin = 0, kind = null) {
     if (Main.overview.visible || Main.sessionMode.isLocked)
         return null;
+    let nearest = null;
+    let distance = Infinity;
     for (const dock of Main.overview.d2dl?.docks ?? []) {
-        const actor = dock._trashIcon?._renderer;
-        if (!actor?.is_mapped() || !actor.visible)
-            continue;
-        const [left, top] = actor.get_transformed_position();
-        const [w, h] = actor.get_transformed_size();
-        if (w > 0 && h > 0 && x >= left - margin && x < left + w + margin && y >= top - margin && y < top + h + margin)
-            return {dock, actor, left, top, size: Math.min(w, h)};
+        for (const [key, uri] of [['_trashIcon', 'trash:///'],
+            ['_downloadsIcon', dock.extension.services._downloadsDir?.get_uri()]]) {
+            const actor = dock[key]?._renderer;
+            if (!uri || !actor?.is_mapped() || !actor.visible || (kind && kind !== key))
+                continue;
+            const [left, top] = actor.get_transformed_position();
+            const [w, h] = actor.get_transformed_size();
+            const dx = Math.max(left - x, 0, x - left - w);
+            const dy = Math.max(top - y, 0, y - top - h);
+            const gap = Math.hypot(dx, dy);
+            if (w > 0 && h > 0 && gap <= margin && gap < distance) {
+                nearest = {dock, key, uri, actor, left, top, size: Math.min(w, h)};
+                distance = gap;
+            }
+        }
     }
-    return null;
+    return nearest;
 }
 
-export class DockBin {
+export class DockFileTargets {
     constructor() {
         this.app = Gio.DBusActionGroup.get(Gio.DBus.session, 'com.rastersoft.ding', '/com/rastersoft/ding');
         this.app.list_actions();
@@ -45,7 +55,7 @@ export class DockBin {
             }
             this._close();
             if (!owner.get_mimetypes().includes('text/uri-list') ||
-                !Main.overview.d2dl?.docks.some(dock => dock._trashIcon))
+                !Main.overview.d2dl?.docks.some(dock => dock._trashIcon || dock._downloadsIcon))
                 return;
             this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
                 this._track();
@@ -56,16 +66,16 @@ export class DockBin {
 
     _track() {
         const [x, y] = global.get_pointer();
-        const bin = binAt(x, y, 72);
-        if (!bin || !this.app.has_action('dock-bin-target')) {
+        const targetIcon = targetAt(x, y, 72);
+        if (!targetIcon || !this.app.has_action('dock-file-target')) {
             this._close();
             return;
         }
-        if (this.target?.actor !== bin.actor) {
+        if (this.target?.actor !== targetIcon.actor) {
             this._close();
-            const [left, top, size] = [bin.left, bin.top, bin.size].map(Math.round);
-            this.target = {actor: bin.actor, title: `Bin drop ${left},${top}@!T`, left, top, size};
-            this.app.activate_action('dock-bin-target', new GLib.Variant('(iii)', [left, top, size]));
+            const [left, top, size] = [targetIcon.left, targetIcon.top, targetIcon.size].map(Math.round);
+            this.target = {actor: targetIcon.actor, title: `File drop ${left},${top}@!T`, left, top, size};
+            this.app.activate_action('dock-file-target', new GLib.Variant('(iiis)', [left, top, size, targetIcon.uri]));
         }
         // Only pass picking through the dock when the real GTK window is at
         // the target. Until then the dock shields the window underneath.
@@ -76,9 +86,9 @@ export class DockBin {
         const rect = target.window?.get_frame_rect();
         const inside = rect && rect.x === target.left && rect.y === target.top &&
             x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height &&
-            binAt(x, y)?.actor === bin.actor;
+            targetAt(x, y)?.actor === targetIcon.actor;
         if (inside && !this.chrome) {
-            this.chrome = [bin.dock, bin.dock.struts, bin.dock.dwell].filter(Boolean);
+            this.chrome = [targetIcon.dock, targetIcon.dock.struts, targetIcon.dock.dwell].filter(Boolean);
             for (const actor of this.chrome)
                 Shell.util_set_hidden_from_pick(actor, true);
         } else if (!inside) {
@@ -98,16 +108,16 @@ export class DockBin {
             return;
         this._restorePicking();
         this.target = null;
-        this.app.activate_action('dock-bin-target', new GLib.Variant('(iii)', [0, 0, 0]));
+        this.app.activate_action('dock-file-target', new GLib.Variant('(iiis)', [0, 0, 0, '']));
     }
 
-    feedbackAt(x, y) {
-        const target = binAt(x, y);
+    feedbackAt(x, y, key) {
+        const target = targetAt(x, y, 72, key);
         if (!target)
             return null;
         const {actor, dock} = target;
         function geometry() {
-            if (dock._trashIcon?._renderer !== actor || !actor.is_mapped())
+            if (dock[key]?._renderer !== actor || !actor.is_mapped())
                 return null;
             const [left, top] = actor.get_transformed_position();
             const [w, h] = actor.get_transformed_size();

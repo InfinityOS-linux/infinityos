@@ -374,34 +374,12 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         return false;
     }
 
-    _hasToRouteDragToGrid() {
-        if (this._grid)
-            return true;
-
-        return false;
-    }
-
-
     highLightDropTarget() {
-        if (this._hasToRouteDragToGrid()) {
-            this._grid.receiveMotion(this._x1, this._y1, true);
-            return;
-        }
-        if (!this.container.has_css_class('desktop-icons-selected'))
-            this.container.add_css_class('desktop-icons-selected');
-
-        this._grid.highLightGridAt(this._x1, this._y1);
+        this.container?.add_css_class('file-item-drop-target');
     }
 
     unHighLightDropTarget() {
-        if (this._hasToRouteDragToGrid()) {
-            this._grid.receiveLeave();
-            return;
-        }
-        if (this.container.has_css_class('desktop-icons-selected'))
-            this.container.remove_css_class('desktop-icons-selected');
-
-        this._grid.unHighLightGrids();
+        this.container?.remove_css_class('file-item-drop-target');
     }
 
     setSelected() {

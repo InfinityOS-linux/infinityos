@@ -136,15 +136,15 @@ class ManageWindow {
                 }
             }
             // This string must match the one at desktopManager.js
-            const binTarget = /^Bin drop (-?\d+),(-?\d+)@!T$/.exec(title);
-            if (binTarget) {
+            const fileTarget = /^File drop (-?\d+),(-?\d+)@!T$/.exec(title);
+            if (fileTarget) {
                 // Sending a configure before the first xdg-shell configure
                 // handshake leaves the new GTK surface permanently unmapped.
                 this._keepAtTop = false;
                 if (!this._binMappedId) {
                     this._binMappedId = this._window.connect('shown', () => {
-                        this._x = Number(binTarget[1]);
-                        this._y = Number(binTarget[2]);
+                        this._x = Number(fileTarget[1]);
+                        this._y = Number(fileTarget[2]);
                         this._fixed = true;
                         this._window.set_type(Meta.WindowType.DOCK);
                         this._window.make_above();

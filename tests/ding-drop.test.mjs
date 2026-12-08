@@ -173,3 +173,67 @@ test('Bin feedback matches the original path and runs once for a batch', () => {
     emit('/first/note', 1);
     assert.equal(cancelled, 2);
 });
+
+test('folder drop feedback waits for both arrival and acknowledgement and plays once', () => {
+    let report, reply, operation;
+    let cancelled = 0;
+    const directory = {
+        get_uri: () => 'file:///dest',
+        monitor_directory: () => ({
+            connect(_, callback) { report = callback; },
+            cancel() { cancelled++; },
+        }),
+    };
+    const transfer = method => (uris, dest, callback) => {
+        operation = [method, ...uris, dest];
+        reply = callback;
+    };
+    const context = loadSource('folderDrop', {
+        console, Gdk: {DragAction},
+        Gtk: {Settings: {get_default: () => ({gtk_enable_animations: true})}},
+        Gio: {
+            Cancellable: class {
+                cancel() { this.cancelled = true; }
+                is_cancelled() { return this.cancelled; }
+            },
+            File: {new_for_uri: uri => ({get_basename: () => uri.split('/').pop()})},
+            FileMonitorFlags: {WATCH_MOVES: 1}, FileQueryInfoFlags: {NOFOLLOW_SYMLINKS: 1},
+            FileMonitorEvent: {CREATED: 1, MOVED_IN: 2, RENAMED: 3, CHANGES_DONE_HINT: 4},
+        },
+        GLib: {timeout_add_seconds: () => 1, source_remove() {}},
+        DBusUtils: {RemoteFileOperations: {
+            MoveURIsRemote: transfer('move'), CopyURIsRemote: transfer('copy'),
+        }},
+    });
+    const files = ['file:///src/a', 'file:///src/b'];
+    const played = [];
+    function entry(name) {
+        return {
+            get_basename: () => name,
+            query_info_async(_attrs, _flags, _priority, _cancel, cb) { cb(this, null); },
+            query_info_finish: () => ({get_icon: () => ({to_string: () => name})}),
+        };
+    }
+    const start = action => context.transferToFolder({filelist: files, action}, directory,
+        icon => played.push(icon));
+    start(DragAction.MOVE);
+    report(null, entry('unrelated'), null, 1);
+    report(null, entry('.tmp'), entry('b'), 3);
+    assert.deepEqual(played, []);
+    reply(null, null);
+    report(null, entry('a'), null, 2);
+    assert.deepEqual(played, ['b']);
+    assert.deepEqual(operation, ['move', ...files, 'file:///dest']);
+
+    start(DragAction.COPY);
+    reply(null, null);
+    report(null, entry('a'), null, 4);
+    assert.deepEqual(played, ['b', 'a']);
+    assert.deepEqual(operation, ['copy', ...files, 'file:///dest']);
+
+    start(DragAction.COPY);
+    reply(null, new Error('transfer rejected'));
+    report(null, entry('a'), null, 1);
+    assert.deepEqual(played, ['b', 'a']);
+    assert.equal(cancelled, 3);
+});

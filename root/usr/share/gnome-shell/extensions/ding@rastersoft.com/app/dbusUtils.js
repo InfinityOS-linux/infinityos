@@ -638,41 +638,33 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
 
 
     MoveURIsRemote(fileList, uri, callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.MoveURIsRemote(
-            fileList,
-            uri,
-            this.platformData(),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
-                if (error)
-                    console.log(`Error moving files: ${error.message}`);
-            }
-        );
+        return this._transferFiles('MoveURIsRemote', fileList, uri, callback);
     }
 
     CopyURIsRemote(fileList, uri, callback) {
-        if (!this.fileOperationsManager.proxy) {
+        return this._transferFiles('CopyURIsRemote', fileList, uri, callback);
+    }
+
+    async _transferFiles(method, files, destination, callback) {
+        const proxy = this.fileOperationsManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
             return;
         }
-        this.fileOperationsManager.proxy.CopyURIsRemote(
-            fileList,
-            uri,
-            this.platformData(),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
+        let platform;
+        try {
+            platform = await this.platformData();
+            proxy[method](files, destination, platform.data, (result, error) => {
+                platform.freePlatformData();
                 if (error)
-                    console.log(`Error copying files: ${error.message}`);
-            }
-        );
+                    console.error(error);
+                callback?.(result, error);
+            });
+        } catch (error) {
+            platform?.freePlatformData();
+            callback?.(null, error);
+            console.error(error);
+        }
     }
 
     async RenameURIRemote(fileList, uri, callback) {
