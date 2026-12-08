@@ -880,7 +880,10 @@ export default class Smoke extends Extension {
         updater._drawerBackdrop.detach(drawer.meta_window); await wait();
         check(!readBackdrop().transparent, 'GTK remained transparent after the backdrop was detached');
         check(!redrawOwner.fullRedraw, 'detaching drawer left full repaint enabled');
-        // Exercise the terminal controller against a real Wayland window actor.
+        // Minimize/restore can leave the overview open on an empty test desktop.
+        // Activate the fixture as a terminal launch would before testing its strip.
+        Main.activateWindow(drawer.meta_window);
+        await wait();
         terminalController._window = drawer.meta_window;
         terminalController._hardware = monitor;
         terminalController._resizeHandle = new St.Widget();
@@ -889,9 +892,9 @@ export default class Smoke extends Extension {
             terminalController._syncResizeHandle();
             await wait();
             const entry = terminalController._drawerBackdrop._entries.get(drawer.meta_window);
-            for (const surface of [entry, entry?.stripSurface])
+            for (const [name, surface] of [["terminal", entry], ["widget strip", entry?.stripSurface]])
                 check(surface?.backdrop?.background.is_mapped() && surface.backdrop.background.get_effects().length,
-                    'terminal window or widget strip lacks a mapped native blur');
+                    `${name} lacks a mapped native blur (window mapped: ${drawer.mapped}, overview: ${Main.overview.visible}, strip visible: ${monitor.actor.visible})`);
             check(monitor.actor.get_children()[0] === entry.stripSurface.container,
                 'terminal blur covers the widget strip contents');
             terminalController._closingWindow = drawer.meta_window;

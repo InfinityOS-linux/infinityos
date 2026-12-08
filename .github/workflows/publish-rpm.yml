@@ -290,8 +290,9 @@ jobs:
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
             dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils gnome-control-center createrepo_c
-            cp -a /desktop-rpms /tmp/infinityos
-            createrepo_c -q --exclude="*.src.rpm" /tmp/infinityos
+            mkdir -p /tmp/infinityos
+            cp /desktop-rpms/*.{x86_64,noarch}.rpm /tmp/infinityos/
+            createrepo_c -q /tmp/infinityos
             # The disposable CI repository contains locally built, unsigned RPMs.
             printf "[unapproved]\nname=InfinityOS test repository\nbaseurl=file:///tmp/infinityos\ngpgcheck=0\n" \
               > /etc/yum.repos.d/infinityos-test.repo
