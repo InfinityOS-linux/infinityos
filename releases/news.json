@@ -1,5 +1,22 @@
 [
   {
+    "id": "2026-12-08-paused-media-controls",
+    "date": "2026-12-08",
+    "title": "Paused media stays in the top bar",
+    "summary": "Pause a track or video and its play button stays beside the system indicators, ready to resume in the same place.",
+    "buildSha": "4ddca359397dd3fb81b9ffa1d8f4076b3c4f7f14",
+    "changes": [
+      {
+        "title": "Quick Settings",
+        "text": "Removed the duplicate media row from the battery and sound dropdown. Long track titles no longer widen that menu during playback or pause."
+      },
+      {
+        "title": "Installed desktops",
+        "text": "After updating the Shell extensions package, sign out and back in once to load the new controls."
+      }
+    ]
+  },
+  {
     "id": "2026-12-08-connect-your-phone",
     "date": "2026-12-08",
     "title": "Connect your Android phone or iPhone",
