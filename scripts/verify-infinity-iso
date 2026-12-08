@@ -387,6 +387,7 @@ rpm --root "$rootpoint" -q infinityos-shell-extensions >/dev/null || {
     exit 1
 }
 rpm --root "$rootpoint" -q --whatprovides libinput-maccurves >/dev/null
+rpm --root "$rootpoint" -q --whatprovides gnome-control-center-maccurves >/dev/null
 test -x "$rootpoint/usr/libexec/infinityos-touchpad-environment"
 test -f "$rootpoint/usr/lib/systemd/user/org.gnome.Shell@.service.d/50-infinityos-touchpad.conf"
 if [[ $(rpm --root "$rootpoint" -q --qf '%{RELEASE}' nautilus) != *.infinityos.* ||

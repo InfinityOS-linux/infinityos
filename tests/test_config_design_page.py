@@ -69,7 +69,10 @@ class DesignPageTests(unittest.TestCase):
         self.assertFalse(mouse_toggle.get_active())
 
     def test_touchpad_settings_reach_the_gnome_session(self):
-        self.page.select("Touchpad")
+        self.assertNotIn("Touchpad", self.page.categories)
+        self.page = self.ui.TouchpadPage(self.settings)
+        self.addCleanup(self.page.close)
+        self.assertEqual(self.page.category, "Touchpad")
         pad = self.settings(self.ui.PAD)
         curves = self.settings(self.ui.MACCURVES)
         def env():

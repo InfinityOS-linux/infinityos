@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
-from config_design import DesignPage, DESIGN_CSS
+from config_design import DesignPage, TouchpadPage, DESIGN_CSS
 from diagnostics import write_report
 from launcher_i18n import tr
 from config_ai_i18n import tr as ai_tr
@@ -180,7 +180,10 @@ class InfinityConfig(Gtk.Application):
         nav.add_css_class("infinity-nav")
         nav.set_margin_start(28)
         nav.set_margin_end(28)
-        card.append(nav)
+        tab_scroll = Gtk.ScrolledWindow()
+        tab_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        tab_scroll.set_child(nav)
+        card.append(tab_scroll)
         self.stack = Gtk.Stack()
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
@@ -190,6 +193,7 @@ class InfinityConfig(Gtk.Application):
         group = None
         for name, symbol, description in (
             ("Design", "user-desktop-symbolic", "Cursor, dock and scrolling"),
+            ("Touchpad", "input-touchpad-symbolic", ""),
             ("Tweaks", "preferences-system-symbolic", "System tools and diagnostics"),
         ):
             button = Gtk.ToggleButton()
@@ -210,6 +214,9 @@ class InfinityConfig(Gtk.Application):
             if name == "Design":
                 self.design = DesignPage(compact=geometry.width < 760)
                 self.stack.add_named(self.design, name)
+            elif name == "Touchpad":
+                self.touchpad = TouchpadPage()
+                self.stack.add_named(self.touchpad, name)
             else:
                 page = self._page(name, description)
                 scroll = Gtk.ScrolledWindow()
@@ -267,6 +274,8 @@ class InfinityConfig(Gtk.Application):
             return True
         if design := getattr(self, "design", None):
             design.close()
+        if touchpad := getattr(self, "touchpad", None):
+            touchpad.close()
         self.backups_page.alive = False
         self.ai_page.close()
         return False
@@ -280,6 +289,8 @@ class InfinityConfig(Gtk.Application):
     def _select_tab(self, button, name):
         if button.get_active():
             self.stack.set_visible_child_name(name)
+            if hasattr(self, "status"):
+                self.status.set_visible(name != "Touchpad")
 
     def _page(self, name, description):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)

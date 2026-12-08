@@ -12,7 +12,7 @@ Requires:       gtk4
 Requires:       gsettings-desktop-schemas
 Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
-Requires:       gnome-control-center
+Requires:       gnome-control-center-maccurves >= 1
 Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions

@@ -25,11 +25,15 @@ rpm --import "$repo/root/etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos"
 
 source_dir="$public/rpm/$fedora/releases/$version/source"
 mkdir -p "$source_dir"
-cp "$rpms"/libinput-*.src.rpm "$source_dir/"
-for source_rpm in "$source_dir"/libinput-*.src.rpm; do
+cp "$rpms"/{libinput,gnome-control-center}-*.src.rpm "$source_dir/"
+for source_rpm in "$source_dir"/*.src.rpm; do
   rpmsign --addsign --define "_gpg_name $fingerprint" "$source_rpm"
   rpm --checksig "$source_rpm" | grep -q 'digests signatures OK'
 done
+
+compgen -G "$rpms/gnome-control-center-filesystem-51.*.infinityos.*.noarch.rpm" >/dev/null || {
+  echo 'Missing GNOME Settings filesystem RPM' >&2; exit 1;
+}
 
 for arch in aarch64 x86_64; do
   dir="$public/rpm/$fedora/releases/$version/$arch"
@@ -40,7 +44,7 @@ for arch in aarch64 x86_64; do
         echo "Missing $required RPM for $arch" >&2; exit 1;
       }
   done
-  for required in nautilus nautilus-extensions; do
+  for required in nautilus nautilus-extensions gnome-control-center; do
     compgen -G "$rpms/$required-51.*.infinityos.*.$arch.rpm" >/dev/null || {
       echo "Missing patched $required RPM for $arch" >&2; exit 1;
     }

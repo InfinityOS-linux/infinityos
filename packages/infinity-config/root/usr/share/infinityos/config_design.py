@@ -1,4 +1,4 @@
-"""The Design tab. All edits go through the settings used by the desktop."""
+"""Design and Touchpad settings. All edits go through the settings used by the desktop."""
 from pathlib import Path
 
 import gi
@@ -31,7 +31,6 @@ CATEGORIES = {
     "Dock": "view-more-horizontal-symbolic",
     "Top bar": "video-display-symbolic",
     "Pointer & scrolling": "input-mouse-symbolic",
-    "Touchpad": "input-touchpad-symbolic",
 }
 
 DESIGN_CSS = b"""
@@ -77,38 +76,19 @@ def text(value, style=None):
     return widget
 
 
-class DesignPage(Gtk.Box):
+class SettingsPage(Gtk.Box):
     def __init__(self, settings_factory=settings_for, compact=False):
         super().__init__(orientation=V if compact else Gtk.Orientation.HORIZONTAL, spacing=8 if compact else 14)
         self.add_css_class("design-page")
-        self.settings = {schema: settings_factory(schema) for schema in
-                         (CURSOR_SCHEMA, BG, GRID, DOCK_SCHEMA, PANEL, MOUSE, PAD, MACCURVES, "org.gnome.shell")}
+        self.settings = {schema: settings_factory(schema) for schema in self.schemas}
         self.signals = []
         self.history = []
         self.editing = False
         self.updates = []
         self.keys = []
-        self.rail = Gtk.Box(orientation=V, spacing=3)
-        self.rail.add_css_class("design-rail")
-        self.category_menu = None
-        if compact:
-            popover = Gtk.Popover()
-            popover.set_child(self.rail)
-            self.category_menu = Gtk.MenuButton(popover=popover, halign=Gtk.Align.START)
-            self.append(self.category_menu)
-        else:
-            self.append(self.rail)
         self.categories = {}
-        for name, icon in CATEGORIES.items():
-            button = Gtk.Button()
-            button.add_css_class("design-category")
-            child = Gtk.Box(spacing=7)
-            child.append(Gtk.Image.new_from_icon_name(icon))
-            child.append(text(name))
-            button.set_child(child)
-            button.connect("clicked", lambda _, n=name: self.select(n))
-            self.rail.append(button)
-            self.categories[name] = button
+        self.category_menu = None
+        self.build_navigation(compact)
         self.scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.append(self.scroll)
@@ -119,11 +99,8 @@ class DesignPage(Gtk.Box):
         self.title = text("", "infinity-page-title")
         self.title.set_hexpand(True)
         heading.append(self.title)
-        self.preview_label = text("Live preview", "infinity-muted")
-        heading.append(self.preview_label)
         self.content.append(heading)
-        self.preview = DesktopPreview()
-        self.content.append(self.preview)
+        self.build_preview(heading)
         self.sheet = Gtk.Box(orientation=V)
         self.sheet.add_css_class("design-sheet")
         self.content.append(self.sheet)
@@ -144,7 +121,13 @@ class DesignPage(Gtk.Box):
                 for signal in ("changed", "writable-changed"):
                     handler = settings.connect(signal, self._changed, schema)
                     self.signals.append((settings, handler))
-        self.select("App grid")
+        self.select(self.initial_category)
+
+    def build_navigation(self, compact):
+        pass
+
+    def build_preview(self, heading):
+        pass
 
     def close(self):
         for settings, handler in self.signals:
@@ -226,8 +209,6 @@ class DesignPage(Gtk.Box):
 
     def select(self, category):
         self.category = category
-        self.preview_label.set_visible(category != "Touchpad")
-        self.preview.set_visible(category != "Touchpad")
         self.title.set_text(tr(category))
         if self.category_menu:
             self.category_menu.set_label(tr(category))
@@ -239,57 +220,7 @@ class DesignPage(Gtk.Box):
             self.sheet.remove(child)
         self.updates.clear()
         self.keys.clear()
-        if category == "App grid":
-            self.step("Icon size", GRID, "app-grid-icon-size", [-1,32,40,48,56,64,72,80,96,112,128],
-                      lambda v: tr("Auto") if v < 1 else f"{v} px")
-            self.step("Columns", GRID, "app-grid-columns", [0,3,4,5,6,7,8,9,10],
-                      lambda v: str(v) if v else tr("Auto"))
-            self.choices("Grid spacing", GRID, "app-grid-spacing", [("Tight", 12), ("Standard", 30), ("Roomy", 48)])
-            self.choices("App names", GRID, "app-grid-names", [("Always", 1), ("On hover", 2)])
-        elif category == "Dock":
-            self.step("Dock size", DOCK_SCHEMA, "icon-size", range(20,201,5), lambda p: f"{p}%", dock_percent, dock_size)
-            self.choices("Magnification", DOCK_SCHEMA, "animation-magnify",
-                         [("Off", 0.), ("Subtle", .02), ("Strong", .3)])
-            self.choices("Running indicators", DOCK_SCHEMA, "running-indicator-style",
-                         [("Off", 0), ("Dot", 2), ("Dash", 4)])
-        elif category == "Top bar":
-            self.step("Bar height", PANEL, "panel-height", [0,24,28,32,36,40],
-                      lambda v: f"{v} px" if v else tr("Theme"))
-            self.choices("Clock format", CURSOR_SCHEMA, "clock-format", [("12-hour", "12h"), ("24-hour", "24h")])
-            self.switch("Show weekday", CURSOR_SCHEMA, "clock-show-weekday")
-            self.switch("Show seconds", CURSOR_SCHEMA, "clock-show-seconds")
-        elif category == "Pointer & scrolling":
-            self.step("Cursor size", CURSOR_SCHEMA, "cursor-size", range(20,201,5),
-                      lambda p: f"{p}%", cursor_percent, cursor_size)
-            self.switch("Natural scrolling for mouse", MOUSE, "natural-scroll")
-            self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
-        elif category == "Touchpad":
-            def pointer_profile():
-                profile = self.value(PAD, "accel-profile")
-                if profile == "flat":
-                    return (False, "flat")
-                return (self.value(MACCURVES, "pointer-curve"),
-                        "adaptive" if profile == "default" else profile)
-            self.choice_row("Pointer acceleration", [(MACCURVES, "pointer-curve"), (PAD, "accel-profile")],
-                            [("MacCurves", (True, "adaptive")), ("Standard", (False, "adaptive")),
-                             ("Flat", (False, "flat"))], pointer_profile)
-            self.number("Pointer speed", PAD, "speed", -1, 1, 0.05, 2)
-            self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
-            self.switch("Momentum scrolling", MACCURVES, "scroll-curve")
-            self.number("Scroll distance multiplier", MACCURVES, "scroll-scale", 0.01, 4, 0.01, 3,
-                        enabled_by="scroll-curve")
-            self.switch("Palm rejection on Apple touchpads", MACCURVES, "palm-rejection")
-            self.number("Minimum finger pressure", MACCURVES, "firm-pressure", 0, 65535, 1, 0,
-                        enabled_by="palm-rejection")
-            self.number("Minimum front-edge pressure", MACCURVES, "edge-pressure", 0, 65535, 1, 0,
-                        enabled_by="palm-rejection")
-            self.number("Palm contact size threshold", MACCURVES, "palm-size", 1, 65535, 1, 0,
-                        enabled_by="palm-rejection")
-        else:
-            self.choices("Desktop style", CURSOR_SCHEMA, "color-scheme",
-                         [("Default", "default"), ("Light", "prefer-light"), ("Dark", "prefer-dark")])
-            refs = [(BG, "picture-uri"), (BG, "picture-uri-dark")]
-            self.choice_row("Wallpaper", refs, list(WALLS.items()), lambda: tuple(self.value(*r) for r in refs))
+        self.populate(category)
         self.refresh()
         self.scroll.get_vadjustment().set_value(0)
 
@@ -402,6 +333,72 @@ class DesignPage(Gtk.Box):
         self.undo.set_sensitive(bool(self.history))
         self.reset.set_sensitive(any(self.settings[s].get_user_value(k) is not None and
                                      self.settings[s].is_writable(k) for s,k in self.keys))
+        self.refresh_details()
+
+
+class DesignPage(SettingsPage):
+    schemas = (CURSOR_SCHEMA, BG, GRID, DOCK_SCHEMA, PANEL, MOUSE, PAD, "org.gnome.shell")
+    initial_category = "App grid"
+
+    def build_navigation(self, compact):
+        self.rail = Gtk.Box(orientation=V, spacing=3)
+        self.rail.add_css_class("design-rail")
+        if compact:
+            popover = Gtk.Popover()
+            popover.set_child(self.rail)
+            self.category_menu = Gtk.MenuButton(popover=popover, halign=Gtk.Align.START)
+            self.append(self.category_menu)
+        else:
+            self.append(self.rail)
+        for name, icon in CATEGORIES.items():
+            button = Gtk.Button()
+            button.add_css_class("design-category")
+            child = Gtk.Box(spacing=7)
+            child.append(Gtk.Image.new_from_icon_name(icon))
+            child.append(text(name))
+            button.set_child(child)
+            button.connect("clicked", lambda _, n=name: self.select(n))
+            self.rail.append(button)
+            self.categories[name] = button
+
+    def build_preview(self, heading):
+        self.preview_label = text("Live preview", "infinity-muted")
+        heading.append(self.preview_label)
+        self.preview = DesktopPreview()
+        self.content.append(self.preview)
+
+    def populate(self, category):
+        if category == "App grid":
+            self.step("Icon size", GRID, "app-grid-icon-size", [-1,32,40,48,56,64,72,80,96,112,128],
+                      lambda v: tr("Auto") if v < 1 else f"{v} px")
+            self.step("Columns", GRID, "app-grid-columns", [0,3,4,5,6,7,8,9,10],
+                      lambda v: str(v) if v else tr("Auto"))
+            self.choices("Grid spacing", GRID, "app-grid-spacing", [("Tight", 12), ("Standard", 30), ("Roomy", 48)])
+            self.choices("App names", GRID, "app-grid-names", [("Always", 1), ("On hover", 2)])
+        elif category == "Dock":
+            self.step("Dock size", DOCK_SCHEMA, "icon-size", range(20,201,5), lambda p: f"{p}%", dock_percent, dock_size)
+            self.choices("Magnification", DOCK_SCHEMA, "animation-magnify",
+                         [("Off", 0.), ("Subtle", .02), ("Strong", .3)])
+            self.choices("Running indicators", DOCK_SCHEMA, "running-indicator-style",
+                         [("Off", 0), ("Dot", 2), ("Dash", 4)])
+        elif category == "Top bar":
+            self.step("Bar height", PANEL, "panel-height", [0,24,28,32,36,40],
+                      lambda v: f"{v} px" if v else tr("Theme"))
+            self.choices("Clock format", CURSOR_SCHEMA, "clock-format", [("12-hour", "12h"), ("24-hour", "24h")])
+            self.switch("Show weekday", CURSOR_SCHEMA, "clock-show-weekday")
+            self.switch("Show seconds", CURSOR_SCHEMA, "clock-show-seconds")
+        elif category == "Pointer & scrolling":
+            self.step("Cursor size", CURSOR_SCHEMA, "cursor-size", range(20,201,5),
+                      lambda p: f"{p}%", cursor_percent, cursor_size)
+            self.switch("Natural scrolling for mouse", MOUSE, "natural-scroll")
+            self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
+        else:
+            self.choices("Desktop style", CURSOR_SCHEMA, "color-scheme",
+                         [("Default", "default"), ("Light", "prefer-light"), ("Dark", "prefer-dark")])
+            refs = [(BG, "picture-uri"), (BG, "picture-uri-dark")]
+            self.choice_row("Wallpaper", refs, list(WALLS.items()), lambda: tuple(self.value(*r) for r in refs))
+
+    def refresh_details(self):
         schema = {"Dock": DOCK_SCHEMA, "App grid": GRID, "Top bar": PANEL}.get(self.category)
         shell = "org.gnome.shell"
         inactive = schema and (self.value(shell, "disable-user-extensions", False) or
@@ -410,14 +407,43 @@ class DesignPage(Gtk.Box):
         notice = ""
         if self.category == "App grid" and (inactive or not self.value(GRID,"app-display-module",True)):
             notice = "Grid changes take effect when V-Shell and its App Display module are enabled."
-        elif self.category == "Touchpad":
-            notice = "Sign out and back in to apply MacCurves changes. Palm pressure and size settings apply to compatible Apple touchpads."
         elif inactive:
             notice = ("Dock changes take effect when Dash2Dock Animated is enabled." if schema == DOCK_SCHEMA
                       else "Bar height takes effect when WACK Shell is enabled.")
         self.notice.set_text(tr(notice))
         self.notice.set_visible(bool(notice))
         self.preview.update(self.category, self.value)
+
+
+class TouchpadPage(SettingsPage):
+    schemas = (PAD, MACCURVES)
+    initial_category = "Touchpad"
+
+    def populate(self, category):
+        def pointer_profile():
+            profile = self.value(PAD, "accel-profile")
+            if profile == "flat":
+                return (False, "flat")
+            return (self.value(MACCURVES, "pointer-curve"),
+                    "adaptive" if profile == "default" else profile)
+        self.choice_row("Pointer acceleration", [(MACCURVES, "pointer-curve"), (PAD, "accel-profile")],
+                        [("MacCurves", (True, "adaptive")), ("Standard", (False, "adaptive")),
+                         ("Flat", (False, "flat"))], pointer_profile)
+        self.number("Pointer speed", PAD, "speed", -1, 1, 0.05, 2)
+        self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
+        self.switch("Momentum scrolling", MACCURVES, "scroll-curve")
+        self.number("Scroll distance multiplier", MACCURVES, "scroll-scale", 0.01, 4, 0.01, 3,
+                    enabled_by="scroll-curve")
+        self.switch("Palm rejection on Apple touchpads", MACCURVES, "palm-rejection")
+        self.number("Minimum finger pressure", MACCURVES, "firm-pressure", 0, 65535, 1, 0,
+                    enabled_by="palm-rejection")
+        self.number("Minimum front-edge pressure", MACCURVES, "edge-pressure", 0, 65535, 1, 0,
+                    enabled_by="palm-rejection")
+        self.number("Palm contact size threshold", MACCURVES, "palm-size", 1, 65535, 1, 0,
+                    enabled_by="palm-rejection")
+
+    def refresh_details(self):
+        self.notice.set_text(tr("Sign out and back in to apply MacCurves changes. Palm pressure and size settings apply to compatible Apple touchpads."))
 
 
 class DesktopPreview(Gtk.Overlay):

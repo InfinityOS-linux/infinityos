@@ -1,0 +1,230 @@
+--- a/panels/mouse/cc-mouse-panel.blp
++++ b/panels/mouse/cc-mouse-panel.blp
+@@ -209,6 +209,68 @@
+               }
+             }
+ 
++            Adw.PreferencesGroup maccurves_group {
++              title: "MacCurves";
++              description: _("Sign out and back in to apply MacCurves changes.");
++              visible: false;
++              sensitive: bind touchpad_toggle_row.active;
++
++              Adw.ComboRow curve_row {
++                title: _("Pointer acceleration");
++                model: StringList {
++                  strings ["MacCurves", _("Standard"), _("Flat")]
++                };
++              }
++
++              Adw.ExpanderRow momentum_row {
++                title: _("Momentum scrolling");
++                show-enable-switch: true;
++
++                Adw.SpinRow distance_row {
++                  title: _("Scroll distance multiplier");
++                  digits: 3;
++                  adjustment: Adjustment {
++                    lower: 0.01;
++                    upper: 4;
++                    step-increment: 0.01;
++                  };
++                }
++              }
++
++              Adw.ExpanderRow palm_row {
++                title: _("Palm rejection");
++                subtitle: _("For Apple touchpads with pressure and contact-size sensors");
++                show-enable-switch: true;
++
++                Adw.SpinRow firm_row {
++                  title: _("Minimum finger pressure");
++                  adjustment: Adjustment {
++                    lower: 0;
++                    upper: 65535;
++                    step-increment: 1;
++                  };
++                }
++
++                Adw.SpinRow edge_row {
++                  title: _("Minimum front-edge pressure");
++                  adjustment: Adjustment {
++                    lower: 0;
++                    upper: 65535;
++                    step-increment: 1;
++                  };
++                }
++
++                Adw.SpinRow size_row {
++                  title: _("Palm contact size threshold");
++                  adjustment: Adjustment {
++                    lower: 1;
++                    upper: 65535;
++                    step-increment: 1;
++                  };
++                }
++              }
++            }
++
+             Adw.PreferencesGroup {
+               title: _("Clicking");
+               sensitive: bind touchpad_toggle_row.active;
+--- a/panels/mouse/cc-mouse-panel.c
++++ b/panels/mouse/cc-mouse-panel.c
+@@ -62,6 +62,16 @@
+     GtkScale *pointingstick_speed_scale;
+     GtkWindow *pointingstick_test;
+ 
++    AdwPreferencesGroup *maccurves_group;
++    AdwComboRow *curve_row;
++    AdwExpanderRow *momentum_row;
++    AdwSpinRow *distance_row;
++    AdwExpanderRow *palm_row;
++    AdwSpinRow *firm_row;
++    AdwSpinRow *edge_row;
++    AdwSpinRow *size_row;
++    GSettings *maccurves_settings;
++
+     GSettings *mouse_settings;
+     GSettings *touchpad_settings;
+     GSettings *pointingstick_settings;
+@@ -77,6 +87,69 @@
+ 
+ CC_PANEL_REGISTER (CcMousePanel, cc_mouse_panel)
+ 
++enum {
++    CURVE_MACCURVES,
++    CURVE_STANDARD,
++    CURVE_FLAT,
++};
++
++static void
++on_curve_selected (CcMousePanel *self)
++{
++    guint selected = adw_combo_row_get_selected (self->curve_row);
++
++    if (selected > CURVE_FLAT)
++        return;
++
++    g_settings_set_boolean (self->maccurves_settings, "pointer-curve", selected == CURVE_MACCURVES);
++    g_settings_set_string (self->touchpad_settings, "accel-profile", selected == CURVE_FLAT ? "flat" : "adaptive");
++}
++
++static void
++sync_curve_row (CcMousePanel *self)
++{
++    g_autofree char *profile = g_settings_get_string (self->touchpad_settings, "accel-profile");
++    guint selected = GTK_INVALID_LIST_POSITION;
++
++    if (g_str_equal (profile, "flat"))
++        selected = CURVE_FLAT;
++    else if (g_str_equal (profile, "adaptive") || g_str_equal (profile, "default"))
++        selected = g_settings_get_boolean (self->maccurves_settings, "pointer-curve") ? CURVE_MACCURVES : CURVE_STANDARD;
++
++    g_signal_handlers_block_by_func (self->curve_row, on_curve_selected, self);
++    adw_combo_row_set_selected (self->curve_row, selected);
++    g_signal_handlers_unblock_by_func (self->curve_row, on_curve_selected, self);
++    gtk_widget_set_sensitive (GTK_WIDGET (self->curve_row),
++                              g_settings_is_writable (self->touchpad_settings, "accel-profile") &&
++                              g_settings_is_writable (self->maccurves_settings, "pointer-curve"));
++}
++
++static void
++setup_maccurves (CcMousePanel *self)
++{
++    g_autoptr (GSettingsSchema) schema =
++        g_settings_schema_source_lookup (g_settings_schema_source_get_default (), "org.infinityos.touchpad", TRUE);
++
++    if (!schema)
++        return;
++
++    self->maccurves_settings = g_settings_new_full (schema, NULL, NULL);
++    g_signal_connect_object (self->curve_row, "notify::selected", G_CALLBACK (on_curve_selected), self, G_CONNECT_SWAPPED);
++    g_signal_connect_object (self->maccurves_settings, "changed::pointer-curve", G_CALLBACK (sync_curve_row), self, G_CONNECT_SWAPPED);
++    g_signal_connect_object (self->touchpad_settings, "changed::accel-profile", G_CALLBACK (sync_curve_row), self, G_CONNECT_SWAPPED);
++    g_signal_connect_object (self->maccurves_settings, "writable-changed::pointer-curve", G_CALLBACK (sync_curve_row), self, G_CONNECT_SWAPPED);
++    g_signal_connect_object (self->touchpad_settings, "writable-changed::accel-profile", G_CALLBACK (sync_curve_row), self, G_CONNECT_SWAPPED);
++    sync_curve_row (self);
++
++    g_settings_bind (self->maccurves_settings, "scroll-curve", self->momentum_row, "enable-expansion", G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind (self->maccurves_settings, "scroll-scale", self->distance_row, "value", G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind (self->maccurves_settings, "palm-rejection", self->palm_row, "enable-expansion", G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind (self->maccurves_settings, "firm-pressure", self->firm_row, "value", G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind (self->maccurves_settings, "edge-pressure", self->edge_row, "value", G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind (self->maccurves_settings, "palm-size", self->size_row, "value", G_SETTINGS_BIND_DEFAULT);
++    gtk_widget_set_visible (GTK_WIDGET (self->maccurves_group), TRUE);
++}
++
+ static void
+ setup_title_stack (CcMousePanel *self)
+ {
+@@ -374,6 +447,7 @@
+ {
+     CcMousePanel *self = CC_MOUSE_PANEL (object);
+ 
++    g_clear_object (&self->maccurves_settings);
+     g_clear_object (&self->mouse_settings);
+     g_clear_object (&self->touchpad_settings);
+     g_clear_pointer (&self->mouse_test, gtk_window_destroy);
+@@ -417,6 +491,7 @@
+     self->have_pointingstick = pointingstick_is_present ();
+ 
+     setup_dialog (self);
++    setup_maccurves (self);
+ }
+ 
+ static void
+@@ -452,6 +527,14 @@
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_scroll_direction_row);
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_scroll_method_row);
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_stack_page);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, maccurves_group);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, curve_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, momentum_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, distance_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, palm_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, firm_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, edge_row);
++    gtk_widget_class_bind_template_child (widget_class, CcMousePanel, size_row);
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_speed_scale);
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_toggle_row);
+     gtk_widget_class_bind_template_child (widget_class, CcMousePanel, touchpad_typing_row);
+--- a/po/pl.po
++++ b/po/pl.po
+@@ -10732,3 +10732,36 @@
+ 
+ #~ msgid "_Large Text"
+ #~ msgstr "_Duży tekst"
++
++msgid "Sign out and back in to apply MacCurves changes."
++msgstr "Wyloguj się i zaloguj ponownie, aby zastosować zmiany MacCurves."
++
++msgid "Pointer acceleration"
++msgstr "Przyspieszenie kursora"
++
++msgid "Standard"
++msgstr "Standardowe"
++
++msgid "Flat"
++msgstr "Stałe"
++
++msgid "Momentum scrolling"
++msgstr "Przewijanie z bezwładnością"
++
++msgid "Scroll distance multiplier"
++msgstr "Mnożnik odległości przewijania"
++
++msgid "Palm rejection"
++msgstr "Ignorowanie dotyku dłoni"
++
++msgid "For Apple touchpads with pressure and contact-size sensors"
++msgstr "Dla touchpadów Apple z pomiarem nacisku i rozmiaru kontaktu"
++
++msgid "Minimum finger pressure"
++msgstr "Minimalny nacisk palca"
++
++msgid "Minimum front-edge pressure"
++msgstr "Minimalny nacisk przy przedniej krawędzi"
++
++msgid "Palm contact size threshold"
++msgstr "Próg rozmiaru kontaktu dłoni"

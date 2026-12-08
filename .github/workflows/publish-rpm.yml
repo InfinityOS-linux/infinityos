@@ -224,10 +224,44 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-gnome-control-center:
+    name: Build gnome-control-center with MacCurves (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: verify-source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build GNOME Settings with native Touchpad controls
+        run: |
+          INFINITY_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER" packages/build-gnome-control-center-rpm.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rpm-gnome-control-center-${{ matrix.arch }}
+          path: .build/rpm-output/gnome-control-center-*.${{ matrix.arch }}.rpm
+          if-no-files-found: error
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v6
+        if: matrix.arch == 'x86_64'
+        with:
+          name: rpm-gnome-control-center-common
+          path: |
+            .build/rpm-output/gnome-control-center-filesystem-*.noarch.rpm
+            .build/rpm-output/gnome-control-center-*.src.rpm
+          if-no-files-found: error
+          retention-days: 1
+
   verify-desktop-rpms:
     name: Verify patched desktop RPM upgrades
     runs-on: ubuntu-24.04
-    needs: [build-gamescope, build-nautilus, build-libinput]
+    needs: [build-gamescope, build-nautilus, build-libinput, build-gnome-control-center]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -242,27 +276,35 @@ jobs:
         with:
           name: rpm-libinput-x86_64
           path: desktop-rpms
+      - uses: actions/download-artifact@v7
+        with:
+          name: rpm-gnome-control-center-x86_64
+          path: desktop-rpms
+      - uses: actions/download-artifact@v7
+        with:
+          name: rpm-gnome-control-center-common
+          path: desktop-rpms
       - name: Upgrade the desktop packages using the InfinityOS vendor policy
         run: |
           docker run --rm -v "$PWD/desktop-rpms:/desktop-rpms:ro" \
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
-            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils createrepo_c
+            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils gnome-control-center createrepo_c
             cp -a /desktop-rpms /tmp/infinityos
-            createrepo_c -q /tmp/infinityos
+            createrepo_c -q --exclude="*.src.rpm" /tmp/infinityos
             # The disposable CI repository contains locally built, unsigned RPMs.
             printf "[unapproved]\nname=InfinityOS test repository\nbaseurl=file:///tmp/infinityos\ngpgcheck=0\n" \
               > /etc/yum.repos.d/infinityos-test.repo
             install -D -m 0644 /vendor-policy /usr/share/dnf5/vendors.d/40-infinityos.conf
             dnf -qy --setopt=install_weak_deps=False --no-allow-vendor-change \
-              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils || :
-            for package in gamescope nautilus nautilus-extensions libinput libinput-utils; do
+              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils gnome-control-center gnome-control-center-filesystem || :
+            for package in gamescope nautilus nautilus-extensions libinput libinput-utils gnome-control-center gnome-control-center-filesystem; do
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "Fedora Project" ]]
             done
             sed -i "s/^\[unapproved\]$/[infinityos]/" /etc/yum.repos.d/infinityos-test.repo
             dnf -qy --setopt=install_weak_deps=False --no-allow-vendor-change \
-              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils
-            for package in gamescope nautilus nautilus-extensions libinput libinput-utils; do
+              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils gnome-control-center gnome-control-center-filesystem
+            for package in gamescope nautilus nautilus-extensions libinput libinput-utils gnome-control-center gnome-control-center-filesystem; do
               [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.* ]]
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "InfinityOS" ]]
             done
