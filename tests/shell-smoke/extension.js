@@ -709,6 +709,12 @@ export default class Smoke extends Extension {
         await wait();
         const entry = tray._entries.get(trayApp);
         check(entry && entry.wrapper.get_parent() === tray._icons, 'tray app was not moved');
+        // AppIndicator re-registers the same live actor when its panel placement changes.
+        delete Main.panel.statusArea[entry.role];
+        Main.panel.addToStatusArea(entry.role, trayApp);
+        await wait();
+        check(trayApp.container.get_parent() === entry.wrapper && entry.wrapper.get_parent() === tray._icons,
+            're-registered tray icon escaped the Quick Settings row');
         const quick = Main.panel.statusArea.quickSettings;
         // Headless CI has no audio device, so the output slider is normally
         // invisible and has no meaningful allocation. Show it for layout checks.

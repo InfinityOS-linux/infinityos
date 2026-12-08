@@ -254,6 +254,24 @@ test('Discord keeps its pin after the tray identity and D-Bus connection change'
     after.destroy();
 });
 
+test('a re-registered ChatGPT indicator returns to its selected tray location', () => {
+    const s = setup();
+    const item = s.add('appindicator-:1.55@/StatusNotifierItem',
+        new s.Actor({id: 'chrome_status_icon_1', preferenceAppId: 'exec:chatgpt'}));
+    const tray = s.create();
+    const entry = tray._entries.get(item);
+    for (const location of ['hidden', 'menu', 'panel']) {
+        tray._setLocation(entry, location);
+        entry.wrapper.remove_child(item.container);
+        s.panel.addToStatusArea(entry.role, item);
+        s.flush();
+        assert.equal(item.container.get_parent(), entry.wrapper);
+        assert.equal(entry.wrapper.get_parent(), location === 'panel' ? s.panel._rightBox : tray._icons);
+        assert.equal(entry.wrapper.visible, location !== 'hidden');
+    }
+    tray.destroy();
+});
+
 test('a late StatusNotifierItem ID restores the saved placement', () => {
     const s = setup({steam: 'hidden'});
     const source = new s.Actor();

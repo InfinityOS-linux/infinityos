@@ -24,4 +24,4 @@ Exec=pkexec /usr/libexec/infinityos-security-helper update-yara
 [Desktop Action OpenCLI]
 Name=Open YARA CLI Help
 Name[pl]=Otwórz pomoc wiersza poleceń YARA
-Exec=infinity-terminal -e sh -c 'yara --help; exec "${SHELL:-/usr/bin/zsh}"'
+Exec=infinity-terminal -e sh -c "yara --help; exec \\"\\${SHELL:-/usr/bin/zsh}\\""

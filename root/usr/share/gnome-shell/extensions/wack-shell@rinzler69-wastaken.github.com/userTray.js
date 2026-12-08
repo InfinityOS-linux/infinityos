@@ -154,12 +154,17 @@ export default class UserTray {
                 entry.wrapper.destroy();
                 this._queueSync();
             });
-            parent.remove_child(actor);
-            entry.wrapper.set_child(actor);
         }
         const unlocked = Main.sessionMode.currentMode === 'user' && !Main.sessionMode.isLocked;
         let position = 0;
         for (const entry of this._entries.values()) {
+            // AppIndicator may register the same icon again and move its native
+            // container back to the panel. Keep our wrapper around the live icon.
+            const currentParent = entry.actor.get_parent();
+            if (currentParent !== entry.wrapper) {
+                currentParent?.remove_child(entry.actor);
+                entry.wrapper.set_child(entry.actor);
+            }
             this._refreshPreferenceKey(entry);
             const location = trayLocation(this._preferences, entry);
             const pinned = location === 'panel';

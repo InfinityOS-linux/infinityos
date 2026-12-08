@@ -91,7 +91,10 @@ class LauncherBackendTests(unittest.TestCase):
             asset = {'name': f'Xodus-Nexus-0.4.3-{asset_arch}.AppImage',
                      'browser_download_url': f'https://github.com/{app.source}/releases/download/v0.4.3/app',
                      'digest': 'sha256:' + '1' * 64}
-            response = io.BytesIO(json.dumps({'assets': [asset]}).encode())
+            release = {'assets': [asset]}
+            payload = ([{'assets': []}, {'prerelease': True, 'assets': [asset, asset]}, release]
+                       if arch == 'aarch64' else release)
+            response = io.BytesIO(json.dumps(payload).encode())
             with patch.object(backend.urllib.request, 'urlopen', return_value=response):
                 self.assertEqual(backend.latest_appimage_asset(app, arch)[1], asset)
 
@@ -343,6 +346,7 @@ class LauncherBackendTests(unittest.TestCase):
         release = {"tag_name": "v2.4.0", "assets": [{"name": name,
             "digest": "sha256:" + "a" * 64,
             "browser_download_url": f"https://github.com/{app.source}/releases/download/v2.4.0/{name}"}]}
+        release["assets"].append(dict(release["assets"][0], name="TwinDesk-FullKVM-2.4.0-x86_64.AppImage"))
         with patch.object(backend.urllib.request, "urlopen",
                           return_value=io.BytesIO(json.dumps(release).encode())):
             selected, asset = backend.latest_appimage_asset(app, "x86_64")

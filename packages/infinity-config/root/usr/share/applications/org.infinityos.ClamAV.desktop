@@ -24,4 +24,4 @@ Exec=pkexec /usr/libexec/infinityos-security-helper update-clamav
 [Desktop Action OpenCLI]
 Name=Open ClamAV CLI Help
 Name[pl]=Otwórz pomoc wiersza poleceń ClamAV
-Exec=infinity-terminal -e sh -c 'clamscan --help; exec "${SHELL:-/usr/bin/zsh}"'
+Exec=infinity-terminal -e sh -c "clamscan --help; exec \\"\\${SHELL:-/usr/bin/zsh}\\""

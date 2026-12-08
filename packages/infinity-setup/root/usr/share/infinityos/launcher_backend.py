@@ -846,19 +846,28 @@ def _latest_rpm(app, arch, directory):
 
 
 def latest_appimage_asset(app, arch, timeout=30):
-    request = urllib.request.Request(f"https://api.github.com/repos/{app.source}/releases/latest",
+    # New Nexus desktop releases sometimes ship only x86_64. ARM systems
+    # should follow the newest stable release containing their AppImage.
+    nexus_arm = app.source == "domsvoboda/nexus-launcher" and arch == "aarch64"
+    endpoint = "releases?per_page=100" if nexus_arm else "releases/latest"
+    request = urllib.request.Request(f"https://api.github.com/repos/{app.source}/{endpoint}",
                                      headers={"User-Agent": "InfinityApps"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        release = json.load(response)
-    assets = [asset for asset in release.get("assets", ())
-              if asset["name"].endswith(tuple(f"-{name}.AppImage" for name in
-                  (("aarch64", "arm64") if arch == "aarch64" else (arch,))))]
-    # These two upstream projects publish a single x64 binary without an arch suffix.
-    # Still verify the ELF architecture after downloading; never offer it on ARM.
+        payload = json.load(response)
+    releases = payload if nexus_arm else [payload]
+    suffixes = ("-aarch64.AppImage", "-arm64.AppImage") if arch == "aarch64" else (f"-{arch}.AppImage",)
     if arch == "x86_64" and app.source in {
             "aarron-lee/crunchyroll-linux", "aarron-lee/StreamingServiceLauncher"}:
-        assets = [asset for asset in release.get("assets", ())
-                  if asset["name"].endswith("_linux.AppImage")]
+        suffixes = ("_linux.AppImage",)
+    assets = []
+    for release in releases:
+        if release.get("draft") or release.get("prerelease"):
+            continue
+        assets = [asset for asset in release.get("assets", ()) if asset["name"].endswith(suffixes)]
+        if app.source == "InukaAsith/TwinDesk":
+            assets = [asset for asset in assets if re.match(r"^TwinDesk-[0-9]", asset["name"])]
+        if assets:
+            break
     if len(assets) != 1:
         raise RuntimeError(f"No unique {arch} AppImage in the latest {app.name} release.")
     asset = assets[0]
