@@ -46,11 +46,14 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .tile.android { background: linear-gradient(120deg, #162620, #203e32); }
 .wizard .tile.windows { background: linear-gradient(120deg, #172331, #1d3858); }
 .wizard .tile.emulators { background: linear-gradient(120deg, #282036, #423153); }
-.wizard .tile.connect-your-phone { background: linear-gradient(120deg, #182a32, #28515b); }
+.wizard .phone-artwork { background: linear-gradient(108deg, #242330 15%, #243538 62%, #393247); }
+.wizard .connect-your-phone:checked .phone-artwork { background: linear-gradient(108deg, #30283e 15%, #294240 67%, #443951); }
+.wizard .tile.connect-your-phone:checked { border-color: #b6a0d4; }
+.wizard .tile.connect-your-phone:checked:disabled { opacity: 1; }
+.wizard .connect-your-phone .tile-face { padding: 18px 20px; color: #f5f0fa; background: none; }
 .wizard .tile.steam { background: linear-gradient(120deg, #142630, #1d4054); }
 .wizard .tile-mark { opacity: .31; transform: translate(10px, -7px) rotate(-12deg); transition: opacity 160ms ease; }
 .wizard .windows .tile-mark { opacity: .48; }
-.wizard .connect-your-phone .tile-mark { opacity: .63; transform: translate(-12px, -2px) rotate(-8deg); }
 .wizard .phone-stores button { padding: 3px 8px; min-height: 24px; font-size: 13px; }
 .wizard .phone-stores button:checked { background: #705298; color: white; }
 .wizard .steam .tile-mark { opacity: .55; }

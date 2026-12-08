@@ -1,8 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="216" height="112" viewBox="0 0 216 112">
-  <g transform="translate(2 10)">
-    <path d="M33 42 22 23m45 19 11-19" fill="none" stroke="#52e59c" stroke-width="5" stroke-linecap="round"/>
-    <path fill="#52e59c" d="M10 76a40 40 0 0 1 80 0z"/>
-    <g fill="#24473b"><circle cx="34" cy="60" r="4"/><circle cx="66" cy="60" r="4"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="mint" x2=".8" y2="1">
+      <stop stop-color="#b9fada"/><stop offset="1" stop-color="#58ceac"/>
+    </linearGradient>
+    <linearGradient id="iris" x2=".65" y2="1">
+      <stop stop-color="#e4dcff"/><stop offset="1" stop-color="#ab99e0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="38" height="38" rx="11" fill="url(#mint)" stroke="#337260" stroke-width="2"/>
+  <g fill="#174c3e">
+    <path d="M8 26a13 13 0 0 1 26 0z"/>
+    <path d="m13 16-2.5-4m18.5 4 2.5-4" fill="none" stroke="#174c3e" stroke-width="1.8" stroke-linecap="round"/>
   </g>
-  <path transform="translate(110 14) scale(5.1)" fill="#f3edff" fill-rule="evenodd" d="M10.449 2.56a3.44 3.44 0 00.88-2.56 3.8 3.8 0 00-2.44 1.2 3.28 3.28 0 00-.92 2.48 3.16 3.16 0 002.48-1.12m2.12 5.92c0 2.44 2.2 3.24 2.24 3.24 0 .08-.36 1.2-1.16 2.28-.68.999-1.4 1.959-2.56 1.999-1.12 0-1.48-.64-2.76-.64-1.28 0-1.68.6-2.72.64-1.12.04-1.96-1.04-2.64-2-1.44-2-2.56-5.68-1.08-8.12.76-1.2 2.04-2 3.48-2 1.08 0 2.08.68 2.76.68.64 0 1.88-.84 3.2-.72.52 0 2.08.2 3.04 1.6-.08 0-1.84 1-1.8 3"/>
+  <g fill="#a5f1ca"><circle cx="15" cy="21" r="1.45"/><circle cx="27" cy="21" r="1.45"/></g>
+  <rect x="25" y="25" width="37" height="37" rx="11" fill="url(#iris)" stroke="#61537f" stroke-width="2"/>
+  <path transform="translate(32 30) scale(1.38)" fill="#382d50" d="M10.449 2.56a3.44 3.44 0 00.88-2.56 3.8 3.8 0 00-2.44 1.2 3.28 3.28 0 00-.92 2.48 3.16 3.16 0 002.48-1.12m2.12 5.92c0 2.44 2.2 3.24 2.24 3.24 0 .08-.36 1.2-1.16 2.28-.68.999-1.4 1.959-2.56 1.999-1.12 0-1.48-.64-2.76-.64-1.28 0-1.68.6-2.72.64-1.12.04-1.96-1.04-2.64-2-1.44-2-2.56-5.68-1.08-8.12.76-1.2 2.04-2 3.48-2 1.08 0 2.08.68 2.76.68.64 0 1.88-.84 3.2-.72.52 0 2.08.2 3.04 1.6-.08 0-1.84 1-1.8 3"/>
 </svg>
