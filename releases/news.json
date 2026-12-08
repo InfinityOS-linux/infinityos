@@ -1,5 +1,26 @@
 [
   {
+    "id": "2026-12-08-phone-integration-images",
+    "date": "2026-12-08",
+    "title": "Phone pairing and top-bar controls in the new ISOs",
+    "summary": "The x64 and ARM64 images now include Android and iPhone pairing from Welcome, updated top-bar controls and fixes for app and emulator setup.",
+    "buildSha": "9064316877b896d70bd4c30e614558db6f13e49e",
+    "changes": [
+      {
+        "title": "Connect your phone",
+        "text": "In Welcome, choose Connect your phone and scan the Android or iOS QR code to install KDE Connect. Pair on the same local network. InfinityApps recognizes the installation, and phone settings open when Welcome finishes."
+      },
+      {
+        "title": "Phone and media controls",
+        "text": "The phone icon sits beside the power menu and shows a spinner while reconnecting. Open it for larger device actions. Storage submenus and lock-screen playback controls have transparent backgrounds. Paused media stays in the top bar."
+      },
+      {
+        "title": "App tray and installers",
+        "text": "You can move the ChatGPT tray icon into the power menu again. This release also repairs the ClamAV and YARA launchers, publishes the YARA rule feed for InfinityConfig and restores EmulationStation Desktop Edition downloads."
+      }
+    ]
+  },
+  {
     "id": "2026-12-08-paused-media-controls",
     "date": "2026-12-08",
     "title": "Paused media stays in the top bar",
