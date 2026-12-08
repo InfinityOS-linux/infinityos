@@ -4,6 +4,18 @@ import locale
 
 
 POLISH = {
+    "Touchpad": "Touchpad",
+    "Pointer acceleration": "Przyspieszenie kursora",
+    "Flat": "Stałe",
+    "Pointer speed": "Szybkość kursora",
+    "Momentum scrolling": "Przewijanie z bezwładnością",
+    "Scroll distance multiplier": "Mnożnik odległości przewijania",
+    "Palm rejection on Apple touchpads": "Ignorowanie dotyku dłoni na touchpadach Apple",
+    "Minimum finger pressure": "Minimalny nacisk palca",
+    "Minimum front-edge pressure": "Minimalny nacisk przy przedniej krawędzi",
+    "Palm contact size threshold": "Próg rozmiaru kontaktu dłoni",
+    "Sign out and back in to apply MacCurves changes. Palm pressure and size settings apply to compatible Apple touchpads.":
+        "Wyloguj się i zaloguj ponownie, aby zastosować zmiany MacCurves. Ustawienia nacisku i rozmiaru dłoni dotyczą zgodnych touchpadów Apple.",
     "If the phone icon does not appear in the top bar, sign out and back in.":
         "Jeśli ikona telefonu nie pojawi się na górnym pasku, wyloguj się i zaloguj ponownie.",
     "Sign out and back in to show your connected phone in the top bar.": "Wyloguj się i zaloguj ponownie, aby zobaczyć połączony telefon na górnym pasku.",

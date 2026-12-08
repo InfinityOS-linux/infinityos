@@ -192,10 +192,42 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-libinput:
+    name: Build libinput with MacCurves (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: verify-source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build MacCurves RPMs
+        run: |
+          INFINITY_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER" packages/build-libinput-rpm.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rpm-libinput-${{ matrix.arch }}
+          path: .build/rpm-output/libinput-*.${{ matrix.arch }}.rpm
+          if-no-files-found: error
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v6
+        if: matrix.arch == 'x86_64'
+        with:
+          name: rpm-libinput-source
+          path: .build/rpm-output/libinput-*.src.rpm
+          if-no-files-found: error
+          retention-days: 1
+
   verify-desktop-rpms:
-    name: Verify Gamescope and Nautilus upgrade together
+    name: Verify patched desktop RPM upgrades
     runs-on: ubuntu-24.04
-    needs: [build-gamescope, build-nautilus]
+    needs: [build-gamescope, build-nautilus, build-libinput]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -206,12 +238,16 @@ jobs:
         with:
           name: rpm-nautilus-x86_64
           path: desktop-rpms
-      - name: Upgrade the three packages using the InfinityOS vendor policy
+      - uses: actions/download-artifact@v7
+        with:
+          name: rpm-libinput-x86_64
+          path: desktop-rpms
+      - name: Upgrade the desktop packages using the InfinityOS vendor policy
         run: |
           docker run --rm -v "$PWD/desktop-rpms:/desktop-rpms:ro" \
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
-            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus createrepo_c
+            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils createrepo_c
             cp -a /desktop-rpms /tmp/infinityos
             createrepo_c -q /tmp/infinityos
             # The disposable CI repository contains locally built, unsigned RPMs.
@@ -219,14 +255,14 @@ jobs:
               > /etc/yum.repos.d/infinityos-test.repo
             install -D -m 0644 /vendor-policy /usr/share/dnf5/vendors.d/40-infinityos.conf
             dnf -qy --setopt=install_weak_deps=False --no-allow-vendor-change \
-              upgrade gamescope nautilus nautilus-extensions || :
-            for package in gamescope nautilus nautilus-extensions; do
+              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils || :
+            for package in gamescope nautilus nautilus-extensions libinput libinput-utils; do
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "Fedora Project" ]]
             done
             sed -i "s/^\[unapproved\]$/[infinityos]/" /etc/yum.repos.d/infinityos-test.repo
             dnf -qy --setopt=install_weak_deps=False --no-allow-vendor-change \
-              upgrade gamescope nautilus nautilus-extensions
-            for package in gamescope nautilus nautilus-extensions; do
+              upgrade gamescope nautilus nautilus-extensions libinput libinput-utils
+            for package in gamescope nautilus nautilus-extensions libinput libinput-utils; do
               [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.* ]]
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "InfinityOS" ]]
             done

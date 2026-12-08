@@ -10,6 +10,7 @@ Requires:       systemd
 Requires:       python3-gobject
 Requires:       gtk4
 Requires:       gsettings-desktop-schemas
+Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
 Requires:       gnome-control-center
 Requires:       infinity-setup >= 1.0.0-%{release}
@@ -92,6 +93,9 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/share/infinityos/__pycache__/diagnostics*.pyc
 /usr/share/infinityos/security/
 /usr/share/glib-2.0/schemas/org.infinityos.security.gschema.xml
+/usr/share/glib-2.0/schemas/org.infinityos.touchpad.gschema.xml
+/usr/libexec/infinityos-touchpad-environment
+/usr/lib/systemd/user/org.gnome.Shell@.service.d/50-infinityos-touchpad.conf
 /usr/share/polkit-1/rules.d/49-infinityos-security.rules
 /usr/share/applications/org.infinityos.Config.desktop
 /usr/share/applications/org.infinityos.ClamAV.desktop

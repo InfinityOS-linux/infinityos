@@ -1,4 +1,5 @@
 """Drive Design controls against the shipping schemas and an isolated settings backend."""
+import runpy
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,10 @@ class DesignPageTests(unittest.TestCase):
         for pattern in ("dash2dock*/schemas/*.xml", "wack-shell*/schemas/*.xml"):
             shutil.copy(next(extensions.glob(pattern)), tmp.name)
         shutil.copy(next((root/"vendor").rglob("*vertical-workspaces.gschema.xml")), tmp.name)
+        config_root = root / "packages/infinity-config/root/usr"
+        shutil.copy(config_root / "share/glib-2.0/schemas/org.infinityos.touchpad.gschema.xml", tmp.name)
+        cls.session_environment = staticmethod(runpy.run_path(
+            str(config_root / "libexec/infinityos-touchpad-environment"))["environment"])
         subprocess.run(["glib-compile-schemas", "--strict", tmp.name], check=True)
         cls.source = Gio.SettingsSchemaSource.new_from_directory(tmp.name, Gio.SettingsSchemaSource.get_default(), False)
 
@@ -62,6 +67,37 @@ class DesignPageTests(unittest.TestCase):
         self.assertFalse(pad.get_boolean("natural-scroll"))
         mouse.set_boolean("natural-scroll", False)
         self.assertFalse(mouse_toggle.get_active())
+
+    def test_touchpad_settings_reach_the_gnome_session(self):
+        self.page.select("Touchpad")
+        pad = self.settings(self.ui.PAD)
+        curves = self.settings(self.ui.MACCURVES)
+        def env():
+            return dict(line.split("=", 1) for line in self.session_environment(curves).splitlines())
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_ACCEL"], "macos")
+        buttons = self.control(0)
+        buttons.get_last_child().get_prev_sibling().emit("clicked")
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_ACCEL"], "adaptive")
+        self.assertEqual(pad.get_string("accel-profile"), "adaptive")
+        self.control(4).set_value(0.082)
+        self.control(6).set_value(19)
+        self.control(7).set_value(50)
+        self.control(8).set_value(810)
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_SCROLL_SCALE"], "0.082")
+        self.assertEqual([env()["LIBINPUT_PALM_" + key] for key in ("FIRM", "EDGE", "MAJOR")],
+                         ["19", "50", "810"])
+        self.control(3).set_active(False)
+        self.control(5).set_active(False)
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_SCROLL"], "stock")
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_PALM"], "stock")
+        self.assertFalse(self.control(4).get_sensitive())
+        self.assertFalse(self.control(6).get_sensitive())
+        self.page.reset.emit("clicked")
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_SCROLL_SCALE"], "1.000")
+        self.assertEqual(env()["LIBINPUT_PALM_MAJOR"], "740")
+        self.page.undo.emit("clicked")
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_SCROLL"], "stock")
+        self.assertEqual(env()["LIBINPUT_TOUCHPAD_SCROLL_SCALE"], "0.082")
 
     def test_grid_preview_external_changes_reset_and_undo(self):
         grid = self.settings(self.ui.GRID)

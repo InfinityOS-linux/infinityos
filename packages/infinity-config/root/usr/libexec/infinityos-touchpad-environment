@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+"""Read this account's MacCurves settings before GNOME opens input devices."""
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+
+def environment(settings):
+    values = {}
+    for key, name, stock in (
+        ("pointer-curve", "LIBINPUT_TOUCHPAD_ACCEL", "adaptive"),
+        ("scroll-curve", "LIBINPUT_TOUCHPAD_SCROLL", "stock"),
+        ("palm-rejection", "LIBINPUT_TOUCHPAD_PALM", "stock"),
+    ):
+        values[name] = "macos" if settings.get_boolean(key) else stock
+    values["LIBINPUT_TOUCHPAD_SCROLL_SCALE"] = format(settings.get_double("scroll-scale"), ".3f")
+    for key, name in (("firm-pressure", "FIRM"), ("edge-pressure", "EDGE"), ("palm-size", "MAJOR")):
+        values["LIBINPUT_PALM_" + name] = settings.get_int(key)
+    return "".join(f"{key}={value}\n" for key, value in values.items())
+
+
+if __name__ == "__main__":
+    path = Path(GLib.get_user_runtime_dir()) / "infinityos-touchpad.env"
+    GLib.file_set_contents(str(path), environment(Gio.Settings.new("org.infinityos.touchpad")).encode())

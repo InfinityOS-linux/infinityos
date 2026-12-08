@@ -16,6 +16,7 @@ PANEL = "org.gnome.shell.extensions.wack-shell"
 BG = "org.gnome.desktop.background"
 MOUSE = "org.gnome.desktop.peripherals.mouse"
 PAD = "org.gnome.desktop.peripherals.touchpad"
+MACCURVES = "org.infinityos.touchpad"
 EXTENSIONS = {
     GRID: "vertical-workspaces@G-dH.github.com",
     DOCK_SCHEMA: "dash2dock-animated@infinityos.org",
@@ -30,6 +31,7 @@ CATEGORIES = {
     "Dock": "view-more-horizontal-symbolic",
     "Top bar": "video-display-symbolic",
     "Pointer & scrolling": "input-mouse-symbolic",
+    "Touchpad": "input-touchpad-symbolic",
 }
 
 DESIGN_CSS = b"""
@@ -80,7 +82,7 @@ class DesignPage(Gtk.Box):
         super().__init__(orientation=V if compact else Gtk.Orientation.HORIZONTAL, spacing=8 if compact else 14)
         self.add_css_class("design-page")
         self.settings = {schema: settings_factory(schema) for schema in
-                         (CURSOR_SCHEMA, BG, GRID, DOCK_SCHEMA, PANEL, MOUSE, PAD, "org.gnome.shell")}
+                         (CURSOR_SCHEMA, BG, GRID, DOCK_SCHEMA, PANEL, MOUSE, PAD, MACCURVES, "org.gnome.shell")}
         self.signals = []
         self.history = []
         self.editing = False
@@ -117,7 +119,8 @@ class DesignPage(Gtk.Box):
         self.title = text("", "infinity-page-title")
         self.title.set_hexpand(True)
         heading.append(self.title)
-        heading.append(text("Live preview", "infinity-muted"))
+        self.preview_label = text("Live preview", "infinity-muted")
+        heading.append(self.preview_label)
         self.content.append(heading)
         self.preview = DesktopPreview()
         self.content.append(self.preview)
@@ -223,6 +226,8 @@ class DesignPage(Gtk.Box):
 
     def select(self, category):
         self.category = category
+        self.preview_label.set_visible(category != "Touchpad")
+        self.preview.set_visible(category != "Touchpad")
         self.title.set_text(tr(category))
         if self.category_menu:
             self.category_menu.set_label(tr(category))
@@ -258,6 +263,28 @@ class DesignPage(Gtk.Box):
                       lambda p: f"{p}%", cursor_percent, cursor_size)
             self.switch("Natural scrolling for mouse", MOUSE, "natural-scroll")
             self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
+        elif category == "Touchpad":
+            def pointer_profile():
+                profile = self.value(PAD, "accel-profile")
+                if profile == "flat":
+                    return (False, "flat")
+                return (self.value(MACCURVES, "pointer-curve"),
+                        "adaptive" if profile == "default" else profile)
+            self.choice_row("Pointer acceleration", [(MACCURVES, "pointer-curve"), (PAD, "accel-profile")],
+                            [("MacCurves", (True, "adaptive")), ("Standard", (False, "adaptive")),
+                             ("Flat", (False, "flat"))], pointer_profile)
+            self.number("Pointer speed", PAD, "speed", -1, 1, 0.05, 2)
+            self.switch("Natural scrolling for touchpad", PAD, "natural-scroll")
+            self.switch("Momentum scrolling", MACCURVES, "scroll-curve")
+            self.number("Scroll distance multiplier", MACCURVES, "scroll-scale", 0.01, 4, 0.01, 3,
+                        enabled_by="scroll-curve")
+            self.switch("Palm rejection on Apple touchpads", MACCURVES, "palm-rejection")
+            self.number("Minimum finger pressure", MACCURVES, "firm-pressure", 0, 65535, 1, 0,
+                        enabled_by="palm-rejection")
+            self.number("Minimum front-edge pressure", MACCURVES, "edge-pressure", 0, 65535, 1, 0,
+                        enabled_by="palm-rejection")
+            self.number("Palm contact size threshold", MACCURVES, "palm-size", 1, 65535, 1, 0,
+                        enabled_by="palm-rejection")
         else:
             self.choices("Desktop style", CURSOR_SCHEMA, "color-scheme",
                          [("Default", "default"), ("Light", "prefer-light"), ("Dark", "prefer-dark")])
@@ -319,6 +346,21 @@ class DesignPage(Gtk.Box):
                 button.set_sensitive(neighbor(d) is not None)
         self.row(title, [ref], box, sync)
 
+    def number(self, title, schema, key, low, high, increment, digits, enabled_by=None):
+        ref = (schema, key)
+        spin = Gtk.SpinButton.new_with_range(low, high, increment)
+        spin.set_digits(digits)
+        def change(control):
+            value = round(control.get_value(), digits) if digits else control.get_value_as_int()
+            self.apply({ref: value})
+        handler = spin.connect("value-changed", change)
+        def sync():
+            with spin.handler_block(handler):
+                spin.set_value(self.value(*ref))
+            if enabled_by:
+                spin.set_sensitive(self.settings[schema].is_writable(key) and self.value(schema, enabled_by))
+        self.row(title, [ref], spin, sync)
+
     def switch(self, title, schema, key):
         ref = (schema, key)
         toggle = Gtk.Switch()
@@ -368,6 +410,8 @@ class DesignPage(Gtk.Box):
         notice = ""
         if self.category == "App grid" and (inactive or not self.value(GRID,"app-display-module",True)):
             notice = "Grid changes take effect when V-Shell and its App Display module are enabled."
+        elif self.category == "Touchpad":
+            notice = "Sign out and back in to apply MacCurves changes. Palm pressure and size settings apply to compatible Apple touchpads."
         elif inactive:
             notice = ("Dock changes take effect when Dash2Dock Animated is enabled." if schema == DOCK_SCHEMA
                       else "Bar height takes effect when WACK Shell is enabled.")

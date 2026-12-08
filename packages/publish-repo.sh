@@ -23,6 +23,14 @@ fedora=${release[1]}
 fingerprint=0CEBC6680F0EF50BD376CBB034715734803514AC
 rpm --import "$repo/root/etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos"
 
+source_dir="$public/rpm/$fedora/releases/$version/source"
+mkdir -p "$source_dir"
+cp "$rpms"/libinput-*.src.rpm "$source_dir/"
+for source_rpm in "$source_dir"/libinput-*.src.rpm; do
+  rpmsign --addsign --define "_gpg_name $fingerprint" "$source_rpm"
+  rpm --checksig "$source_rpm" | grep -q 'digests signatures OK'
+done
+
 for arch in aarch64 x86_64; do
   dir="$public/rpm/$fedora/releases/$version/$arch"
   mkdir -p "$dir"
@@ -37,13 +45,18 @@ for arch in aarch64 x86_64; do
       echo "Missing patched $required RPM for $arch" >&2; exit 1;
     }
   done
+  for required in libinput libinput-utils libinput-devel libinput-test; do
+    compgen -G "$rpms/$required-[0-9]*.infinityos.*.$arch.rpm" >/dev/null || {
+      echo "Missing MacCurves $required RPM for $arch" >&2; exit 1;
+    }
+  done
   if [[ $arch == x86_64 ]]; then
     compgen -G "$rpms/gamescope-*.x86_64.rpm" >/dev/null || {
       echo 'Missing patched gamescope RPM for x86_64' >&2; exit 1;
     }
   fi
   for rpmfile in "$rpms"/*.rpm; do
-    [[ -f "$rpmfile" ]] || continue
+    [[ -f "$rpmfile" && "$rpmfile" != *.src.rpm ]] || continue
     rpmarch=$(rpm -qp --qf '%{ARCH}' "$rpmfile")
     if [[ "$rpmarch" == noarch || "$rpmarch" == "$arch" ]]; then
       cp "$rpmfile" "$dir/"

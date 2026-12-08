@@ -1,0 +1,11 @@
+<schemalist>
+  <schema id="org.infinityos.touchpad" path="/org/infinityos/touchpad/">
+    <key name="pointer-curve" type="b"><default>true</default><summary>Use the MacCurves adaptive pointer curve</summary></key>
+    <key name="scroll-curve" type="b"><default>true</default><summary>Use MacCurves two-finger scrolling and momentum</summary></key>
+    <key name="scroll-scale" type="d"><range min="0.01" max="4.0"/><default>1.0</default><summary>MacCurves scroll distance multiplier</summary></key>
+    <key name="palm-rejection" type="b"><default>true</default><summary>Use pressure-based palm rejection on compatible Apple touchpads</summary></key>
+    <key name="firm-pressure" type="i"><range min="0" max="65535"/><default>15</default><summary>Minimum firm touch pressure</summary></key>
+    <key name="edge-pressure" type="i"><range min="0" max="65535"/><default>40</default><summary>Minimum pressure at the front edge</summary></key>
+    <key name="palm-size" type="i"><range min="1" max="65535"/><default>740</default><summary>Contact size classified as a palm</summary></key>
+  </schema>
+</schemalist>
