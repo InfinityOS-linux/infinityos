@@ -1084,6 +1084,7 @@ export default class Smoke extends Extension {
                       Boolean(security._spinnerIcon.get_transition('infinity-spin')) &&
                       Boolean(security._dimVeil),
                     'lock-screen security indicator did not show Scanning (5%), continuous spinner, and dim veil');
+                await this._checkLockscreenWake(security, seat, wait);
             } finally {
                 delete security._isLockscreenActive;
                 security._onSessionStateChanged();
@@ -1096,6 +1097,37 @@ export default class Smoke extends Extension {
             security.disable();
         }
         console.log('INFINITY_SMOKE_PASS');
+    }
+
+    async _checkLockscreenWake(security, seat, wait) {
+        const entry = new St.Entry({can_focus: true, x: 100, y: 100, width: 200});
+        entry.clutter_text.set_password_char('•');
+        Main.uiGroup.add_child(entry);
+        const grab = Main.pushModal(entry, {actionMode: Shell.ActionMode.UNLOCK_SCREEN});
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        try {
+            entry.clutter_text.grab_key_focus();
+            for (const device of [keyboard, pointer]) {
+                for (let i = 0; i < 16 && !security._dimVeil.opacity; i++)
+                    await wait();
+                check(security._dimVeil.opacity > 0, 'lock screen did not dim while idle');
+                if (device === keyboard) {
+                    keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_a, Clutter.KeyState.PRESSED);
+                    keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_a, Clutter.KeyState.RELEASED);
+                } else {
+                    pointer.notify_absolute_motion(GLib.get_monotonic_time(), 280, 180);
+                }
+                await wait();
+                check(security._dimVeil.opacity === 0, 'input did not brighten the grabbed lock-screen surface');
+                check(entry.get_text() === 'a', 'the first typed character must reach the focused password field once');
+            }
+        } finally {
+            Main.popModal(grab);
+            entry.destroy();
+            keyboard.run_dispose();
+            pointer.run_dispose();
+        }
     }
 
     async _checkPhonePanel(wait) {

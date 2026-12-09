@@ -105,7 +105,26 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
         notify: (title, body) => notifications.push({title, body}),
     };
 
+    const Meta = {IdleMonitorWatchFlags: {UNINHIBITABLE: 1, START_NOW: 2}};
+    const idleWatches = new Map();
+    const wakeWatches = new Map();
+    const idleMonitor = {
+        add_idle_watch_full(ms, cb, flags) {
+            assert.equal(ms, 6000);
+            assert.equal(flags, Meta.IdleMonitorWatchFlags.UNINHIBITABLE | Meta.IdleMonitorWatchFlags.START_NOW);
+            const id = nextId++;
+            idleWatches.set(id, cb);
+            return id;
+        },
+        add_user_active_watch(cb) {
+            const id = nextId++;
+            wakeWatches.set(id, cb);
+            return id;
+        },
+        remove_watch(id) { idleWatches.delete(id); wakeWatches.delete(id); },
+    };
     const global = {
+        backend: {get_core_idle_monitor: () => idleMonitor},
         stage: {
             width: 1920,
             height: 1080,
@@ -180,7 +199,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
 
     const ext = vm.runInNewContext(`${source}\nnew InfinitySecurityExtension()`, {
         Extension: class { constructor() { this.path = '/ext'; } },
-        Clutter, Gio, GLib, Graphene, St, Main, global, TextDecoder, TextEncoder, console,
+        Clutter, Gio, GLib, Graphene, Meta, St, Main, global, TextDecoder, TextEncoder, console,
     });
     ext.path = '/ext';
     ext.enable();
@@ -192,10 +211,12 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
             stateFileExists = exists;
             ext._refreshState();
         },
-        emitMotion() {
-            for (const {sig, cb} of stageListeners.values()) {
-                if (sig === 'captured-event')
-                    cb(global.stage, {type: () => Clutter.EventType.MOTION});
+        idleWatches, wakeWatches,
+        becomeIdle() { for (const cb of idleWatches.values()) cb(); },
+        becomeActive() {
+            for (const [id, cb] of wakeWatches) {
+                wakeWatches.delete(id);
+                cb();
             }
         },
     };
@@ -265,8 +286,8 @@ test('scanning shows Scanning (5%) without moving the shield, continuous spinner
     ext.disable();
 });
 
-test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse move, and releases inhibitor on finish', () => {
-    const {ext, timers, dbusCalls, emitMotion, setState} = createHarness({
+test('lockscreen scan inhibits sleep, wakes on compositor activity and releases its watches on finish', () => {
+    const {ext, dbusCalls, becomeIdle, becomeActive, idleWatches, wakeWatches, setState} = createHarness({
         mode: 'unlock-dialog',
         state: {status: 'scanning', lockscreen_scanning: true, paused: false, percent: 12, threats_count: 0},
     });
@@ -279,17 +300,18 @@ test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse mo
     assert.ok(ext._dimVeil);
     assert.equal(ext._dimVeil.opacity, 0);
 
-    // Trigger 6-second idle dim timer -> slowly dims to 185
-    const dimTimer = [...timers.values()].find(t => !t.poll && t.ms === 6000);
-    assert.ok(dimTimer);
-    dimTimer.cb();
+    assert.equal(idleWatches.size, 1);
+    becomeIdle();
     assert.equal(ext._dimVeil.opacity, 185);
     assert.equal(ext._widget.opacity, 165);
+    assert.equal(wakeWatches.size, 1);
 
-    // User moves mouse -> immediately undims to 0 and schedules next idle timer
-    emitMotion();
+    becomeActive();
     assert.equal(ext._dimVeil.opacity, 0);
     assert.equal(ext._widget.opacity, 255);
+    assert.equal(wakeWatches.size, 0);
+    becomeIdle();
+    assert.equal(wakeWatches.size, 1);
 
     // Scan finishes (100% -> Secured) -> releases sleep inhibitor so PC can sleep!
     setState({status: 'secured', lockscreen_scanning: false, paused: false, percent: 100, threats_count: 0});
@@ -297,6 +319,8 @@ test('lockscreen scan inhibits sleep, slowly dims after idle, undims on mouse mo
     assert.equal(ext._spinnerBadge.visible, false);
     assert.equal(dbusCalls.at(-1).method, 'Uninhibit');
     assert.equal(ext._dimVeil, null);
+    assert.equal(idleWatches.size, 0);
+    assert.equal(wakeWatches.size, 0);
     ext.disable();
 });
 

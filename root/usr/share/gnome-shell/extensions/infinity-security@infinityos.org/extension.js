@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -34,8 +35,8 @@ export default class InfinitySecurityExtension extends Extension {
         this._spinnerRunning = false;
         this._lockPollId = 0;
 
-        this._dimIdleTimerId = 0;
-        this._stageCaptureId = 0;
+        this._dimIdleWatch = 0;
+        this._dimWakeWatch = 0;
         this._stageSizeId = 0;
         this._dimActive = false;
         this._isDimmed = false;
@@ -488,15 +489,24 @@ export default class InfinitySecurityExtension extends Extension {
 
         if (active) {
             this._ensureDimVeil();
-            if (typeof global !== 'undefined' && global.stage?.connect && !this._stageCaptureId) {
-                this._stageCaptureId = global.stage.connect('captured-event', (_stage, event) => {
-                    return this._onLockStageEvent(event);
-                });
-            }
-            this._scheduleSlowDim();
+            // The scan inhibits session idle. Watch physical activity independently
+            // of that inhibitor and of the unlock dialog's input grab.
+            this._idleMonitor = global.backend.get_core_idle_monitor();
+            this._dimIdleWatch = this._idleMonitor.add_idle_watch_full(
+                DIM_IDLE_DELAY_MS, () => this._beginDimming(),
+                Meta.IdleMonitorWatchFlags.UNINHIBITABLE | Meta.IdleMonitorWatchFlags.START_NOW);
         } else {
-            this._clearDimTimer();
-            this._disconnectStageEvents();
+            this._idleMonitor.remove_watch(this._dimIdleWatch);
+            this._dimIdleWatch = 0;
+            if (this._dimWakeWatch) {
+                this._idleMonitor.remove_watch(this._dimWakeWatch);
+                this._dimWakeWatch = 0;
+            }
+            this._idleMonitor = null;
+            if (this._stageSizeId) {
+                global.stage.disconnect(this._stageSizeId);
+                this._stageSizeId = 0;
+            }
             this._isDimmed = false;
             if (this._dimVeil) {
                 const veil = this._dimVeil;
@@ -549,83 +559,23 @@ export default class InfinitySecurityExtension extends Extension {
         }
     }
 
-    _onLockStageEvent(event) {
-        const type = event?.type?.();
-        const E = Clutter.EventType ?? {};
-        if (type === E.MOTION || type === E.BUTTON_PRESS || type === E.KEY_PRESS ||
-            type === E.TOUCH_BEGIN || type === E.TOUCH_UPDATE || type === E.SCROLL) {
-            this._undimAndRestartIdle();
-        }
-        return Clutter.EVENT_PROPAGATE ?? false;
-    }
-
-    _undimAndRestartIdle() {
-        if (!this._dimActive)
+    _beginDimming() {
+        if (this._dimWakeWatch || !this._dimVeil || !this._isLockscreenActive())
             return;
-        this._clearDimTimer();
-        if (this._dimVeil && (this._isDimmed || this._dimVeil.opacity > 0)) {
-            this._isDimmed = false;
-            this._dimVeil.remove_all_transitions?.();
-            this._easeActor(this._dimVeil, {
-                opacity: 0,
-                duration: DIM_UNDIM_DURATION_MS,
-                mode: Clutter.AnimationMode?.EASE_OUT_QUAD ?? 1,
-            });
-            if (this._widget && this._widget.visible) {
-                this._easeActor(this._widget, {
-                    opacity: 255,
-                    duration: DIM_UNDIM_DURATION_MS,
-                    mode: Clutter.AnimationMode?.EASE_OUT_QUAD ?? 1,
-                });
-            }
-        }
-        this._scheduleSlowDim();
-    }
-
-    _scheduleSlowDim() {
-        this._clearDimTimer();
-        if (!this._dimActive)
-            return;
-        this._dimIdleTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DIM_IDLE_DELAY_MS, () => {
-            this._dimIdleTimerId = 0;
-            if (!this._dimActive || !this._isLockscreenActive() || !this._dimVeil)
-                return GLib.SOURCE_REMOVE;
-            this._isDimmed = true;
-            this._dimVeil.remove_all_transitions?.();
-            this._easeActor(this._dimVeil, {
-                opacity: DIM_VEIL_MAX_OPACITY,
-                duration: DIM_SLOW_DURATION_MS,
-                mode: Clutter.AnimationMode?.EASE_IN_OUT_SINE ?? 1,
-            });
-            if (this._widget && this._widget.visible) {
-                this._easeActor(this._widget, {
-                    opacity: DIM_WIDGET_OPACITY,
-                    duration: DIM_SLOW_DURATION_MS,
-                    mode: Clutter.AnimationMode?.EASE_IN_OUT_SINE ?? 1,
-                });
-            }
-            return GLib.SOURCE_REMOVE;
+        this._dimWakeWatch = this._idleMonitor.add_user_active_watch(() => {
+            this._dimWakeWatch = 0;
+            this._setDimmed(false);
         });
+        this._setDimmed(true);
     }
 
-    _clearDimTimer() {
-        if (this._dimIdleTimerId) {
-            GLib.Source.remove(this._dimIdleTimerId);
-            this._dimIdleTimerId = 0;
-        }
-    }
-
-    _disconnectStageEvents() {
-        if (typeof global !== 'undefined' && global.stage?.disconnect) {
-            if (this._stageCaptureId) {
-                global.stage.disconnect(this._stageCaptureId);
-                this._stageCaptureId = 0;
-            }
-            if (this._stageSizeId) {
-                global.stage.disconnect(this._stageSizeId);
-                this._stageSizeId = 0;
-            }
-        }
+    _setDimmed(dimmed) {
+        this._isDimmed = dimmed;
+        const duration = dimmed ? DIM_SLOW_DURATION_MS : DIM_UNDIM_DURATION_MS;
+        const mode = dimmed ? Clutter.AnimationMode.EASE_IN_OUT_SINE : Clutter.AnimationMode.EASE_OUT_QUAD;
+        this._easeActor(this._dimVeil, {opacity: dimmed ? DIM_VEIL_MAX_OPACITY : 0, duration, mode});
+        if (this._widget?.visible)
+            this._easeActor(this._widget, {opacity: dimmed ? DIM_WIDGET_OPACITY : 255, duration, mode});
     }
 
     _maybeNotifyUnlockedThreats() {
