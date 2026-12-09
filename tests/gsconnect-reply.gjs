@@ -1,4 +1,5 @@
-// Exercise GSConnect's installed reply dialog with an in-process phone and plugin.
+// Exercise GSConnect's installed reply and chooser dialogs with in-process devices.
+import Cairo from 'cairo';
 import Gtk from 'gi://Gtk?version=3.0';
 import Gdk from 'gi://Gdk?version=3.0';
 import GObject from 'gi://GObject';
@@ -31,6 +32,36 @@ plugin.replyNotification('sample', '', {appName: 'Messenger', title: 'Example se
 const dialog = app.get_windows().find(window => window instanceof Reply);
 if (!dialog || dialog.get_style_context().get_background_color(Gtk.StateFlags.NORMAL).alpha >= 1)
     throw Error('Expected the GSConnect action to open a translucent reply dialog');
+
+async function checkHeaderSeam(dialog) {
+    // Check the actual client pixels at the join between GTK's separate CSD
+    // header and body. A second pair of rounded corners cuts out the body here.
+    const seam = await new Promise((resolve, reject) => {
+        const id = dialog.connect_after('draw', () => {
+            dialog.disconnect(id);
+            try {
+                const header = dialog.get_titlebar().get_allocation();
+                const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32,
+                    dialog.get_allocated_width(), dialog.get_allocated_height());
+                dialog.draw(new Cairo.Context(surface));
+                resolve(Gdk.pixbuf_get_from_surface(surface, header.x,
+                    header.y + header.height + 1, header.width, 1));
+            } catch (error) {
+                reject(error);
+            }
+            return false;
+        });
+        dialog.queue_draw();
+    });
+    const pixels = seam.get_pixels();
+    const alphaAt = x => pixels[x * seam.n_channels + 3];
+    const centerAlpha = alphaAt(Math.floor(seam.width / 2));
+    if (!seam.has_alpha || centerAlpha === 0 ||
+        [2, seam.width - 3].some(x => alphaAt(x) < centerAlpha - 12))
+        throw Error('The dialog body has exposed corners below its titlebar');
+}
+
+await checkHeaderSeam(dialog);
 
 function descendants(widget) {
     return [widget, ...(widget.get_children?.() ?? []).flatMap(descendants)];
@@ -65,3 +96,33 @@ next.entry.buffer.text = 'Keyboard reply';
 if (!Gtk.accel_groups_activate(next, Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK) ||
     packet.body.requestReplyId !== 'second' || packet.body.message !== 'Keyboard reply')
     throw Error('Ctrl+Enter did not submit the second reply to its own conversation');
+
+const {DeviceChooser} = await import(dir + '/service/ui/service.js');
+app.settings = new Gio.Settings({schema_id: 'org.gnome.Shell.Extensions.GSConnect'});
+app.manager = {devices: new Map()};
+const choose = () => new DeviceChooser({title: 'Share a photo', action_name: 'share', action_target: null});
+const empty = choose();
+if (empty.get_widget_for_response(Gtk.ResponseType.OK).sensitive)
+    throw Error('The empty chooser enabled Select');
+empty.response(Gtk.ResponseType.CANCEL);
+
+let selected;
+for (const name of ['Pixel', 'iPhone']) {
+    const phone = new Gio.SimpleActionGroup();
+    Object.assign(phone, {id: name, name, icon_name: 'smartphone-symbolic'});
+    const share = new Gio.SimpleAction({name: 'share'});
+    share.connect('activate', () => { selected = name; });
+    phone.add_action(share);
+    app.manager.devices.set(name, phone);
+}
+const chooser = choose();
+await checkHeaderSeam(chooser);
+const scroller = descendants(chooser).find(widget => widget instanceof Gtk.ScrolledWindow);
+if (!chooser.get_style_context().has_class('phone-chooser') || scroller?.shadow_type !== Gtk.ShadowType.NONE)
+    throw Error('Expected the frameless InfinityOS device chooser');
+const row = chooser.device_list.get_row_at_index(1);
+chooser.device_list.select_row(row);
+const target = row.device.name;
+chooser.get_widget_for_response(Gtk.ResponseType.OK).clicked();
+if (selected !== target)
+    throw Error('The chooser did not dispatch to the selected device');

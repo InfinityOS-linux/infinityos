@@ -55,11 +55,11 @@ def session_notices(installed_apps):
             gsconnect = extensions.get(UUID, {})
             panel = extensions.get(PANEL_UUID, {})
             # ListExtensions describes the running Shell, which can still be
-            # using v1 after DNF installs the new phone controls on disk.
+            # using the previous version after DNF installs the new phone controls on disk.
             states = [extension.get("state") for extension in (gsconnect, panel)]
             if any(state in (3, 4) for state in states):  # ERROR or OUT_OF_DATE
                 notices[app] = PHONE_EXTENSION_ERROR
-            elif states != [1, 1] or panel.get("version", 0) < 2:
+            elif states != [1, 1] or panel.get("version", 0) < 3:
                 notices[app] = PHONE_LOGIN
         elif app.source == "openrazer-meta":
             try:

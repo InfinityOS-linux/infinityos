@@ -6,7 +6,7 @@ License:        GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-only AND GPL-2.0-o
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-shell-extensions-%{version}.tar.gz
 BuildArch:      noarch
-Provides:       infinityos-phone-panel = 2
+Provides:       infinityos-phone-panel = 3
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
 Requires:       gpaste-ui >= 51.0

@@ -2,7 +2,7 @@
   "uuid": "gsconnect-panel@infinityos.org",
   "name": "InfinityOS Phone Panel",
   "description": "Phone actions in the top bar and frosted GSConnect windows for InfinityOS.",
-  "version": 2,
+  "version": 3,
   "shell-version": [
     "51"
   ],

@@ -1,18 +1,22 @@
 /* GSConnect loads this provider only in its GTK service and preferences.
  * Based on its application.css (GSConnect Developers, GPL-2.0-or-later). */
+/* GTK 3 paints the CSD titlebar and the window background in adjacent
+ * rectangles. Only their outside corners belong to the window silhouette. */
+@define-color phone_glass alpha(mix(@theme_bg_color, @theme_selected_bg_color, 0.06), 0.72);
 .background.csd {
-  background-color: alpha(@theme_bg_color, 0.83);
-  border-radius: 24px;
+  background: @phone_glass;
+  border-radius: 0 0 24px 24px;
 }
 .csd decoration { border-radius: 24px; }
-.csd.maximized, .csd.fullscreen, .csd.tiled { border-radius: 0; }
 headerbar {
-  background: alpha(@theme_bg_color, 0.83);
+  background: @phone_glass;
+  border: none;
   border-radius: 24px 24px 0 0;
-  border-bottom: 1px solid alpha(@theme_fg_color, 0.10);
   box-shadow: none;
-  padding: 5px 10px;
+  padding: 8px 12px 4px;
 }
+.csd.maximized, .csd.fullscreen, .csd.tiled,
+.csd.maximized headerbar, .csd.fullscreen headerbar, .csd.tiled headerbar { border-radius: 0; }
 headerbar .subtitle, .placeholder-description { opacity: 0.78; }
 .background button, .background entry, .contact-list row, .thread-list row { border-radius: 12px; }
 .background button.suggested-action { border-radius: 18px; padding: 6px 20px; }
@@ -57,3 +61,19 @@ window .conversation-row:selected, window .contact-list row:selected {
 .background filechooser placessidebar { background-color: alpha(@theme_base_color, 0.62); }
 .background infobar { border-radius: 12px; }
 window progressbar progress { border-radius: 6px; }
+
+.phone-chooser scrolledwindow, .phone-chooser viewport, .phone-chooser list {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.phone-chooser row {
+  padding: 4px 10px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+}
+.phone-chooser row:selected {
+  background: alpha(@theme_selected_bg_color, 0.24);
+  color: @theme_fg_color;
+}
+.phone-chooser row image { color: @theme_selected_bg_color; }

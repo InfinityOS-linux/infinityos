@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Blur from 'gi://Blur';
 import Clutter from 'gi://Clutter';
+import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const APP = 'org.gnome.Shell.Extensions.GSConnect';
+const APP_IDS = new Set([APP, APP + '.Preferences', 'gsconnect', 'gsconnect-preferences']);
 const WINDOW_TYPES = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
 
 export class PhoneWindows {
@@ -18,8 +20,7 @@ export class PhoneWindows {
 
     attach(actor, animate) {
         const win = actor.meta_window;
-        const id = win?.get_gtk_application_id() ?? win?.get_wm_class();
-        if (![APP, APP + '.Preferences', 'gsconnect', 'gsconnect-preferences'].includes(id) ||
+        if (!win || !(APP_IDS.has(win.get_gtk_application_id()) || APP_IDS.has(win.get_wm_class())) ||
             !WINDOW_TYPES.includes(win.get_window_type()) || this.windows.has(actor))
             return;
 
@@ -45,19 +46,43 @@ export class PhoneWindows {
         resize();
 
         const monitor = Main.layoutManager.monitors[win.get_monitor()];
-        if (animate && monitor && !win.is_maximized() && !win.fullscreen && St.Settings.get().enable_animations) {
-            const offset = Math.max(0, monitor.y + monitor.height - win.get_frame_rect().y);
-            actor.translation_y = offset;
-            actor.ease({translation_y: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
-        }
+        const settings = St.Settings.get();
+        if (animate && monitor && !win.is_maximized() && !win.fullscreen &&
+            settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE &&
+            !Main.overview.visible && !actor.transform_set)
+            this.slideIn(actor, monitor);
+    }
+
+    slideIn(actor, monitor) {
+        // GNOME finishes its own map effect by removing every actor transition
+        // and resetting translation_y. Keep our transform on its own frame clock.
+        const entry = this.windows.get(actor);
+        const timeline = new Clutter.Timeline({actor, duration: 420});
+        const distance = Math.max(0, monitor.y + monitor.height - actor.meta_window.get_buffer_rect().y);
+        const move = progress => {
+            const transform = new Graphene.Matrix();
+            transform.init_translate(new Graphene.Point3D({x: 0, y: distance * (1 - progress), z: 0}));
+            actor.set_transform(transform);
+        };
+        entry.timeline = timeline;
+        move(0);
+        timeline.set_progress_mode(Clutter.AnimationMode.EASE_OUT_CUBIC);
+        timeline.connect('new-frame', () => move(timeline.get_progress()));
+        timeline.connect('completed', () => {
+            actor.set_transform(null);
+            entry.timeline = null;
+        });
+        timeline.start();
     }
 
     detach(actor) {
-        const {backdrop, ids} = this.windows.get(actor);
+        const {backdrop, ids, timeline} = this.windows.get(actor);
         for (const [object, id] of ids)
             object.disconnect(id);
-        actor.remove_transition('translation-y');
-        actor.translation_y = 0;
+        if (timeline) {
+            timeline.stop();
+            actor.set_transform(null);
+        }
         backdrop.destroy();
         this.windows.delete(actor);
     }
