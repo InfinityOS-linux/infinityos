@@ -1274,7 +1274,7 @@ export default class Smoke extends Extension {
             service.export(Gio.DBus.session, '/org/mpris/MediaPlayer2');
             exported = true;
             nameId = Gio.bus_own_name_on_connection(Gio.DBus.session,
-                'org.mpris.MediaPlayer2.infinitySmoke', Gio.BusNameOwnerFlags.NONE, null, null);
+                'org.mpris.MediaPlayer2.GSConnect.infinitySmoke', Gio.BusNameOwnerFlags.NONE, null, null);
             for (let attempt = 0; attempt < 8 && !media._manager.activePlayer; attempt++)
                 await wait();
             check(!indicator.container.visible, 'stopped startup player left the media panel visible');
@@ -1286,13 +1286,31 @@ export default class Smoke extends Extension {
             check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
                 'tray preferences hid or moved the media panel indicator');
 
+            const viewport = indicator._label;
+            const adj = viewport.hadjustment;
+            const width = viewport.width;
+            check(indicator._playerIcon.gicon.get_file()?.get_basename() === 'phone-symbolic.svg',
+                'phone playback is missing its symbolic handset');
+            check(adj.upper <= adj.page_size, 'a short track title overflowed');
+            viewport.setText('A long track title with enough words to scroll beyond the panel viewport');
+            await wait();
+            check(viewport.width === width && adj.upper > adj.page_size && viewport.get_effect('fade'),
+                'long title changed the panel width or lost the edge fade');
+            for (let attempt = 0; attempt < 8 && adj.value === 0; attempt++)
+                await wait();
+            check(adj.value > 0, 'long track title did not scroll');
+            indicator.sync();
+            await wait();
+            check(viewport.width === width && adj.value === 0 && !adj.get_transition('value'),
+                'short title did not settle in the same viewport');
+
             quick.menu.open();
             await wait();
             checkDropdown();
             indicator._playButton.emit('clicked', 1);
             for (let attempt = 0; attempt < 8 && media._manager.activePlayer?.status !== 'Paused'; attempt++)
                 await wait();
-            check(playback === 'Paused' && indicator._playButton.child.icon_name === 'media-playback-start-symbolic',
+            check(playback === 'Paused' && indicator._playButton.child.gicon.get_file().get_basename() === 'playback-start-symbolic.svg',
                 'the top-bar control did not pause playback and offer resume');
             check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
                 'pausing hid or moved the top-bar indicator');

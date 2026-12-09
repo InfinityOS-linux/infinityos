@@ -3,18 +3,19 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/media-controller@infinityos.org/extension.js', import.meta.url), 'utf8');
-const sync = new Function('playPauseIconName', 'loopIconName', 'setToggleStyle', 'return function () {' + source.slice(source.indexOf('    sync() {') + 12, source.indexOf('\n    _setSensitive(')).replace(/}\s*$/, '') + '}')(() => '', () => '', () => {});
+const sync = new Function('_', 'playPauseIconName', 'loopIconName', 'setToggleStyle', 'return function () {' + source.slice(source.indexOf('    sync() {') + 12, source.indexOf('\n    _setSensitive(')).replace(/}\s*$/, '') + '}')(text => text, () => '', () => '', () => {});
 
 for (const [status, hideWhenInactive, visible] of [
   ['Stopped', true, false], ['Paused', true, true], [null, true, false],
   ['Playing', true, true], ['Paused', false, true], [null, false, true],
 ]) {
   test(`panel visibility for ${status}, hideWhenInactive=${hideWhenInactive}`, () => {
-    const player = status ? {isPlaying: status === 'Playing', status, canPlay: true} : null;
+    const player = status ? {isPlaying: status === 'Playing', status, canPlay: true, busName: 'org.mpris.MediaPlayer2.local', appIcon: 'local-icon'} : null;
     let closed = false;
     const indicator = {
       _manager: {activePlayer: player, controllablePlayers: [player]},
-      _prefs: {hideWhenInactive},
+      _prefs: {hideWhenInactive, showPlayerIcon: true},
+      _panelIcons: new Map(),
       _card: {setPlayer() {}, setPlayers() {}},
       _label: {setText() {}, setWidth() {}, setScrolling() {}},
       menu: {isOpen: true, close() { closed = true; }},
@@ -27,5 +28,7 @@ for (const [status, hideWhenInactive, visible] of [
     sync.call(indicator);
     assert.equal(indicator.container.visible, visible);
     assert.equal(closed, !visible);
+    if (player && visible)
+      assert.equal(indicator._playerIcon.gicon, player.appIcon);
   });
 }

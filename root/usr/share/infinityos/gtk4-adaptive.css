@@ -8,3 +8,36 @@
 }
 
 @import url("/usr/share/infinityos/gtk4-menus.css");
+
+/* Move the Files window fill onto its content pane. GTK can then sample the
+ * desktop through the sidebar without making file previews or text translucent. */
+@media (prefers-contrast: no-preference) {
+  window.nautilus-window.background.csd,
+  window.nautilus-window.background.csd:backdrop {
+    background: transparent;
+    --infinity-files-sidebar: rgba(255, 255, 255, 0.72);
+  }
+
+  .nautilus-window .content-pane,
+  .nautilus-window .content-pane:backdrop {
+    background-color: @view_bg_color;
+  }
+
+  .nautilus-window .sidebar-pane,
+  .nautilus-window .sidebar-pane:backdrop {
+    background: var(--infinity-files-sidebar);
+    backdrop-filter: blur(24px);
+  }
+
+  .nautilus-window .sidebar-pane > toolbarview > placessidebar,
+  .nautilus-window .sidebar-pane > toolbarview > placessidebar > scrolledwindow,
+  .nautilus-window .sidebar-pane headerbar {
+    background: transparent;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  window.nautilus-window.background.csd,
+  window.nautilus-window.background.csd:backdrop {
+    --infinity-files-sidebar: rgba(0, 0, 0, 0.62);
+  }
+}

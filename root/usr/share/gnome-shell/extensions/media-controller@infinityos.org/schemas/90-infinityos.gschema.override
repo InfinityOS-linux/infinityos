@@ -3,3 +3,5 @@ panel-position='right'
 hide-shell-media-controls=false
 pause-others-on-play=false
 last-announced-version='3.6'
+panel-text-width=192
+scroll-direction='right-to-left'

@@ -10,7 +10,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ArtCache} from './artCache.js';
 import {boxOrientation, showOsd} from './compat.js';
@@ -86,6 +86,10 @@ class MediaIndicator extends PanelMenu.Button {
         });
         this.add_child(this._box);
 
+        const icons = extension.dir.get_child('icons');
+        this._panelIcons = new Map(['skip-backward', 'skip-forward', 'playback-start', 'playback-pause'].map(name =>
+            [`media-${name}-symbolic`, new Gio.FileIcon({file: icons.get_child(`${name}-symbolic.svg`)})]));
+        this._phoneIcon = new Gio.FileIcon({file: icons.get_child('phone-symbolic.svg')});
         this._buildTextBox();
         this._buildControls();
 
@@ -298,7 +302,7 @@ class MediaIndicator extends PanelMenu.Button {
         this._shuffleButton = this._panelButton('media-playlist-shuffle-symbolic',
             () => this._toggleShuffle());
         this._prevButton = this._panelButton('media-skip-backward-symbolic',
-            () => this._manager.activePlayer?.previous());
+            () => this._manager.activePlayer?.previous(), _('Previous track'));
         this._backButton = this._panelButton('media-seek-backward-symbolic',
             () => this._skip(-1));
         this._playButton = this._panelButton('media-playback-start-symbolic',
@@ -306,7 +310,7 @@ class MediaIndicator extends PanelMenu.Button {
         this._forwardButton = this._panelButton('media-seek-forward-symbolic',
             () => this._skip(1));
         this._nextButton = this._panelButton('media-skip-forward-symbolic',
-            () => this._manager.activePlayer?.next());
+            () => this._manager.activePlayer?.next(), _('Next track'));
         this._loopButton = this._panelButton('media-playlist-repeat-symbolic',
             () => this._cycleLoop());
 
@@ -340,17 +344,17 @@ class MediaIndicator extends PanelMenu.Button {
         this.sync();
     }
 
-    _panelButton(iconName, onClick) {
+    _panelButton(iconName, onClick, accessibleName = null) {
         const button = new St.Button({
             style_class: 'mc-panel-control',
+            accessible_name: accessibleName,
             can_focus: true,
             /* Otherwise the button fills the panel's height and the round hover
              * fill stretches into a slab. */
             y_align: Clutter.ActorAlign.CENTER,
             child: new St.Icon({
-                icon_name: iconName,
-                style_class: 'system-status-icon',
-                icon_size: 16,
+                gicon: this._panelIcons.get(iconName) ?? Gio.ThemedIcon.new(iconName),
+                icon_size: 13,
             }),
         });
         button.connect('clicked', onClick);
@@ -409,7 +413,8 @@ class MediaIndicator extends PanelMenu.Button {
 
         this._playerIcon.visible = prefs.showPlayerIcon;
         if (this._playerIcon.visible)
-            this._playerIcon.gicon = player.appIcon;
+            this._playerIcon.gicon = player.busName.startsWith('org.mpris.MediaPlayer2.GSConnect.')
+                ? this._phoneIcon : player.appIcon;
         this._textBox.visible = this._label.visible || this._playerIcon.visible;
 
         this._prevButton.visible = prefs.showPrevious;
@@ -429,7 +434,8 @@ class MediaIndicator extends PanelMenu.Button {
             this._backButton.visible || this._forwardButton.visible ||
             this._shuffleButton.visible || this._loopButton.visible;
 
-        this._playButton.child.icon_name = playPauseIconName(player);
+        this._playButton.child.gicon = this._panelIcons.get(playPauseIconName(player));
+        this._playButton.accessible_name = player.isPlaying ? _('Pause') : _('Play');
         this._loopButton.child.icon_name = loopIconName(player.loopStatus);
         setToggleStyle(this._shuffleButton, player.shuffle === true);
         setToggleStyle(this._loopButton,

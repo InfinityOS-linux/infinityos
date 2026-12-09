@@ -176,7 +176,7 @@ export default class MediaControlsPreferences extends ExtensionPreferences {
         });
         scrolling.add(this._switchRow(settings, 'scroll-text',
             _('Scroll the text'),
-            _('Scrolls once for each new track. When off, text that does not fit is shortened with an ellipsis.')));
+            _('Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis.')));
         scrolling.add(this._bindSensitive(settings, 'scroll-text',
             this._comboRow(settings, 'scroll-direction', _('Direction'),
                 DIRECTIONS, directionLabels())));

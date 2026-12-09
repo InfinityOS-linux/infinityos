@@ -41,3 +41,5 @@
     max-width: 8em;
     font-size: 0.88em;
 }
+
+#panel .gsconnect-device-indicator, #panel .infinity-phone-icon { color: white; }

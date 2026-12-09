@@ -187,7 +187,7 @@ export default class PhonePanel extends Extension {
     _createWaitingIndicator() {
         this._waiting = new PanelMenu.Button(0.0, 'GSConnect');
         const badge = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
-        badge.add_child(new St.Icon({icon_name: 'phone-symbolic', style_class: 'system-status-icon'}));
+        badge.add_child(new St.Icon({icon_name: 'phone-symbolic', style_class: 'system-status-icon infinity-phone-icon'}));
         const spinner = new Spinner(10);
         spinner.add_style_class_name('infinity-phone-spinner');
         spinner.set({x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END});

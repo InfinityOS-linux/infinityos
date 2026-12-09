@@ -26,17 +26,21 @@
 }
 
 .mc-panel-label {
-  font-weight: 500;
+  font-family: "IBM Plex Sans";
+  font-weight: 300;
 }
+
+.mc-title-viewport { -st-hfade-offset: 10px; }
+.mc-player-icon { color: white; }
 
 .mc-panel-controls {
   spacing: 2px;
 }
 
-/* Equal padding keeps the hover fill a circle around the 16px icon. */
+/* Keep the hit area around the smaller transport glyphs. */
 .mc-panel-control {
   border-radius: 99px;
-  padding: 4px;
+  padding: 6px;
 }
 
 /* Neutral grey works on light and dark panels. The icon and title get no fill

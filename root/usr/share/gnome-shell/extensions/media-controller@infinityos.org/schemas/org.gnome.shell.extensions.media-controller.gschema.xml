@@ -94,7 +94,7 @@
     <key name="scroll-text" type="b">
       <default>true</default>
       <summary>Scroll panel text that does not fit</summary>
-      <description>Text wider than panel-text-width scrolls past it once for each new track, then rests truncated with an ellipsis.</description>
+      <description>Text wider than panel-text-width scrolls back and forth with a pause at each end.</description>
     </key>
 
     <key name="scroll-speed" type="i">
