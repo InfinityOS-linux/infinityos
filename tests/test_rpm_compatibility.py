@@ -15,6 +15,7 @@ sys.path.insert(0, str(SOURCE))
 sys.path.insert(0, str(SOURCE.parents[5] / 'infinity-setup/root/usr/share/infinityos'))
 import compatibility
 import checker
+import pending
 import updater
 
 
@@ -141,14 +142,27 @@ A metadata-only dependency solver test package.
             run(['createrepo_c', '--quiet', '--update', str(repo)])
             second = inspect('ready')
             self.assertFalse(any(item.get('deferred') for item in second))
-            # Verify the CLI used by privileged staging excludes only the failed
-            # NEVRA. The other update must proceed without an RPM database write.
-            run(['dnf5', '-y', '--installroot', str(system), '--releasever=45',
-                 '--setopt=reposdir=/nonexistent', '--repofrompath=fixture,' + repo.as_uri(),
-                 '--setopt=fixture.gpgcheck=0', '--setopt=fixture.repo_gpgcheck=0',
-                 '--exclude=infinity-test-held-0:2-1.noarch,infinity-test-held-2-1.noarch',
-                 'upgrade', '--offline', '--no-best', '--skip-unavailable'])
-            transaction = system / 'usr/lib/sysimage/libdnf5/offline/transaction.json'
+            # One hold matches an installed build, the other an available update.
+            holds = [dict(name=name, version=version, arch='noarch', nevra=f'{name}-{version}.noarch')
+                     for name, version in (('infinity-test-ready', '1-1'), ('infinity-test-held', '2-1'))]
+            pending.write_result({'status': 'success', 'held_packages': holds}, root)
+            offline = system / 'usr/lib/sysimage/libdnf5/offline'
+            trigger = root / 'system-update'
+            native_run = subprocess.run
+            def fixture_dnf(command, **kwargs):
+                if command == ['dnf', '-y', 'offline', 'reboot']:
+                    trigger.symlink_to(offline)
+                    return subprocess.CompletedProcess(command, 0)
+                self.assertEqual(command[0], 'dnf')
+                return native_run(['dnf5', '--installroot', str(system), '--releasever=45',
+                                   '--setopt=reposdir=/nonexistent', '--repofrompath=fixture,' + repo.as_uri(),
+                                   '--setopt=fixture.gpgcheck=0', '--setopt=fixture.repo_gpgcheck=0',
+                                   *command[1:]], **kwargs)
+            with patch.object(pending, 'OFFLINE', offline), patch.object(pending, 'TRIGGER', trigger), \
+                 patch.object(pending, 'RESULT_DIRECTORY', root), patch.object(subprocess, 'run', side_effect=fixture_dnf):
+                pending.stage()
+            self.assertTrue(trigger.is_symlink())
+            transaction = offline / 'transaction.json'
             batch = json.loads(transaction.read_text())['rpms']
             self.assertEqual([item['nevra'].replace('-0:', '-') for item in batch
                               if item['action'] == 'Upgrade'], ['infinity-test-ready-2-1.noarch'])

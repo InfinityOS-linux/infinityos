@@ -172,7 +172,7 @@ class PendingUpdatesTests(unittest.TestCase):
                  patch.object(pending, 'RESULT_DIRECTORY', root), patch.object(pending.subprocess, 'run') as run:
                 pending.stage()
                 run.assert_called_once()
-                self.assertIn('--exclude=example-0:1-1.x86_64,example-1-1.x86_64', run.call_args.args[0])
+                self.assertIn('--setopt=*.excludepkgs=example-0:1-1.x86_64,example-1-1.x86_64', run.call_args.args[0])
                 self.assertFalse(trigger.is_symlink())
                 self.assertFalse(saved.exists())
                 self.assertEqual(pending.read_result()['held_packages'][0]['name'], 'example')

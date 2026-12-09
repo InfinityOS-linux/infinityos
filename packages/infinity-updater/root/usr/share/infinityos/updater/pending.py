@@ -183,11 +183,12 @@ def stage(local_rpm=None):
                 pending = []
     command = ['dnf', '-y']
     if holds:
-        # The version and architecture are part of the exclusion, so a new build
-        # can resolve normally. Include both spellings of a zero epoch.
+        # Exclude exact builds from repositories only. A global exclusion also
+        # hides an installed copy from DNF, preventing upgrades to fixed builds.
+        # Include both spellings of a zero epoch.
         exclusions = {spec for item in holds for spec in (
             item['nevra'], f"{item['name']}-{item['version']}.{item['arch']}")}
-        command.append('--exclude=' + ','.join(sorted(exclusions)))
+        command.append('--setopt=*.excludepkgs=' + ','.join(sorted(exclusions)))
     replacing = None
     if local_rpm and (pending or holds):
         identity = subprocess.check_output(
