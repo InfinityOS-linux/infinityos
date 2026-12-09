@@ -1216,6 +1216,10 @@ export default class Smoke extends Extension {
         tray._preferences['infinity-media-controls'] = 'hidden';
 
         let playback = 'Stopped';
+        const metadata = {
+            'xesam:title': new GLib.Variant('s', 'InfinityOS test'),
+            'xesam:artist': new GLib.Variant('as', ['CI']),
+        };
         const service = Gio.DBusExportedObject.wrapJSObject(
             `<node><interface name="org.mpris.MediaPlayer2.Player">
                 <method name="PlayPause"/>
@@ -1230,10 +1234,7 @@ export default class Smoke extends Extension {
                     service.emit_property_changed('PlaybackStatus', new GLib.Variant('s', playback));
                 },
                 get PlaybackStatus() { return playback; },
-                Metadata: {
-                    'xesam:title': new GLib.Variant('s', 'InfinityOS test'),
-                    'xesam:artist': new GLib.Variant('as', ['CI']),
-                },
+                get Metadata() { return metadata; },
                 CanPlay: true,
                 CanPause: true,
                 CanControl: true,
@@ -1288,19 +1289,34 @@ export default class Smoke extends Extension {
 
             const viewport = indicator._label;
             const adj = viewport.hadjustment;
+            for (let attempt = 0; attempt < 8 && (!viewport.mapped || !adj.page_size); attempt++)
+                await wait();
             const width = viewport.width;
+            check(viewport.mapped && adj.page_size > 0, 'media title never received a panel allocation');
             check(indicator._playerIcon.gicon.get_file()?.get_basename() === 'phone-symbolic.svg',
                 'phone playback is missing its symbolic handset');
             check(adj.upper <= adj.page_size, 'a short track title overflowed');
-            viewport.setText('A long track title with enough words to scroll beyond the panel viewport');
-            await wait();
-            check(viewport.width === width && adj.upper > adj.page_size && viewport.get_effect('fade'),
-                'long title changed the panel width or lost the edge fade');
-            for (let attempt = 0; attempt < 8 && adj.value === 0; attempt++)
+            const setTrack = async title => {
+                metadata['xesam:title'] = new GLib.Variant('s', title);
+                service.emit_property_changed('Metadata', new GLib.Variant('a{sv}', metadata));
+                for (let attempt = 0; attempt < 8 && !viewport.accessible_name?.includes(title); attempt++)
+                    await wait();
+                check(viewport.accessible_name?.includes(title), 'MPRIS title did not reach the media panel');
                 await wait();
-            check(adj.value > 0, 'long track title did not scroll');
-            indicator.sync();
-            await wait();
+            };
+            await setTrack('A long track title with enough words to scroll beyond the panel viewport');
+            check(viewport.width === width, `media title changed the panel width from ${width} to ${viewport.width}`);
+            const motion = St.Settings.get();
+            if (motion.enable_animations && motion.reduced_motion !== St.ReducedMotion.REDUCE) {
+                check(adj.upper > adj.page_size, `long title failed to overflow: ${adj.upper} / ${adj.page_size}`);
+                check(viewport.get_effect('fade'), 'media title is missing its edge fade');
+                for (let attempt = 0; attempt < 8 && adj.value === 0; attempt++)
+                    await wait();
+                check(adj.value > 0, 'long track title did not scroll');
+            } else {
+                check(adj.value === 0 && !adj.get_transition('value'), 'media title ignored reduced motion');
+            }
+            await setTrack('InfinityOS test');
             check(viewport.width === width && adj.value === 0 && !adj.get_transition('value'),
                 'short title did not settle in the same viewport');
 
