@@ -144,7 +144,7 @@ export default class Smoke extends Extension {
             popups.enable();
             globalMenus.updateMenuForWindow(null);
             check(globalMenus._buttons.length === 7, 'expected all seven desktop panel menus');
-            for (const [variant, preference, tint] of [['Dark', 'prefer-dark', 12], ['Light', 'default', 226]]) {
+            for (const [variant, preference, tint] of [['Dark', 'prefer-dark', 7], ['Light', 'default', 226]]) {
                 const css = Gio.File.new_for_path(`${GLib.getenv('INFINITY_SMOKE_THEMES')}/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css`);
                 theme.load_stylesheet(css);
                 try {

@@ -22,11 +22,11 @@ docker run --rm \
     [[ "$release" =~ ^[[:alnum:].]+$ && "$INFINITY_PACKAGE_RELEASE" =~ ^[0-9]+$ ]]
     rpm -i --define "_topdir /build/rpmbuild" "${sources[0]}"
     spec=/build/rpmbuild/SPECS/nautilus.spec
-    cp /source/sidebar-automount.patch /build/rpmbuild/SOURCES/
+    cp /source/{sidebar-automount,folder-zoom}.patch /build/rpmbuild/SOURCES/
     grep -Eq "^%autosetup([[:space:]]|$)" "$spec"
     sed -i -e "/^Vendor:/d" \
-      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nSource900: sidebar-automount.patch" \
-      -e "/^%autosetup/a patch --fuzz=0 -p1 < %{SOURCE900}" "$spec"
+      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nSource900: sidebar-automount.patch\nSource901: folder-zoom.patch" \
+      -e "/^%autosetup/a patch --fuzz=0 -p1 < %{SOURCE900}\npatch --fuzz=0 -p1 < %{SOURCE901}" "$spec"
     dnf -qy builddep "$spec"
     rpmbuild -bb --define "_topdir /build/rpmbuild" "$spec"
     arch=$(uname -m)

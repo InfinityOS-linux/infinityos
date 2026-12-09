@@ -189,7 +189,7 @@ stage {
 
 .workspace-switcher-container, .switcher-list, .resize-popup, .osd-monitor-label, .osd-window {
   color: white;
-  background-color: #17151d;
+  background-color: #121116;
   border: none;
   box-shadow: 0 6px 10px rgba(0, 0, 0, 0.32);
   padding: 8px;
@@ -752,7 +752,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 .popup-menu .popup-menu-content {
   padding: 4px;
   margin: 0 3px 14px;
-  background-color: rgba(14, 12, 21, 0.96);
+  background-color: rgba(9, 8, 14, 0.96);
   border-radius: 18px;
   border: none;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
@@ -853,7 +853,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   box-shadow: none;
   background-image: none;
   color: white !important;
-  background-color: #211d29 !important;
+  background-color: #19171e !important;
 }
 
 .popup-menu .popup-sub-menu .popup-menu-item {
@@ -1916,12 +1916,12 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   padding: 8px;
   margin-top: 8px;
   margin-bottom: 0;
-  background-color: rgba(14, 12, 21, 0.96);
+  background-color: rgba(9, 8, 14, 0.96);
   color: white !important;
 }
 
 .quick-toggle-menu:insensitive {
-  background-color: rgba(14, 12, 21, 0.96);
+  background-color: rgba(9, 8, 14, 0.96);
   color: rgba(255, 255, 255, 0.5) !important;
 }
 
@@ -2186,7 +2186,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 .modal-dialog {
   border-radius: 24px;
   color: white;
-  background-color: #211d29;
+  background-color: #19171e;
   border: 0 none rgba(0, 0, 0, 0.75);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
   padding: 8px;
@@ -2196,7 +2196,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   margin: 8px 40px 16px;
   spacing: 32px;
   max-width: 28em;
-  background-color: #211d29;
+  background-color: #19171e;
 }
 
 .modal-dialog .modal-dialog-button-box {
@@ -3686,7 +3686,7 @@ StWidget.focused .app-grid-running-dot {
   border-radius: 10px;
   border: none;
   color: inherit;
-  background-color: #17151d;
+  background-color: #121116;
   box-shadow: 0 1px rgba(0, 0, 0, 0.2);
 }
 
@@ -3713,7 +3713,7 @@ StWidget.focused .app-grid-running-dot {
 
 .keyboard-key.default-key:focus, .keyboard-key.default-key:hover {
   color: rgba(255, 255, 255, 0.7);
-  background-color: #17151d;
+  background-color: #121116;
 }
 
 .keyboard-key.default-key:checked, .keyboard-key.default-key:active {
@@ -4006,7 +4006,7 @@ StWidget.focused .app-grid-running-dot {
 
 .screenshot-ui-panel {
   color: white;
-  background-color: #17151d;
+  background-color: #121116;
   border: none;
   box-shadow: 0 6px 10px rgba(0, 0, 0, 0.32);
   border-radius: 31px;
@@ -4970,7 +4970,7 @@ StWidget.focused .app-grid-running-dot {
 }
 
 #dashtodockContainer.opaque #dash .dash-background {
-  background-color: #17151d;
+  background-color: #121116;
 }
 
 #dashtodockContainer.transparent #dash .dash-background {
@@ -5259,7 +5259,7 @@ StWidget.focused .app-grid-running-dot {
 .bms-popup-surface-dark .switcher-list,
 .bms-popup-surface-dark .quick-toggle-menu,
 .bms-popup-surface-dark .quick-toggle-menu:insensitive {
-  background-color: rgba(12, 10, 18, 0.70);
+  background-color: rgba(7, 6, 12, 0.70);
 }
 
 /* Inline submenus sit on the parent's blur surface. */

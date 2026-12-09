@@ -1,0 +1,228 @@
+diff --git a/src/nautilus-files-view.c b/src/nautilus-files-view.c
+index 17b410b..d0203ff 100644
+--- a/src/nautilus-files-view.c
++++ b/src/nautilus-files-view.c
+@@ -143,6 +143,14 @@ struct _NautilusFilesView
+ {
+     AdwBin parent;
+
++    GskRenderNode *zoom_from;
++    NautilusFile *zoom_return_file;
++    graphene_point_t zoom_origin;
++    gint64 zoom_started;
++    guint zoom_tick;
++    float zoom_progress;
++    gboolean zoom_back;
++
+     /* Main components */
+     GtkWidget *overlay;
+     NautilusListBase *list_base;
+@@ -3238,6 +3246,162 @@ connect_inner_view (NautilusFilesView *self)
+     nautilus_list_base_add_overlay (self->list_base, self->empty_view_page);
+ }
+
++static void
++clear_folder_zoom (NautilusFilesView *self)
++{
++    if (self->zoom_tick != 0)
++    {
++        gtk_widget_remove_tick_callback (GTK_WIDGET (self), self->zoom_tick);
++        self->zoom_tick = 0;
++    }
++    g_clear_pointer (&self->zoom_from, gsk_render_node_unref);
++    g_clear_object (&self->zoom_return_file);
++}
++
++static void
++set_folder_zoom_origin (NautilusFilesView *self,
++                        NautilusFile      *folder)
++{
++    NautilusViewItem *item = nautilus_view_model_get_item_for_file (self->model, folder);
++    GtkWidget *cell = item != NULL ? nautilus_view_item_get_item_ui (item) : NULL;
++    graphene_rect_t bounds;
++    if (cell != NULL && gtk_widget_compute_bounds (cell, GTK_WIDGET (self), &bounds) &&
++        bounds.size.width > 0 && bounds.size.height > 0)
++    {
++        graphene_rect_get_center (&bounds, &self->zoom_origin);
++        self->zoom_origin.x = CLAMP (self->zoom_origin.x, 0, gtk_widget_get_width (GTK_WIDGET (self)));
++        self->zoom_origin.y = CLAMP (self->zoom_origin.y, 0, gtk_widget_get_height (GTK_WIDGET (self)));
++    }
++}
++
++static gboolean
++folder_zoom_tick (GtkWidget     *widget,
++                  GdkFrameClock *clock,
++                  gpointer       user_data)
++{
++    NautilusFilesView *self = NAUTILUS_FILES_VIEW (widget);
++    gint64 now = gdk_frame_clock_get_frame_time (clock);
++
++    /* Reuse the view's bounded wait for the first batch of directory entries. */
++    if (self->zoom_started == 0 && self->transition_timeout_id != 0)
++    {
++        return G_SOURCE_CONTINUE;
++    }
++    if (self->zoom_started == 0)
++    {
++        self->zoom_started = now;
++        if (self->zoom_return_file != NULL)
++        {
++            set_folder_zoom_origin (self, self->zoom_return_file);
++        }
++    }
++
++    double t = CLAMP ((now - self->zoom_started) / 280000.0, 0.0, 1.0);
++    self->zoom_progress = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
++    gtk_widget_queue_draw (widget);
++    if (t >= 1.0 || !adw_get_enable_animations (widget))
++    {
++        self->zoom_tick = 0;
++        clear_folder_zoom (self);
++        return G_SOURCE_REMOVE;
++    }
++    return G_SOURCE_CONTINUE;
++}
++
++void
++nautilus_files_view_prepare_folder_zoom (NautilusFilesView *self,
++                                         GFile             *from,
++                                         GFile             *to,
++                                         int                history_distance)
++{
++    GtkWidget *widget = GTK_WIDGET (self);
++    clear_folder_zoom (self);
++    if (from == NULL || g_file_equal (from, to) || !gtk_widget_get_mapped (widget) ||
++        !adw_get_enable_animations (widget) ||
++        (history_distance == 0 && !g_file_has_prefix (from, to) && !g_file_has_prefix (to, from)))
++    {
++        return;
++    }
++
++    int width = gtk_widget_get_width (widget);
++    int height = gtk_widget_get_height (widget);
++    if (width <= 0 || height <= 0)
++    {
++        return;
++    }
++
++    g_autoptr (GdkPaintable) paintable = gtk_widget_paintable_new (widget);
++    GtkSnapshot *snapshot = gtk_snapshot_new ();
++    gdk_paintable_snapshot (paintable, snapshot, width, height);
++    self->zoom_from = gtk_snapshot_free_to_node (snapshot);
++    if (self->zoom_from == NULL)
++    {
++        return;
++    }
++
++    self->zoom_back = history_distance != 0 ? history_distance < 0 : g_file_has_prefix (from, to);
++    self->zoom_origin = GRAPHENE_POINT_INIT (width / 2.0f, height / 2.0f);
++    if (self->zoom_back)
++    {
++        self->zoom_return_file = nautilus_file_get (from);
++    }
++    else
++    {
++        g_autoptr (NautilusFile) folder = nautilus_file_get (to);
++        set_folder_zoom_origin (self, folder);
++    }
++    self->zoom_progress = 0;
++    self->zoom_started = 0;
++    self->zoom_tick = gtk_widget_add_tick_callback (widget, folder_zoom_tick, NULL, NULL);
++}
++
++static void
++scale_around (GtkSnapshot            *snapshot,
++              const graphene_point_t *origin,
++              float                   scale)
++{
++    gtk_snapshot_translate (snapshot, origin);
++    gtk_snapshot_scale (snapshot, scale, scale);
++    gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (-origin->x, -origin->y));
++}
++
++static void
++nautilus_files_view_snapshot (GtkWidget   *widget,
++                              GtkSnapshot *snapshot)
++{
++    NautilusFilesView *self = NAUTILUS_FILES_VIEW (widget);
++    GtkWidgetClass *parent = GTK_WIDGET_CLASS (nautilus_files_view_parent_class);
++    if (self->zoom_from == NULL)
++    {
++        parent->snapshot (widget, snapshot);
++        return;
++    }
++
++    float p = self->zoom_progress;
++    gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
++                                                           gtk_widget_get_height (widget)));
++    gtk_snapshot_push_cross_fade (snapshot, p);
++    gtk_snapshot_save (snapshot);
++    scale_around (snapshot, &self->zoom_origin, 1.0f + (self->zoom_back ? -0.20f : 0.24f) * p);
++    gtk_snapshot_append_node (snapshot, self->zoom_from);
++    gtk_snapshot_restore (snapshot);
++    gtk_snapshot_pop (snapshot);
++
++    gtk_snapshot_save (snapshot);
++    scale_around (snapshot, &self->zoom_origin, 1.0f + (self->zoom_back ? 0.24f : -0.20f) * (1.0f - p));
++    parent->snapshot (widget, snapshot);
++    gtk_snapshot_restore (snapshot);
++    gtk_snapshot_pop (snapshot);
++    gtk_snapshot_pop (snapshot);
++}
++
++static void
++nautilus_files_view_unmap (GtkWidget *widget)
++{
++    clear_folder_zoom (NAUTILUS_FILES_VIEW (widget));
++    GTK_WIDGET_CLASS (nautilus_files_view_parent_class)->unmap (widget);
++}
++
+ static void
+ nautilus_files_view_dispose (GObject *object)
+ {
+@@ -3247,6 +3411,7 @@ nautilus_files_view_dispose (GObject *object)
+
+     self = NAUTILUS_FILES_VIEW (object);
+
++    clear_folder_zoom (self);
+     self->in_destruction = TRUE;
+     nautilus_files_view_stop_loading (self);
+
+@@ -9189,6 +9354,8 @@ nautilus_files_view_class_init (NautilusFilesViewClass *klass)
+     oclass->get_property = nautilus_files_view_get_property;
+     oclass->set_property = nautilus_files_view_set_property;
+
++    widget_class->snapshot = nautilus_files_view_snapshot;
++    widget_class->unmap = nautilus_files_view_unmap;
+     widget_class->grab_focus = nautilus_files_view_grab_focus;
+
+     /**
+diff --git a/src/nautilus-files-view.h b/src/nautilus-files-view.h
+index 03c0f8b..a47dd8e 100644
+--- a/src/nautilus-files-view.h
++++ b/src/nautilus-files-view.h
+@@ -38,6 +38,11 @@ G_DECLARE_FINAL_TYPE (NautilusFilesView, nautilus_files_view, NAUTILUS, FILES_VI
+ NautilusFilesView *      nautilus_files_view_new                         (guint               id,
+                                                                           NautilusWindowSlot *slot);
+
++void nautilus_files_view_prepare_folder_zoom (NautilusFilesView *self,
++                                             GFile             *from,
++                                             GFile             *to,
++                                             int                history_distance);
++
+ guint
+ nautilus_files_view_get_view_id (NautilusFilesView *self);
+ void                nautilus_files_view_change                           (NautilusFilesView  *self,
+diff --git a/src/nautilus-window-slot.c b/src/nautilus-window-slot.c
+index e22fb83..b527b61 100644
+--- a/src/nautilus-window-slot.c
++++ b/src/nautilus-window-slot.c
+@@ -1952,6 +1952,8 @@ got_file_info_for_view_selection_callback (NautilusFile *ready_file,
+
+         if (self->content_view != NULL)
+         {
++            nautilus_files_view_prepare_folder_zoom (self->content_view, self->location,
++                                                    self->pending_location, self->location_change_distance);
+             nautilus_window_slot_set_view_id (self, view_id);
+         }
+         else

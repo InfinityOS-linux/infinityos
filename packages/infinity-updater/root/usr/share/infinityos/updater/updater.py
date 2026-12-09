@@ -32,16 +32,16 @@ STYLE = b'''
 window.infinity-updater, window.infinity-updater.csd,
 window.infinity-updater > decoration, window.infinity-updater > box, .hero, .footer { border-radius: 0; }
 
-window.infinity-updater { background: #181624; color: #f4f0fa; }
+window.infinity-updater { background: #121116; color: #f4f0fa; }
 window.infinity-updater.csd { box-shadow: -12px 0 28px 0 rgba(0, 0, 0, 0.32); }
 window.infinity-updater.csd.light-mode { box-shadow: -10px 0 26px 0 rgba(27, 17, 43, 0.20); }
 window.infinity-updater > .titlebar { min-height: 0; padding: 0; margin: 0; border: 0; }
-.infinity-results, .infinity-results viewport { background: #181624; }
-.hero { background: #181624; border-bottom: 1px solid #3b3152; padding: 20px; }
+.infinity-results, .infinity-results viewport { background: #121116; }
+.hero { background: #121116; border-bottom: 1px solid #3b3152; padding: 20px; }
 .hero-title { font-size: 24px; font-weight: 800; color: #ffffff; }
 .hero-subtitle { color: #b9adcf; }
 .pill { background: #392d58; color: #e4d4ff; border-radius: 999px; padding: 5px 13px; font-weight: 700; }
-.update-card { background: #201b2b; border: 1px solid #3a304d; border-radius: 13px; padding: 13px 16px; }
+.update-card { background: #19171e; border: 1px solid #3a304d; border-radius: 13px; padding: 13px 16px; }
 .update-name { font-weight: 700; color: #ffffff; }
 .muted { color: #b4a9c7; }
 window.infinity-updater button.primary { background: #675084; background-image: none; color: #ffffff; border-radius: 9px; padding: 9px 18px; font-weight: 700; }
@@ -49,7 +49,7 @@ window.infinity-updater button.primary label { color: #ffffff; }
 window.infinity-updater button.primary:hover { background: #7b619b; }
 button.secondary { background: #322941; color: #f4edff; border-radius: 9px; padding: 9px 16px; }
 button.secondary label { color: #f4edff; }
-.footer { background: #181624; border-top: 1px solid #3b3152; padding: 17px 24px; }
+.footer { background: #121116; border-top: 1px solid #3b3152; padding: 17px 24px; }
 .update-progress trough { min-height: 5px; background: #322941; border-radius: 999px; }
 .update-progress progress { min-height: 5px; background: #ad82e9; border-radius: 999px; }
 @keyframes infinity-updater-spin { to { transform: rotate(1turn); } }

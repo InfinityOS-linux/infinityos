@@ -53,7 +53,7 @@ TV_MODES = {
 CSS = b"""
 window.infinity-window { background: transparent; }
 box.infinity-shade { background: rgba(5, 7, 11, 0.50); }
-box.infinity-card { background: rgba(14, 16, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58); color: #f2f4f8; }
+box.infinity-card { background: rgba(10, 9, 14, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58); color: #f2f4f8; }
 box.infinity-nav { background: rgba(8, 10, 14, 0.72); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 3px; }
 button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 9px; color: #adb3c2; min-height: 30px; padding: 0 7px; font-size: 12.5px; font-weight: 600; box-shadow: none; }
 button.infinity-tab label, button.infinity-tab image { color: #adb3c2; }
@@ -63,7 +63,7 @@ button.infinity-tab:checked { background: rgba(118, 92, 176, 0.85); border-color
 button.infinity-tab:checked label, button.infinity-tab:checked image { color: #ffffff; }
 button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: -2px; }
 window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(5, 7, 11, 0.34); }
-window.infinity-window.shell-backdrop box.infinity-card { background: rgba(12, 14, 20, 0.66); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48); }
+window.infinity-window.shell-backdrop box.infinity-card { background: rgba(9, 8, 13, 0.66); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48); }
 window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(7, 9, 13, 0.52); border-color: rgba(255, 255, 255, 0.10); }
 separator.infinity-top-divider { background: rgba(255, 255, 255, 0.10); min-height: 1px; }
 window.infinity-window.light-mode separator.infinity-top-divider { background: #e0d6ea; }

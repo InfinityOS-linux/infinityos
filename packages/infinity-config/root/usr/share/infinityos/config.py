@@ -31,11 +31,11 @@ except ImportError:
 CSS = b"""
 window.infinity-window { background: transparent; }
 box.infinity-shade { background: rgba(6, 4, 11, 0.76); }
-box.infinity-card { background: #17121f; border: 1px solid #715b94; border-radius: 22px; box-shadow: 0 0 64px 8px rgba(100,83,148,0.28), 0 24px 72px rgba(0,0,0,0.65); color: #f3eef8; }
+box.infinity-card { background: #121116; border: 1px solid #715b94; border-radius: 22px; box-shadow: 0 0 64px 8px rgba(100,83,148,0.28), 0 24px 72px rgba(0,0,0,0.65); color: #f3eef8; }
 label.infinity-eyebrow { color: #bb9ce5; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
 label.infinity-title { color: #f8f5fc; font-size: 29px; font-weight: 700; }
 label.infinity-subtitle { color: #ada1bd; font-size: 13px; }
-box.infinity-nav { background: #211a2c; border: 1px solid #3c304e; border-radius: 14px; padding: 5px; }
+box.infinity-nav { background: #19171e; border: 1px solid #3c304e; border-radius: 14px; padding: 5px; }
 button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 10px; color: #b8abc9; min-height: 42px; padding: 0 8px; font-size: 13px; font-weight: 600; box-shadow: none; }
 button.infinity-tab label, button.infinity-tab image { color: #b8abc9; }
 button.infinity-tab:hover { background: #332940; color: #f4ecff; }

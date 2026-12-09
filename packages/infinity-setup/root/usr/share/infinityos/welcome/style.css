@@ -1,7 +1,7 @@
 window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .backdrop { background: radial-gradient(ellipse at 50% 95%, #21182d 0%, #0c0b10 65%, #07070a 100%); }
 .wizard .black { background: black; }
-.wizard .card { background: #19171f; border: 1px solid #49414f; border-radius: 22px; box-shadow: 0 18px 56px rgba(0,0,0,.5); }
+.wizard .card { background: #141218; border: 1px solid #49414f; border-radius: 22px; box-shadow: 0 18px 56px rgba(0,0,0,.5); }
 .wizard .hero { background: #17111e; }
 .wizard .team-config-art { transform: translateY(-5px) rotate(-8deg); }
 .wizard .team-apps-art { transform: translateY(5px) rotate(5deg); }
@@ -13,7 +13,7 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .message { color: #e6deef; font-size: 15px; }
 .wizard .textlink, .wizard .textlink label { background: transparent; color: #ceaeff; padding: 0; min-height: 0; border: none; box-shadow: none; font-weight: 650; }
 .wizard .textlink:hover label { text-decoration: underline; }
-.wizard .footer { padding: 15px 24px; background: #15141a; border-top: 1px solid #37313f; }
+.wizard .footer { padding: 15px 24px; background: #100f14; border-top: 1px solid #37313f; }
 .wizard .primary, .wizard .secondary { min-height: 34px; border-radius: 10px; padding: 2px 18px; font-size: 14px; font-weight: 650; box-shadow: none; }
 .wizard .primary { color: white; background: #7952bd; border: 1px solid #a17bcf; }
 .wizard .primary:hover { background: #8961cb; }
@@ -22,7 +22,7 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard button:focus-visible { outline: 2px solid #d5b9ff; outline-offset: -2px; }
 .wizard .dot { min-width: 6px; min-height: 6px; border-radius: 4px; background: #514a5a; }
 .wizard .current { min-width: 20px; background: #ba97ed; }
-.wizard .brandline { background: #211b2c; padding: 13px 27px; border-bottom: 1px solid #38303f; }
+.wizard .brandline { background: #19171e; padding: 13px 27px; border-bottom: 1px solid #38303f; }
 .wizard .music-control { background: transparent; color: #d3c4e6; border: 0; border-radius: 50%; min-width: 32px; min-height: 32px; padding: 0; box-shadow: none; }
 .wizard .music-control:hover, .wizard .music-control:checked { background: #352c40; color: #f3e7ff; }
 .wizard .menu-divider { min-height: 1px; background: #3d3546; }

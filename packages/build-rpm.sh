@@ -165,6 +165,11 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
     theme_css="usr/share/themes/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css"
     install -Dm 0644 "$repo/root/$theme_css" "$source_root/$theme_css"
   done
+  for gtk in gtk-3.0 gtk-4.0; do
+    theme_dir="usr/share/themes/Orchis-Purple-Dark-Compact/$gtk"
+    install -d "$source_root/$theme_dir"
+    install -m 0644 "$repo/root/$theme_dir/"{gtk.css,gtk-dark.css} "$source_root/$theme_dir/"
+  done
   ln -s /usr/share/infinityos/gnome-defaults \
     "$source_root/etc/dconf/db/local.d/00-infinityos"
   ln -s /usr/share/infinityos/blur-defaults \
