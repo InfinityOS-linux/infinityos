@@ -17,7 +17,8 @@
         "title": "Phone reconnection",
         "text": "The top bar switches from the waiting indicator to the connected phone as soon as GSConnect registers it."
       }
-    ]
+    ],
+    "buildSha": "c89c4521f4f60ef1e5b5dee3563ea3332d678229"
   },
   {
     "id": "2026-12-09-desktop-menu-animation",
