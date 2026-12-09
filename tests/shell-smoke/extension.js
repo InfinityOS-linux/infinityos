@@ -1122,6 +1122,13 @@ export default class Smoke extends Extension {
         const drive = Gio.MenuItem.new_submenu('Storage', storage);
         drive.set_icon(Gio.ThemedIcon.new('folder-symbolic'));
         device.menu.append_item(drive);
+        // A software-rendered Shell may need several frames to finish the
+        // signal-driven handoff between the offline button and the device.
+        const expectIndicator = async (ready, message) => {
+            for (let attempt = 0; attempt < 4 && !ready(); attempt++)
+                await wait();
+            check(ready(), message);
+        };
         const role = '/org/gnome/Shell/Extensions/GSConnect/Device/test_phone';
         const tray = new UserTray();
         tray._preferences[role] = 'menu';
@@ -1146,14 +1153,11 @@ export default class Smoke extends Extension {
             await wait();
             check(waiting().menu.numMenuItems === 2, 'offline indicator has no settings action');
             Main.panel.addToStatusArea(role, phone);
-            await wait();
-            check(!waiting(), 'duplicate phone indicator after connection');
+            await expectIndicator(() => !waiting(), 'duplicate phone indicator after connection');
             phone.hide();
-            await wait();
-            check(waiting()?.mapped, 'disconnect hid the only phone indicator');
+            await expectIndicator(() => waiting()?.mapped, 'disconnect hid the only phone indicator');
             phone.show();
-            await wait();
-            check(!waiting(), 'reconnect left the offline indicator in the panel');
+            await expectIndicator(() => !waiting(), 'reconnect left the offline indicator in the panel');
             check(!toggle.visible, 'GSConnect tile duplicated the phone in Quick Settings');
             check(phone.container.get_parent() === Main.panel._rightBox &&
                 phone.container.get_next_sibling() === Main.panel.statusArea['infinity-updater'].container,

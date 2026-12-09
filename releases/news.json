@@ -1,5 +1,25 @@
 [
   {
+    "id": "2026-12-09-graphite-folder-navigation",
+    "date": "2026-12-09",
+    "title": "Darker desktop surfaces and folder zoom in Files",
+    "summary": "Dark mode brings graphite surfaces to Files, system menus and the InfinityOS apps. Folder navigation now uses a short directional zoom.",
+    "changes": [
+      {
+        "title": "Dark mode",
+        "text": "Files pairs a solid near-black content area with a frosted sidebar. Settings, dropdown menus, InfinityApps, Welcome and InfinityUpdater use matching dark surfaces."
+      },
+      {
+        "title": "Folder navigation",
+        "text": "Open a folder to zoom in. Use the Back arrow or Alt+Left to zoom out. The sidebar and toolbar stay in place, and the transition follows your reduced-motion setting."
+      },
+      {
+        "title": "Phone reconnection",
+        "text": "The top bar switches from the waiting indicator to the connected phone as soon as GSConnect registers it."
+      }
+    ]
+  },
+  {
     "id": "2026-12-09-desktop-menu-animation",
     "date": "2026-12-09",
     "title": "Desktop menus open from the pointer",

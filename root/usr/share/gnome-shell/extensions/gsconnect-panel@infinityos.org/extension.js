@@ -129,7 +129,9 @@ export default class PhonePanel extends Extension {
 
     _queue() {
         if (!this._idle) {
-            this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            // Wait for addToStatusArea() to finish registering the device, but
+            // don't leave the offline button visible behind redraw and idle work.
+            this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 this._idle = 0;
                 this._sync();
                 return GLib.SOURCE_REMOVE;
