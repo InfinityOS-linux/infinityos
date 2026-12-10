@@ -2,12 +2,26 @@ import NM from 'gi://NM';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-// Change only top-bar glyphs; keep the network and power-profile controls intact.
 export default class PanelIndicators {
     constructor() {
         this._injections = new InjectionManager();
         this._devices = new Set();
         const quick = Main.panel.statusArea.quickSettings;
+        const hideNightLight = () => {
+            const toggle = quick?._nightLight?.quickSettingsItems[0];
+            if (!toggle) return;
+            this._nightLightMenu?.disconnectObject(this);
+            this._nightLightMenu = null;
+            this._nightLightToggle = toggle;
+            toggle.connectObject('notify::visible', () => toggle.hide(), this);
+            toggle.hide();
+        };
+        // Shell may still be loading its built-in indicators when we enable.
+        if (quick?.menu && !quick._nightLight) {
+            this._nightLightMenu = quick.menu;
+            quick.menu.connectObject('open-state-changed', hideNightLight, this);
+        }
+        hideNightLight();
         this._power = quick?._powerProfiles;
         this._powerIcon = this._power?._indicator;
         this._powerIcon?.connectObject('notify::visible', () => this._powerIcon.hide(), this);
@@ -62,6 +76,11 @@ export default class PanelIndicators {
     }
 
     destroy() {
+        this._nightLightMenu?.disconnectObject(this);
+        if (this._nightLightToggle) {
+            this._nightLightToggle.disconnectObject(this);
+            this._nightLightToggle.visible = global.backend.get_monitor_manager().night_light_supported;
+        }
         this._injections.clear();
         this._client?.disconnectObject(this);
         for (const device of this._devices) device.disconnectObject(this);

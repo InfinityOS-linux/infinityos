@@ -950,6 +950,14 @@ export default class Smoke extends Extension {
         const powerIcon = Main.panel.statusArea.quickSettings._powerProfiles._indicator;
         powerIcon.show();
         check(!powerIcon.visible, 'power-profile icon reappeared after profile sync');
+        const nightLightTile = Main.panel.statusArea.quickSettings._nightLight.quickSettingsItems[0];
+        const color = new Gio.Settings({schema_id: 'org.gnome.settings-daemon.plugins.color'});
+        for (const enabled of [true, false]) {
+            color.set_boolean('night-light-enabled', enabled);
+            nightLightTile.show();
+            check(!nightLightTile.visible && nightLightTile.checked === enabled,
+                'Night Light must stay hidden in Quick Settings while responding to display settings');
+        }
         this.disable();
         // Isolate virtual input from the geometry, menu and GTK checks above.
         // Hold the real pointer still over a Shell surface. Cursor assets can

@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/wa
     .replace(/^import .*;\n/gm, '').replace('export default class', 'class');
 const NM = {DeviceType: {WIFI: 2, ETHERNET: 1}, DeviceState: {ACTIVATED: 100, DISCONNECTED: 30}};
 
-function fixture(late = false) {
+function fixture(late = false, lateNightLight = false) {
     class ObjectWithSignals {
         constructor(props = {}) {Object.assign(this, props); this.handlers = [];}
         connectObject(...args) {
@@ -50,12 +50,18 @@ function fixture(late = false) {
         }
         clear() {this.restore.reverse().forEach(restore => restore());}
     }
+    const nightLight = new ObjectWithSignals({checked: true});
+    nightLight.visible = true;
+    const monitorManager = {night_light_supported: true};
+    const quick = {
+        menu: new ObjectWithSignals(), _nightLight: lateNightLight ? null : {quickSettingsItems: [nightLight]},
+        _network: network, _powerProfiles: {_indicator: powerIcon, _powerProfilesToggle: powerToggle},
+    };
     const Controller = vm.runInNewContext(source + '\nPanelIndicators', {
-        NM, InjectionManager, Main: {panel: {statusArea: {quickSettings: {
-            _network: network, _powerProfiles: {_indicator: powerIcon, _powerProfilesToggle: powerToggle},
-        }}}},
+        NM, InjectionManager, Main: {panel: {statusArea: {quickSettings: quick}}},
+        global: {backend: {get_monitor_manager: () => monitorManager}},
     });
-    return {controller: new Controller(), network, original, client, wifi, wired, powerIcon, powerToggle, wireless, vpnIcon};
+    return {controller: new Controller(), quick, nightLight, monitorManager, network, original, client, wifi, wired, powerIcon, powerToggle, wireless, vpnIcon};
 }
 
 test('show Wi-Fi for wireless and combined links, hide active LAN, show disconnected when neither is active', () => {
@@ -109,3 +115,22 @@ test('late NetworkManager startup, signal strength changes, and device removal r
     assert.equal(f.network._primaryIndicator.icon_name, 'network-offline-symbolic');
     f.controller.destroy();
 });
+
+for (const late of [false, true]) {
+    test(`Night Light stays out of Quick Settings (late indicator: ${late})`, () => {
+        const {controller, quick, nightLight, monitorManager} = fixture(false, late);
+        if (late) {
+            quick._nightLight = {quickSettingsItems: [nightLight]};
+            quick.menu.emit('open-state-changed');
+        }
+        assert.equal(nightLight.visible, false);
+        nightLight.visible = true;
+        assert.equal(nightLight.visible, false);
+        assert.equal(nightLight.checked, true);
+        monitorManager.night_light_supported = !late;
+        controller.destroy();
+        assert.equal(nightLight.visible, monitorManager.night_light_supported);
+        assert.equal(nightLight.handlers.length, 0);
+        assert.equal(quick.menu.handlers.length, 0);
+    });
+}
