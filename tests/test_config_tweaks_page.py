@@ -47,3 +47,16 @@ class TweaksPageTests(unittest.TestCase):
         from config import InfinityConfig
         self.owner.tweaks = self.controls
         self.assertTrue(InfinityConfig._close_requested(self.owner))
+
+    def test_mirror_optimization_is_a_repeatable_action(self):
+        self.controls._finished({}, None)
+        button = self.controls.buttons["mirrors"]
+        self.assertEqual(button.get_label(), self.ui.tr("Optimize"))
+        with patch.object(self.ui.threading, "Thread") as thread:
+            button.emit("clicked")
+            self.assertEqual(thread.call_args.kwargs["args"][0], "mirrors")
+        self.assertFalse(button.get_sensitive())
+        self.assertEqual(self.owner.status.get_text(), self.ui.tr("Checking RPM mirrors…"))
+        self.controls._finished({}, "RPM mirror optimization is enabled.")
+        self.assertTrue(button.get_sensitive())
+        self.assertEqual(button.get_label(), self.ui.tr("Optimize"))

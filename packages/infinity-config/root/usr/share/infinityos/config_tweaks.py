@@ -10,6 +10,7 @@ import tempfile
 import urllib.request
 
 HELPER = "/usr/share/infinityos/config_tweaks.py"
+DNF = "/usr/bin/dnf5"
 CEC_SERVICE = "infinityos-cec-sleep.service"
 HRTF_URL = "https://raw.githubusercontent.com/ValveSoftware/steam-audio/480dd64f513cc8a6437e7d5b9eb0d3f1d30c2fac/core/data/hrtf/sadie_d1.sofa"
 HRTF_SHA256 = "e6c72a84dd947b5ef75438ab96a9c2a32ed10f033472b9c4c11a49aff00a8a31"
@@ -100,7 +101,42 @@ def apply(action, enabled=True):
     if action == "cec":
         _run(["pkexec", "/usr/bin/python3", HELPER, "cec-enable" if enabled else "cec-disable"])
         return "CEC synchronization enabled for sleep and wake." if enabled else "CEC synchronization disabled."
+    if action == "mirrors":
+        _run(["pkexec", "/usr/bin/python3", "-Es", HELPER, "mirrors"])
+        return "RPM mirror optimization is enabled."
     raise ValueError("Unknown tweak.")
+
+
+def mirror_sources():
+    import libdnf5.base
+    import libdnf5.repo
+
+    base = libdnf5.base.Base()
+    base.load_config()
+    base.setup()
+    base.get_repo_sack().create_repos_from_system_configuration()
+    query = libdnf5.repo.RepoQuery(base)
+    query.filter_enabled(True)
+    repos = []
+    for repo in query:
+        config = repo.get_config()
+        if config.metalink or config.mirrorlist:
+            repos.append(repo.get_id())
+    return sorted(repos), Path(base.get_config().cachedir)
+
+
+def optimize_mirrors():
+    repos, cachedir = mirror_sources()
+    if not repos:
+        raise RuntimeError("No enabled RPM repositories offer a mirror list.")
+
+    # Refresh the connection timings while retaining package and metadata caches.
+    (cachedir / "fastestmirror.cache").unlink(missing_ok=True)
+
+    settings = [f"{repo}.fastestmirror=1" for repo in repos]
+    run([DNF, "--assumeno", "--refresh", "--setopt=cacheonly=none", "--repo=" + ",".join(repos),
+         *(f"--setopt={setting}" for setting in settings), "makecache"], timeout=180)
+    run([DNF, "config-manager", "setopt", *settings], timeout=20)
 
 
 def install_displaylink():
@@ -148,6 +184,8 @@ def system_action(action):
         raise RuntimeError("Administrator authorization is required.")
     if action == "displaylink":
         install_displaylink()
+    elif action == "mirrors":
+        optimize_mirrors()
     elif action == "cec-enable":
         run(["dnf", "-y", "install", "libcec", "v4l-utils"])
         cec_device()

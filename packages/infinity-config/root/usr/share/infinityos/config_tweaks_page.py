@@ -7,6 +7,8 @@ from launcher_i18n import tr
 
 
 class TweaksControls:
+    ACTION_LABELS = {"displaylink": "Install", "mirrors": "Optimize"}
+
     def __init__(self, owner, page):
         self.owner = owner
         self.busy = True
@@ -16,6 +18,7 @@ class TweaksControls:
             ("displaylink", "Install DisplayLink driver", "Use DisplayLink USB docks and monitors. Secure Boot may require enrolling a signing key."),
             ("cec", "Enable CEC Synchronization", "Put a compatible TV to sleep and wake it with the computer. Requires HDMI-CEC hardware or a USB adapter."),
             ("surround", "Setup Virtual Headphone Surround", "Create a virtual 7.1 output for stereo headphones. Applies after signing out. Do not combine with EasyEffects or JamesDSP."),
+            ("mirrors", "Optimize mirrors", "Check connections to RPM mirrors and prefer faster ones when downloading updates."),
         ):
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
             row.add_css_class("infinity-row")
@@ -25,7 +28,7 @@ class TweaksControls:
                 label.add_css_class(style)
                 details.append(label)
             row.append(details)
-            button = Gtk.Button(label=tr("Install" if action == "displaylink" else "Enable"), valign=Gtk.Align.CENTER)
+            button = Gtk.Button(label=tr(self.ACTION_LABELS.get(action, "Enable")), valign=Gtk.Align.CENTER)
             button.add_css_class("infinity-action")
             button.set_sensitive(False)
             button.connect("clicked", self._clicked, action)
@@ -47,8 +50,7 @@ class TweaksControls:
         self.busy = False
         for action, button in self.buttons.items():
             button.set_sensitive(True)
-            button.set_label(tr("Install" if action == "displaylink" else
-                                "Disable" if state.get(action) else "Enable"))
+            button.set_label(tr(self.ACTION_LABELS.get(action, "Disable" if state.get(action) else "Enable")))
         if message:
             self.owner.status.set_text(tr(message))
         return False
@@ -59,7 +61,8 @@ class TweaksControls:
         self.busy = True
         for button in self.buttons.values():
             button.set_sensitive(False)
-        self.owner.status.set_text(tr("Applying tweak. Please wait…"))
+        message = "Checking RPM mirrors…" if action == "mirrors" else "Applying tweak. Please wait…"
+        self.owner.status.set_text(tr(message))
         enabled = not self.enabled.get(action, False)
         threading.Thread(target=self._apply, args=(action, enabled), daemon=True).start()
 

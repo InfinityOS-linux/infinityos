@@ -17,6 +17,8 @@ Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions
 Requires:       polkit
+Requires:       dnf5-plugins
+Requires:       python3-libdnf5
 Requires:       clamav
 Requires:       clamav-freshclam
 Requires:       yara
