@@ -309,12 +309,13 @@ export default class Smoke extends Extension {
         }
         const endDialog = Main.endSessionDialog;
         const savedEndMethods = {confirm: endDialog._confirm, state: endDialog._getUpdateState, sessions: endDialog._loadSessions};
-        let restartSignals = 0, occupiedRamdrive = true, failSave = true;
-        endDialog._confirm = async signal => { check(signal === 'ConfirmedReboot', 'wrong restart signal'); restartSignals++; };
+        const ramdriveConfirmations = [];
+        let occupiedRamdrive = true, failSave = true, expectedRamdriveAction = 'save';
+        endDialog._confirm = async signal => { ramdriveConfirmations.push(signal); };
         endDialog._getUpdateState = async () => 'none';
         endDialog._loadSessions = async () => {};
         const restartPrompt = new RamdriveRestart(endDialog, () => occupiedRamdrive, async action => {
-            check(action === 'save', 'wrong RAMDrive action');
+            check(action === expectedRamdriveAction, 'wrong RAMDrive action');
             if (failSave) throw new Error('fixture save failure');
             occupiedRamdrive = false;
         });
@@ -329,12 +330,29 @@ export default class Smoke extends Extension {
             const [promptX, promptY] = endDialog.dialogLayout._dialog.get_transformed_position();
             check(promptX > 640 && promptY < 200, `RAMDrive prompt is not at upper right: ${promptX},${promptY}`);
             await endDialog._confirm('ConfirmedReboot');
-            check(restartSignals === 0, 'automatic confirmation bypassed RAMDrive choices');
+            check(ramdriveConfirmations.length === 0, 'automatic confirmation bypassed RAMDrive choices');
             await restartPrompt.prepare('save');
-            check(restartSignals === 0 && !restartPrompt.busy, 'failed save restarted or locked the dialog');
+            check(ramdriveConfirmations.length === 0 && !restartPrompt.busy, 'failed save restarted or locked the dialog');
             failSave = false;
             await restartPrompt.prepare('save');
-            check(restartSignals === 1, 'successful save did not resume GNOME confirmation');
+            check(ramdriveConfirmations.join() === 'ConfirmedReboot', 'successful save did not resume restart');
+
+            endDialog.close();
+            await wait();
+            occupiedRamdrive = true;
+            expectedRamdriveAction = 'clear';
+            await endDialog.OpenAsync([1, 0, 60, []], {
+                return_value() {}, return_error_literal(_domain, _code, message) {throw new Error(message);},
+            });
+            await wait();
+            check(restartPrompt.buttons[0]?.label === 'Remove & Power Off' && restartPrompt.buttons[1]?.label === 'Save files',
+                'RAMDrive power-off choices missing');
+            check(!endDialog._timerId, 'RAMDrive power-off countdown is active');
+            await endDialog._confirm('ConfirmedShutdown');
+            check(ramdriveConfirmations.length === 1, 'automatic shutdown bypassed RAMDrive choices');
+            await restartPrompt.prepare('clear');
+            check(ramdriveConfirmations.join() === 'ConfirmedReboot,ConfirmedShutdown',
+                'clearing RAMDrive did not resume the requested power off');
         } finally {
             restartPrompt.destroy();
             // The confirmation stub does not perform GNOME's normal dialog

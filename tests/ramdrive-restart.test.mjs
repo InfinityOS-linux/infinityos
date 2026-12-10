@@ -41,7 +41,7 @@ function fixture(type = 2, occupied = true, run = async () => {}) {
     });
     const controller = new Class(dialog, () => occupied, run);
     return {dialog, controller, confirmations, actions, signals, original,
-        empty: () => {occupied = false;}};
+        empty: () => {occupied = false;}, fill: () => {occupied = true;}};
 }
 
 test('restart has two choices at upper right and no countdown or automatic confirm', async () => {
@@ -59,30 +59,53 @@ test('restart has two choices at upper right and no countdown or automatic confi
     assert.deepEqual(f.confirmations, []);
 });
 
-for (const action of ['clear', 'save']) {
-    test(`${action} finishes successfully before GNOME receives the reboot signal`, async () => {
-        let release;
-        const calls = [];
-        const f = fixture(3, true, command => {calls.push(command); return new Promise(resolve => {release = resolve;});});
-        f.dialog._updateButtons();
-        const work = f.controller.prepare(action);
-        await f.controller.prepare(action);
-        assert.deepEqual(calls, [action]);
-        assert.equal(f.controller.buttons.every(button => !button.reactive), true);
-        assert.deepEqual(f.confirmations, []);
-        f.empty(); release(); await work;
-        assert.deepEqual(f.confirmations, ['ConfirmedReboot']);
-    });
+for (const [type, signal, button] of [
+    [1, 'ConfirmedShutdown', 'Remove & Power Off'],
+    [3, 'ConfirmedReboot', 'Remove & Restart'],
+]) {
+    for (const action of ['clear', 'save']) {
+        test(`${action} finishes before GNOME receives ${signal}`, async () => {
+            let release;
+            const calls = [];
+            const f = fixture(type, true, command => {
+                calls.push(command);
+                return new Promise(resolve => {release = resolve;});
+            });
+            f.dialog._updateButtons(); f.dialog._sync(); f.dialog._startTimer();
+            assert.deepEqual([...f.controller.buttons].map(choice => choice.label), [button, 'Save files']);
+            assert.equal(f.actions.includes('timer'), false);
+            assert.match(f.dialog._messageDialogContent.description, type === 1 ? /powers off/ : /restarts/);
+            const work = f.controller.prepare(action);
+            await f.controller.prepare(action);
+            await f.dialog._confirm(signal);
+            assert.deepEqual(calls, [action]);
+            assert.equal(f.controller.buttons.every(button => !button.reactive), true);
+            assert.deepEqual(f.confirmations, []);
+            f.empty(); release(); await work;
+            assert.deepEqual(f.confirmations, [signal]);
+        });
+    }
 }
 
-test('save failure or remaining files stops restart and leaves choices usable', async () => {
+test('power off catches files that appeared after opening an empty RAMDrive dialog', async () => {
+    const f = fixture(1, false);
+    f.dialog._updateButtons();
+    f.dialog._startTimer();
+    assert.equal(f.controller.active, false);
+    f.fill();
+    await f.dialog._confirm('ConfirmedShutdown');
+    assert.equal(f.controller.buttons[0].label, 'Remove & Power Off');
+    assert.deepEqual(f.confirmations, []);
+});
+
+test('save failure or remaining files stops power off and leaves choices usable', async () => {
     for (const run of [async () => {throw new Error('disk full');}, async () => {}]) {
-        const f = fixture(2, true, run);
+        const f = fixture(1, true, run);
         f.dialog._updateButtons();
         await f.controller.prepare('save');
         assert.deepEqual(f.confirmations, []);
         assert.equal(f.controller.buttons.every(button => button.reactive), true);
-        assert.match(f.dialog._messageDialogContent.description, /^Restart stopped\./);
+        assert.match(f.dialog._messageDialogContent.description, /^Power off stopped\./);
     }
 });
 
@@ -101,7 +124,7 @@ test('cancel or extension disable during saving cannot later restart the system'
 });
 
 test('empty RAMDrive and other shutdown types retain the normal dialog', async () => {
-    for (const [type, occupied] of [[2, false], [0, true], [1, true]]) {
+    for (const [type, occupied] of [[2, false], [0, true], [1, false]]) {
         const f = fixture(type, occupied);
         f.dialog._updateButtons(); f.dialog._startTimer();
         assert.equal(f.controller.active, false);

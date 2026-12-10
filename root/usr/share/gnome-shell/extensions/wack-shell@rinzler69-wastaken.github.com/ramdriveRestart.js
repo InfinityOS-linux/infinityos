@@ -4,6 +4,11 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+const POWER_OFF = 'ConfirmedShutdown';
+const RESTART = 'ConfirmedReboot';
+// GNOME end-session dialog types: shutdown, restart, and restart to install updates.
+const CONFIRMATION_BY_TYPE = {1: POWER_OFF, 2: RESTART, 3: RESTART};
+
 function hasFiles() {
     if (GLib.get_user_name() === 'liveuser') return false;
     const folder = Gio.File.new_for_path(`/home/.infinityos-ramdrives/${new Gio.Credentials().get_unix_user()}`);
@@ -49,8 +54,9 @@ export default class RamdriveRestart {
         const owner = this;
         this.confirm = dialog._confirm;
         this.manager.overrideMethod(dialog, '_updateButtons', original => function (...args) {
-            if ([2, 3].includes(this._type) && owner.occupied()) {
-                owner.activate();
+            const signal = CONFIRMATION_BY_TYPE[this._type];
+            if (signal && owner.occupied()) {
+                owner.activate(signal);
                 return;
             }
             owner.reset();
@@ -66,9 +72,9 @@ export default class RamdriveRestart {
             return original.apply(this, args);
         });
         this.manager.overrideMethod(dialog, '_confirm', original => async function (signal) {
-            // Covers countdown and alternate reboot entry points as well.
-            if (signal === 'ConfirmedReboot' && (owner.active || owner.occupied())) {
-                if (!owner.active) owner.activate();
+            // Catch pending files even if they appeared after the dialog opened.
+            if ((signal === POWER_OFF || signal === RESTART) && (owner.active || owner.occupied())) {
+                if (!owner.active) owner.activate(signal);
                 owner.sync();
                 this.open();
                 return;
@@ -92,9 +98,13 @@ export default class RamdriveRestart {
         return GLib.get_language_names().some(language => language.startsWith('pl')) ? polish : english;
     }
 
-    activate() {
-        if (this.active) return;
+    activate(signal) {
+        if (this.active) {
+            if (this.confirmationSignal === signal) return;
+            this.reset();
+        }
         this.active = true;
+        this.confirmationSignal = signal;
         this.status = '';
         this.dialog._stopTimer();
         this.dialog._stopAltCapture();
@@ -120,7 +130,9 @@ export default class RamdriveRestart {
         this.positionId = layout.connect('notify::allocation', () => this.position());
         this.dialog.clearButtons();
         this.buttons = [
-            this.dialog.addButton({label: this.text('Remove & Restart', 'Usuń i uruchom ponownie'),
+            this.dialog.addButton({label: signal === POWER_OFF
+                ? this.text('Remove & Power Off', 'Usuń i wyłącz')
+                : this.text('Remove & Restart', 'Usuń i uruchom ponownie'),
                 action: () => { this.prepare('clear'); }}),
             this.dialog.addButton({label: this.text('Save files', 'Zapisz pliki'),
                 action: () => { this.prepare('save'); }}),
@@ -131,9 +143,11 @@ export default class RamdriveRestart {
     sync() {
         this.dialog._messageDialogContent.title = this.text(
             'There are files in your RAMDrive.', 'W RAMDrive znajdują się pliki.');
-        this.dialog._messageDialogContent.description = this.status || this.text(
-            'Save files moves them to Desktop/Saved Files, then restarts. Press Esc to cancel.',
-            'Zapisz pliki przeniesie je do folderu Saved Files na pulpicie, a następnie uruchomi komputer ponownie. Esc anuluje.');
+        this.dialog._messageDialogContent.description = this.status || (this.confirmationSignal === POWER_OFF
+            ? this.text('Save files moves them to Desktop/Saved Files, then powers off. Press Esc to cancel.',
+                'Zapisz pliki przeniesie je do folderu Saved Files na pulpicie, a następnie wyłączy komputer. Esc anuluje.')
+            : this.text('Save files moves them to Desktop/Saved Files, then restarts. Press Esc to cancel.',
+                'Zapisz pliki przeniesie je do folderu Saved Files na pulpicie, a następnie uruchomi komputer ponownie. Esc anuluje.'));
         this.position();
     }
 
@@ -153,6 +167,7 @@ export default class RamdriveRestart {
     async prepare(action) {
         if (!this.active || this.busy) return;
         const epoch = this.epoch;
+        const signal = this.confirmationSignal;
         this.busy = true;
         this.buttons.forEach(button => { button.reactive = button.can_focus = false; });
         this.status = action === 'save'
@@ -165,11 +180,13 @@ export default class RamdriveRestart {
             if (this.occupied()) throw new Error(this.text(
                 'RAMDrive still contains files. Check them and try again.',
                 'RAMDrive nadal zawiera pliki. Sprawdź je i spróbuj ponownie.'));
-            // Keep GNOME's update checkbox, other-session checks and reboot signal.
-            await this.confirm.call(this.dialog, 'ConfirmedReboot');
+            // Let GNOME handle the original action and any pending updates.
+            await this.confirm.call(this.dialog, signal);
         } catch (error) {
             if (epoch !== this.epoch) return;
-            this.status = this.text('Restart stopped. ', 'Restart zatrzymany. ') + error.message;
+            const stopped = signal === POWER_OFF ? this.text('Power off stopped. ', 'Wyłączanie zatrzymane. ')
+                : this.text('Restart stopped. ', 'Restart zatrzymany. ');
+            this.status = stopped + error.message;
             this.busy = false;
             this.buttons.forEach(button => { button.reactive = button.can_focus = true; });
             this.sync();
@@ -179,6 +196,7 @@ export default class RamdriveRestart {
     reset() {
         this.epoch++;
         this.active = this.busy = false;
+        this.confirmationSignal = null;
         this.buttons = [];
         if (this.layout) {
             this.dialog.dialogLayout._dialog.disconnect(this.positionId);

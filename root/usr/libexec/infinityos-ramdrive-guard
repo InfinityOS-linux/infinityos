@@ -49,10 +49,10 @@ class ShutdownGuard:
         if occupied and self.cookie is None:
             language = (locale.getlocale()[0] or "").split("_")[0]
             reason = (
-                "RAMDrive zawiera pliki. Przed restartem zapisz je lub usuń. "
+                "RAMDrive zawiera pliki. Zapisz je lub usuń przed wyłączeniem lub ponownym uruchomieniem komputera. "
                 "Anuluj, aby wrócić do pulpitu."
                 if language == "pl" else
-                "RAMDrive contains files. Save or remove them before restarting. "
+                "RAMDrive contains files. Save or remove them before powering off or restarting. "
                 "Cancel to return to the desktop."
             )
             result = self.proxy.call_sync(
