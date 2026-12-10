@@ -33,24 +33,29 @@ class SteamBoot(Gtk.Application):
         window = Gtk.ApplicationWindow(application=self, title='Starting Steam')
         window.set_decorated(False)
         window.fullscreen()
+        window.add_css_class('steam-boot')
         css = Gtk.CssProvider()
-        css.load_from_string('window { background: #17121f; color: #ffffff; } '
-                             '.heading { font-size: 32px; font-weight: bold; } '
-                             '.detail { font-size: 18px; color: #d4c9e4; }')
-        Gtk.StyleContext.add_provider_for_display(window.get_display(), css, 600)
+        css.load_from_string('''
+            window.steam-boot { background: #000000; }
+            .steam-boot label, .steam-boot spinner { color: #ffffff; }
+            .steam-boot .heading { font-size: 32px; font-weight: bold; }
+            .steam-boot .detail { font-size: 18px; }
+        ''')
+        Gtk.StyleContext.add_provider_for_display(window.get_display(), css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
                       halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         logo = Gtk.Image.new_from_file('/usr/share/icons/hicolor/512x512/apps/infinity-setup.png')
         logo.set_pixel_size(112)
         box.append(logo)
-        heading = Gtk.Label(label='Uruchamianie Steam')
+        heading = Gtk.Label(label='Starting Steam')
         heading.add_css_class('heading')
         box.append(heading)
         spinner = Gtk.Spinner(spinning=True, width_request=36, height_request=36,
                               halign=Gtk.Align.CENTER)
         box.append(spinner)
-        detail = Gtk.Label(label='Jeśli Steam pobiera aktualizacje, uruchomienie potrwa dłużej.\n'
-                                 'To może potrwać kilka minut — proszę czekać.',
+        detail = Gtk.Label(label='Steam may be downloading updates.\n'
+                                 'This can take a few minutes.',
                            justify=Gtk.Justification.CENTER)
         detail.add_css_class('detail')
         box.append(detail)
