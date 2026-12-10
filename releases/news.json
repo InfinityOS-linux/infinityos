@@ -22,7 +22,7 @@
         "text": "Move the pointer or press a key to brighten the dimmed lock screen. InfinityUpdater checks again after a reboot and can install a fixed package version when a previous update was excluded."
       }
     ],
-    "buildSha": "d7affed36be828cc8342d27d1abde4b4d5339de4"
+    "buildSha": "4ffc3da11567a8eeee0893cf93c7c5bd1e07fd79"
   },
   {
     "id": "2026-12-09-graphite-folder-navigation",
