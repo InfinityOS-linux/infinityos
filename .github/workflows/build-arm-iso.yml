@@ -78,8 +78,9 @@ jobs:
         with:
           name: InfinityOS-${{ matrix.arch }}-build-logs
           path: |
-            ${{ runner.temp }}/iso-output/**/*.log
-            ${{ runner.temp }}/iso-output/**/*.packages
+            ${{ runner.temp }}/iso-output/infinityos-build/*.log
+            ${{ runner.temp }}/iso-output/infinityos-build/*.packages
+            ${{ runner.temp }}/iso-output/infinityos-build/build/image-root.log
           if-no-files-found: ignore
           retention-days: 7
 

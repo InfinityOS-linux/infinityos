@@ -28,6 +28,8 @@ class KiwiArgumentTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 args = log.read_bytes().decode().rstrip("\0").split("\0")
+                self.assertNotIn("--color-output", args)
+                self.assertEqual(args[args.index("system") + 1], "boxbuild" if isolated else "build")
                 self.assertEqual(args[-5:-2], extras)
                 self.assertTrue(args[-2].startswith("--set-type-attr=application_id="))
                 self.assertTrue(args[-1].startswith("--set-type-attr=volid="))
