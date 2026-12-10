@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-12-10-steam-dock-codex-fixes",
+    "date": "2026-12-10",
+    "title": "Steam startup, dock resizing, and Codex fixes",
+    "summary": "The Steam Mode startup screen is easier to read, the dock background stays aligned as apps close, and InfinityApps recognizes existing OpenAI installations.",
+    "changes": [
+      {
+        "title": "Steam Mode from rEFInd",
+        "text": "The startup screen uses white English text on a black background, even with a light theme or a different system language. Steam Mode also addresses display corruption on NVIDIA-driven displays."
+      },
+      {
+        "title": "Dock, desktop, and Welcome",
+        "text": "The dock background resizes together with the icons. Desktop files and folders keep their visible labels without hover tooltips. InfinityOS Welcome opens fullscreen from AppGrid."
+      },
+      {
+        "title": "OpenAI and Codex",
+        "text": "InfinityApps recognizes ChatGPT Desktop and the Codex CLI even when an older Codex shortcut is present. The pinned InfinityTerminal tab updates the same Codex CLI installation that it launches."
+      },
+      {
+        "title": "Faster package mirrors",
+        "text": "Use Optimize mirrors under InfinityConfig → Tweaks to test and select faster package mirrors."
+      }
+    ],
+    "buildSha": "f5bf2d9408063515fd8c5051f71c0082948a6786"
+  },
+  {
     "id": "2026-12-10-wireless-display-casting",
     "date": "2026-12-10",
     "title": "Cast to wireless displays from Quick Settings",
