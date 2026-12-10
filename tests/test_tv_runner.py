@@ -23,7 +23,7 @@ class TVRunnerTests(unittest.TestCase):
         self.assertIn("ExecStartPre=+/usr/bin/chvt 1", unit)
         self.assertIn("/usr/bin/dbus-run-session -- /usr/libexec/infinityos-tv-run %i", unit)
 
-    def _run_with_gamescope_result(self, result, arch="x86_64"):
+    def _run_with_gamescope_result(self, result, arch="x86_64", outputs=()):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             home = root / "home"
@@ -35,6 +35,7 @@ class TVRunnerTests(unittest.TestCase):
                 "uname": f"printf '{arch}\\n'\n",
                 "steam": "exit 0\n",
                 "gamescope": f'printf "%s:%s\\n" "$STEAM_GAMESCOPE_FORCE_HDR_DEFAULT" "$STEAM_GAMESCOPE_FORCE_OUTPUT_TO_HDR10PQ_DEFAULT" >> "$TV_RUN_TEST_HDR"\nprintf x >> "$TV_RUN_TEST_ATTEMPTS"\n'
+                             'printf "%s\\n" "$*" >> "$TV_RUN_TEST_GAMESCOPE"\n'
                              f'test -f "${{INFINITYOS_TV_EXIT_REQUEST%/*}}/mounts-ready" || exit 42\nexit {result}\n',
                 "cage": 'printf "%s|%s\\n" "$WLR_RENDERER" "$*" > "$TV_RUN_TEST_LOG"\n',
                 "dbus-run-session": 'exit 99\n',
@@ -50,16 +51,29 @@ class TVRunnerTests(unittest.TestCase):
             attempts = root / "attempts"
             mounts = root / "mounts.log"
             runner = root / "runner"
-            runner.write_text(RUNNER.read_text().replace("/usr/libexec/infinityos-automount", str(root / "automount")))
+            drm = root / "drm"
+            for index, (driver, status) in enumerate(outputs):
+                connector = drm / f"card{index}-DP-1"
+                connector.mkdir(parents=True)
+                (connector / "status").write_text(status + "\n")
+                if driver:
+                    device = drm / f"card{index}/device"
+                    device.mkdir(parents=True)
+                    (device / "driver").symlink_to(root / "drivers" / driver)
+            runner.write_text(RUNNER.read_text()
+                              .replace("/usr/libexec/infinityos-automount", str(root / "automount"))
+                              .replace("/sys/class/drm", str(drm)))
             env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}",
                        HOME=str(home), TV_RUN_TEST_LOG=str(log),
                        TV_RUN_TEST_ATTEMPTS=str(attempts),
-                       TV_RUN_TEST_MOUNTS=str(mounts), TV_RUN_TEST_HDR=str(root / "hdr.log"))
+                       TV_RUN_TEST_MOUNTS=str(mounts), TV_RUN_TEST_HDR=str(root / "hdr.log"),
+                       TV_RUN_TEST_GAMESCOPE=str(root / "gamescope.log"))
             completed = subprocess.run(["bash", str(runner), "steam"], env=env,
                                        capture_output=True, text=True, check=False, timeout=10)
             self.assertEqual((root / "hdr.log").read_text().splitlines(), ["0:0"] * len(attempts.read_text()))
             self.assertEqual(mounts.read_text(), "start\n")
             self.assertNotIn("(42)", completed.stderr)
+            self.gamescope_commands = (root / "gamescope.log").read_text().splitlines()
             return (completed, log.read_text() if log.exists() else None,
                     str(client), attempts.read_text() if attempts.exists() else "")
 
@@ -105,6 +119,24 @@ class TVRunnerTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIsNotNone(fallback)
         self.assertEqual(attempts, "xxxxxx")
+
+    def test_nvidia_display_uses_full_composition_on_each_steam_restart(self):
+        completed, fallback, _client, attempts = self._run_with_gamescope_result(
+            0, outputs=(("nvidia", "connected"),))
+        self.assertEqual(completed.returncode, 0)
+        self.assertIn("forcing Gamescope composition for NVIDIA display output", completed.stderr)
+        self.assertEqual(len(self.gamescope_commands), len(attempts))
+        self.assertTrue(all(command.startswith("-e -f --force-composition -- ")
+                            for command in self.gamescope_commands))
+        self.assertTrue(fallback.startswith("pixman|-- "))
+
+    def test_other_outputs_and_nvidia_offload_keep_normal_gamescope_flags(self):
+        for outputs in ((("amdgpu", "connected"),), (("nouveau", "connected"),),
+                        (("nvidia", "disconnected"), ("i915", "connected")), ((None, "connected"),)):
+            with self.subTest(outputs=outputs):
+                completed, _fallback, _client, _attempts = self._run_with_gamescope_result(1, outputs=outputs)
+                self.assertEqual(completed.returncode, 0)
+                self.assertTrue(self.gamescope_commands[0].startswith("-e -f -- "))
 
     def test_esde_prepares_input_and_prefers_kernel_xone(self):
         with tempfile.TemporaryDirectory() as directory:
