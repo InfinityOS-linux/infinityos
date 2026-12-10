@@ -61,6 +61,7 @@ export default class InfinityUpdater extends Extension {
             for (const window of this._anchors.keys())
                 this._queuePlacement(window);
         });
+        this._bootId = new TextDecoder().decode(GLib.file_get_contents('/proc/sys/kernel/random/boot_id')[1]).trim();
         this._directory = GLib.build_filenamev([GLib.get_user_cache_dir(), 'infinityos']);
         this._stateFile = GLib.build_filenamev([this._directory, 'updates.json']);
         GLib.mkdir_with_parents(this._directory, 0o700);
@@ -427,8 +428,8 @@ export default class InfinityUpdater extends Extension {
         let release = null;
         try {
             const [ok, contents] = GLib.file_get_contents(this._stateFile);
-            if (ok) {
-                const state = JSON.parse(new TextDecoder().decode(contents));
+            const state = ok ? JSON.parse(new TextDecoder().decode(contents)) : null;
+            if (state?.boot_id && state.boot_id === this._bootId) {
                 let available = Array.isArray(state.updates) ? state.updates.filter(update => !update.deferred) : [];
                 release = state.release?.version ?? null;
                 // Boot-time updates cannot rewrite every user's cached results.

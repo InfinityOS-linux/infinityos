@@ -16,12 +16,31 @@ spec.loader.exec_module(checker)
 
 
 class PostRebootTests(unittest.TestCase):
+    def test_login_discards_previous_boot_and_legacy_results_until_check_finishes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            cache = Path(temporary) / 'updates.json'
+            checked = checker.datetime.now(checker.timezone.utc).isoformat()
+            cached = {'checked_at': checked, 'updates': [{'kind': 'Flatpak user'}, {'kind': 'RPM'}],
+                      'release': {'version': '2.1'}, 'errors': []}
+            fresh = {**cached, 'boot_id': checker.boot_id(), 'release': None, 'updates': [{'kind': 'RPM'}]}
+            def check(_report):
+                self.assertEqual(checker.read_state(cache), checker.empty_state())
+                return fresh
+            for stamp in ({}, {'boot_id': 'previous-boot'}):
+                with self.subTest(stamp=stamp), patch.object(checker, 'state_path', return_value=cache), \
+                     patch.object(checker, 'check_updates', side_effect=check) as scan:
+                    checker.save_state({**cached, **stamp}, cache)
+                    self.assertEqual(checker.read_state(cache), checker.empty_state())
+                    self.assertEqual(checker.refresh_state(), fresh)
+                    self.assertEqual(checker.refresh_state(), fresh)
+                    scan.assert_called_once()
+
     def test_cached_list_is_reconciled_before_display_without_network(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             result = directory / 'offline-update-result.json'
             cache = directory / 'updates.json'
-            state = {'checked_at': '2026-11-17T10:00:00+00:00',
+            state = {'boot_id': checker.boot_id(), 'checked_at': '2026-11-17T10:00:00+00:00',
                      'updates': [{'kind': 'RPM', 'name': 'infinity-updater'},
                                  {'kind': 'Flatpak user', 'name': 'org.example.App'}],
                      'release': {'version': '2.1'}, 'errors': [], 'rpm_check_ok': True}

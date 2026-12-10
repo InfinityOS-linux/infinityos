@@ -788,8 +788,16 @@ export default class Smoke extends Extension {
         tray.destroy(); tray = null;
         check(trayApp.container.get_parent() === Main.panel._rightBox, 'tray disable lost app');
         const updater = new Updater(metadata('infinity-updater@infinityos.org'));
+        const cacheDir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'infinityos']);
+        GLib.mkdir_with_parents(cacheDir, 0o700);
+        GLib.file_set_contents(GLib.build_filenamev([cacheDir, 'updates.json']), JSON.stringify({
+            boot_id: 'previous-boot', checked_at: new Date().toISOString(),
+            updates: [{kind: 'RPM'}, {kind: 'Flatpak user'}], release: {version: 'stale'},
+        }));
         this._objects.push(updater); updater.enable();
         check(Main.panel.statusArea['infinity-updater'], 'updater indicator failed');
+        check(!updater._indicator.visible && updater._badge.text === '0' && !updater._notifiedVersion,
+            'login displayed cached updates or a release notification before the first check');
         await this._checkMediaControls(wait);
         await this._checkPhonePanel(wait);
         const updaterTray = new UserTray();
@@ -800,14 +808,14 @@ export default class Smoke extends Extension {
             'updater moved away from top bar');
         check(!updater._indicator.visible, 'updater is visible without updates');
         GLib.file_set_contents(updater._stateFile, JSON.stringify({
-            checked_at: new Date().toISOString(), updates: [{kind: 'Flatpak user', name: 'smoke'}],
+            boot_id: updater._bootId, checked_at: new Date().toISOString(), updates: [{kind: 'Flatpak user', name: 'smoke'}],
         }));
         updater._refresh();
         check(updater._indicator.visible && updater._badge.visible && updater._badge.text === '1',
             'pending updates do not show the indicator and badge');
         updaterTray._sync();
         check(updater._indicator.visible, 'tray preferences hid pending updates');
-        GLib.file_set_contents(updater._stateFile, JSON.stringify({updates: []}));
+        GLib.file_set_contents(updater._stateFile, JSON.stringify({boot_id: updater._bootId, updates: []}));
         updater._refresh();
         check(!updater._indicator.visible && !updater._badge.visible,
             'empty update list left the indicator visible');

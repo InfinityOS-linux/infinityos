@@ -52,6 +52,10 @@ def state_path():
     return cache / 'infinityos' / 'updates.json'
 
 
+def boot_id():
+    return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+
+
 def _run(args):
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=60, check=False)
@@ -151,7 +155,7 @@ def check_updates(report=None):
     except (OSError, ValueError, KeyError, TimeoutError, subprocess.SubprocessError) as error:
         errors.append('Release: ' + str(error))
 
-    return {'checked_at': datetime.now(timezone.utc).isoformat(),
+    return {'boot_id': boot_id(), 'checked_at': datetime.now(timezone.utc).isoformat(),
             'updates': updates, 'release': release,
             'rpm_check_ok': rpm_check_ok, 'errors': errors}
 
@@ -173,14 +177,20 @@ def read_state(path=None):
         with open(path or state_path(), encoding='utf-8') as file:
             state = json.load(file)
         if isinstance(state, dict):
+            if state.get('boot_id') != boot_id():
+                return empty_state()
             for item in state.get('updates', []):
                 kind = item.get('kind', '')
                 if kind.endswith((' RPM', ' AppImage')):
                     item['kind'] = 'InfinityApps ' + kind.rsplit(' ', 1)[1]
         return reconcile_offline_result(state)
     except (OSError, ValueError):
-        return {'checked_at': None, 'updates': [], 'release': None,
-                'rpm_check_ok': False, 'errors': []}
+        return empty_state()
+
+
+def empty_state():
+    return {'checked_at': None, 'updates': [], 'release': None,
+            'rpm_check_ok': False, 'errors': []}
 
 
 def reconcile_offline_result(state, directory=Path('/var/lib/infinityos')):

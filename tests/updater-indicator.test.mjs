@@ -20,6 +20,8 @@ for (const [name, state, total] of [
             GLib: {file_get_contents: () => [true, Buffer.from(JSON.stringify(state))]},
             Main: {notify() {}},
         });
+        indicator._bootId = 'current';
+        state.boot_id = 'current';
         indicator._badge = {};
         indicator._indicator = {};
         indicator._icon = {icon_name: 'infinity-update-available-symbolic'};
@@ -58,6 +60,8 @@ for (const [name, status, checkedAt, remaining, heldPackages] of [
             })}},
             Main: {notify() {}},
         });
+        indicator._bootId = 'current';
+        state.boot_id = 'current';
         indicator._badge = {};
         indicator._indicator = {};
         indicator._refresh();

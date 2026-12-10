@@ -54,7 +54,7 @@ class AuditRegressionTests(unittest.TestCase):
     def test_automatic_refresh_reuses_fresh_state_but_manual_refresh_checks(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'updates.json'
-            state = {'checked_at': checker.datetime.now(checker.timezone.utc).isoformat(),
+            state = {'boot_id': checker.boot_id(), 'checked_at': checker.datetime.now(checker.timezone.utc).isoformat(),
                      'updates': [], 'errors': []}
             checker.save_state(state, path)
             with patch.object(checker, 'state_path', return_value=path), \
