@@ -11,7 +11,7 @@
       },
       {
         "title": "Dock, desktop, and Welcome",
-        "text": "The dock background resizes together with the icons. Desktop files and folders keep their visible labels without hover tooltips. InfinityOS Welcome opens fullscreen from AppGrid."
+        "text": "The dock background resizes together with the icons. Desktop files and folders keep their visible labels without hover tooltips, and the folder highlight clears after a drop. InfinityOS Welcome opens fullscreen from AppGrid."
       },
       {
         "title": "OpenAI and Codex",
@@ -22,7 +22,7 @@
         "text": "Use Optimize mirrors under InfinityConfig → Tweaks to test and select faster package mirrors."
       }
     ],
-    "buildSha": "f5bf2d9408063515fd8c5051f71c0082948a6786"
+    "buildSha": "64ae0e1f93b9df705d94c0f470aadf899203700a"
   },
   {
     "id": "2026-12-10-wireless-display-casting",
