@@ -18,6 +18,7 @@ packages/build-rpm.sh infinityos-repos
 packages/build-rpm.sh infinityos-wallpapers
 packages/build-rpm.sh infinityos-ramdrive
 packages/build-rpm.sh infinityos-shell-extensions
+packages/build-rpm.sh infinityos-fluxcast
 INFINITY_GHOSTTY_INSTALL_DIR=/path/to/prebuilt/ghostty/install packages/build-rpm.sh infinity-terminal
 ```
 

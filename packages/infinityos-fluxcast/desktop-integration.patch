@@ -1,0 +1,347 @@
+diff --git a/src/capture/capture.py b/src/capture/capture.py
+index 053a83c..deb4fe2 100644
+--- a/src/capture/capture.py
++++ b/src/capture/capture.py
+@@ -224,7 +224,10 @@ def prompt_monitor() -> Monitor:
+               f"{mon.width}x{mon.height:<8} {pos:<14} {hz}{active}")
+
+     print()
+-    raw = input(f"Select monitor [{default_idx}]: ").strip()
++    try:
++        raw = input(f"Select monitor [{default_idx}]: ").strip()
++    except EOFError:
++        return monitors[default_idx]
+     if raw == "":
+         return monitors[default_idx]
+     try:
+@@ -238,7 +241,7 @@ def prompt_monitor() -> Monitor:
+
+
+ def start_capture(
+-    monitor: Monitor,
++    monitor: Optional[Monitor],
+     fps: int = 30,
+     bitrate: str = "4M",
+     output_resolution: Optional[str] = None,
+@@ -346,7 +349,7 @@ def stop_capture(result: "Optional[CaptureResult]") -> None:
+
+
+ def _start_capture_portal(
+-    monitor: Monitor,
++    monitor: Optional[Monitor],
+     fps: int = 30,
+     bitrate: str = "4M",
+     output_resolution: Optional[str] = None,
+@@ -376,7 +379,7 @@ def _start_capture_portal(
+     else:
+         bitrate_kbits = max(1, int(b) // 1000)
+
+-    out_w, out_h = monitor.width, monitor.height
++    out_w, out_h = (monitor.width, monitor.height) if monitor else (1920, 1080)
+     if output_resolution:
+         try:
+             ow, oh = output_resolution.lower().split("x")
+@@ -397,8 +400,8 @@ def _start_capture_portal(
+     try:
+         session = start_portal_capture(
+             timeout=120.0,
+-            preferred_position=(monitor.x, monitor.y),
+-            preferred_size=(monitor.width, monitor.height),
++            preferred_position=(monitor.x, monitor.y) if monitor else None,
++            preferred_size=(monitor.width, monitor.height) if monitor else None,
+         )
+     except PortalCaptureError as exc:
+         raise CaptureStartError(f"portal capture setup failed: {exc}") from exc
+diff --git a/src/desktop_devices.py b/src/desktop_devices.py
+new file mode 100644
+index 0000000..8fae3af
+--- /dev/null
++++ b/src/desktop_devices.py
+@@ -0,0 +1,16 @@
++"""Use FluxCast discovery from a desktop menu without an interactive terminal."""
++
++
++def discover(protocol, timeout):
++    if protocol == "wfd":
++        from wfd import active_scan
++        return [(peer.address, peer.name or peer.address, peer)
++                for peer in active_scan(timeout=timeout) if peer.address]
++    if protocol == "dlna":
++        from dlna import discover_devices
++        return [(device.udn, device.friendly_name or device.udn, device)
++                for device in discover_devices(timeout=timeout) if device.udn]
++
++    from cast import discover_devices
++    return [(str(device.cast_info.uuid), device.cast_info.friendly_name or device.cast_info.host, device)
++            for device in discover_devices(timeout=timeout) if device.cast_info.uuid]
+diff --git a/src/main.py b/src/main.py
+index 9bc75b3..e2f1345 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -60,7 +60,9 @@ Wi-Fi Display (Miracast) Options:
+ """
+
+ import argparse
++from contextlib import redirect_stdout
+ import glob
++import json
+ import os
+ import signal
+ import socket
+@@ -81,10 +83,10 @@ from server import (
+ from version import get_fluxcast_version
+
+
+-def get_local_ip() -> str:
++def get_local_ip(destination: str = "8.8.8.8") -> str:
+     try:
+         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+-            s.connect(("8.8.8.8", 80))
++            s.connect((destination, 80))
+             return s.getsockname()[0]
+     except OSError:
+         return "127.0.0.1"
+@@ -113,6 +115,8 @@ def parse_args() -> argparse.Namespace:
+                          help="Print passive system capability diagnostics and exit")
+     general.add_argument("--doctor-json", action="store_true", dest="doctor_json",
+                          help="Print diagnostics as JSON and exit")
++    general.add_argument("--discover-json", action="store_true",
++                         help="List devices for the selected protocol as JSON")
+
+     # Streaming & Encoding Options
+     stream_opts = parser.add_argument_group("Streaming & Encoding Options")
+@@ -137,12 +141,14 @@ def parse_args() -> argparse.Namespace:
+                            help="Stream transport (default: hls for cast, progressive-ts "
+                                 "for dlna); live-ts is experimental")
+     dlna_cast.add_argument("--capture-backend", default="auto", dest="capture_backend",
+-                           choices=["auto", "wf-recorder", "x11grab"],
+-                           help="Desktop capture backend for dlna/cast: auto (default), wf-recorder, or x11grab")
++                           choices=["auto", "portal", "wf-recorder", "x11grab"],
++                           help="Desktop capture backend for dlna/cast: auto (default), portal, wf-recorder, or x11grab")
+     dlna_cast.add_argument("--tv-ip", default=None, dest="tv_ip",
+                            help="TV IP address (only applicable for --protocol cast)")
+     dlna_cast.add_argument("--device-name", default=None, dest="device_name",
+                            help="Pre-select DLNA/Cast device by friendly name (skips interactive picker)")
++    dlna_cast.add_argument("--device-id",
++                           help="Select a DLNA or Chromecast device by its ID from --discover-json")
+     dlna_cast.add_argument("--monitor", default=None, dest="monitor_name",
+                            help="Pre-select monitor by name for any protocol (wfd/dlna/cast), e.g. eDP-1 (skips picker)")
+
+@@ -315,6 +321,13 @@ def _wait_for_hls_segments(required_segments: int = 2, timeout: float = 15.0) ->
+ def main() -> None:
+     args = parse_args()
+
++    if args.discover_json:
++        from desktop_devices import discover
++        with redirect_stdout(sys.stderr):
++            devices = discover(args.protocol, args.discover_timeout)
++        print(json.dumps([{"id": key, "name": name} for key, name, _ in devices]))
++        return
++
+     print(f"[FluxCast] Version: {get_fluxcast_version()}")
+
+     if args.transport is None:
+@@ -356,7 +369,20 @@ def main() -> None:
+             sys.exit(1)
+         return
+
+-    host = args.host or get_local_ip()
++    tv = None
++    if args.device_id is not None:
++        from desktop_devices import discover
++        tv = next((device for key, _, device in discover(args.protocol, args.discover_timeout)
++                   if key == args.device_id), None)
++        if tv is None:
++            sys.exit("[FluxCast] The selected device is no longer available.")
++    if tv is not None:
++        client_ip = device_client_ip(tv, args.protocol)
++        host = args.host or get_local_ip(client_ip)
++        if host == "127.0.0.1":
++            sys.exit("[FluxCast] Could not find a network route to the selected device.")
++    else:
++        host = args.host or get_local_ip()
+     session_id = new_session_id()
+     prepare_hls_dir(session_id)
+     if args.transport == "live-ts":
+@@ -372,11 +398,11 @@ def main() -> None:
+
+     ffmpeg_procs = None
+     stream_server = None
+-    tv = None
++    receiver_started = False
+
+-    def shutdown(signum=None, frame=None):
++    def shutdown(signum=None, frame=None, *, status=0):
+         print("\n[FluxCast] Stopping…")
+-        if tv is not None:
++        if receiver_started:
+             try:
+                 if args.protocol == "dlna":
+                     from dlna import stop_cast
+@@ -391,7 +417,7 @@ def main() -> None:
+         stop_capture(ffmpeg_procs)
+         _restore_term(_tty_state)
+         print("[FluxCast] Stopped. Goodbye!")
+-        sys.exit(0)
++        sys.exit(status)
+
+     signal.signal(signal.SIGINT, shutdown)
+     signal.signal(signal.SIGTERM, shutdown)
+@@ -408,7 +434,9 @@ def main() -> None:
+         if monitor is None:
+             available = ", ".join(m.name for m in all_mons) or "none"
+             print(f"[FluxCast] ERROR: Monitor '{args.monitor_name}' not found. Available: {available}")
+-            shutdown()
++            shutdown(status=1)
++    elif args.capture_backend == "portal":
++        monitor = None
+     else:
+         monitor = prompt_monitor()
+
+@@ -422,7 +450,7 @@ def main() -> None:
+     print("[FluxCast] Screen capture started.")
+
+     # HTTP server serves the HLS playlist and MPEG-TS segments from the
+-    # per-session directory under /tmp/fluxcast. Bind only to the advertised
++    # private per-session directory. Bind only to the advertised
+     # LAN address; session prefix + client ACL are enforced in the handler.
+     # Cast uses a CORS-enabled handler (Chromecast needs it for HLS); dlna keeps
+     # the plain handler so its responses stay byte-identical to before.
+@@ -439,7 +467,7 @@ def main() -> None:
+         print(
+             f"[FluxCast] ERROR: Could not bind HTTP server to {host}:{args.port}: {exc}"
+         )
+-        shutdown()
++        shutdown(status=1)
+     print(f"[FluxCast] HTTP server: {stream_url}")
+     print(f"[FluxCast] Session: {session_id}")
+     print(f"[FluxCast] Transport: {args.transport}")
+@@ -447,36 +475,34 @@ def main() -> None:
+     print("[FluxCast] Waiting for HLS source to start…", end="", flush=True)
+     if not _wait_for_hls_segments(required_segments=2, timeout=30.0):
+         print("[FluxCast] ERROR: ffmpeg produced no playable HLS segments.")
+-        shutdown()
++        shutdown(status=1)
+     print("[FluxCast] HLS source is producing segments ✓")
+
+-    if args.protocol == "dlna":
+-        from dlna import discover_devices, prompt_device, start_cast
+-        devices = discover_devices(timeout=args.discover_timeout)
+-        tv = prompt_device(devices, args.device_name)
+-        stream_server.allow_client(device_client_ip(tv, "dlna"))
+-
+-        before_requests = stream_server.request_count
+-        started = start_cast(
+-            tv,
+-            stream_url,
+-            is_active=lambda: stream_server.request_count > before_requests,
+-        )
+-        if not started:
+-            shutdown()
+-
+-    else:  # cast protocol
+-        from cast import discover_devices, connect_by_ip, prompt_device, start_cast
+-        if args.tv_ip:
+-            tv = connect_by_ip(args.tv_ip)
+-            stream_server.allow_client(device_client_ip(tv, "cast"))
+-            start_cast(tv, stream_url)
++    try:
++        if args.protocol == "dlna":
++            from dlna import discover_devices, prompt_device, start_cast
++            if tv is None:
++                devices = discover_devices(timeout=args.discover_timeout)
++                tv = prompt_device(devices, args.device_name)
++            stream_server.allow_client(device_client_ip(tv, "dlna"))
++            before_requests = stream_server.request_count
++            receiver_started = True
++            if not start_cast(tv, stream_url, is_active=lambda: stream_server.request_count > before_requests):
++                shutdown(status=1)
+         else:
+-            devices = discover_devices(timeout=args.discover_timeout)
+-            tv = prompt_device(devices, args.device_name)
+-            print(f"[FluxCast] Found: {tv.cast_info.friendly_name}")
++            from cast import discover_devices, connect_by_ip, prompt_device, start_cast
++            if tv is None:
++                if args.tv_ip:
++                    tv = connect_by_ip(args.tv_ip)
++                else:
++                    devices = discover_devices(timeout=args.discover_timeout)
++                    tv = prompt_device(devices, args.device_name)
+             stream_server.allow_client(device_client_ip(tv, "cast"))
++            receiver_started = True
+             start_cast(tv, stream_url)
++    except Exception as exc:
++        print(f"[FluxCast] ERROR: Could not start playback: {exc}")
++        shutdown(status=1)
+
+     print("[FluxCast] Casting started. Press Ctrl+C to stop.")
+     if args.protocol == "dlna":
+diff --git a/src/server.py b/src/server.py
+index 6231f61..b211cd7 100644
+--- a/src/server.py
++++ b/src/server.py
+@@ -1,16 +1,18 @@
++import atexit
+ import http.server
+ import os
+ import secrets
+ import shutil
+ import socketserver
++import tempfile
+ import threading
+ import time
+ from typing import Optional
+ from urllib.parse import unquote, urlsplit
+
+
+-HLS_BASE = "/tmp/fluxcast"
+-HLS_DIR = HLS_BASE
++HLS_BASE = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
++HLS_DIR = ""
+ HLS_SEGMENT_SECONDS = 1.0
+ LIVE_TS_SIZE = 1_000_000_000_000
+ LIVE_TS_PREROLL_SEGMENTS = 1
+@@ -41,12 +43,8 @@ def prepare_hls_dir(session_id: str) -> str:
+     """Create a per-session segment directory with mode 0700."""
+     global HLS_DIR, PROGRESSIVE_TS_PATH
+     session_dir = os.path.join(HLS_BASE, session_id)
+-    if os.path.isdir(HLS_BASE):
+-        shutil.rmtree(HLS_BASE)
+-    # makedirs only applies mode to the leaf; chmod both base and session dir.
+-    os.makedirs(session_dir, mode=0o700)
+-    os.chmod(HLS_BASE, 0o700)
+-    os.chmod(session_dir, 0o700)
++    os.mkdir(session_dir, mode=0o700)
++    atexit.register(shutil.rmtree, session_dir, ignore_errors=True)
+     HLS_DIR = session_dir
+     PROGRESSIVE_TS_PATH = os.path.join(HLS_DIR, "progressive.ts")
+     return HLS_DIR
+diff --git a/src/ui/tray.py b/src/ui/tray.py
+index b3dfeeb..c398421 100644
+--- a/src/ui/tray.py
++++ b/src/ui/tray.py
+@@ -3,6 +3,7 @@ import sys
+ import subprocess
+ import threading
+ import webbrowser
++from pathlib import Path
+ from version import get_fluxcast_version
+ from i18n import _l
+
+@@ -23,7 +24,7 @@ _TRAY_ICON_PATHS = {
+ _MAIN = os.path.join(_BASE, "main.py")
+ _REPO = "https://github.com/IlyaP358/fluxcast"
+ _PY = sys.executable
+-_LOG_PATH = "/tmp/fluxcast-cast.log"
++_LOG_PATH = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "fluxcast" / "cast.log"
+
+
+ def _is_wayland() -> bool:
+@@ -213,6 +214,7 @@ def _watch(proc: "subprocess.Popen", target: str) -> None:
+
+ def _launch(cmd: list, target: str) -> None:
+     global _proc, _cast_target
++    _LOG_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+     log_fp = open(_LOG_PATH, "ab", buffering=0)
+     log_fp.write(f"\n=== {target} :: {' '.join(cmd)} ===\n".encode())
+     proc = subprocess.Popen(cmd, stdout=log_fp, stderr=subprocess.STDOUT)

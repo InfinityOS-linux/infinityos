@@ -84,6 +84,7 @@ jobs:
           - infinity-config
           - infinity-setup
           - infinity-updater
+          - infinityos-fluxcast
           - infinityos-repos
           - infinityos-wallpapers
           - infinityos-ramdrive

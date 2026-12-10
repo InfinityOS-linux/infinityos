@@ -404,12 +404,13 @@ for package in gnome-shell-extension-appindicator gnome-shell-extension-blur-my-
         exit 1
     fi
 done
-for package in gnome-software mpv infinity-config infinity-terminal; do
+for package in gnome-software mpv infinity-config infinity-terminal infinityos-fluxcast; do
     rpm --root "$rootpoint" -q "$package" >/dev/null || {
         echo "Default application missing from ISO: $package" >&2
         exit 1
     }
 done
+test -x "$rootpoint/usr/bin/fluxcast"
 for required in \
     etc/profile.d/50-infinity-terminal-keybindings.sh \
     usr/share/infinityos/ghostty/keybindings.zsh; do

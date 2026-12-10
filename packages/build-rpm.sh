@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-package=${1:?Usage: packages/build-rpm.sh infinity-config|infinity-setup|infinity-terminal|infinity-updater|infinityos-repos|infinityos-wallpapers|infinityos-ramdrive|infinityos-shell-extensions}
+package=${1:?Usage: packages/build-rpm.sh infinity-config|infinity-setup|infinity-terminal|infinity-updater|infinityos-fluxcast|infinityos-repos|infinityos-wallpapers|infinityos-ramdrive|infinityos-shell-extensions}
 case "$package" in
   infinity-config) version=1.0.0 ;;
   infinity-setup) version=1.1.0 ;;
   infinity-terminal) version=1.3.1 ;;
   infinity-updater) version=1.1.1 ;;
+  infinityos-fluxcast) version=0.3.1 ;;
   infinityos-repos) version=1.0.0 ;;
   infinityos-wallpapers) version=1.1.0 ;;
   infinityos-ramdrive) version=1.1.0 ;;
@@ -47,6 +48,8 @@ elif [[ "$package" == infinity-updater ]]; then
   install -d "$work/source/$package-$version/usr/share/licenses/infinity-updater"
   install -m 0644 "$repo/COPYING" \
     "$work/source/$package-$version/usr/share/licenses/infinity-updater/COPYING"
+elif [[ "$package" == infinityos-fluxcast ]]; then
+  bash "$repo/packages/$package/stage.sh" "$work" "$work/source/$package-$version" "$version"
 elif [[ "$package" == infinityos-wallpapers ]]; then
   install -d "$work/source/$package-$version/usr/share/backgrounds/infinityos" \
     "$work/source/$package-$version/usr/share/gnome-background-properties" \
