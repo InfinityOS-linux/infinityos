@@ -59,7 +59,7 @@ diff --git a/src/apprt/gtk/class/application.zig b/src/apprt/gtk/class/applicati
 +            }
 +            if (infinityCliInstalled("codex")) {
 +                win.newTabForWindow(parent, .{
-+                    .command = .{ .shell = "zsh -ic 'codex; exec zsh'" },
++                    .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch; exec zsh'" },
 +                    .title = "Codex CLI",
 +                    .pinned = true,
 +                });
@@ -172,7 +172,7 @@ diff --git a/src/apprt/gtk/class/window.zig b/src/apprt/gtk/class/window.zig
 +        }
 +        if (priv.codex_page == null and infinityCliInstalled("codex")) {
 +            self.newTabForWindow(null, .{
-+                .command = .{ .shell = "zsh -ic 'codex; exec zsh'" },
++                .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch; exec zsh'" },
 +                .title = "Codex CLI",
 +                .pinned = true,
 +            });
@@ -269,7 +269,7 @@ diff --git a/src/apprt/gtk/class/window.zig b/src/apprt/gtk/class/window.zig
 +        const page = priv.context_menu_page orelse return;
 +        if (page == priv.codex_page) {
 +            self.newTabForWindow(null, .{
-+                .command = .{ .shell = "zsh -ic 'codex --yolo; exec zsh'" },
++                .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch --yolo; exec zsh'" },
 +                .title = "Codex YOLO",
 +            });
 +        } else if (page == priv.claude_page) {

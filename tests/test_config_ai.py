@@ -23,6 +23,7 @@ class ConfigAiTests(unittest.TestCase):
             binary = home / '.local/bin/codex'
             binary.parent.mkdir(parents=True)
             binary.touch()
+            binary.chmod(0o755)
             desktop = home / '.local/share/applications/infinityos-codex.desktop'
             desktop.parent.mkdir(parents=True)
             desktop.touch()
@@ -30,10 +31,14 @@ class ConfigAiTests(unittest.TestCase):
                 self.assertFalse(launcher_backend.installed(app, home, rpm_names=set()))
                 self.assertEqual(ai.selected_ai(home), ('codex',))
                 native.touch()
-                self.assertFalse(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
+                self.assertTrue(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
                 desktop.unlink()
                 self.assertTrue(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
                 self.assertEqual(ai.selected_ai(home), ('codex',))
+                binary.chmod(0o644)
+                self.assertFalse(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
+                binary.unlink()
+                self.assertFalse(launcher_backend.installed(app, home, rpm_names={'chatgpt'}))
 
     def test_tab_requires_setup_selection_and_disappears_on_removal(self):
         with tempfile.TemporaryDirectory() as directory, \

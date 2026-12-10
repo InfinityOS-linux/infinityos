@@ -34,6 +34,7 @@ glib-compile-schemas /usr/share/gnome-shell/extensions/ghostty@infinityos.org/sc
 /usr/share/infinityos/build-revisions/infinity-terminal
 /usr/bin/infinity-terminal
 /usr/bin/ghostty
+/usr/libexec/infinityos/codex-launch
 /usr/libexec/infinityos/ghostty
 /usr/lib/systemd/user/ghostty.service
 /usr/share/applications/com.infinityos.GhosTTY.desktop

@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+
+prefix="$HOME/.local"
+cli="$prefix/bin/codex"
+if [[ -f $cli && -x $cli ]]; then
+    if [[ $cli -ef $prefix/lib/node_modules/@openai/codex/bin/codex.js ]]; then
+        # Codex's in-app npm update must write back to the installation it launched from.
+        export PATH="$prefix/bin:$PATH"
+        export NPM_CONFIG_PREFIX="$prefix" npm_config_prefix="$prefix"
+    fi
+    exec "$cli" "$@"
+fi
+
+exec codex "$@"

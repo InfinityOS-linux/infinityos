@@ -432,7 +432,8 @@ def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None
     if app.kind == "npm":
         if app.source != "@openai/codex":
             return "claude" in selected_ai(home)
-        if not (home / ".local/bin/codex").is_file() or (home / LEGACY_CODEX_SHORTCUT).is_file():
+        cli = home / ".local/bin/codex"
+        if not cli.is_file() or not os.access(cli, os.X_OK):
             return False
     if app.kind == "driver":
         return _driver_module_installed(app.source, DRIVERS[app.source][4]) and (
