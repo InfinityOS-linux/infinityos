@@ -128,8 +128,11 @@ class Wizard(Adw.Application):
         self.complete = False
 
     def do_activate(self):
-        if self.get_active_window():
-            self.window.present()
+        active_window = self.get_active_window()
+        if active_window is not None:
+            if self.fullscreen:
+                active_window.fullscreen()
+            active_window.present()
             return
         self.get_style_manager().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         css = Gtk.CssProvider()

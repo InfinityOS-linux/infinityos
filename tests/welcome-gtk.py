@@ -102,6 +102,10 @@ class WelcomeTests(unittest.TestCase):
                 with patch.object(Gtk.Window, "fullscreen", autospec=True) as fullscreen:
                     app.activate()
                     fullscreen.assert_called_once()
+                    with patch.object(app, "get_active_window", return_value=app.window):
+                        fullscreen.reset_mock()
+                        app.activate()
+                        fullscreen.assert_called_once()
             for index, titles in enumerate(pages):
                 self.assertEqual(app.page, index)
                 self.assertIn(titles[polish], list(labels(app.body)))

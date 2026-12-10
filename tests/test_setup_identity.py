@@ -20,6 +20,8 @@ class SetupIdentityTests(unittest.TestCase):
         self.assertIn("Exec=infinity-setup\n", desktop)
         self.assertIn("Icon=/usr/share/icons/hicolor/512x512/apps/infinity-setup.png\n", desktop)
         self.assertIn("Exec=infinity-welcome --first-run\n", autostart)
+        welcome = (PACKAGE / "root/usr/share/applications/org.infinityos.Welcome.desktop").read_text()
+        self.assertIn("Exec=/usr/bin/infinity-welcome --fullscreen\n", welcome)
         self.assertTrue((PACKAGE / "root/usr/share/infinityos/launcher-icons/infinity-setup.png").is_file())
         self.assertNotIn("NEXT_START", app)
         self.assertNotIn("Run at next startup", app)

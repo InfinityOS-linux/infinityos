@@ -260,7 +260,6 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
 
     _setLabelName(text) {
         this._currentFileName = text;
-        this.container.set_tooltip_text(text);
         let lastCutPos = -1;
         let newText = '';
         for (let pos = 0; pos < text.length; pos++) {
