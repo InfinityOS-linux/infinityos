@@ -174,6 +174,53 @@ test('Bin feedback matches the original path and runs once for a batch', () => {
     assert.equal(cancelled, 2);
 });
 
+test('dropping on a folder clears its highlight and cursor without a drag-leave signal', async () => {
+    const {context} = setup();
+    let finishRead;
+    const transfers = [];
+    context.imports = {
+        gettext: {domain: () => ({gettext: text => text})},
+        signals: {addSignalMethods() {}},
+    };
+    const {FileItem} = loadSource('fileItem', {
+        ...context,
+        Gio: {DesktopAppInfo: {new_from_filename: () => null}},
+        desktopIconItem: loadSource('desktopIconItem', {...context}),
+        dndClipboardUtils: {manageIconDrop: () => new Promise(resolve => { finishRead = resolve; })},
+        transferToFolder: (info, file) => transfers.push([info, file]),
+    });
+    const handlers = {};
+    const classes = new Set();
+    const folder = Object.assign(Object.create(FileItem.prototype), {
+        _isDirectory: true,
+        _file: {},
+        _dropIconBounds: () => null,
+        connectSignal: (_target, signal, handler) => { handlers[signal] = handler; },
+        container: {
+            add_controller() {},
+            add_css_class: name => classes.add(name),
+            remove_css_class: name => classes.delete(name),
+            set_cursor_from_name(name) { this.cursor = name; },
+            set_cursor(cursor) { this.cursor = cursor; },
+        },
+    });
+    folder._setDropDestination(folder.container);
+    const drop = {get_drag: () => null, get_actions: () => DragAction.MOVE, status() {}};
+    assert.equal(handlers['drag-motion'](null, drop, 10, 20), DragAction.MOVE);
+    assert.equal(classes.has('file-item-drop-target'), true);
+    assert.equal(folder.container.cursor, 'dnd-move');
+
+    assert.equal(handlers.drop(null, drop), true);
+    assert.equal(classes.has('file-item-drop-target'), false);
+    assert.equal(folder.container.cursor, null);
+    assert.deepEqual(transfers, []);
+
+    const info = {action: DragAction.MOVE, filelist: ['file:///source/note.txt']};
+    finishRead(info);
+    await Promise.resolve();
+    assert.deepEqual(transfers, [[info, folder.file]]);
+});
+
 test('folder drop feedback waits for both arrival and acknowledgement and plays once', () => {
     let report, reply, operation;
     let cancelled = 0;

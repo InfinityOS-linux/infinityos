@@ -647,12 +647,15 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             return preferred;
         });
 
-        this.connectSignal(dropTarget, 'drag-leave', () => {
+        const clearDropHighlight = () => {
             dropDestination.set_cursor(null);
             this.unHighLightDropTarget();
-        });
+        };
+        this.connectSignal(dropTarget, 'drag-leave', clearDropHighlight);
 
         this.connectSignal(dropTarget, 'drop', (_, drop) => {
+            // An accepted drop can finish without a separate drag-leave signal.
+            clearDropHighlight();
             // Moving a desktop file can rebuild the grid before the transfer
             // reports back. Anchor feedback to the folder the user released on.
             const position = this._dropIconBounds();
