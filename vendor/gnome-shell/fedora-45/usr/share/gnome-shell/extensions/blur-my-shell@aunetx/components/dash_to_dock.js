@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -96,7 +97,15 @@ class DashInfos {
     }
 
     sync_panel_backdrop() {
-        this.dash_background._infinityPanelBackdrop = this.background_group?._infinityPanelBackdrop ?? null;
+        const matched = this.background_group?._infinityPanelBackdrop;
+        if (matched && !matched.staticBlur) {
+            // Lay out the live blur in the same frame as the dock pill.
+            matched.background.add_constraint(new Clutter.BindConstraint({
+                source: this.dash_background,
+                coordinate: Clutter.BindCoordinate.ALL,
+            }));
+        }
+        this.dash_background._infinityPanelBackdrop = matched ?? null;
         this.dash_background.queue_repaint?.();
     }
 
@@ -271,7 +280,7 @@ class DashInfos {
             this.background.y = dash_box.background_y + inset + (matched?.offsetY ?? 0);
 
             this.background.set_clip(clip_x, clip_y, clip_w, clip_h);
-        } else {
+        } else if (!matched) {
             this.background.width = this.dash_background.width;
             this.background.height = this.dash_background.height;
 

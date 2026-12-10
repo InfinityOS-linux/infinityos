@@ -615,6 +615,19 @@ export default class Smoke extends Extension {
             'native dock draws only its outline without a tint surface');
         check(!redrawOwner.fullRedraw, 'dock forces full-frame GTK redraws for its entire lifetime');
 
+        // Closing an unpinned app shrinks the pill without resizing the dock container.
+        const [pill, blur] = await new Promise(resolve => {
+            const id = global.stage.connect('after-paint', () => {
+                global.stage.disconnect(id);
+                resolve([dockHolder._background.get_allocation_box(), dockInfo.background.get_allocation_box()]);
+            });
+            dockHolder._background.set_position(482, 57);
+            dockHolder._background.set_size(276, 56);
+        });
+        check(pill.x1 === 482 && pill.x2 - pill.x1 === 276, 'dock pill did not shrink for the resize test');
+        check(blur.x1 === pill.x1 && blur.x2 === pill.x2 && blur.y1 === pill.y1 && blur.y2 === pill.y2,
+            `dock blur retained its old bounds on the resized frame (${blur.x1}–${blur.x2}, expected ${pill.x1}–${pill.x2})`);
+
         // Test actual pixels, not just the presence of a mapped GPU effect.
         // Use a sharp black/white edge behind the dock and hide only its tint.
         // Force a full-stage capture and compare against disabling the effect.
