@@ -98,7 +98,7 @@ assert 'anaconda-wizard-step-anaconda-screen-language' in installer_controls
 assert 'infinityos-installer-exit' in installer_controls
 assert (webui / 'infinityos-installer-music.mp3').stat().st_size > 1_000_000
 for asset in ('infinityos-installer-mark.svg', 'infinityos-installer-mascot.png',
-              'infinityos-installer-train.png',
+              'infinityos-installer-globe.png',
               *(f'infinityos-plex-{weight}.woff2' for weight in (
                   'regular', 'medium', 'semibold', 'bold')),
               *(f'infinityos-step-{name}.svg' for name in (
@@ -127,7 +127,7 @@ for english, polish in (
     assert f'("{english}")' in bundle
     assert f'"{english}": [null, "{polish}"]' in locale
 css = (webui / 'infinityos-installer.css').read_text()
-assert 'url("infinityos-installer-train.png")' in css
+assert 'url("infinityos-installer-globe.png")' in css
 assert '.feedback-section' in css
 assert 'padding-block: 18px' in css
 assert ':has(#installation-back-btn)' in css

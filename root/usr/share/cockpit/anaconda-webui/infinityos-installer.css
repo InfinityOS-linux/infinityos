@@ -820,16 +820,16 @@ body:has(.anaconda-screen-progress-status),
   gap: 0 !important;
 }
 
-.anaconda-screen-progress-status::before {
+.anaconda-screen-progress-status::after {
   content: "";
-  position: absolute;
-  z-index: 0;
-  inset: auto 0 0;
-  width: 100%;
-  aspect-ratio: 1926 / 816;
-  max-height: 42vh;
-  background: url("infinityos-installer-train.png") center bottom / cover no-repeat;
-  mask-image: linear-gradient(to bottom, transparent, #000 18%);
+  flex: none;
+  width: min(100%, 168vh);
+  aspect-ratio: 1672 / 556;
+  margin-top: auto;
+  background: url("infinityos-installer-globe.png") center bottom / contain no-repeat;
+  mask-image: linear-gradient(to bottom, transparent, #000 9%),
+              linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
   pointer-events: none;
 }
 
