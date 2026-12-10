@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-12-10-wireless-display-casting",
+    "date": "2026-12-10",
+    "title": "Cast to wireless displays from Quick Settings",
+    "summary": "InfinityOS includes FluxCast for sharing your screen over Miracast, DLNA/UPnP, or Chromecast. Open Cast beside Don’t sleep in Quick Settings to find displays.",
+    "changes": [
+      {
+        "title": "Find a display",
+        "text": "Click Cast to search across all three protocols. The right arrow lets you search by protocol, rescan, or open casting settings. On Wayland, a system dialog lets you choose which display to share. Return to Cast to stop sharing."
+      },
+      {
+        "title": "Quick Settings and the app grid",
+        "text": "FluxCast is available from the Cast tile. Warp and NVIDIA Settings, when installed, appear in Utilities. Night Light is available in GNOME Settings."
+      },
+      {
+        "title": "Installer and Firefox",
+        "text": "Installation progress now shows a globe centered on Poland. Firefox opens the InfinityOS News page by default on new installations."
+      },
+      {
+        "title": "Lock screen and updates",
+        "text": "Move the pointer or press a key to brighten the dimmed lock screen. InfinityUpdater checks again after a reboot and can install a fixed package version when a previous update was excluded."
+      }
+    ],
+    "buildSha": "d7affed36be828cc8342d27d1abde4b4d5339de4"
+  },
+  {
     "id": "2026-12-09-graphite-folder-navigation",
     "date": "2026-12-09",
     "title": "Darker desktop surfaces and folder zoom in Files",
