@@ -12,7 +12,8 @@ import {trayText} from './trayStrings.js';
 const APP_ICON_SIZE = 24;
 
 export default class UserTray {
-    constructor() {
+    constructor(castItem = null) {
+        this._castItem = castItem;
         this._entries = new Map();
         this._panelOrder = Main.panel._rightBox.get_children();
         this._signals = [];
@@ -216,7 +217,7 @@ export default class UserTray {
             this._context?.close();
         }
         let order = 0;
-        for (const item of topItems(this._quick, this._section)) {
+        for (const item of topItems(this._quick, this._section, this._castItem)) {
             if (item.get_parent() !== this._grid)
                 continue;
             this._grid.set_child_at_index(item, order++);

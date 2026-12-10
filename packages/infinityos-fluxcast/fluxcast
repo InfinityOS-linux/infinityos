@@ -1,0 +1,2 @@
+#!/usr/bin/bash
+exec /usr/bin/python3 -Esu /usr/share/fluxcast/main.py "$@"

@@ -38,12 +38,12 @@ compgen -G "$rpms/gnome-control-center-filesystem-51.*.infinityos.*.noarch.rpm" 
 for arch in aarch64 x86_64; do
   dir="$public/rpm/$fedora/releases/$version/$arch"
   mkdir -p "$dir"
-  for required in infinity-config infinity-setup infinity-updater infinityos-repos infinityos-wallpapers infinityos-ramdrive infinityos-shell-extensions infinity-terminal; do
+  while IFS= read -r required; do
     compgen -G "$rpms/$required-*.noarch.rpm" >/dev/null || \
       compgen -G "$rpms/$required-*.$arch.rpm" >/dev/null || {
         echo "Missing $required RPM for $arch" >&2; exit 1;
       }
-  done
+  done < "$repo/packages/source-stamped-rpms.txt"
   for required in nautilus nautilus-extensions gnome-control-center; do
     compgen -G "$rpms/$required-51.*.infinityos.*.$arch.rpm" >/dev/null || {
       echo "Missing patched $required RPM for $arch" >&2; exit 1;

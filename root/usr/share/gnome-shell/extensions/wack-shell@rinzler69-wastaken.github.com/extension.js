@@ -19,6 +19,7 @@ import VibrancyManager from './vibrancyManager.js';
 import InstallerDim from './installerDim.js';
 import AppDashboard from './appDashboard.js';
 import UserTray from './userTray.js';
+import CastMenu from './castMenu.js';
 import PanelIndicators from './panelIndicators.js';
 import {BannerEntrance} from './bannerEntrance.js';
 import RamdriveRestart from './ramdriveRestart.js';
@@ -79,7 +80,8 @@ this._settings.connectObject(
 
         // Initialize QuickSettings power controls manager
         this._qsPowerManager = new QuickSettingsPowerManager(this);
-        this._userTray = new UserTray();
+        this._castMenu = new CastMenu(this);
+        this._userTray = new UserTray(this._castMenu.item);
         this._panelIndicators = new PanelIndicators();
         this._ramdriveRestart = new RamdriveRestart();
         this._banners = new BannerEntrance();
@@ -126,6 +128,8 @@ this._settings.connectObject(
         this._panelIndicators = null;
         this._userTray?.destroy();
         this._userTray = null;
+        this._castMenu?.destroy();
+        this._castMenu = null;
         this._installerDim?.destroy();
         this._installerDim = null;
         if (this._entranceStartupId) {

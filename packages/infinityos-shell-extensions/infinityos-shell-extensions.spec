@@ -17,6 +17,7 @@ Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
 Requires:       gnome-rounded-blur
+Requires:       infinityos-fluxcast >= 0.3.1
 
 # Adopt the six Fedora extension directories so that only an Infinity OS RPM
 # may update their code. The GPaste service remains Fedora-managed.

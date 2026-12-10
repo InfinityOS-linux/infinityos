@@ -59,6 +59,10 @@ phone_panel = "gsconnect-panel@infinityos.org"
 if phone_panel not in enabled or not (extensions / phone_panel / "stylesheet.css").is_file():
     raise SystemExit("InfinityOS Phone Panel must be shipped and enabled for optional GSConnect installations")
 
+wack_shell = "wack-shell@rinzler69-wastaken.github.com"
+if wack_shell not in enabled or not (extensions / wack_shell / "castMenu.js").is_file():
+    raise SystemExit("The Cast menu must ship with the enabled Infinity OS panel")
+
 new_dock = "dash2dock-animated@infinityos.org"
 old_dock = "dash2dock-lite@icedman.github.com"
 if new_dock not in enabled or old_dock in enabled:

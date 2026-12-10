@@ -55,11 +55,12 @@ export function readPreferences(text) {
     }
 }
 
-export function topItems(quickSettings, section) {
+export function topItems(quickSettings, section, castItem = null) {
     return [
         ...(quickSettings._system?.quickSettingsItems ?? []),
         ...(quickSettings._volumeOutput?.quickSettingsItems ?? []),
         ...(quickSettings._volumeInput?.quickSettingsItems ?? []),
+        ...(castItem ? [castItem] : []),
         section,
     ];
 }

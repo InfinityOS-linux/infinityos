@@ -2,6 +2,7 @@ infinity-config
 infinity-setup
 infinity-terminal
 infinity-updater
+infinityos-fluxcast
 infinityos-ramdrive
 infinityos-repos
 infinityos-shell-extensions

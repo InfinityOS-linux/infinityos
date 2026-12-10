@@ -14,6 +14,7 @@ PACKAGES = (
     "infinity-setup",
     "infinity-terminal",
     "infinity-updater",
+    "infinityos-fluxcast",
     "infinityos-repos",
     "infinityos-wallpapers",
     "infinityos-ramdrive",
