@@ -8,17 +8,19 @@ const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/wa
 
 function fixture(type = 2, occupied = true, run = async () => {}) {
     const signals = new Map(), confirmations = [], actions = [];
+    const dialogClasses = new Set();
     let id = 0;
-    const layout = {x_align: 1, y_align: 1, margin_top: 0, margin_left: 0, margin_right: 0, width: -1,
-        translation_x: 0, translation_y: 0,
-        get_transformed_position() {return [420 + this.translation_x, 295 + this.translation_y];},
-        get_transformed_size: () => [440, 210], connect: () => 99, disconnect() {},
-        add_style_class_name() {}, remove_style_class_name() {}, add_action() {}, remove_action() {}};
-    const dialog = {_type: type, dialogLayout: {...layout, _dialog: layout}, _altCapture: {}, _messageDialogContent: {},
+    const layout = {add_style_class_name: name => dialogClasses.add(name),
+        remove_style_class_name: name => dialogClasses.delete(name)};
+    const dialog = {_type: type, dialogLayout: {_dialog: layout, add_action() {}, remove_action() {}},
+        _altCapture: {}, _messageDialogContent: {},
         _updateButtons() {actions.push('normal buttons');}, _sync() {},
         _startTimer() {actions.push('timer');}, _stopTimer() {actions.push('stopped');},
         _stopAltCapture() {}, clearButtons() {},
-        addButton(info) {return {reactive: true, can_focus: true, ...info};},
+        addButton(info) {
+            return {reactive: true, can_focus: true, ...info,
+                add_style_class_name(name) {this.styleClass = name;}};
+        },
         setInitialKeyFocus(button) {this.focus = button;},
         async _confirm(signal) {confirmations.push(signal);},
         open() {}, cancel() {this.emit('closed');},
@@ -34,25 +36,21 @@ function fixture(type = 2, occupied = true, run = async () => {}) {
     }
     const Class = vm.runInNewContext(`${source}\nRamdriveRestart`, {
         InjectionManager, GLib: {get_language_names: () => ['en_US']},
-        Clutter: {ActorAlign: {END: 2, START: 0}, KEY_Escape: 27, EVENT_PROPAGATE: 0, EVENT_STOP: 1,
+        Clutter: {KEY_Escape: 27, EVENT_PROPAGATE: 0, EVENT_STOP: 1,
             KeyController: class {connect() {return 1;} disconnect() {} }},
-        Main: {panel: {height: 32}, layoutManager: {monitors: [{x: 0, y: 0, width: 1280}]}},
-        global: {display: {get_current_monitor: () => 0}},
     });
     const controller = new Class(dialog, () => occupied, run);
-    return {dialog, controller, confirmations, actions, signals, original,
+    return {dialog, controller, confirmations, actions, signals, original, dialogClasses,
         empty: () => {occupied = false;}, fill: () => {occupied = true;}};
 }
 
-test('restart has two choices at upper right and no countdown or automatic confirm', async () => {
+test('restart has two styled choices and no countdown or automatic confirm', async () => {
     const f = fixture();
     f.dialog._updateButtons(); f.dialog._sync(); f.dialog._startTimer();
     assert.equal(f.controller.buttons.map(button => button.label).join('|'), 'Remove & Restart|Save files');
-    assert.equal(f.dialog.dialogLayout.x_align, 2);
-    assert.equal(f.dialog.dialogLayout.y_align, 0);
-    assert.equal(f.dialog.dialogLayout.margin_top, 48);
-    assert.equal(f.dialog._messageDialogContent.title, 'There are files in your RAMDrive.');
-    assert.deepEqual(f.dialog.dialogLayout._dialog.get_transformed_position(), [824, 48]);
+    assert.deepEqual([...f.dialogClasses], ['infinity-ramdrive-dialog']);
+    assert.deepEqual([...f.controller.buttons].map(button => button.styleClass), ['ramdrive-remove', 'ramdrive-save']);
+    assert.equal(f.dialog._messageDialogContent.title, 'Files in RAMDrive');
     assert.equal(f.dialog.focus.label, 'Save files');
     assert.equal(f.actions.includes('timer'), false);
     await f.dialog._confirm('ConfirmedReboot');
@@ -74,7 +72,7 @@ for (const [type, signal, button] of [
             f.dialog._updateButtons(); f.dialog._sync(); f.dialog._startTimer();
             assert.deepEqual([...f.controller.buttons].map(choice => choice.label), [button, 'Save files']);
             assert.equal(f.actions.includes('timer'), false);
-            assert.match(f.dialog._messageDialogContent.description, type === 1 ? /powers off/ : /restarts/);
+            assert.match(f.dialog._messageDialogContent.description, type === 1 ? /powering off/ : /restarting/);
             const work = f.controller.prepare(action);
             await f.controller.prepare(action);
             await f.dialog._confirm(signal);
@@ -118,7 +116,7 @@ test('cancel or extension disable during saving cannot later restart the system'
         if (destroy) f.controller.destroy(); else f.dialog.cancel();
         f.empty(); release(); await work;
         assert.deepEqual(f.confirmations, []);
-        assert.equal(f.dialog.dialogLayout.width, -1);
+        assert.equal(f.dialogClasses.size, 0);
         if (destroy) {assert.equal(f.signals.size, 0); assert.equal(f.dialog._confirm, f.original);}
     }
 });

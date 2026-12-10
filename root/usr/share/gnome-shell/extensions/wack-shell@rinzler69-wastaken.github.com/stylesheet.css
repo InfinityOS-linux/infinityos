@@ -142,10 +142,74 @@
     spacing: 10px;
 }
 
-.infinity-ramdrive-restart {
-    border-radius: 20px;
-    border: 1px solid rgba(193, 161, 236, 0.3);
-    background-color: #211a2f;
+.modal-dialog.infinity-ramdrive-dialog {
+    border-radius: 22px;
+    border: 1px solid rgba(151, 123, 204, 0.36);
+    padding: 18px;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-content-box {
+    margin: 8px 14px 18px;
+    spacing: 14px;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-content-box,
+.modal-dialog.infinity-ramdrive-dialog .message-dialog-content,
+.modal-dialog.infinity-ramdrive-dialog .message-dialog-title,
+.modal-dialog.infinity-ramdrive-dialog .message-dialog-description {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+.infinity-ramdrive-dialog .message-dialog-content {
+    spacing: 10px;
+}
+
+.infinity-ramdrive-dialog .message-dialog-title {
+    font-size: 16pt;
+    font-weight: 700;
+}
+
+.infinity-ramdrive-dialog .message-dialog-description {
+    font-size: 11pt;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button {
+    border-radius: 12px;
+    border: 1px solid transparent;
+    min-height: 42px;
+    padding: 0 10px;
+    font-weight: 600;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-remove {
+    border-color: rgba(165, 104, 120, 0.45);
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-remove:hover {
+    background-color: rgba(165, 104, 120, 0.16);
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save {
+    color: #ffffff;
+    background-color: #6946a6;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:hover {
+    background-color: #7753b5;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:active {
+    background-color: #59388e;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button:focus {
+    border-color: #ab8fe1;
+}
+
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:insensitive {
+    background-color: #574b6a;
 }
 
 /* InfinityOS uses the light wallpaper for both default and prefer-light. */

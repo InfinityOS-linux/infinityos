@@ -1,6 +1,6 @@
 # RAMDrive power-off and restart choices
 
-When RAMDrive contains files, GNOME's Power Off and Restart confirmations appear in the upper-right corner with two actions.
+When RAMDrive contains files, GNOME's Power Off and Restart confirmations appear in the center of the active monitor with two actions.
 
 - **Remove & Power Off** or **Remove & Restart** removes the current user's RAMDrive contents, then resumes the requested power action.
 - **Save files** moves the contents to **Saved Files** on the user's configured Desktop, then resumes the requested power action.

@@ -319,6 +319,28 @@ export default class Smoke extends Extension {
             if (failSave) throw new Error('fixture save failure');
             occupiedRamdrive = false;
         });
+        const ramdriveStylesheet = variant => Gio.File.new_for_path(
+            `${GLib.getenv('INFINITY_SMOKE_THEMES')}/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css`);
+        const checkRamdrivePresentation = light => {
+            const card = endDialog.dialogLayout._dialog;
+            const [x, y] = card.get_transformed_position();
+            const [width, height] = card.get_transformed_size();
+            const monitor = Main.layoutManager.monitors[global.display.get_current_monitor()];
+            check(Math.abs(x + width / 2 - monitor.x - monitor.width / 2) <= 1 &&
+                Math.abs(y + height / 2 - monitor.y - monitor.height / 2) <= 1,
+                `RAMDrive prompt is off center at ${x},${y} (${width}×${height})`);
+            const message = endDialog._messageDialogContent;
+            check([endDialog.contentLayout, message, message._title, message._description].every(actor =>
+                actor.get_theme_node().get_background_color().alpha === 0), 'RAMDrive text has a separate background');
+            check(card.get_theme_node().get_background_color().red === (light ? 255 : 25),
+                'RAMDrive card does not match the Shell theme');
+            const body = message._description.get_theme_node().get_foreground_color();
+            check(light ? body.red < 90 : body.red > 200, 'RAMDrive description lacks contrast');
+            const save = restartPrompt.buttons[1].get_theme_node().get_background_color();
+            check(save.red === 105 && save.green === 70 && save.blue === 166, 'Save files does not use its accent color');
+        };
+        let ramdriveTheme = ramdriveStylesheet('Dark');
+        theme.load_stylesheet(ramdriveTheme);
         try {
             await endDialog.OpenAsync([2, 0, 60, []], {
                 return_value() {}, return_error_literal(_domain, _code, message) {throw new Error(message);},
@@ -327,8 +349,7 @@ export default class Smoke extends Extension {
             check(restartPrompt.buttons.length === 2, 'RAMDrive restart choices missing');
             check(restartPrompt.buttons[0].label === 'Remove & Restart' && restartPrompt.buttons[1].label === 'Save files', 'RAMDrive button labels differ');
             check(!endDialog._timerId, 'RAMDrive restart countdown is active');
-            const [promptX, promptY] = endDialog.dialogLayout._dialog.get_transformed_position();
-            check(promptX > 640 && promptY < 200, `RAMDrive prompt is not at upper right: ${promptX},${promptY}`);
+            checkRamdrivePresentation(false);
             await endDialog._confirm('ConfirmedReboot');
             check(ramdriveConfirmations.length === 0, 'automatic confirmation bypassed RAMDrive choices');
             await restartPrompt.prepare('save');
@@ -339,6 +360,9 @@ export default class Smoke extends Extension {
 
             endDialog.close();
             await wait();
+            theme.unload_stylesheet(ramdriveTheme);
+            ramdriveTheme = ramdriveStylesheet('Light');
+            theme.load_stylesheet(ramdriveTheme);
             occupiedRamdrive = true;
             expectedRamdriveAction = 'clear';
             await endDialog.OpenAsync([1, 0, 60, []], {
@@ -347,6 +371,7 @@ export default class Smoke extends Extension {
             await wait();
             check(restartPrompt.buttons[0]?.label === 'Remove & Power Off' && restartPrompt.buttons[1]?.label === 'Save files',
                 'RAMDrive power-off choices missing');
+            checkRamdrivePresentation(true);
             check(!endDialog._timerId, 'RAMDrive power-off countdown is active');
             await endDialog._confirm('ConfirmedShutdown');
             check(ramdriveConfirmations.length === 1, 'automatic shutdown bypassed RAMDrive choices');
@@ -355,6 +380,7 @@ export default class Smoke extends Extension {
                 'clearing RAMDrive did not resume the requested power off');
         } finally {
             restartPrompt.destroy();
+            theme.unload_stylesheet(ramdriveTheme);
             // The confirmation stub does not perform GNOME's normal dialog
             // fade-out. Always release its input grab before later client tests.
             endDialog.close();
