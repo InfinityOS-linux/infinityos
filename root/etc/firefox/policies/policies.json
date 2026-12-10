@@ -1,10 +1,18 @@
 {
   "policies": {
+    "Homepage": {
+      "URL": "https://infinityos.eu/news",
+      "Locked": false,
+      "StartPage": "homepage"
+    },
+    "OverrideFirstRunPage": "",
+    "NoDefaultBookmarks": true,
     "EncryptedMediaExtensions": {
       "Enabled": true,
       "Locked": false
     },
     "Preferences": {
+      "browser.newtabpage.pinned": {"Value": "[]", "Status": "default"},
       "browser.uidensity": {"Value": 1, "Status": "default"},
       "browser.compactmode.show": {"Value": true, "Status": "default"}
     },

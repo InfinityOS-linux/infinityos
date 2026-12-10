@@ -72,9 +72,13 @@ class UpstreamTests(unittest.TestCase):
             self.assertNotIn('Extensions', policy)
             expected = json.loads(original.read_text())['policies']
             expected_live = {k: v for k, v in expected.items() if k != 'Extensions'}
-            expected_live.update(Homepage={'URL': 'https://infinityos.eu/news',
-                                          'Locked': False, 'StartPage': 'homepage'},
-                                 OverrideFirstRunPage='', OverridePostUpdatePage='')
+            self.assertEqual(expected['Homepage'], {'URL': 'https://infinityos.eu/news',
+                                                    'Locked': False, 'StartPage': 'homepage'})
+            self.assertIs(expected['NoDefaultBookmarks'], True)
+            self.assertEqual(expected['OverrideFirstRunPage'], '')
+            self.assertEqual(expected['Preferences']['browser.newtabpage.pinned'],
+                             {'Value': '[]', 'Status': 'default'})
+            expected_live['OverridePostUpdatePage'] = ''
             self.assertEqual(policy, expected_live)
             subprocess.run(['install', '-m', '0644', str(saved), str(live)], check=True)
             self.assertEqual(live.read_bytes(), original.read_bytes())
