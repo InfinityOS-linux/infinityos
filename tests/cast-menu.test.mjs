@@ -8,29 +8,47 @@ const source = readFileSync(new URL(extension + 'castMenu.js', import.meta.url),
     .replace(/^import .*;\n/gm, '').replace('export default class', 'class');
 const layout = readFileSync(new URL(extension + 'trayLayout.js', import.meta.url), 'utf8')
     .replace(/^export /gm, '');
+const caffeine = readFileSync(new URL('../vendor/gnome-shell/fedora-45/usr/share/gnome-shell/extensions/caffeine@patapon.info/extension.js', import.meta.url), 'utf8');
 
 function fixture(installed = true) {
     const calls = [];
     const errors = [];
     let quickSettingsClosed = 0;
     let added;
+    let toggle;
 
     class Section {
         removeAll() { this.items = []; }
         addMenuItem(item) { this.items.push(item); }
-        addAction(text, action) { this.items.push({text, action}); }
+        addAction(text, activate) {
+            this.items.push({text, action: () => { activate(); this.itemActivated(); }});
+        }
     }
 
     class Toggle {
         constructor(properties) {
             Object.assign(this, properties);
+            toggle = this;
             this.signals = {};
             this.menu = {
                 setHeader() {},
                 addMenuItem: body => { this.body = body; },
                 connect: (_signal, handler) => { this.stateChanged = handler; },
-                open: () => this.stateChanged(null, true),
+                isOpen: false,
+                open: () => {
+                    if (!this.menu.isOpen) {
+                        this.menu.isOpen = true;
+                        this.stateChanged(null, true);
+                    }
+                },
+                close: () => {
+                    this.menu.isOpen = false;
+                    this.stateChanged(null, false);
+                },
             };
+            this._menuButton = {connect: (_signal, handler) => {
+                this.pressArrow = () => { this.menu.open(); handler(); };
+            }};
         }
         add_style_class_name() {}
         connect(signal, handler) { this.signals[signal] = handler; }
@@ -45,11 +63,10 @@ function fixture(installed = true) {
     const context = {
         console,
         GLib: {FileTest: {IS_EXECUTABLE: 1}, file_test: () => installed},
-        Meta: {is_wayland_compositor: () => true},
         Main: {
             panel: {
                 statusArea: {quickSettings: {menu: {addItem: (...args) => { added = args; }}}},
-                closeQuickSettings: () => quickSettingsClosed++,
+                closeQuickSettings: () => { quickSettingsClosed++; toggle.menu.close(); },
             },
             sessionMode,
             notifyError: (...args) => errors.push(args),
@@ -67,6 +84,8 @@ function fixture(installed = true) {
                     get_successful() { return this.success ?? true; },
                     wait_async(_cancel, cb) { this.complete = cb; },
                     wait_finish() { return true; },
+                    wait_check_async(_cancel, cb) { this.complete = cb; },
+                    wait_check_finish() { return true; },
                     send_signal(signal) { this.signal = signal; },
                 };
                 calls.push(process);
@@ -78,28 +97,77 @@ function fixture(installed = true) {
     return {menu, calls, errors, added, sessionMode, closed: () => quickSettingsClosed};
 }
 
-test('Cast sits under the system and volume controls and opens only on demand', () => {
+test('Cast uses one column and opens only on demand', () => {
     const {menu, calls, added} = fixture();
     assert.equal(menu.item.title, 'Cast');
     assert.equal(added[0], menu.item);
-    assert.equal(added[1], 2);
+    assert.equal(added[1], 1);
+    assert.equal(calls.length, 0);
+    menu.item.signals.clicked();
+    assert.equal(menu.item.menu.isOpen, true);
+    assert.deepEqual(calls.map(call => call.argv.at(-1)), ['wfd', 'dlna', 'cast']);
+    assert.equal(menu.item.body.items[0].text, 'Looking for displays…');
+    assert.equal(fixture(false).menu.item, null);
+});
+
+test('The arrow lists protocol options, rescans all devices and launches settings without a tray', () => {
+    const protocols = {'Cast via Miracast': 'wfd', 'Cast via DLNA/UPnP': 'dlna', 'Cast via Chromecast': 'cast'};
+    for (const [label, protocol] of Object.entries(protocols)) {
+        const {menu: {item}, calls} = fixture();
+        item.pressArrow();
+        assert.deepEqual(item.body.items.map(row => row.text), [...Object.keys(protocols), 'Rescan Devices', 'Settings']);
+        assert.equal(calls.length, 0);
+        item.body.items.find(row => row.text === label).action();
+        assert.equal(item.menu.isOpen, true);
+        assert.deepEqual(calls[0].argv.slice(-4), ['--desktop', '--discover-json', '--protocol', protocol]);
+        calls[0].complete(calls[0], [{id: 'device', name: 'TV'}]);
+        assert.deepEqual(item.body.items.map(row => row.text), ['TV', 'Search again']);
+    }
+
+    const {menu: {item}, calls} = fixture();
+    item.pressArrow();
+    item.body.items.find(row => row.text === 'Rescan Devices').action();
+    assert.deepEqual(calls.map(call => call.argv.at(-1)), ['wfd', 'dlna', 'cast']);
+    item.menu.close();
+    item.pressArrow();
+    calls[0].complete(calls[0], [{id: 'device', name: 'TV'}]);
+    assert.deepEqual(item.body.items.map(row => row.text), [...Object.keys(protocols), 'Rescan Devices', 'Settings']);
+    item.body.items.find(row => row.text === 'Settings').action();
+    assert.deepEqual(calls[3].argv, ['/usr/bin/fluxcast', '--settings']);
+    assert.equal(item.menu.isOpen, false);
+    item.pressArrow();
+    item.body.items.find(row => row.text === 'Settings').action();
+    assert.equal(calls.length, 4);
+});
+
+test('Cast reports incomplete discovery when a protocol fails and the others find no displays', () => {
+    const {menu: {item}, calls} = fixture();
+    item.signals.clicked();
+    calls[0].success = false;
+    calls.forEach(call => call.complete(call, []));
+    assert.deepEqual(item.body.items.map(row => row.text), ['Could not search all casting protocols', 'Search again']);
+});
+
+test('Cast and Don’t Sleep share the first tile row when both are available', () => {
     const topItems = vm.runInNewContext(layout + '\ntopItems');
     const quick = {
         _system: {quickSettingsItems: ['power']},
         _volumeOutput: {quickSettingsItems: ['output']},
         _volumeInput: {quickSettingsItems: ['input']},
     };
-    assert.deepEqual([...topItems(quick, 'tray', menu.item)], ['power', 'output', 'input', menu.item, 'tray']);
-    assert.equal(calls.length, 0);
-    menu.item.signals.clicked();
-    assert.deepEqual(calls.map(call => call.argv.at(-1)), ['wfd', 'dlna', 'cast']);
-    assert.equal(fixture(false).menu.item, null);
+    const dontSleepClass = caffeine.match(/add_style_class_name\('(infinity-dont-sleep-toggle)'\)/)[1];
+    const dontSleep = {visible: true, has_style_class_name: name => name === dontSleepClass};
+    const cast = {visible: true};
+    const controls = ['power', 'output', 'input', 'tray'];
+    assert.deepEqual([...topItems(quick, 'tray', cast, [])], [...controls, cast]);
+    assert.deepEqual([...topItems(quick, 'tray', cast, [dontSleep])], [...controls, dontSleep, cast]);
+    assert.deepEqual([...topItems(quick, 'tray', null, [dontSleep])], controls);
 });
 
-test('Cast selects the exact receiver, requests the portal and stops the running session', () => {
+test('Cast selects the exact receiver with desktop defaults and stops the running session', () => {
     const {menu, calls, errors, sessionMode, closed} = fixture();
     const item = menu.item;
-    item.menu.open();
+    item.signals.clicked();
     calls[0].complete(calls[0], []);
     calls[1].complete(calls[1], [{id: 'uuid:receiver-one', name: 'Living room'}]);
     calls[2].complete(calls[2], [{id: 'receiver-two', name: 'Living room'}]);
@@ -111,9 +179,9 @@ test('Cast selects the exact receiver, requests the portal and stops the running
     sessionMode.updated();
     item.body.items.find(row => row.text === 'Living room (Chromecast)').action();
     const cast = calls[3];
-    assert.deepEqual(cast.argv.slice(1), ['--protocol', 'cast', '--device-id=receiver-two',
-        '--capture-backend', 'portal', '--transport', 'hls']);
+    assert.deepEqual(cast.argv.slice(1), ['--desktop', '--protocol', 'cast', '--device-id=receiver-two']);
     assert.equal(closed(), 1);
+    item.signals.clicked();
     item.body.items.find(row => row.text === 'Stop casting').action();
     assert.equal(cast.signal, 15);
     cast.success = false;

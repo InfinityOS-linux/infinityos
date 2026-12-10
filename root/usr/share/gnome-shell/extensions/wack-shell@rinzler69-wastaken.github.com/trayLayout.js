@@ -55,12 +55,15 @@ export function readPreferences(text) {
     }
 }
 
-export function topItems(quickSettings, section, castItem = null) {
+export function topItems(quickSettings, section, castItem = null, gridItems = []) {
+    const dontSleep = castItem?.visible && gridItems.find(item =>
+        item.visible && item.has_style_class_name?.('infinity-dont-sleep-toggle'));
     return [
         ...(quickSettings._system?.quickSettingsItems ?? []),
         ...(quickSettings._volumeOutput?.quickSettingsItems ?? []),
         ...(quickSettings._volumeInput?.quickSettingsItems ?? []),
-        ...(castItem ? [castItem] : []),
         section,
+        ...(dontSleep ? [dontSleep] : []),
+        ...(castItem ? [castItem] : []),
     ];
 }

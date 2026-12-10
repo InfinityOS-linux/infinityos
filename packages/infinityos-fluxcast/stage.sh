@@ -26,8 +26,6 @@ rm "$app/i18n/sync_translations.py"
 sed -i "s/^__installed_version__ = \"dev\"/__installed_version__ = \"$version\"/" "$app/version.py"
 install -m 0644 "$upstream/LICENSE" "$licenses/FluxCast-GPL-3.0"
 install -Dm 0755 "$package_dir/fluxcast" "$root/usr/bin/fluxcast"
-install -Dm 0644 "$upstream/meta/fluxcast.desktop" "$root/usr/share/applications/fluxcast.desktop"
-install -Dm 0644 "$app/assets/flcast_logo_512x512.png" "$root/usr/share/icons/hicolor/512x512/apps/fluxcast.png"
 
 # Fedora lacks compatible versions of these pure-Python modules. Install
 # them beside the application so they do not shadow system Python packages.

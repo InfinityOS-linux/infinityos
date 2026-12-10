@@ -217,7 +217,7 @@ export default class UserTray {
             this._context?.close();
         }
         let order = 0;
-        for (const item of topItems(this._quick, this._section, this._castItem)) {
+        for (const item of topItems(this._quick, this._section, this._castItem, this._grid.get_children())) {
             if (item.get_parent() !== this._grid)
                 continue;
             this._grid.set_child_at_index(item, order++);

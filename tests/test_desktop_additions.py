@@ -1,3 +1,5 @@
+import ast
+import configparser
 import json
 import runpy
 import tempfile
@@ -40,6 +42,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (marker.parent / 'security-v1').touch()
             (marker.parent / 'phone-panel-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
+            (marker.parent / 'utilities-launchers-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
             gi.Gio.Settings.new.assert_called_once_with('org.gnome.shell')
@@ -69,6 +72,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (state / 'security-v1').touch()
             (state / 'phone-panel-v1').touch()
             (state / 'welcome-folder-v1').touch()
+            (state / 'utilities-launchers-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
             self.assertFalse(marker.exists())
@@ -130,6 +134,70 @@ class DesktopAdditionsTests(unittest.TestCase):
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_not_called()
             folder.set_strv.assert_not_called()
+
+    def test_utilities_defaults_include_warp_and_nvidia_and_hide_fluxcast(self):
+        defaults = configparser.ConfigParser()
+        defaults.read(ROOT / 'root/usr/share/infinityos/gnome-defaults')
+        folder_path = 'org/gnome/desktop/app-folders'
+        self.assertIn('Utilities', ast.literal_eval(defaults[folder_path]['folder-children']))
+        utilities = defaults[f'{folder_path}/folders/Utilities']
+        self.assertEqual(ast.literal_eval(utilities['name']), 'X-GNOME-Shell-Utilities.directory')
+        self.assertTrue(utilities.getboolean('translate'))
+        apps = ast.literal_eval(utilities['apps'])
+        self.assertEqual(apps[-2:], ['app.drey.Warp.desktop', 'nvidia-settings.desktop'])
+        self.assertNotIn('fluxcast.desktop', apps)
+
+    def test_utilities_migration_adds_launchers_to_custom_list_once(self):
+        funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
+        shell, folders, utilities, graphics = Mock(), Mock(), Mock(), Mock()
+        shell.get_strv.return_value = []
+        folders.get_strv.return_value = ['Utilities', 'Graphics']
+        utilities.get_strv.side_effect = {
+            'apps': ['org.gnome.Logs.desktop'],
+            'excluded-apps': ['nvidia-settings.desktop'],
+        }.__getitem__
+        graphics.get_strv.return_value = ['nvidia-settings.desktop']
+        gi = Mock()
+        gi.Gio.Settings.new.side_effect = {'org.gnome.shell': shell,
+                                           'org.gnome.desktop.app-folders': folders}.__getitem__
+        gi.Gio.Settings.new_with_path.side_effect = (
+            lambda schema, path: {'Utilities': utilities, 'Graphics': graphics}[path.strip('/').split('/')[-1]]
+        )
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'gi.repository': gi}), \
+                patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
+            state = Path(directory) / 'infinityos'
+            state.mkdir()
+            for name in ('desktop-additions', 'phone-panel', 'media-controls', 'security', 'welcome-folder'):
+                (state / f'{name}-v1').touch()
+            marker = state / 'utilities-launchers-v1'
+            utilities.set_strv.return_value = False
+            self.assertEqual(funcs['main'](), 1)
+            self.assertFalse(marker.exists())
+
+            utilities.set_strv.reset_mock()
+            utilities.set_strv.return_value = True
+            self.assertEqual(funcs['main'](), 0)
+            utilities.set_strv.assert_called_once_with('apps', ['org.gnome.Logs.desktop', 'app.drey.Warp.desktop'])
+            self.assertTrue(marker.exists())
+
+            utilities.set_strv.reset_mock()
+            self.assertEqual(funcs['main'](), 0)
+            utilities.set_strv.assert_not_called()
+
+    def test_utilities_migration_leaves_default_settings_and_removed_folders_alone(self):
+        funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
+        gio = Mock()
+        gio.Settings.new.return_value.get_strv.return_value = ['Utilities']
+        utilities = gio.Settings.new_with_path.return_value
+        utilities.get_user_value.return_value = None
+        self.assertTrue(funcs['migrate_utilities'](gio))
+        utilities.set_strv.assert_not_called()
+
+        gio.Settings.new.return_value.get_strv.return_value = ['System']
+        gio.Settings.new_with_path.reset_mock()
+        self.assertTrue(funcs['migrate_utilities'](gio))
+        gio.Settings.new_with_path.assert_not_called()
 
     def test_migration_is_additive_and_does_not_replace_custom_shortcuts(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))

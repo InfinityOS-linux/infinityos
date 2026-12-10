@@ -9,8 +9,9 @@ UPSTREAM_MEDIA_CONTROLS = 'media-controller@naimur'
 RETIRED_MEDIA = 'nowplay@LalaloyXyz'
 SECURITY_EXTENSION = 'infinity-security@infinityos.org'
 SECURITY_SYSTEM_APPS = ('org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop')
-SYSTEM_FOLDER_SCHEMA = 'org.gnome.desktop.app-folders.folder'
-SYSTEM_FOLDER_PATH = '/org/gnome/desktop/app-folders/folders/System/'
+APP_FOLDERS_SCHEMA = 'org.gnome.desktop.app-folders'
+APP_FOLDER_PATH = '/org/gnome/desktop/app-folders/folders/'
+UTILITIES_APPS = ('app.drey.Warp.desktop', 'nvidia-settings.desktop')
 EXTENSIONS = ('raccoonlauncher@shimafallah.github.io',)
 RETIRED_LOCKSCREEN = 'wack-lockscreen-clock@rinzler69-wastaken.github.com'
 
@@ -36,6 +37,26 @@ def configure_preview(user_data, *, use_gl, service):
         return True
     return False
 
+def app_folder(Gio, folder_id):
+    return Gio.Settings.new_with_path(f'{APP_FOLDERS_SCHEMA}.folder', f'{APP_FOLDER_PATH}{folder_id}/')
+
+def migrate_utilities(Gio):
+    folders = Gio.Settings.new(APP_FOLDERS_SCHEMA).get_strv('folder-children')
+    if 'Utilities' not in folders:
+        return True
+
+    utilities = app_folder(Gio, 'Utilities')
+    if utilities.get_user_value('apps') is None:
+        return True
+
+    apps = utilities.get_strv('apps')
+    assigned = set(apps) | set(utilities.get_strv('excluded-apps'))
+    for folder_id in folders:
+        if folder_id != 'Utilities':
+            assigned.update(app_folder(Gio, folder_id).get_strv('apps'))
+    additions = [app for app in UTILITIES_APPS if app not in assigned]
+    return not additions or utilities.set_strv('apps', apps + additions)
+
 def main():
     from gi.repository import Gio, GLib
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
@@ -44,6 +65,7 @@ def main():
     phone_panel_marker = state / 'phone-panel-v1'
     security_marker = state / 'security-v1'
     welcome_marker = state / 'welcome-folder-v1'
+    utilities_marker = state / 'utilities-launchers-v1'
     shell = Gio.Settings.new('org.gnome.shell')
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
@@ -97,28 +119,29 @@ def main():
         additions = list(SECURITY_SYSTEM_APPS) if migrate_security else []
         if migrate_welcome:
             additions.append('org.infinityos.Welcome.desktop')
-        folder = Gio.Settings.new_with_path(SYSTEM_FOLDER_SCHEMA, SYSTEM_FOLDER_PATH)
+        folder = app_folder(Gio, 'System')
         folder_apps = list(folder.get_strv('apps'))
         updated_apps = [*folder_apps, *(app for app in additions if app not in folder_apps)]
         if updated_apps != folder_apps and not folder.set_strv('apps', updated_apps):
             return 1
 
+    migrate_utility_apps = not utilities_marker.exists()
+    if migrate_utility_apps and not migrate_utilities(Gio):
+        return 1
+
     if updated != enabled and not shell.set_strv('enabled-extensions', updated):
         return 1
-    if first_run or migrate_phone_panel or migrate_media or migrate_security or migrate_welcome or updated != enabled:
+    completed_markers = [path for path, migrated in (
+        (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
+        (security_marker, migrate_security), (welcome_marker, migrate_welcome),
+        (utilities_marker, migrate_utility_apps),
+    ) if migrated]
+    if completed_markers or updated != enabled:
         Gio.Settings.sync()
-    if first_run or migrate_phone_panel or migrate_media or migrate_security or migrate_welcome:
+    if completed_markers:
         state.mkdir(parents=True, exist_ok=True)
-    if first_run:
-        marker.touch()
-    if migrate_media:
-        media_marker.touch()
-    if migrate_phone_panel:
-        phone_panel_marker.touch()
-    if migrate_security:
-        security_marker.touch()
-    if migrate_welcome:
-        welcome_marker.touch()
+        for path in completed_markers:
+            path.touch()
     return 0
 
 if __name__ == '__main__':

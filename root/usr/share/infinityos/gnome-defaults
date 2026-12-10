@@ -11,11 +11,28 @@ download-updates-notify=false
 exec='infinity-terminal'
 exec-arg='-e'
 
+[org/gnome/desktop/app-folders]
+folder-children=['System', 'Utilities', 'YaST', 'Pardus']
+
 [org/gnome/desktop/app-folders/folders/System]
+name='X-GNOME-Shell-System.directory'
+translate=true
 apps=['org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'org.gnome.Logs.desktop', 'org.freedesktop.MalcontentControl.desktop', 'org.gnome.SystemMonitor.desktop', 'com.infinityos.GhosTTY.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop', 'org.infinityos.Welcome.desktop']
 
 [org/gnome/desktop/app-folders/folders/Utilities]
-apps=['org.gnome.Decibels.desktop', 'org.gnome.Connections.desktop', 'org.gnome.Papers.desktop', 'org.gnome.FileRoller.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop']
+name='X-GNOME-Shell-Utilities.directory'
+translate=true
+apps=['org.gnome.Decibels.desktop', 'org.gnome.Connections.desktop', 'org.gnome.Papers.desktop', 'org.gnome.FileRoller.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop', 'app.drey.Warp.desktop', 'nvidia-settings.desktop']
+
+[org/gnome/desktop/app-folders/folders/YaST]
+name='suse-yast.directory'
+translate=true
+categories=['X-SuSE-YaST']
+
+[org/gnome/desktop/app-folders/folders/Pardus]
+name='X-Pardus-Apps.directory'
+translate=true
+categories=['X-Pardus-Apps']
 
 [org/gnome/shell/extensions/user-theme]
 name='Orchis-Purple-Dark-Compact'

@@ -54,18 +54,19 @@ index 053a83c..deb4fe2 100644
          raise CaptureStartError(f"portal capture setup failed: {exc}") from exc
 diff --git a/src/desktop_devices.py b/src/desktop_devices.py
 new file mode 100644
-index 0000000..8fae3af
+index 0000000..32f4111
 --- /dev/null
 +++ b/src/desktop_devices.py
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,17 @@
 +"""Use FluxCast discovery from a desktop menu without an interactive terminal."""
 +
 +
-+def discover(protocol, timeout):
++def discover(protocol, timeout, *, interface=None):
 +    if protocol == "wfd":
-+        from wfd import active_scan
++        from wfd import WFD_DEVICE_TYPE_SOURCE, active_scan
 +        return [(peer.address, peer.name or peer.address, peer)
-+                for peer in active_scan(timeout=timeout) if peer.address]
++                for peer in active_scan(interface=interface, timeout=timeout)
++                if peer.address and peer.wfd_device_type != WFD_DEVICE_TYPE_SOURCE]
 +    if protocol == "dlna":
 +        from dlna import discover_devices
 +        return [(device.udn, device.friendly_name or device.udn, device)
@@ -75,7 +76,7 @@ index 0000000..8fae3af
 +    return [(str(device.cast_info.uuid), device.cast_info.friendly_name or device.cast_info.host, device)
 +            for device in discover_devices(timeout=timeout) if device.cast_info.uuid]
 diff --git a/src/main.py b/src/main.py
-index 9bc75b3..e2f1345 100644
+index 9bc75b3..5b56711 100644
 --- a/src/main.py
 +++ b/src/main.py
 @@ -60,7 +60,9 @@ Wi-Fi Display (Miracast) Options:
@@ -101,7 +102,15 @@ index 9bc75b3..e2f1345 100644
              return s.getsockname()[0]
      except OSError:
          return "127.0.0.1"
-@@ -113,6 +115,8 @@ def parse_args() -> argparse.Namespace:
+@@ -109,10 +111,16 @@ def parse_args() -> argparse.Namespace:
+                               "dlna (UPnP fallback), or cast (Chromecast built-in)")
+     general.add_argument("--tray", action="store_true",
+                          help="Launch system tray interface (no terminal needed)")
++    general.add_argument("--settings", action="store_true",
++                         help="Open casting settings")
++    general.add_argument("--desktop", action="store_true",
++                         help="Use desktop casting defaults and the saved settings profile")
+     general.add_argument("--doctor", action="store_true",
                           help="Print passive system capability diagnostics and exit")
      general.add_argument("--doctor-json", action="store_true", dest="doctor_json",
                           help="Print diagnostics as JSON and exit")
@@ -110,7 +119,7 @@ index 9bc75b3..e2f1345 100644
 
      # Streaming & Encoding Options
      stream_opts = parser.add_argument_group("Streaming & Encoding Options")
-@@ -137,12 +141,14 @@ def parse_args() -> argparse.Namespace:
+@@ -137,12 +145,14 @@ def parse_args() -> argparse.Namespace:
                             help="Stream transport (default: hls for cast, progressive-ts "
                                  "for dlna); live-ts is experimental")
      dlna_cast.add_argument("--capture-backend", default="auto", dest="capture_backend",
@@ -127,21 +136,57 @@ index 9bc75b3..e2f1345 100644
      dlna_cast.add_argument("--monitor", default=None, dest="monitor_name",
                             help="Pre-select monitor by name for any protocol (wfd/dlna/cast), e.g. eDP-1 (skips picker)")
 
-@@ -315,6 +321,13 @@ def _wait_for_hls_segments(required_segments: int = 2, timeout: float = 15.0) ->
+@@ -247,6 +257,20 @@ def parse_args() -> argparse.Namespace:
+                           "Off by default; requires access to /dev/uinput")
+
+     args = parser.parse_args()
++    if args.desktop:
++        from ui.tray_config import load_preferred_monitor, load_profile
++        args = parser.parse_args(load_profile(args.protocol) + sys.argv[1:])
++        wayland = os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" or os.environ.get("WAYLAND_DISPLAY")
++        backend = "portal" if wayland else "x11grab"
++        if args.wfd_capture_backend == "auto":
++            args.wfd_capture_backend = backend
++        if args.capture_backend == "auto":
++            args.capture_backend = backend
++        if args.transport is None:
++            args.transport = "hls"
++        if args.monitor_name is None and (args.wfd_capture_backend if args.protocol == "wfd"
++                                          else args.capture_backend) != "portal":
++            args.monitor_name = load_preferred_monitor(args.protocol)
+
+     # --bitrate defaults to None only so an explicit value can be told apart
+     # from the default (#80). None must not escape this function: the DLNA and
+@@ -315,6 +339,28 @@ def _wait_for_hls_segments(required_segments: int = 2, timeout: float = 15.0) ->
  def main() -> None:
      args = parse_args()
 
++    if args.settings:
++        from ui.settings import run_settings
++        run_settings()
++        return
++
 +    if args.discover_json:
 +        from desktop_devices import discover
++        if args.desktop:
++            duration = args.wfd_timeout if args.protocol == "wfd" else args.discover_timeout
++            # A Wi-Fi Direct scan can wait once per backend before falling back.
++            deadline = max(22, 2 * duration + 16)
++            command = ["/usr/bin/timeout", "--kill-after=2s", f"{deadline}s", sys.executable,
++                       "-Esu", __file__, "--discover-json", "--protocol", args.protocol,
++                       f"--discover-timeout={duration}"]
++            if args.wfd_interface:
++                command.append(f"--wfd-interface={args.wfd_interface}")
++            os.execv(command[0], command)
 +        with redirect_stdout(sys.stderr):
-+            devices = discover(args.protocol, args.discover_timeout)
++            devices = discover(args.protocol, args.discover_timeout, interface=args.wfd_interface)
 +        print(json.dumps([{"id": key, "name": name} for key, name, _ in devices]))
 +        return
 +
      print(f"[FluxCast] Version: {get_fluxcast_version()}")
 
      if args.transport is None:
-@@ -356,7 +369,20 @@ def main() -> None:
+@@ -356,7 +402,20 @@ def main() -> None:
              sys.exit(1)
          return
 
@@ -163,7 +208,7 @@ index 9bc75b3..e2f1345 100644
      session_id = new_session_id()
      prepare_hls_dir(session_id)
      if args.transport == "live-ts":
-@@ -372,11 +398,11 @@ def main() -> None:
+@@ -372,11 +431,11 @@ def main() -> None:
 
      ffmpeg_procs = None
      stream_server = None
@@ -178,7 +223,7 @@ index 9bc75b3..e2f1345 100644
              try:
                  if args.protocol == "dlna":
                      from dlna import stop_cast
-@@ -391,7 +417,7 @@ def main() -> None:
+@@ -391,7 +450,7 @@ def main() -> None:
          stop_capture(ffmpeg_procs)
          _restore_term(_tty_state)
          print("[FluxCast] Stopped. Goodbye!")
@@ -187,7 +232,7 @@ index 9bc75b3..e2f1345 100644
 
      signal.signal(signal.SIGINT, shutdown)
      signal.signal(signal.SIGTERM, shutdown)
-@@ -408,7 +434,9 @@ def main() -> None:
+@@ -408,7 +467,9 @@ def main() -> None:
          if monitor is None:
              available = ", ".join(m.name for m in all_mons) or "none"
              print(f"[FluxCast] ERROR: Monitor '{args.monitor_name}' not found. Available: {available}")
@@ -198,7 +243,7 @@ index 9bc75b3..e2f1345 100644
      else:
          monitor = prompt_monitor()
 
-@@ -422,7 +450,7 @@ def main() -> None:
+@@ -422,7 +483,7 @@ def main() -> None:
      print("[FluxCast] Screen capture started.")
 
      # HTTP server serves the HLS playlist and MPEG-TS segments from the
@@ -207,7 +252,7 @@ index 9bc75b3..e2f1345 100644
      # LAN address; session prefix + client ACL are enforced in the handler.
      # Cast uses a CORS-enabled handler (Chromecast needs it for HLS); dlna keeps
      # the plain handler so its responses stay byte-identical to before.
-@@ -439,7 +467,7 @@ def main() -> None:
+@@ -439,7 +500,7 @@ def main() -> None:
          print(
              f"[FluxCast] ERROR: Could not bind HTTP server to {host}:{args.port}: {exc}"
          )
@@ -216,7 +261,7 @@ index 9bc75b3..e2f1345 100644
      print(f"[FluxCast] HTTP server: {stream_url}")
      print(f"[FluxCast] Session: {session_id}")
      print(f"[FluxCast] Transport: {args.transport}")
-@@ -447,36 +475,34 @@ def main() -> None:
+@@ -447,36 +508,34 @@ def main() -> None:
      print("[FluxCast] Waiting for HLS source to start…", end="", flush=True)
      if not _wait_for_hls_segments(required_segments=2, timeout=30.0):
          print("[FluxCast] ERROR: ffmpeg produced no playable HLS segments.")
@@ -316,6 +361,72 @@ index 6231f61..b211cd7 100644
      HLS_DIR = session_dir
      PROGRESSIVE_TS_PATH = os.path.join(HLS_DIR, "progressive.ts")
      return HLS_DIR
+diff --git a/src/ui/__init__.py b/src/ui/__init__.py
+index e88ea33..07e7332 100644
+--- a/src/ui/__init__.py
++++ b/src/ui/__init__.py
+@@ -1,5 +1,6 @@
+-"""Public surface of the ui package; the code lives in tray.py."""
++"""Load the tray backend only when launching the legacy tray interface."""
+
+-from .tray import (  # noqa: F401
+-    run_tray
+-)
++
++def run_tray():
++    from .tray import run_tray as launch
++    launch()
+diff --git a/src/ui/settings.py b/src/ui/settings.py
+index 6fd4892..a1367e7 100644
+--- a/src/ui/settings.py
++++ b/src/ui/settings.py
+@@ -5,6 +5,7 @@ write anything load_profile() would refuse.
+ """
+
+ import configparser
++from io import BytesIO
+ import os
+ import subprocess
+ import threading
+@@ -12,7 +13,7 @@ import tkinter as tk
+ from tkinter import font as tkfont
+ from tkinter import messagebox
+
+-from PIL import Image, ImageTk
++from PIL import Image
+
+ from i18n import _l
+ from ui.tray_config import _MODE_OPTIONS, get_config_path
+@@ -416,7 +417,7 @@ class _Section:
+         return values, problems
+
+
+-def _run():
++def run_settings():
+     scale = _SCALE
+     root = tk.Tk()
+     root.title(_l("FluxCast Settings"))
+@@ -460,9 +461,10 @@ def _run():
+
+     icon = None
+     try:
+-        icon = ImageTk.PhotoImage(
+-            Image.open(_ICON_PATH).resize((int(20 * scale), int(20 * scale)), Image.LANCZOS)
+-        )
++        png = BytesIO()
++        size = int(20 * scale)
++        Image.open(_ICON_PATH).resize((size, size), Image.LANCZOS).save(png, "PNG")
++        icon = tk.PhotoImage(data=png.getvalue(), format="png")
+         tk.Label(nav, image=icon, bg=BG).pack(side="left", padx=(0, int(12 * scale)))
+         root.iconphoto(True, icon)
+     except Exception:
+@@ -563,5 +565,5 @@ def show_settings() -> None:
+     global _settings_thread
+     if _settings_thread is not None and _settings_thread.is_alive():
+         return
+-    _settings_thread = threading.Thread(target=_run, daemon=True)
++    _settings_thread = threading.Thread(target=run_settings, daemon=True)
+     _settings_thread.start()
 diff --git a/src/ui/tray.py b/src/ui/tray.py
 index b3dfeeb..c398421 100644
 --- a/src/ui/tray.py
@@ -345,3 +456,16 @@ index b3dfeeb..c398421 100644
      log_fp = open(_LOG_PATH, "ab", buffering=0)
      log_fp.write(f"\n=== {target} :: {' '.join(cmd)} ===\n".encode())
      proc = subprocess.Popen(cmd, stdout=log_fp, stderr=subprocess.STDOUT)
+diff --git a/src/ui/tray_config.py b/src/ui/tray_config.py
+index f82738f..abfbc55 100644
+--- a/src/ui/tray_config.py
++++ b/src/ui/tray_config.py
+@@ -115,7 +115,7 @@ _DLNA_CAST_OPTIONS = {
+     "port": _Option(_port),
+     "discover-timeout": _Option(_positive_int),
+     "transport": _Option(_choice("progressive-ts", "hls", "live-ts")),
+-    "capture-backend": _Option(_choice("auto", "wf-recorder", "x11grab")),
++    "capture-backend": _Option(_choice("auto", "portal", "wf-recorder", "x11grab")),
+ }
+
+ _MODE_OPTIONS = {

@@ -487,6 +487,7 @@ const CaffeineToggle = GObject.registerClass({
             'title': _("Don't sleep"),
             toggleMode: false
         });
+        this.add_style_class_name('infinity-dont-sleep-toggle');
 
         this._settings = Me._settings;
         this._path = Me.path;

@@ -7,7 +7,9 @@ URL:            https://github.com/IlyaP358/fluxcast
 Source0:        infinityos-fluxcast-%{version}.tar.gz
 BuildArch:      noarch
 Provides:       fluxcast = %{version}-%{release}
+Provides:       infinityos-fluxcast-desktop = 1
 Requires:       python3
+Requires:       /usr/bin/timeout
 Requires:       python3-dbus-next
 Requires:       python3-casttube
 Requires:       python3-dateutil
@@ -56,8 +58,6 @@ cp -a usr %{buildroot}/
 
 %files
 %{_bindir}/fluxcast
-%{_datadir}/applications/fluxcast.desktop
-%{_datadir}/icons/hicolor/512x512/apps/fluxcast.png
 %{_datadir}/fluxcast/
 %{_datadir}/infinityos/build-revisions/infinityos-fluxcast
 %license %{_datadir}/licenses/infinityos-fluxcast/
