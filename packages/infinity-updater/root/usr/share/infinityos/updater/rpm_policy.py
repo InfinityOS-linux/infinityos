@@ -35,7 +35,7 @@ def system_exclusions(base, libdnf5):
     if not specs:
         return {}
     return {repo.get_id(): specs for repo in repos
-            if repo.get_id() not in ('infinityos', 'infinityos-next', '@System')}
+            if repo.get_id() not in ('infinityos', 'infinityos-next', 'infinityos-beta', '@System')}
 
 
 def options(policy):

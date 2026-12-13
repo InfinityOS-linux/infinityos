@@ -2,7 +2,9 @@
 # The only privileged RPM operation exposed by InfinityUpdater.
 set -euo pipefail
 
-if [[ $EUID -ne 0 || ( $# -ne 0 && ( $# -ne 2 || $1 != --local-rpm || ! -f $2 ) ) ]]; then
+if [[ $EUID -ne 0 || ( $# -ne 0 &&
+    ! ( $# -eq 1 && ( $1 == --beta-on || $1 == --beta-off ) ) &&
+    ! ( $# -eq 2 && $1 == --local-rpm && -f $2 && $2 == /* ) ) ]]; then
     echo 'Infinity OS system upgrade must be authorized by polkit.' >&2
     exit 2
 fi

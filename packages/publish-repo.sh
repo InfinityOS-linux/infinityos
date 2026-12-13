@@ -23,16 +23,41 @@ fedora=${release[1]}
 fingerprint=0CEBC6680F0EF50BD376CBB034715734803514AC
 rpm --import "$repo/root/etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos"
 
-source_dir="$public/rpm/$fedora/releases/$version/source"
+release_dir="$public/rpm/$fedora/releases/$version"
+beta="$repo/.build/beta-output"
+python3 "$repo/packages/hdr/route.py" "$rpms" "$repo/.build/hdr-output" "$beta"
+source_dir="$release_dir/source"
 mkdir -p "$source_dir"
 cp "$rpms"/{libinput,gnome-control-center,infinityos-droidloom-presenter}-*.src.rpm "$source_dir/"
-for source_rpm in "$source_dir"/*.src.rpm; do
+mkdir -p "$release_dir/beta/source"
+for source_rpm in "$beta"/*.src.rpm; do
+  [[ -f $source_rpm ]] || continue
+  cp "$source_rpm" "$release_dir/beta/source/"
+done
+if [[ $(<"$repo/packages/hdr/channel") == stable ]]; then
+  cp "$rpms"/mutter-*.src.rpm "$source_dir/"
+fi
+for source_rpm in "$source_dir"/*.src.rpm "$release_dir/beta/source"/*.src.rpm; do
+  [[ -f $source_rpm ]] || continue
   rpmsign --addsign --define "_gpg_name $fingerprint" "$source_rpm"
   rpm --checksig "$source_rpm" | grep -q 'digests signatures OK'
 done
 
 compgen -G "$rpms/gnome-control-center-filesystem-51.*.infinityos.*.noarch.rpm" >/dev/null || {
   echo 'Missing GNOME Settings filesystem RPM' >&2; exit 1;
+}
+
+sign_repo() {
+  local dir=$1 rpmfile
+  for rpmfile in "$dir"/*.rpm; do
+    [[ -f $rpmfile ]] || continue
+    rpmsign --addsign --define "_gpg_name $fingerprint" "$rpmfile"
+    rpm --checksig "$rpmfile" | grep -q 'digests signatures OK'
+  done
+  createrepo_c "$dir"
+  gpg --batch --yes --armor --detach-sign -o "$dir/repodata/repomd.xml.asc" \
+    "$dir/repodata/repomd.xml"
+  gpg --batch --verify "$dir/repodata/repomd.xml.asc" "$dir/repodata/repomd.xml"
 }
 
 for arch in aarch64 x86_64; do
@@ -66,14 +91,14 @@ for arch in aarch64 x86_64; do
       cp "$rpmfile" "$dir/"
     fi
   done
-  for rpmfile in "$dir"/*.rpm; do
-    rpmsign --addsign --define "_gpg_name $fingerprint" "$rpmfile"
-    rpm --checksig "$rpmfile" | grep -q 'digests signatures OK'
+  beta_dir="$release_dir/beta/$arch"
+  mkdir -p "$beta_dir"
+  for rpmfile in "$beta"/*."$arch".rpm "$beta"/*.noarch.rpm; do
+    [[ -f $rpmfile ]] || continue
+    cp "$rpmfile" "$beta_dir/"
   done
-  createrepo_c "$dir"
-  gpg --batch --yes --armor --detach-sign -o "$dir/repodata/repomd.xml.asc" \
-    "$dir/repodata/repomd.xml"
-  gpg --batch --verify "$dir/repodata/repomd.xml.asc" "$dir/repodata/repomd.xml"
+  sign_repo "$dir"
+  sign_repo "$beta_dir"
   if [[ $version == 1.0 ]]; then
     mkdir -p "$public/rpm/$fedora/$arch"
     cp -a "$dir/." "$public/rpm/$fedora/$arch/"

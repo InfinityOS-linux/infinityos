@@ -48,6 +48,8 @@ class UpdaterTests(unittest.TestCase):
         lock.start()
         self.addCleanup(lock.stop)
         self.enterContext(patch.object(upgrade_release, 'TRANSACTION', self.home / 'transaction.json'))
+        self.enterContext(patch.object(upgrade_release, 'TRIGGER', self.home / 'system-update'))
+        self.enterContext(patch('beta.installed', return_value=set()))
         current = patch.object(checker, 'installed_version', return_value=('1.0', 44))
         latest = patch.object(checker, 'load_manifest', return_value={
             'version': '1.0', 'fedora_release': 44})

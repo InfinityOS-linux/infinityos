@@ -10,6 +10,7 @@ from i18n import tr, update_count
 from pending import package_key
 from progress import run_update_command
 import flatpak_updates
+import beta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from launcher_backend import privileged_transaction, progress_reporting, run_privileged
@@ -405,7 +406,25 @@ def main():
             subtitle = Gtk.Label(label=tr('Packages • Flatpaks • Firmware'), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
             subtitle.add_css_class('hero-subtitle')
             hero.append(subtitle)
-            layout.append(hero)
+            header = Gtk.Overlay(child=hero)
+            gear = Gtk.MenuButton(icon_name='emblem-system-symbolic', halign=Gtk.Align.END,
+                                  valign=Gtk.Align.START, margin_top=10, margin_end=10)
+            gear.add_css_class('flat')
+            gear.add_css_class('circular')
+            gear.set_tooltip_text(tr('Update settings'))
+            gear.update_property([Gtk.AccessibleProperty.LABEL], [tr('Update settings')])
+            menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                           margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+            self.beta_toggle = Gtk.CheckButton(label=tr('Beta Updates'))
+            self.beta_handler = self.beta_toggle.connect('toggled', self.change_beta)
+            menu.append(self.beta_toggle)
+            self.beta_info = Gtk.Label(wrap=True, xalign=0, max_width_chars=32)
+            self.beta_info.add_css_class('dim-label')
+            menu.append(self.beta_info)
+            self.beta_menu = Gtk.Popover(child=menu, position=Gtk.PositionType.BOTTOM)
+            gear.set_popover(self.beta_menu)
+            header.add_overlay(gear)
+            layout.append(header)
 
             self.content = Gtk.Stack(vexpand=True)
             self.content.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
@@ -638,8 +657,46 @@ def main():
             card.append(detail)
             return card
 
+        def change_beta(self, toggle):
+            enable = toggle.get_active()
+            self.beta_menu.popdown()
+            self.busy = True
+            self.hold()
+            self.progress.set_fraction(0)
+            self.progress.set_visible(True)
+            self.recovery.set_visible(False)
+            self.progress_known = False
+            self.progress_source = GLib.timeout_add(100, self.pulse_progress)
+            self.render()
+
+            def work():
+                try:
+                    args = ['pkexec', '/usr/libexec/infinityos-upgrade-system',
+                            '--beta-on' if enable else '--beta-off']
+                    result = apply_command(tr('Beta Updates'), args, self.report_progress)
+                    if result.returncode:
+                        raise RuntimeError(result.stderr.strip() or result.stdout.strip()
+                                           or tr('Update settings unchanged.'))
+                    prepared = offline_status().get('pending', False)
+                    notice = (tr('Updates downloaded, restart to update.') if prepared else
+                              tr('Beta Updates enabled.') if enable else tr('Beta Updates disabled.'))
+                    state = refresh_state(force=True)
+                    GLib.idle_add(self.finish_refresh, state, notice, None, prepared)
+                except Exception as error:
+                    GLib.idle_add(self.finish_error, str(error), offline_status().get('pending', False))
+            threading.Thread(target=work, daemon=True).start()
+
         def render(self):
             offline = offline_status()
+            restoring = beta.RESTORING.exists()
+            locked = offline.get('pending') or Path('/etc/infinityos-release-pending.json').exists()
+            with self.beta_toggle.handler_block(self.beta_handler):
+                self.beta_toggle.set_active(beta.REPO.exists() or (restoring and not locked))
+            self.beta_toggle.set_sensitive(not self.busy and not locked and not self.offline)
+            self.beta_info.set_text(
+                tr('Restart to finish the pending update first.') if locked else
+                tr('Turn this off again to retry restoring stable packages.') if restoring else
+                tr('Get beta system packages alongside regular updates. Turn off to restore stable versions. A restart may be needed.'))
             rows = update_rows(self.state.get('updates', []), offline)
             deferred = [item for item in rows if item.get('deferred') and not item.get('problem')]
             problems = [item for item in rows if item.get('problem')]

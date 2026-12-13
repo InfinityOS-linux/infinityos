@@ -122,6 +122,8 @@ def main():
                            stdout=log, stderr=subprocess.STDOUT,
                            env={**os.environ, 'DNF_SYSTEM_UPGRADE_NO_REBOOT': '1'})
             result['phase'] = 'finalize'
+            import beta
+            beta.finish_restore()
             write_result(result, directory)
             # This root-owned marker prevents a release being finalized before DNF succeeds.
             marker = Path('/run/infinityos-offline-success')

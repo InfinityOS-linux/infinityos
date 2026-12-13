@@ -7,6 +7,7 @@ URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-repos-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       dnf5
+Provides:       infinityos-beta-repository-policy
 
 %description
 Configures the signed Infinity OS RPM repository and initializes metadata

@@ -190,6 +190,7 @@ class UpdaterActionsTests(unittest.TestCase):
         namespace = {'Gtk': Gtk, 'Pango': Pango, 'datetime': datetime,
                      'tr': lambda text: text, 'update_count': lambda count: f'{count} available updates',
                      'offline_status': lambda: {}, 'update_rows': module.update_rows,
+                     'beta': module.beta, 'Path': Path,
                      'restart_ready': module.restart_ready,
                      'OFFLINE_FAILURE_PHASES': module.OFFLINE_FAILURE_PHASES}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(source), 'exec'), namespace)
@@ -197,8 +198,10 @@ class UpdaterActionsTests(unittest.TestCase):
         ready = dict(kind='RPM', name='ready', version='2-1', source='repo', arch='x86_64')
         app = SimpleNamespace(state={'updates': [held], 'errors': []}, checking=False,
                               offline=False, busy=False, items=Gtk.Box(), content=Mock(),
+                              beta_toggle=Gtk.CheckButton(), beta_info=Gtk.Label(),
                               refresh=Gtk.Button(), apply=Gtk.Button(), release_apply=Gtk.Button(),
                               status=Gtk.Label(), layout_actions=Mock())
+        app.beta_handler = app.beta_toggle.connect('toggled', lambda *_: self.fail('unexpected channel change'))
         app.update_card = lambda item: namespace['update_card'](app, item)
         def children(widget):
             result = []

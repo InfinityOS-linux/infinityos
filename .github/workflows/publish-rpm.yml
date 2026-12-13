@@ -58,6 +58,7 @@ jobs:
             dnf -qy install python3 python3-gobject python3-libdnf5 flatpak flatpak-libs rpm-build createrepo_c gtk4 gsettings-desktop-schemas gjs libadwaita gnome-online-accounts gstreamer1-plugins-base gstreamer1-plugins-good gvfs xorg-x11-server-Xvfb dbus-daemon
             dbus-run-session -- env INFINITY_NATIVE_FLATPAK=1 python3 tests/test_flatpak_updates.py -v
             INFINITY_NATIVE_DNF_REQUIRED=1 python3 tests/test_rpm_compatibility.py -v
+            INFINITY_NATIVE_DNF_REQUIRED=1 python3 tests/test_beta_updates.py -v
             for lang in en pl; do
               LANGUAGE="$lang" GSETTINGS_BACKEND=memory dbus-run-session -- xvfb-run -a python3 tests/welcome-gtk.py
             done
@@ -306,6 +307,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Build HDR compositor and Settings together
+        run: INFINITY_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER" packages/build-hdr-rpms.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hdr-${{ matrix.arch }}
+          path: .build/hdr-output/*.rpm
+          if-no-files-found: error
+          retention-days: 1
+
   verify-desktop-rpms:
     name: Verify patched desktop RPM upgrades
     runs-on: ubuntu-24.04
@@ -376,6 +386,16 @@ jobs:
           pattern: rpm-*
           merge-multiple: true
           path: .build/rpm-output
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: hdr-*
+          merge-multiple: true
+          path: .build/hdr-output
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: beta-*
+          merge-multiple: true
+          path: .build/beta-output
       - name: Sign and index both architectures
         env:
           RPM_SIGNING_KEY_B64: ${{ secrets.RPM_SIGNING_KEY_B64 }}

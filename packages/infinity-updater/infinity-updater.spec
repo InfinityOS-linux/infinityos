@@ -18,6 +18,7 @@ Requires:       btrfs-progs
 Requires:       util-linux-core
 Requires:       gnupg2
 Requires:       infinityos-repos >= 1.0.0
+Requires:       infinityos-beta-repository-policy
 Requires:       infinityos-shell-extensions >= 1.0.0
 Requires:       infinity-setup >= 1.0.1
 Requires:       infinityos-flatpak-ref-update

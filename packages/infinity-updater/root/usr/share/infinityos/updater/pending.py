@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+import beta
 import rpm_policy
 
 RESULT_DIRECTORY = Path('/var/lib/infinityos')
@@ -149,9 +150,13 @@ def stage_command(command, allow_retry=True):
         return subprocess.run(command, check=True)
 
 
-def stage(local_rpm=None):
+def stage(local_rpm=None, *, restore=None):
     if Path('/etc/infinityos-release-pending.json').exists():
         raise RuntimeError('A release upgrade is pending. Complete or recover it first.')
+    if restore and (TRIGGER.is_symlink() or TRIGGER.exists() or local_rpm):
+        raise RuntimeError('Cannot replace another update with a stable restoration.')
+    if not restore and beta.RESTORING.exists():
+        raise RuntimeError('Complete the return to stable packages first.')
     if local_rpm:
         local_rpm = str(Path(local_rpm).resolve(strict=True))
     existing = TRIGGER.is_symlink()
@@ -220,6 +225,8 @@ def stage(local_rpm=None):
         command += ['do', '--offline', '--refresh', '--no-best', '--no-allow-downgrade', '--action=upgrade', '*', '--action=install', *specs]
         if local_rpm:
             command.append(local_rpm)
+    elif restore:
+        command = beta.restore_command(restore)
     elif local_rpm:
         command += ['install', '--offline', '--', local_rpm]
     else:
@@ -242,11 +249,15 @@ def stage(local_rpm=None):
                 transaction_path.unlink(missing_ok=True)
                 (OFFLINE / 'offline-transaction-state.toml').unlink(missing_ok=True)
             stage_command(command, allow_retry=not local_rpm)
+            if restore and not transaction_path.exists():
+                raise RuntimeError('DNF could not prepare a stable replacement.')
             if not transaction_path.exists():
                 if existing:
                     raise RuntimeError('No replacement transaction was prepared.')
                 return
             transaction = json.loads(transaction_path.read_text())
+            if restore:
+                beta.validate_restore(restore, transaction, transaction_packages(transaction))
             if not any(transaction.get(key) for key in ('rpms', 'groups', 'environments')):
                 if existing:
                     raise RuntimeError('No replacement transaction was prepared.')
@@ -282,7 +293,11 @@ def main():
         raise RuntimeError('System update preparation requires administrator authorization.')
     with open('/run/infinityos-update.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        stage(sys.argv[1] if len(sys.argv) == 2 else None)
+        arg = sys.argv[1] if len(sys.argv) == 2 else None
+        if arg in ('--beta-on', '--beta-off'):
+            beta.change(arg == '--beta-on', stage, TRIGGER)
+        else:
+            stage(arg)
 
 
 if __name__ == '__main__':

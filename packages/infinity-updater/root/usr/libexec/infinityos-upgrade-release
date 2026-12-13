@@ -24,6 +24,7 @@ OS_RELEASE = Path('/etc/os-release')
 PENDING = Path('/etc/infinityos-release-pending.json')
 TRANSACTION = Path('/usr/lib/sysimage/libdnf5/offline/transaction.json')
 LOCK = Path('/run/infinityos-update.lock')
+TRIGGER = Path('/system-update')
 
 
 def run(args, *, capture=False):
@@ -49,6 +50,9 @@ def main(argv):
 
 
 def prepare(argv):
+    import beta
+    if beta.REPO.exists() or beta.RESTORING.exists() or beta.installed():
+        raise ValueError('Turn off Beta Updates and finish restoring stable packages first.')
     requested, requested_fedora = argv[1:]
     version_tuple(requested)
     if not requested_fedora.isdecimal():
@@ -83,7 +87,7 @@ def prepare(argv):
                '--setopt=infinityos-next.gpgcheck=1',
                '--setopt=infinityos-next.repo_gpgcheck=1',
                '--setopt=infinityos-next.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos']
-    if Path('/system-update').is_symlink():
+    if TRIGGER.is_symlink():
         raise ValueError('Another system update is pending; restart first')
     if PENDING.exists() and json.loads(PENDING.read_text()).get('version') != requested:
         raise ValueError('Retry the pending release or restore its recovery snapshot first')

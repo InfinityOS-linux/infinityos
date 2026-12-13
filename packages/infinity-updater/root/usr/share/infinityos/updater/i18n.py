@@ -4,6 +4,15 @@ import locale
 
 
 POLISH = {
+    'Update settings': 'Ustawienia aktualizacji',
+    'Beta Updates': 'Aktualizacje beta',
+    'Update settings unchanged.': 'Ustawienia aktualizacji nie zostały zmienione.',
+    'Beta Updates enabled.': 'Włączono aktualizacje beta.',
+    'Beta Updates disabled.': 'Wyłączono aktualizacje beta.',
+    'Restart to finish the pending update first.': 'Najpierw uruchom komputer ponownie, aby dokończyć aktualizację.',
+    'Turn this off again to retry restoring stable packages.': 'Wyłącz ponownie, aby ponowić próbę przywrócenia stabilnych pakietów.',
+    'Get beta system packages alongside regular updates. Turn off to restore stable versions. A restart may be needed.':
+        'Pobieraj pakiety beta wraz ze zwykłymi aktualizacjami. Wyłącz, aby przywrócić stabilne wersje. Może być wymagane ponowne uruchomienie.',
     'NVIDIA graphics driver mismatch':
         'Niezgodne wersje sterownika NVIDIA',
     'The desktop is using driver {loaded}, but apps need {expected}. Wait for the driver build to finish. If this message persists, check the akmods build log in /var/cache/akmods/nvidia/.':

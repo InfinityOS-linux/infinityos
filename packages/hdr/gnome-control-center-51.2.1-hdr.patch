@@ -1,0 +1,2239 @@
+diff --git a/panels/display/HDR.md b/panels/display/HDR.md
+new file mode 100644
+index 0000000..01d31cb
+--- /dev/null
++++ b/panels/display/HDR.md
+@@ -0,0 +1,33 @@
++# HDR calibration for GNOME Settings 51.2.1
++
++This development branch pairs with [Mutter HDR 51.2](https://github.com/godorowski/mutter-hdr/tree/infinityos/hdr-51) and its matching GSettings schema. The Displays panel checks for the schema key and its type. That check cannot verify which compositor binary is running.
++
++## Calibrate a display
++
++In a development session, select a display in **Settings → Displays**, turn on HDR and confirm the display changes. For multiple monitors use joined displays. Select **Calibrate HDR** on the desired output.
++
++1. Enter a measured or manufacturer-specified peak brightness in nits. The three patches carry 80%, 90% and 100% of that signal level.
++2. Enter SDR white at 100% desktop brightness. The center patch carries that signal level. White must be positive and no greater than the peak. The maximum peak is 10,000 nits.
++3. Review both values and the connector before saving. Cancel, Escape and display reconfiguration discard unsaved edits. To remove an override, reopen the wizard and confirm **Restore Display Defaults**.
++
++For an unconfigured display the starting values of 600 and 203 nits are examples. They are not measurements. Patterns use floating-point Rec. 2100 PQ textures. GTK, the compositor, brightness settings, Night Light and the panel can all change the result. A clipped preview alone cannot establish the panel’s peak. Edits change only these patches until saved. After saving or resetting, choose Keep within 15 seconds or the change reverts. The timer runs in Settings and cannot recover from a process crash.
++
++Use **HDR Profile** to import a measured MHC2 ICC profile or remove a correction. The companion Mutter package must install `mutter-hdr-calibrate` on PATH. The chooser validates the file before Apply and provides the same timed confirmation. Reset a manual override to use profile luminance.
++
++**HDR Rendering** offers per-output game calibration for explicitly tagged Windows surfaces and a 0–150% SDR color intensity adjustment. These preferences take effect immediately.
++
++The monitor key includes the connector, vendor, product and serial. A port change requires a separate calibration. The wizard checks for conflicting edits on the selected monitor and merges unrelated entries at save time. GSettings does not provide an atomic compare-and-swap for this array.
++
++## Test in isolation
++
++Build the Settings tree with its usual dependencies and tests enabled. Run the tests on a disposable display.
++
++```sh
++meson setup build -Dtests=true
++meson compile -C build
++xvfb-run -a meson test -C build hdr-calibration --print-errorlogs
++```
++
++Meson uses a minimal test schema and an in-memory settings backend. To run against a build of the companion schema, set `GSETTINGS_SCHEMA_DIR` to the Mutter build’s `data` directory and run `build/panels/display/test-hdr-calibration` with `GSETTINGS_BACKEND=memory`. Tests exercise the wizard controls, monitor isolation, conflict handling and PQ samples before output conversion.
++
++For integration, start Settings on one monitor and choose a different HDR display. Check that the patches appear only on the chosen monitor in fullscreen. Close with Escape, reopen, then disconnect the selected monitor before saving. Check that its entry did not change. Repeat with the stock schema and an SDR output to check that the row is hidden. Physical HDR luminance, gaming, capture and direct scanout still require hardware validation.
+diff --git a/panels/display/cc-display-settings.blp b/panels/display/cc-display-settings.blp
+index 436fc7b..0a024b4 100644
+--- a/panels/display/cc-display-settings.blp
++++ b/panels/display/cc-display-settings.blp
+@@ -84,6 +84,53 @@ template $CcDisplaySettings: Box {
+       notify::active => $on_hdr_row_active_changed_cb(template);
+     }
+ 
++    Adw.ExpanderRow rendering_row {
++      visible: false;
++      title: _("HDR Rendering");
++
++      Adw.SwitchRow game_row {
++        title: _("Use Game HDR Calibration");
++        subtitle: _("Keep the brightness set by games that use Windows HDR. Desktop brightness still applies to other apps.");
++      }
++
++      Adw.SpinRow saturation_row {
++        title: _("SDR Color Intensity (%)");
++        subtitle: _("100 preserves the original colors");
++        numeric: true;
++        adjustment: Adjustment {
++          lower: 0;
++          upper: 150;
++          step-increment: 1;
++          page-increment: 10;
++          value: 100;
++        };
++      }
++    }
++
++    Adw.ActionRow profile_row {
++      visible: false;
++      title: _("HDR Profile…");
++      activatable: true;
++      use-markup: false;
++      subtitle-lines: 1;
++      activated => $on_profile_activated_cb(template);
++
++      Image {
++        icon-name: "go-next-symbolic";
++      }
++    }
++
++    Adw.ActionRow calibration_row {
++      visible: false;
++      title: _("Calibrate HDR…");
++      activatable: true;
++      activated => $on_calibration_activated_cb(template);
++
++      Image {
++        icon-name: "go-next-symbolic";
++      }
++    }
++
+     Adw.SwitchRow underscanning_row {
+       width-request: 100;
+       title: _("Adjust for _TV");
+diff --git a/panels/display/cc-display-settings.c b/panels/display/cc-display-settings.c
+index f63732b..767e3a7 100644
+--- a/panels/display/cc-display-settings.c
++++ b/panels/display/cc-display-settings.c
+@@ -23,6 +23,8 @@
+ #include "cc-display-config-manager.h"
+ #include "cc-display-config.h"
+ #include "cc-display-panel.h"
++#include "cc-hdr-calibration.h"
++#include "cc-hdr-profile.h"
+ #include <float.h>
+ #include <gio/gio.h>
+ #include <glib/gi18n.h>
+@@ -64,6 +66,15 @@ struct _CcDisplaySettings {
+     GtkWidget *scale_buttons_row;
+     GtkWidget *scale_combo_row;
+     AdwSwitchRow *hdr_row;
++    AdwActionRow *calibration_row;
++    AdwActionRow *profile_row;
++    gboolean profiles_supported;
++    gboolean rendering_supported;
++    gboolean reading_rendering;
++    AdwExpanderRow *rendering_row;
++    AdwSwitchRow *game_row;
++    AdwSpinRow *saturation_row;
++    GSettings *hdr_settings;
+     AdwSwitchRow *underscanning_row;
+ };
+ 
+@@ -342,6 +353,60 @@ sort_modes_by_refresh_rate_desc (CcDisplayMode *a, CcDisplayMode *b, void *user_
+     return delta;
+ }
+ 
++static GVariant *
++get_monitor_spec (CcDisplayMonitor *output)
++{
++    return g_variant_ref_sink (g_variant_new ("(ssss)", cc_display_monitor_get_connector_name (output),
++                                              cc_display_monitor_get_vendor_name (output),
++                                              cc_display_monitor_get_product_name (output),
++                                              cc_display_monitor_get_product_serial (output)));
++}
++
++static void
++update_rendering (CcDisplaySettings *self)
++{
++    g_autoptr(GVariant) spec = NULL;
++    gboolean game;
++    guint saturation;
++
++    if (!self->selected_output || !self->rendering_supported)
++        return;
++
++    spec = get_monitor_spec (self->selected_output);
++    cc_hdr_rendering_read (self->hdr_settings, spec, &game, &saturation);
++    self->reading_rendering = TRUE;
++    adw_switch_row_set_active (self->game_row, game);
++    adw_spin_row_set_value (self->saturation_row, saturation);
++    self->reading_rendering = FALSE;
++}
++
++static void
++save_rendering (CcDisplaySettings *self)
++{
++    g_autoptr(GVariant) spec = NULL;
++
++    if (self->reading_rendering || !self->selected_output ||
++        !gtk_widget_get_visible (GTK_WIDGET (self->rendering_row)) ||
++        !gtk_widget_is_sensitive (GTK_WIDGET (self->rendering_row)))
++        return;
++
++    spec = get_monitor_spec (self->selected_output);
++    if (!cc_hdr_rendering_write (self->hdr_settings, spec, adw_switch_row_get_active (self->game_row),
++                                 adw_spin_row_get_value (self->saturation_row)))
++        update_rendering (self);
++}
++
++static void
++update_profile_row (CcDisplaySettings *self)
++{
++    if (self->profiles_supported && self->selected_output && gtk_widget_get_visible (GTK_WIDGET (self->profile_row))) {
++        g_autoptr(GVariant) spec = get_monitor_spec (self->selected_output);
++        g_autofree char *name = cc_hdr_profile_get_name (self->hdr_settings, spec);
++
++        adw_action_row_set_subtitle (self->profile_row, name);
++    }
++}
++
+ static gboolean
+ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
+ {
+@@ -365,6 +430,9 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
+         gtk_widget_set_visible (self->scale_combo_row, FALSE);
+         gtk_widget_set_visible (self->scale_buttons_row, FALSE);
+         gtk_widget_set_visible (GTK_WIDGET (self->hdr_row), FALSE);
++        gtk_widget_set_visible (GTK_WIDGET (self->calibration_row), FALSE);
++        gtk_widget_set_visible (GTK_WIDGET (self->profile_row), FALSE);
++        gtk_widget_set_visible (GTK_WIDGET (self->rendering_row), FALSE);
+         gtk_widget_set_visible (GTK_WIDGET (self->underscanning_row), FALSE);
+ 
+         return G_SOURCE_REMOVE;
+@@ -593,6 +661,17 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
+     adw_switch_row_set_active (self->hdr_row, cc_display_monitor_get_color_mode (self->selected_output)
+                                                   == CC_DISPLAY_COLOR_MODE_BT2100);
+ 
++    gtk_widget_set_visible (GTK_WIDGET (self->calibration_row),
++                            self->hdr_settings && cc_display_monitor_is_active (self->selected_output)
++                                && !cc_display_config_is_cloning (self->config)
++                                && adw_switch_row_get_active (self->hdr_row));
++    gtk_widget_set_visible (GTK_WIDGET (self->profile_row),
++                            self->profiles_supported && gtk_widget_get_visible (GTK_WIDGET (self->calibration_row)));
++    update_profile_row (self);
++    gtk_widget_set_visible (GTK_WIDGET (self->rendering_row),
++                            self->rendering_supported && gtk_widget_get_visible (GTK_WIDGET (self->calibration_row)));
++    update_rendering (self);
++
+     gtk_widget_set_visible (GTK_WIDGET (self->underscanning_row),
+                             cc_display_monitor_supports_underscanning (self->selected_output)
+                                 && !cc_display_config_is_cloning (self->config));
+@@ -761,6 +840,69 @@ on_scale_selection_changed_cb (CcDisplaySettings *self)
+     g_signal_emit_by_name (G_OBJECT (self), "updated", self->selected_output);
+ }
+ 
++static void
++on_profile_activated_cb (CcDisplaySettings *self)
++{
++    CcDisplayMonitor *output = self->selected_output;
++    GListModel *monitors = gdk_display_get_monitors (gtk_widget_get_display (GTK_WIDGET (self)));
++
++    if (!self->profiles_supported || !output || !gtk_widget_is_sensitive (GTK_WIDGET (self->profile_row))
++        || !gtk_widget_get_visible (GTK_WIDGET (self->profile_row))
++        || cc_display_monitor_get_color_mode (output) != CC_DISPLAY_COLOR_MODE_BT2100)
++        return;
++
++    for (guint i = 0; i < g_list_model_get_n_items (monitors); i++) {
++        g_autoptr(GdkMonitor) monitor = g_list_model_get_item (monitors, i);
++        g_autoptr(GVariant) spec = NULL;
++        GtkWindow *window;
++
++        if (g_strcmp0 (gdk_monitor_get_connector (monitor), cc_display_monitor_get_connector_name (output)) != 0)
++            continue;
++
++        spec = get_monitor_spec (output);
++        window = cc_hdr_profile_new (self->hdr_settings, cc_display_monitor_get_display_name (output), spec);
++        gtk_window_set_transient_for (window, GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (self))));
++        g_signal_connect_object (self, "notify::config", G_CALLBACK (gtk_window_destroy), window, G_CONNECT_SWAPPED);
++        g_signal_connect_object (monitor, "invalidate", G_CALLBACK (gtk_window_destroy), window, G_CONNECT_SWAPPED);
++        gtk_window_present (window);
++        return;
++    }
++    adw_action_row_set_subtitle (self->profile_row, _("Cannot locate this display in the current session."));
++}
++
++static void
++on_calibration_activated_cb (CcDisplaySettings *self)
++{
++    CcDisplayMonitor *output = self->selected_output;
++    GdkDisplay *display = gtk_widget_get_display (GTK_WIDGET (self));
++    GListModel *monitors = gdk_display_get_monitors (display);
++    const char *connector;
++
++    if (!self->hdr_settings || !output || !gtk_widget_is_sensitive (GTK_WIDGET (self->calibration_row))
++        || cc_display_monitor_get_color_mode (output) != CC_DISPLAY_COLOR_MODE_BT2100)
++        return;
++
++    connector = cc_display_monitor_get_connector_name (output);
++    for (guint i = 0; i < g_list_model_get_n_items (monitors); i++) {
++        g_autoptr(GdkMonitor) monitor = g_list_model_get_item (monitors, i);
++        GtkWindow *window;
++
++        if (g_strcmp0 (gdk_monitor_get_connector (monitor), connector) != 0)
++            continue;
++
++        window = cc_hdr_calibration_new (self->hdr_settings, cc_display_monitor_get_display_name (output), connector,
++                                         cc_display_monitor_get_vendor_name (output),
++                                         cc_display_monitor_get_product_name (output),
++                                         cc_display_monitor_get_product_serial (output));
++        gtk_window_set_transient_for (window, GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (self))));
++        g_signal_connect_object (self, "notify::config", G_CALLBACK (gtk_window_destroy), window, G_CONNECT_SWAPPED);
++        cc_hdr_calibration_present (CC_HDR_CALIBRATION (window), monitor);
++        return;
++    }
++
++    adw_action_row_set_subtitle (self->calibration_row, _("Cannot locate this display in the current session."));
++}
++
+ static void
+ on_hdr_row_active_changed_cb (CcDisplaySettings *self)
+ {
+@@ -843,6 +985,7 @@ cc_display_settings_finalize (GObject *object)
+ 
+     g_clear_object (&self->config);
+ 
++    g_clear_object (&self->hdr_settings);
+     g_clear_object (&self->touchscreen_settings);
+     g_clear_object (&self->orientation_list);
+     g_clear_object (&self->refresh_rate_list);
+@@ -896,6 +1039,13 @@ cc_display_settings_class_init (CcDisplaySettingsClass *klass)
+     gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_buttons_row);
+     gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_combo_row);
+     gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, hdr_row);
++    gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, calibration_row);
++    gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, profile_row);
++    gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, rendering_row);
++    gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, game_row);
++    gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, saturation_row);
++    gtk_widget_class_bind_template_callback (widget_class, on_profile_activated_cb);
++    gtk_widget_class_bind_template_callback (widget_class, on_calibration_activated_cb);
+     gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, underscanning_row);
+ 
+     gtk_widget_class_bind_template_callback (widget_class, on_auto_orientation_changed_cb);
+@@ -916,6 +1066,19 @@ cc_display_settings_init (CcDisplaySettings *self)
+     GtkExpression *expression;
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    self->hdr_settings = cc_hdr_calibration_settings_new ();
++    self->rendering_supported = cc_hdr_rendering_supported (self->hdr_settings);
++    if (self->rendering_supported) {
++        g_signal_connect_object (self->hdr_settings, "changed::hdr-rendering", G_CALLBACK (update_rendering), self,
++                                 G_CONNECT_SWAPPED);
++        g_signal_connect_object (self->game_row, "notify::active", G_CALLBACK (save_rendering), self, G_CONNECT_SWAPPED);
++        g_signal_connect_object (self->saturation_row, "notify::value", G_CALLBACK (save_rendering), self,
++                                 G_CONNECT_SWAPPED);
++    }
++    self->profiles_supported = cc_hdr_profile_supported (self->hdr_settings);
++    if (self->profiles_supported)
++        g_signal_connect_object (self->hdr_settings, "changed::hdr-profiles", G_CALLBACK (update_profile_row), self,
++                                 G_CONNECT_SWAPPED);
+ 
+     self->touchscreen_settings = g_settings_new ("org.gnome.settings-daemon.peripherals.touchscreen");
+     g_settings_bind (self->touchscreen_settings, "orientation-lock", self->auto_orientation_row, "active",
+@@ -960,6 +1123,12 @@ cc_display_settings_new (CcDisplayPanel *panel)
+ 
+     self = g_object_new (CC_TYPE_DISPLAY_SETTINGS, NULL);
+     self->panel = panel;
++    g_object_bind_property (panel, "showing-apply-titlebar", self->rendering_row, "sensitive",
++                            G_BINDING_INVERT_BOOLEAN | G_BINDING_SYNC_CREATE);
++    g_object_bind_property (panel, "showing-apply-titlebar", self->profile_row, "sensitive",
++                            G_BINDING_INVERT_BOOLEAN | G_BINDING_SYNC_CREATE);
++    g_object_bind_property (panel, "showing-apply-titlebar", self->calibration_row, "sensitive",
++                            G_BINDING_INVERT_BOOLEAN | G_BINDING_SYNC_CREATE);
+ 
+     return self;
+ }
+@@ -1031,6 +1200,7 @@ void
+ cc_display_settings_set_selected_output (CcDisplaySettings *self, CcDisplayMonitor *output)
+ {
+     self->selected_output = output;
++    adw_action_row_set_subtitle (self->calibration_row, NULL);
+ 
+     adw_expander_row_set_expanded (self->refresh_rate_expander_row, FALSE);
+ 
+diff --git a/panels/display/cc-hdr-calibration.blp b/panels/display/cc-hdr-calibration.blp
+new file mode 100644
+index 0000000..2772e49
+--- /dev/null
++++ b/panels/display/cc-hdr-calibration.blp
+@@ -0,0 +1,150 @@
++using Gtk 4.0;
++using Adw 1;
++
++template $CcHdrCalibration: Adw.Window {
++  title: _("HDR Calibration");
++  default-width: 580;
++  default-height: 580;
++  modal: true;
++  destroy-with-parent: true;
++
++  content: Adw.ToolbarView {
++    styles ["osd"]
++
++    [top]
++    Adw.HeaderBar {
++      show-start-title-buttons: false;
++      show-end-title-buttons: false;
++
++      [start]
++      Button cancel {
++        label: _("_Cancel");
++        use-underline: true;
++        clicked => $cancel_cb(template);
++      }
++
++      title-widget: Adw.WindowTitle heading {
++        title: _("HDR Calibration");
++      };
++    }
++
++    content: ScrolledWindow {
++      hscrollbar-policy: never;
++
++      Adw.Clamp {
++        maximum-size: 500;
++        tightening-threshold: 400;
++        margin-start: 18;
++        margin-end: 18;
++
++        Box {
++          orientation: vertical;
++          valign: center;
++          spacing: 18;
++          margin-top: 24;
++          margin-bottom: 24;
++
++          Label step {
++            styles ["caption-heading"]
++          }
++
++          Label title_label {
++            wrap: true;
++            justify: center;
++            styles ["title-1"]
++            accessible-role: heading;
++          }
++
++          Label instructions {
++            wrap: true;
++            justify: center;
++          }
++
++          Picture pattern {
++            height-request: 96;
++            content-fit: contain;
++            can-shrink: true;
++          }
++
++          ListBox controls {
++            selection-mode: none;
++            styles ["boxed-list"]
++
++            Adw.SpinRow peak {
++              title: _("_Peak Brightness (nits)");
++              use-underline: true;
++              numeric: true;
++              adjustment: Adjustment {
++                lower: 1;
++                upper: 10000;
++                step-increment: 1;
++                page-increment: 50;
++                value: 600;
++              };
++            }
++
++            Adw.SpinRow white {
++              title: _("_SDR White (nits)");
++              use-underline: true;
++              numeric: true;
++              adjustment: Adjustment {
++                lower: 1;
++                upper: 10000;
++                step-increment: 1;
++                page-increment: 10;
++                value: 203;
++              };
++            }
++
++            Adw.ActionRow peak_review {
++              title: _("Peak Brightness");
++            }
++
++            Adw.ActionRow white_review {
++              title: _("SDR White at 100% Brightness");
++            }
++          }
++
++          Label note {
++            wrap: true;
++            justify: center;
++            styles ["caption"]
++          }
++
++          Label error {
++            visible: false;
++            wrap: true;
++            justify: center;
++            styles ["error"]
++            accessible-role: alert;
++          }
++
++          Box {
++            halign: center;
++            spacing: 12;
++
++            Button back {
++              label: _("_Back");
++              use-underline: true;
++              clicked => $back_cb(template);
++              styles ["pill"]
++            }
++
++            Button next {
++              use-underline: true;
++              clicked => $next_cb(template);
++              styles ["pill", "suggested-action"]
++            }
++          }
++
++          Button reset {
++            halign: center;
++            label: _("Restore Display Defaults…");
++            clicked => $reset_cb(template);
++            styles ["flat"]
++          }
++        }
++      }
++    };
++  };
++}
+diff --git a/panels/display/cc-hdr-calibration.c b/panels/display/cc-hdr-calibration.c
+new file mode 100644
+index 0000000..1aa19ed
+--- /dev/null
++++ b/panels/display/cc-hdr-calibration.c
+@@ -0,0 +1,490 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include "cc-hdr-calibration.h"
++#include "cc-hdr-profile.h"
++
++#include <glib/gi18n.h>
++#include <math.h>
++
++#define KEY "hdr-calibration"
++#define ENTRY_LIST "a(ssssuu)"
++
++typedef enum {
++    PEAK,
++    WHITE,
++    REVIEW,
++    RESET,
++} Page;
++
++struct _CcHdrCalibration {
++    AdwWindow parent_instance;
++
++    AdwWindowTitle *heading;
++    GtkLabel *step;
++    GtkLabel *title_label;
++    GtkLabel *instructions;
++    GtkPicture *pattern;
++    GtkWidget *controls;
++    AdwSpinRow *peak;
++    AdwSpinRow *white;
++    AdwActionRow *peak_review;
++    AdwActionRow *white_review;
++    GtkLabel *note;
++    GtkLabel *error;
++    GtkWidget *back;
++    GtkButton *next;
++    GtkWidget *reset;
++
++    Page page;
++    gboolean requested_fullscreen;
++    gboolean on_target;
++    GdkMonitor *target;
++    GSettings *settings;
++    GVariant *original;
++    GVariant *preview;
++    guint timer;
++    gint64 deadline;
++    char *connector;
++    char *vendor;
++    char *product;
++    char *serial;
++};
++
++G_DEFINE_FINAL_TYPE (CcHdrCalibration, cc_hdr_calibration, ADW_TYPE_WINDOW)
++
++GSettings *
++cc_hdr_calibration_settings_new (void)
++{
++    GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
++    g_autoptr(GSettingsSchema) schema = NULL;
++    g_autoptr(GSettingsSchemaKey) key = NULL;
++
++    if (!source)
++        return NULL;
++
++    schema = g_settings_schema_source_lookup (source, "org.gnome.mutter", TRUE);
++    if (!schema || !g_settings_schema_has_key (schema, KEY))
++        return NULL;
++
++    key = g_settings_schema_get_key (schema, KEY);
++    if (!g_variant_type_equal (g_settings_schema_key_get_value_type (key), G_VARIANT_TYPE (ENTRY_LIST)))
++        return NULL;
++
++    return g_settings_new_full (schema, NULL, NULL);
++}
++
++/* Partition by the complete Mutter monitor spec, including the port. Keep
++ * other monitors' entries in their original order, even if malformed. */
++static GVariant *
++collect_entries (CcHdrCalibration *self, GVariantBuilder *others)
++{
++    g_autoptr(GVariant) entries = g_settings_get_value (self->settings, KEY);
++    GVariantBuilder matches;
++    GVariantIter iter;
++    const char *connector, *vendor, *product, *serial;
++    guint peak, white;
++
++    g_variant_builder_init (&matches, G_VARIANT_TYPE (ENTRY_LIST));
++    g_variant_iter_init (&iter, entries);
++    while (g_variant_iter_loop (&iter, "(&s&s&s&suu)", &connector, &vendor, &product, &serial, &peak, &white)) {
++        gboolean match = g_str_equal (connector, self->connector) && g_str_equal (vendor, self->vendor)
++                         && g_str_equal (product, self->product) && g_str_equal (serial, self->serial);
++        if (match || others)
++            g_variant_builder_add (match ? &matches : others, "(ssssuu)", connector, vendor, product, serial, peak,
++                                   white);
++    }
++
++    return g_variant_ref_sink (g_variant_builder_end (&matches));
++}
++
++static void
++show_error (CcHdrCalibration *self, const char *message)
++{
++    gtk_label_set_text (self->error, message);
++    gtk_widget_set_visible (GTK_WIDGET (self->error), TRUE);
++}
++
++static void
++end_preview (CcHdrCalibration *self)
++{
++    g_auto(GVariantBuilder) updated = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE (ENTRY_LIST));
++    g_autoptr(GVariant) current = NULL;
++    g_autoptr(GVariant) preview = g_steal_pointer (&self->preview);
++
++    g_clear_handle_id (&self->timer, g_source_remove);
++    if (!preview)
++        return;
++
++    current = collect_entries (self, &updated);
++    if (!g_variant_equal (current, preview))
++        return;
++
++    for (gsize i = 0; i < g_variant_n_children (self->original); i++) {
++        g_autoptr(GVariant) row = g_variant_get_child_value (self->original, i);
++        g_variant_builder_add_value (&updated, row);
++    }
++    if (!g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated)))
++        g_warning ("Could not restore the previous HDR calibration");
++}
++
++static gboolean
++countdown (gpointer data)
++{
++    CcHdrCalibration *self = data;
++    gint64 remaining = self->deadline - g_get_monotonic_time ();
++    g_autofree char *message = NULL;
++    guint seconds;
++
++    if (remaining <= 0) {
++        self->timer = 0;
++        end_preview (self);
++        gtk_window_destroy (GTK_WINDOW (self));
++        return G_SOURCE_REMOVE;
++    }
++    seconds = (remaining + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC;
++    message = g_strdup_printf (ngettext ("Reverting in %u second", "Reverting in %u seconds", seconds), seconds);
++    gtk_label_set_text (self->note, message);
++    return G_SOURCE_CONTINUE;
++}
++
++static void
++save (CcHdrCalibration *self)
++{
++    g_auto(GVariantBuilder) updated = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE (ENTRY_LIST));
++    g_autoptr(GVariant) current = collect_entries (self, &updated);
++
++    if (!g_variant_equal (current, self->original)) {
++        show_error (self, _("The calibration changed elsewhere. Cancel and reopen to see the new values."));
++        return;
++    }
++
++    if (self->page != RESET) {
++        guint peak = adw_spin_row_get_value (self->peak);
++        guint white = adw_spin_row_get_value (self->white);
++
++        if (white < 1 || white > peak || peak > 10000) {
++            show_error (self, _("SDR white must be between 1 nit and the peak brightness."));
++            return;
++        }
++
++        g_variant_builder_add (&updated, "(ssssuu)", self->connector, self->vendor, self->product, self->serial, peak,
++                               white);
++    }
++
++    if (!g_settings_is_writable (self->settings, KEY)
++        || !g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated))) {
++        show_error (self, _("Could not save this display’s calibration."));
++        return;
++    }
++
++    self->preview = collect_entries (self, NULL);
++    gtk_label_set_text (self->title_label, _("Keep These Brightness Settings?"));
++    gtk_label_set_text (self->instructions, _("Cancel to restore the previous values."));
++    gtk_widget_set_visible (self->back, FALSE);
++    gtk_widget_set_visible (GTK_WIDGET (self->step), FALSE);
++    gtk_button_set_label (self->next, _("_Keep"));
++    self->deadline = g_get_monotonic_time () + 15 * G_USEC_PER_SEC;
++    countdown (self);
++    self->timer = g_timeout_add (250, countdown, self);
++}
++
++/* ST 2084 inverse EOTF. Encode absolute signal levels before GTK color conversion. */
++static float
++encode_pq (double nits)
++{
++    double p = pow (nits / 10000.0, 2610.0 / 16384.0);
++    return pow ((3424.0 + 2413.0 * 32.0 * p) / (4096.0 + 2392.0 * 32.0 * p), 2523.0 / 32.0);
++}
++
++static void
++update_pattern (CcHdrCalibration *self)
++{
++    enum {
++        WIDTH = 300,
++        HEIGHT = 96
++    };
++    g_autoptr(GdkMemoryTextureBuilder) builder = gdk_memory_texture_builder_new ();
++    g_autoptr(GdkTexture) texture = NULL;
++    g_autoptr(GBytes) bytes = NULL;
++    float *pixels;
++    float levels[3];
++    double nits;
++
++    if (self->page != PEAK && self->page != WHITE)
++        return;
++
++    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
++    nits = adw_spin_row_get_value (self->page == PEAK ? self->peak : self->white);
++    for (int i = 0; i < 3; i++)
++        levels[i] = encode_pq (self->page == PEAK ? nits * (8 + i) / 10.0 : nits);
++
++    pixels = g_new (float, WIDTH * HEIGHT * 4);
++    for (int y = 0; y < HEIGHT; y++) {
++        for (int x = 0; x < WIDTH; x++) {
++            float *pixel = pixels + (y * WIDTH + x) * 4;
++            int column = x / 100;
++            gboolean patch = self->page == PEAK ? x % 100 >= 4 && x % 100 < 96 : x >= 104 && x < 196;
++
++            pixel[0] = pixel[1] = pixel[2] = patch && y >= 2 && y < 94 ? levels[column] : 0;
++            pixel[3] = 1;
++        }
++    }
++
++    bytes = g_bytes_new_take (pixels, WIDTH * HEIGHT * 4 * sizeof (float));
++    gdk_memory_texture_builder_set_bytes (builder, bytes);
++    gdk_memory_texture_builder_set_format (builder, GDK_MEMORY_R32G32B32A32_FLOAT);
++    gdk_memory_texture_builder_set_color_state (builder, gdk_color_state_get_rec2100_pq ());
++    gdk_memory_texture_builder_set_width (builder, WIDTH);
++    gdk_memory_texture_builder_set_height (builder, HEIGHT);
++    gdk_memory_texture_builder_set_stride (builder, WIDTH * 4 * sizeof (float));
++    texture = gdk_memory_texture_builder_build (builder);
++    gtk_picture_set_paintable (self->pattern, GDK_PAINTABLE (texture));
++}
++
++static void
++set_page (CcHdrCalibration *self, Page page)
++{
++    gboolean preview = page == PEAK || page == WHITE;
++    g_autofree char *step = NULL;
++
++    self->page = page;
++    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
++    gtk_widget_set_visible (GTK_WIDGET (self->pattern), preview);
++    gtk_widget_set_visible (GTK_WIDGET (self->peak), page == PEAK);
++    gtk_widget_set_visible (GTK_WIDGET (self->white), page == WHITE);
++    gtk_widget_set_visible (GTK_WIDGET (self->peak_review), page == REVIEW);
++    gtk_widget_set_visible (GTK_WIDGET (self->white_review), page == REVIEW);
++    gtk_widget_set_visible (self->controls, page != RESET);
++    gtk_widget_set_visible (self->back, page != PEAK);
++    gtk_widget_set_visible (self->reset, page == PEAK && g_variant_n_children (self->original) > 0);
++    gtk_widget_set_visible (GTK_WIDGET (self->step), page != RESET);
++    if (page != RESET) {
++        step = g_strdup_printf (_("Step %u of 3"), (guint) page + 1);
++        gtk_label_set_text (self->step, step);
++    }
++
++    gtk_button_set_label (self->next, preview ? _("_Next") : page == RESET ? _("_Restore") : _("_Apply"));
++    if (preview)
++        gtk_label_set_text (
++            self->note,
++            _("These are signal levels. Display processing and desktop brightness can change the light you see."));
++
++    switch (page) {
++    case PEAK:
++        gtk_label_set_text (self->title_label, _("Peak Brightness"));
++        gtk_label_set_text (self->instructions, _("Enter your display’s measured or rated HDR peak. Compare the three patches at 80%, 90% and 100% of that value."));
++        gtk_picture_set_alternative_text (self->pattern, _("Three white patches of increasing brightness"));
++        break;
++    case WHITE:
++        gtk_label_set_text (self->title_label, _("SDR White"));
++        gtk_label_set_text (self->instructions, _("Choose how bright white in ordinary apps should be at 100% desktop brightness. The center patch shows the requested level."));
++        gtk_picture_set_alternative_text (self->pattern, _("A white patch at the selected SDR level"));
++        break;
++    case REVIEW: {
++        g_autofree char *peak = g_strdup_printf (_("%u nits"), (guint) adw_spin_row_get_value (self->peak));
++        g_autofree char *white = g_strdup_printf (_("%u nits"), (guint) adw_spin_row_get_value (self->white));
++
++        gtk_label_set_text (self->title_label, _("Review Calibration"));
++        gtk_label_set_text (
++            self->instructions,
++            _("Apply these values to this display, then choose Keep within 15 seconds."));
++        adw_action_row_set_subtitle (self->peak_review, peak);
++        adw_action_row_set_subtitle (self->white_review, white);
++        gtk_label_set_text (self->note, _("You can restore the display defaults from Calibrate HDR."));
++        break;
++    }
++    case RESET:
++        gtk_label_set_text (self->title_label, _("Restore Display Defaults?"));
++        gtk_label_set_text (self->instructions, _("Remove this display’s custom peak brightness and SDR white level?"));
++        gtk_label_set_text (self->note, _("Any assigned HDR profile will still apply. Other displays will keep their calibrations."));
++        break;
++    }
++
++    update_pattern (self);
++    if (preview)
++        gtk_widget_grab_focus (GTK_WIDGET (page == PEAK ? self->peak : self->white));
++    else
++        gtk_widget_grab_focus (self->back);
++}
++
++static void
++next_cb (CcHdrCalibration *self)
++{
++    if (self->preview) {
++        if (g_get_monotonic_time () < self->deadline)
++            g_clear_pointer (&self->preview, g_variant_unref);
++        end_preview (self);
++        gtk_window_destroy (GTK_WINDOW (self));
++    } else if (self->page == PEAK) {
++        adw_spin_row_update (self->peak);
++        set_page (self, WHITE);
++    } else if (self->page == WHITE) {
++        adw_spin_row_update (self->white);
++        if (adw_spin_row_get_value (self->white) > adw_spin_row_get_value (self->peak)) {
++            show_error (self, _("SDR white cannot exceed peak brightness."));
++            return;
++        }
++        set_page (self, REVIEW);
++    } else {
++        save (self);
++    }
++}
++
++static void
++back_cb (CcHdrCalibration *self)
++{
++    set_page (self, self->page == REVIEW ? WHITE : PEAK);
++}
++
++static void
++reset_cb (CcHdrCalibration *self)
++{
++    set_page (self, RESET);
++}
++
++static void
++cancel_cb (CcHdrCalibration *self)
++{
++    gtk_window_destroy (GTK_WINDOW (self));
++}
++
++static void
++cc_hdr_calibration_finalize (GObject *object)
++{
++    CcHdrCalibration *self = CC_HDR_CALIBRATION (object);
++
++    end_preview (self);
++    g_clear_object (&self->settings);
++    g_clear_object (&self->target);
++    g_clear_pointer (&self->original, g_variant_unref);
++    g_free (self->connector);
++    g_free (self->vendor);
++    g_free (self->product);
++    g_free (self->serial);
++
++    G_OBJECT_CLASS (cc_hdr_calibration_parent_class)->finalize (object);
++}
++
++static void
++cc_hdr_calibration_class_init (CcHdrCalibrationClass *klass)
++{
++    GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
++
++    G_OBJECT_CLASS (klass)->finalize = cc_hdr_calibration_finalize;
++    gtk_widget_class_set_template_from_resource (widget_class,
++                                                 "/org/gnome/control-center/display/cc-hdr-calibration.ui");
++    gtk_widget_class_add_binding_action (widget_class, GDK_KEY_Escape, 0, "window.close", NULL);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, heading);
++    gtk_widget_class_bind_template_child_full (widget_class, "cancel", FALSE, 0);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, step);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, title_label);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, instructions);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, pattern);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, controls);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, peak);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, white);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, peak_review);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, white_review);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, note);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, error);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, back);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, next);
++    gtk_widget_class_bind_template_child (widget_class, CcHdrCalibration, reset);
++
++    gtk_widget_class_bind_template_callback (widget_class, back_cb);
++    gtk_widget_class_bind_template_callback (widget_class, next_cb);
++    gtk_widget_class_bind_template_callback (widget_class, reset_cb);
++    gtk_widget_class_bind_template_callback (widget_class, cancel_cb);
++}
++
++static void
++cc_hdr_calibration_init (CcHdrCalibration *self)
++{
++    gtk_widget_init_template (GTK_WIDGET (self));
++    g_signal_connect (self, "unmap", G_CALLBACK (end_preview), NULL);
++}
++
++GtkWindow *
++cc_hdr_calibration_new (GSettings *settings, const char *name, const char *connector, const char *vendor,
++                        const char *product, const char *serial)
++{
++    CcHdrCalibration *self = g_object_new (CC_TYPE_HDR_CALIBRATION, NULL);
++    g_autofree char *subtitle = g_strdup_printf ("%s · %s", name, connector);
++    g_autoptr(GVariant) spec = g_variant_ref_sink (g_variant_new ("(ssss)", connector, vendor, product, serial));
++    double profile_peak = cc_hdr_profile_get_peak (settings, spec);
++    GVariantIter iter;
++    guint peak, white;
++
++    self->settings = g_object_ref (settings);
++    self->connector = g_strdup (connector);
++    self->vendor = g_strdup (vendor);
++    self->product = g_strdup (product);
++    self->serial = g_strdup (serial);
++    self->original = collect_entries (self, NULL);
++
++    adw_window_title_set_subtitle (self->heading, subtitle);
++    if (profile_peak > 0) {
++        adw_spin_row_set_value (self->peak, round (profile_peak));
++        adw_spin_row_set_value (self->white, MIN (203, round (profile_peak)));
++    }
++    g_variant_iter_init (&iter, self->original);
++    while (g_variant_iter_loop (&iter, "(&s&s&s&suu)", NULL, NULL, NULL, NULL, &peak, &white)) {
++        if (white > 0 && white <= peak && peak <= 10000) {
++            adw_spin_row_set_value (self->peak, peak);
++            adw_spin_row_set_value (self->white, white);
++            break;
++        }
++    }
++
++    g_signal_connect_swapped (self->peak, "notify::value", G_CALLBACK (update_pattern), self);
++    g_signal_connect_swapped (self->white, "notify::value", G_CALLBACK (update_pattern), self);
++    set_page (self, PEAK);
++    return GTK_WINDOW (self);
++}
++
++static void
++update_preview_visibility (CcHdrCalibration *self)
++{
++    gboolean ready = self->on_target && gtk_window_is_fullscreen (GTK_WINDOW (self));
++
++    gtk_widget_set_opacity (GTK_WIDGET (self->pattern), ready ? 1 : 0);
++}
++
++static void
++on_enter_monitor (GdkSurface *surface, GdkMonitor *monitor, CcHdrCalibration *self)
++{
++    /* Mutter 51 cannot raise a transient before it has entered the window stack. */
++    if (!self->requested_fullscreen) {
++        self->requested_fullscreen = TRUE;
++        gtk_window_fullscreen_on_monitor (GTK_WINDOW (self), self->target);
++    }
++
++    if (monitor == self->target) {
++        self->on_target = TRUE;
++        update_preview_visibility (self);
++    }
++}
++
++static void
++on_leave_monitor (GdkSurface *surface, GdkMonitor *monitor, CcHdrCalibration *self)
++{
++    if (monitor == self->target) {
++        self->on_target = FALSE;
++        update_preview_visibility (self);
++    }
++}
++
++void
++cc_hdr_calibration_present (CcHdrCalibration *self, GdkMonitor *monitor)
++{
++    GdkSurface *surface;
++
++    self->target = g_object_ref (monitor);
++    update_preview_visibility (self);
++    g_signal_connect_object (monitor, "invalidate", G_CALLBACK (gtk_window_destroy), self, G_CONNECT_SWAPPED);
++    g_signal_connect_swapped (self, "notify::fullscreened", G_CALLBACK (update_preview_visibility), self);
++    gtk_widget_realize (GTK_WIDGET (self));
++    surface = gtk_native_get_surface (GTK_NATIVE (self));
++    g_signal_connect_object (surface, "enter-monitor", G_CALLBACK (on_enter_monitor), self, 0);
++    g_signal_connect_object (surface, "leave-monitor", G_CALLBACK (on_leave_monitor), self, 0);
++    gtk_window_present (GTK_WINDOW (self));
++}
+diff --git a/panels/display/cc-hdr-calibration.h b/panels/display/cc-hdr-calibration.h
+new file mode 100644
+index 0000000..b0e41fb
+--- /dev/null
++++ b/panels/display/cc-hdr-calibration.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#pragma once
++
++#include <adwaita.h>
++
++G_BEGIN_DECLS
++
++#define CC_TYPE_HDR_CALIBRATION (cc_hdr_calibration_get_type ())
++G_DECLARE_FINAL_TYPE (CcHdrCalibration, cc_hdr_calibration, CC, HDR_CALIBRATION, AdwWindow)
++
++GSettings *cc_hdr_calibration_settings_new (void);
++GtkWindow *cc_hdr_calibration_new (GSettings *settings, const char *name, const char *connector, const char *vendor,
++                                   const char *product, const char *serial);
++
++void cc_hdr_calibration_present (CcHdrCalibration *self, GdkMonitor *monitor);
++
++G_END_DECLS
+diff --git a/panels/display/cc-hdr-profile.blp b/panels/display/cc-hdr-profile.blp
+new file mode 100644
+index 0000000..1d83227
+--- /dev/null
++++ b/panels/display/cc-hdr-profile.blp
+@@ -0,0 +1,119 @@
++using Gtk 4.0;
++using Adw 1;
++
++template $CcHdrProfile: Adw.Window {
++  title: _("HDR Profile");
++  default-width: 470;
++  default-height: 330;
++  modal: true;
++  destroy-with-parent: true;
++
++  content: Adw.ToolbarView {
++    [top]
++    Adw.HeaderBar {
++      show-start-title-buttons: false;
++      show-end-title-buttons: false;
++
++      [start]
++      Button cancel {
++        label: _("_Cancel");
++        use-underline: true;
++        clicked => $cancel_cb(template);
++      }
++
++      title-widget: Adw.WindowTitle heading {
++        title: _("HDR Profile");
++      };
++
++      [end]
++      Button apply {
++        label: _("_Apply");
++        use-underline: true;
++        sensitive: false;
++        clicked => $apply_cb(template);
++        styles ["suggested-action"]
++      }
++    }
++
++    content: ScrolledWindow {
++      hscrollbar-policy: never;
++      propagate-natural-height: true;
++      max-content-height: 520;
++
++      Adw.Clamp {
++        maximum-size: 480;
++        margin-start: 18;
++        margin-end: 18;
++
++        Box {
++          orientation: vertical;
++          spacing: 16;
++          margin-top: 20;
++          margin-bottom: 20;
++
++          Label instructions {
++            label: _("Choose an MHC2 ICC profile measured for this display in its current HDR mode.");
++            wrap: true;
++            xalign: 0;
++          }
++
++          ListBox {
++            selection-mode: none;
++            styles ["boxed-list"]
++
++            Adw.ActionRow profile {
++              title: _("Profile");
++              use-markup: false;
++              subtitle-lines: 2;
++
++              [suffix]
++              Button choose {
++                label: _("_Choose…");
++                use-underline: true;
++                valign: center;
++                clicked => $choose_cb(template);
++              }
++            }
++
++            Adw.ActionRow brightness {
++              title: _("Profile Brightness");
++            }
++
++            Adw.ActionRow corrections {
++              title: _("Color Corrections");
++            }
++          }
++
++          Label manual {
++            visible: false;
++            wrap: true;
++            xalign: 0;
++            label: _("Your manual brightness settings take priority. Restore defaults in Calibrate HDR to use the profile’s peak brightness.");
++            styles ["caption"]
++          }
++
++          Button remove {
++            label: _("Remove HDR Profile");
++            halign: center;
++            clicked => $remove_cb(template);
++            styles ["flat"]
++          }
++
++          Label notice {
++            wrap: true;
++            justify: center;
++            styles ["dimmed"]
++          }
++
++          Label error {
++            visible: false;
++            wrap: true;
++            justify: center;
++            styles ["error"]
++            accessible-role: alert;
++          }
++        }
++      }
++    };
++  };
++}
+diff --git a/panels/display/cc-hdr-profile.c b/panels/display/cc-hdr-profile.c
+new file mode 100644
+index 0000000..7adcc0e
+--- /dev/null
++++ b/panels/display/cc-hdr-profile.c
+@@ -0,0 +1,492 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include "cc-hdr-profile.h"
++
++#include <glib/gi18n.h>
++
++#define KEY "hdr-profiles"
++#define PROFILE_ROW "(sssss(ddd)adadai)"
++#define PROFILES "a" PROFILE_ROW
++#define EXPORT_TYPE "(s(ddd)adadai)"
++#define PREVIEW_SECONDS 15
++
++struct _CcHdrProfile {
++    AdwWindow parent_instance;
++
++    AdwWindowTitle *heading;
++    GtkLabel *instructions;
++    AdwActionRow *profile;
++    AdwActionRow *brightness;
++    AdwActionRow *corrections;
++    GtkButton *cancel;
++    GtkButton *apply;
++    GtkWidget *choose;
++    GtkWidget *remove;
++    GtkLabel *manual;
++    GtkLabel *notice;
++    GtkLabel *error;
++
++    GSettings *settings;
++    GVariant *monitor;
++    GVariant *original;
++    GVariant *staged;
++    GCancellable *cancellable;
++    GSubprocess *reader;
++    gint64 deadline;
++    guint timer;
++    gboolean preview;
++};
++
++G_DEFINE_FINAL_TYPE (CcHdrProfile, cc_hdr_profile, ADW_TYPE_WINDOW)
++
++static gboolean
++supports_key (GSettings *settings, const char *name, const GVariantType *type)
++{
++    g_autoptr(GSettingsSchema) schema = NULL;
++    g_autoptr(GSettingsSchemaKey) key = NULL;
++
++    if (!settings)
++        return FALSE;
++    g_object_get (settings, "settings-schema", &schema, NULL);
++    if (!g_settings_schema_has_key (schema, name))
++        return FALSE;
++    key = g_settings_schema_get_key (schema, name);
++    return g_variant_type_equal (g_settings_schema_key_get_value_type (key), type);
++}
++
++/* Both profile and brightness entries begin with the full monitor spec. */
++static GVariant *
++matching_rows (GSettings *settings, const char *key, GVariant *monitor, GVariantBuilder *others)
++{
++    g_autoptr(GVariant) entries = g_settings_get_value (settings, key);
++    GVariantBuilder matches;
++
++    g_variant_builder_init (&matches, g_variant_get_type (entries));
++    for (gsize i = 0; i < g_variant_n_children (entries); i++) {
++        g_autoptr(GVariant) row = g_variant_get_child_value (entries, i);
++        gboolean match = TRUE;
++
++        for (guint j = 0; j < 4; j++) {
++            const char *actual, *expected;
++            g_variant_get_child (row, j, "&s", &actual);
++            g_variant_get_child (monitor, j, "&s", &expected);
++            if (!g_str_equal (actual, expected)) {
++                match = FALSE;
++                break;
++            }
++        }
++        if (match || others)
++            g_variant_builder_add_value (match ? &matches : others, row);
++    }
++    return g_variant_ref_sink (g_variant_builder_end (&matches));
++}
++
++gboolean
++cc_hdr_profile_supported (GSettings *settings)
++{
++    return supports_key (settings, KEY, G_VARIANT_TYPE (PROFILES));
++}
++
++gboolean
++cc_hdr_rendering_supported (GSettings *settings)
++{
++    return supports_key (settings, "hdr-rendering", G_VARIANT_TYPE ("a(ssssbu)"));
++}
++
++void
++cc_hdr_rendering_read (GSettings *settings, GVariant *monitor, gboolean *game, guint *saturation)
++{
++    g_autoptr(GVariant) rows = matching_rows (settings, "hdr-rendering", monitor, NULL);
++    GVariantIter iter;
++    guint percent;
++    gboolean enabled;
++
++    *game = FALSE;
++    *saturation = 100;
++    g_variant_iter_init (&iter, rows);
++    while (g_variant_iter_loop (&iter, "(&s&s&s&sbu)", NULL, NULL, NULL, NULL, &enabled, &percent)) {
++        if (percent <= 150) {
++            *game = enabled;
++            *saturation = percent;
++            break;
++        }
++    }
++}
++
++gboolean
++cc_hdr_rendering_write (GSettings *settings, GVariant *monitor, gboolean game, guint saturation)
++{
++    g_auto(GVariantBuilder) updated = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE ("a(ssssbu)"));
++    g_autoptr(GVariant) previous = matching_rows (settings, "hdr-rendering", monitor, &updated);
++    const char *connector, *vendor, *product, *serial;
++
++    if (saturation > 150 || !g_settings_is_writable (settings, "hdr-rendering"))
++        return FALSE;
++    if (game || saturation != 100) {
++        g_variant_get (monitor, "(&s&s&s&s)", &connector, &vendor, &product, &serial);
++        g_variant_builder_add (&updated, "(ssssbu)", connector, vendor, product, serial, game, saturation);
++    }
++    return g_settings_set_value (settings, "hdr-rendering", g_variant_builder_end (&updated));
++}
++
++char *
++cc_hdr_profile_get_name (GSettings *settings, GVariant *monitor)
++{
++    g_autoptr(GVariant) rows = matching_rows (settings, KEY, monitor, NULL);
++    g_autoptr(GVariant) row = NULL;
++    char *name;
++
++    if (!g_variant_n_children (rows))
++        return g_strdup (_("Display Defaults"));
++
++    row = g_variant_get_child_value (rows, 0);
++    g_variant_get_child (row, 4, "s", &name);
++    return name;
++}
++
++static void
++show_error (CcHdrProfile *self, const char *message)
++{
++    gtk_label_set_text (self->error, message);
++    gtk_widget_set_visible (GTK_WIDGET (self->error), TRUE);
++}
++
++double
++cc_hdr_profile_get_peak (GSettings *settings, GVariant *monitor)
++{
++    g_autoptr(GVariant) rows = NULL;
++    g_autoptr(GVariant) row = NULL;
++    double peak;
++
++    if (!cc_hdr_profile_supported (settings))
++        return 0;
++    rows = matching_rows (settings, KEY, monitor, NULL);
++    if (!g_variant_n_children (rows))
++        return 0;
++
++    row = g_variant_get_child_value (rows, 0);
++    g_variant_get_child (row, 5, "(ddd)", NULL, &peak, NULL);
++    return peak >= 1 && peak <= 10000 ? peak : 0;
++}
++
++static void
++show_selection (CcHdrProfile *self)
++{
++    gboolean assigned = g_variant_n_children (self->staged) > 0;
++    gboolean changed = !g_variant_equal (self->original, self->staged);
++
++    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
++    gtk_widget_set_visible (GTK_WIDGET (self->brightness), assigned);
++    gtk_widget_set_visible (GTK_WIDGET (self->corrections), assigned);
++    gtk_widget_set_visible (self->remove, assigned);
++    gtk_widget_set_sensitive (GTK_WIDGET (self->apply), changed);
++    gtk_label_set_text (self->notice, changed ? _("After applying, keep the change within 15 seconds or it will be undone.")
++                                               : _("This selection applies only in HDR mode."));
++    if (assigned) {
++        g_autoptr(GVariant) row = g_variant_get_child_value (self->staged, 0);
++        g_autoptr(GVariant) matrix = g_variant_get_child_value (row, 7);
++        g_autoptr(GVariant) curves = g_variant_get_child_value (row, 8);
++        g_autofree char *levels = NULL;
++        const char *name, *correction;
++        double black, peak, sustained;
++
++        g_variant_get_child (row, 4, "&s", &name);
++        g_variant_get_child (row, 5, "(ddd)", &black, &peak, &sustained);
++        levels = g_strdup_printf (_("Peak %.0f nits · Full screen %.0f nits · Black %.4g nits"), peak, sustained, black);
++        if (g_variant_n_children (matrix))
++            correction = g_variant_n_children (curves) ? _("Color matrix and RGB curves") : _("Color matrix");
++        else
++            correction = g_variant_n_children (curves) ? _("RGB curves") : _("Display measurements only");
++
++        adw_action_row_set_subtitle (self->profile, name);
++        adw_action_row_set_subtitle (self->brightness, levels);
++        adw_action_row_set_subtitle (self->corrections, correction);
++    } else {
++        adw_action_row_set_subtitle (self->profile, _("Display Defaults"));
++    }
++}
++
++/* Re-read other outputs at both apply and rollback. Never undo someone
++ * else's later edit to this display. */
++static gboolean
++replace_rows (CcHdrProfile *self, GVariant *expected, GVariant *replacement)
++{
++    g_auto(GVariantBuilder) updated = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE (PROFILES));
++    g_autoptr(GVariant) current = matching_rows (self->settings, KEY, self->monitor, &updated);
++
++    if (!g_variant_equal (current, expected)) {
++        show_error (self, _("The HDR profile changed elsewhere. Close and reopen to see the new selection."));
++        return FALSE;
++    }
++    for (gsize i = 0; i < g_variant_n_children (replacement); i++) {
++        g_autoptr(GVariant) row = g_variant_get_child_value (replacement, i);
++        g_variant_builder_add_value (&updated, row);
++    }
++    if (!g_settings_is_writable (self->settings, KEY)
++        || !g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated))) {
++        show_error (self, _("Could not update this display’s HDR profile."));
++        return FALSE;
++    }
++    return TRUE;
++}
++
++static void
++revert (CcHdrProfile *self)
++{
++    g_clear_handle_id (&self->timer, g_source_remove);
++    if (!self->preview)
++        return;
++    self->preview = FALSE;
++    if (!replace_rows (self, self->staged, self->original))
++        g_debug ("Could not restore the previous HDR profile");
++}
++
++static void
++cancel_cb (CcHdrProfile *self)
++{
++    revert (self);
++    gtk_window_destroy (GTK_WINDOW (self));
++}
++
++static gboolean
++countdown (gpointer data)
++{
++    CcHdrProfile *self = data;
++    gint64 remaining = self->deadline - g_get_monotonic_time ();
++    g_autofree char *message = NULL;
++    guint seconds;
++
++    if (remaining <= 0) {
++        self->timer = 0;
++        cancel_cb (self);
++        return G_SOURCE_REMOVE;
++    }
++    seconds = (remaining + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC;
++    message = g_strdup_printf (ngettext ("Reverting in %u second", "Reverting in %u seconds", seconds), seconds);
++    gtk_label_set_text (self->notice, message);
++    return G_SOURCE_CONTINUE;
++}
++
++static void
++apply_cb (CcHdrProfile *self)
++{
++    if (self->preview) {
++        if (g_get_monotonic_time () >= self->deadline) {
++            cancel_cb (self);
++            return;
++        }
++        self->preview = FALSE;
++        g_clear_handle_id (&self->timer, g_source_remove);
++        gtk_window_destroy (GTK_WINDOW (self));
++        return;
++    }
++    if (self->reader || g_variant_equal (self->original, self->staged)
++        || !replace_rows (self, self->original, self->staged))
++        return;
++
++    self->preview = TRUE;
++    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
++    gtk_widget_set_visible (self->choose, FALSE);
++    gtk_widget_set_visible (self->remove, FALSE);
++    gtk_label_set_text (self->instructions, _("Keep this HDR profile selection?"));
++    gtk_button_set_label (self->apply, _("_Keep"));
++    gtk_button_set_label (self->cancel, _("_Revert"));
++    gtk_widget_grab_focus (GTK_WIDGET (self->cancel));
++    self->deadline = g_get_monotonic_time () + PREVIEW_SECONDS * G_USEC_PER_SEC;
++    countdown (self);
++    self->timer = g_timeout_add (250, countdown, self);
++}
++
++static void
++remove_cb (CcHdrProfile *self)
++{
++    g_clear_pointer (&self->staged, g_variant_unref);
++    self->staged = g_variant_ref_sink (g_variant_new_array (G_VARIANT_TYPE (PROFILE_ROW), NULL, 0));
++    show_selection (self);
++}
++
++static void
++read_done (GObject *object, GAsyncResult *result, gpointer data)
++{
++    g_autoptr(CcHdrProfile) self = data;
++    g_autoptr(GBytes) bytes = NULL;
++    g_autoptr(GError) error = NULL;
++    g_autoptr(GVariant) profile = NULL;
++    GVariantBuilder row, entries;
++    gboolean ok;
++
++    ok = g_subprocess_communicate_finish (G_SUBPROCESS (object), result, &bytes, NULL, &error);
++    g_clear_object (&self->reader);
++    if (g_cancellable_is_cancelled (self->cancellable))
++        return;
++
++    gtk_widget_set_sensitive (self->choose, TRUE);
++    gtk_widget_set_sensitive (self->remove, TRUE);
++    show_selection (self);
++    gtk_widget_set_sensitive (GTK_WIDGET (self->apply), FALSE);
++    if (!ok || !g_subprocess_get_successful (G_SUBPROCESS (object)) || g_bytes_get_size (bytes) > 65536) {
++        show_error (self, _("Could not read the file. Choose an RGB display profile with valid MHC2 measurements."));
++        return;
++    }
++
++    profile = g_variant_new_from_bytes (G_VARIANT_TYPE (EXPORT_TYPE), bytes, FALSE);
++    g_variant_ref_sink (profile);
++    if (!g_variant_is_normal_form (profile)) {
++        show_error (self, _("The HDR profile reader returned invalid data."));
++        return;
++    }
++
++    g_variant_builder_init (&row, G_VARIANT_TYPE (PROFILE_ROW));
++    for (guint i = 0; i < 4; i++) {
++        g_autoptr(GVariant) field = g_variant_get_child_value (self->monitor, i);
++        g_variant_builder_add_value (&row, field);
++    }
++    for (guint i = 0; i < g_variant_n_children (profile); i++) {
++        g_autoptr(GVariant) field = g_variant_get_child_value (profile, i);
++        g_variant_builder_add_value (&row, field);
++    }
++    g_variant_builder_init (&entries, G_VARIANT_TYPE (PROFILES));
++    g_variant_builder_add_value (&entries, g_variant_builder_end (&row));
++    g_clear_pointer (&self->staged, g_variant_unref);
++    self->staged = g_variant_ref_sink (g_variant_builder_end (&entries));
++    gtk_window_set_default_size (GTK_WINDOW (self), 470, 490);
++    show_selection (self);
++}
++
++void
++cc_hdr_profile_load_file (CcHdrProfile *self, GFile *file)
++{
++    g_autofree char *path = g_file_get_path (file);
++    g_autoptr(GError) error = NULL;
++
++    if (self->preview || self->reader || g_cancellable_is_cancelled (self->cancellable))
++        return;
++    if (!path) {
++        show_error (self, _("Choose a local ICC profile file."));
++        return;
++    }
++
++    /* Use the same offline validator as the CLI. Never run the helper's
++     * session-writing commands from the chooser. */
++    self->reader = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
++                                     &error, "mutter-hdr-calibrate", "export", "--", path, NULL);
++    if (!self->reader) {
++        show_error (self, _("Install the matching Mutter HDR profile reader to import profiles."));
++        return;
++    }
++    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
++    gtk_widget_set_sensitive (self->choose, FALSE);
++    gtk_widget_set_sensitive (self->remove, FALSE);
++    gtk_widget_set_sensitive (GTK_WIDGET (self->apply), FALSE);
++    gtk_label_set_text (self->notice, _("Reading profile…"));
++    g_subprocess_communicate_async (self->reader, NULL, self->cancellable, read_done, g_object_ref (self));
++}
++
++static void
++file_chosen (GObject *object, GAsyncResult *result, gpointer data)
++{
++    g_autoptr(CcHdrProfile) self = data;
++    g_autoptr(GError) error = NULL;
++    g_autoptr(GFile) file = gtk_file_dialog_open_finish (GTK_FILE_DIALOG (object), result, &error);
++
++    if (g_cancellable_is_cancelled (self->cancellable))
++        return;
++    if (file)
++        cc_hdr_profile_load_file (self, file);
++    else if (!g_error_matches (error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
++        show_error (self, _("Could not open the profile file."));
++}
++
++static void
++choose_cb (CcHdrProfile *self)
++{
++    g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new ();
++    g_autoptr(GListStore) filters = g_list_store_new (GTK_TYPE_FILE_FILTER);
++    g_autoptr(GtkFileFilter) filter = gtk_file_filter_new ();
++
++    gtk_file_filter_set_name (filter, _("ICC Display Profiles"));
++    gtk_file_filter_add_suffix (filter, "icc");
++    gtk_file_filter_add_suffix (filter, "icm");
++    g_list_store_append (filters, filter);
++    gtk_file_dialog_set_title (dialog, _("Choose an HDR Profile"));
++    gtk_file_dialog_set_filters (dialog, G_LIST_MODEL (filters));
++    gtk_file_dialog_open (dialog, GTK_WINDOW (self), self->cancellable, file_chosen, g_object_ref (self));
++}
++
++static void
++on_unmap (CcHdrProfile *self)
++{
++    g_cancellable_cancel (self->cancellable);
++    if (self->reader)
++        g_subprocess_force_exit (self->reader);
++    revert (self);
++}
++
++static void
++cc_hdr_profile_finalize (GObject *object)
++{
++    CcHdrProfile *self = CC_HDR_PROFILE (object);
++
++    g_clear_handle_id (&self->timer, g_source_remove);
++    g_clear_object (&self->reader);
++    g_clear_object (&self->cancellable);
++    g_clear_object (&self->settings);
++    g_clear_pointer (&self->monitor, g_variant_unref);
++    g_clear_pointer (&self->original, g_variant_unref);
++    g_clear_pointer (&self->staged, g_variant_unref);
++    G_OBJECT_CLASS (cc_hdr_profile_parent_class)->finalize (object);
++}
++
++static void
++cc_hdr_profile_class_init (CcHdrProfileClass *klass)
++{
++    GtkWidgetClass *widget = GTK_WIDGET_CLASS (klass);
++
++    G_OBJECT_CLASS (klass)->finalize = cc_hdr_profile_finalize;
++    gtk_widget_class_set_template_from_resource (widget, "/org/gnome/control-center/display/cc-hdr-profile.ui");
++    gtk_widget_class_add_binding_action (widget, GDK_KEY_Escape, 0, "window.close", NULL);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, heading);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, instructions);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, profile);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, brightness);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, corrections);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, cancel);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, apply);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, choose);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, remove);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, notice);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, manual);
++    gtk_widget_class_bind_template_child (widget, CcHdrProfile, error);
++    gtk_widget_class_bind_template_callback (widget, cancel_cb);
++    gtk_widget_class_bind_template_callback (widget, apply_cb);
++    gtk_widget_class_bind_template_callback (widget, choose_cb);
++    gtk_widget_class_bind_template_callback (widget, remove_cb);
++}
++
++static void
++cc_hdr_profile_init (CcHdrProfile *self)
++{
++    gtk_widget_init_template (GTK_WIDGET (self));
++    self->cancellable = g_cancellable_new ();
++    g_signal_connect (self, "unmap", G_CALLBACK (on_unmap), NULL);
++}
++
++GtkWindow *
++cc_hdr_profile_new (GSettings *settings, const char *name, GVariant *monitor)
++{
++    CcHdrProfile *self = g_object_new (CC_TYPE_HDR_PROFILE, NULL);
++    g_autoptr(GVariant) manual = matching_rows (settings, "hdr-calibration", monitor, NULL);
++    g_autofree char *subtitle = NULL;
++    const char *connector;
++
++    self->settings = g_object_ref (settings);
++    self->monitor = g_variant_ref (monitor);
++    self->original = matching_rows (settings, KEY, monitor, NULL);
++    self->staged = g_variant_ref (self->original);
++    g_variant_get_child (monitor, 0, "&s", &connector);
++    subtitle = g_strdup_printf ("%s · %s", name, connector);
++    adw_window_title_set_subtitle (self->heading, subtitle);
++    if (g_variant_n_children (manual) > 0)
++        gtk_widget_set_visible (GTK_WIDGET (self->manual), TRUE);
++    show_selection (self);
++    return GTK_WINDOW (self);
++}
+diff --git a/panels/display/cc-hdr-profile.h b/panels/display/cc-hdr-profile.h
+new file mode 100644
+index 0000000..a002fb0
+--- /dev/null
++++ b/panels/display/cc-hdr-profile.h
+@@ -0,0 +1,21 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#pragma once
++
++#include <adwaita.h>
++
++G_BEGIN_DECLS
++
++#define CC_TYPE_HDR_PROFILE (cc_hdr_profile_get_type ())
++G_DECLARE_FINAL_TYPE (CcHdrProfile, cc_hdr_profile, CC, HDR_PROFILE, AdwWindow)
++
++gboolean cc_hdr_profile_supported (GSettings *settings);
++double cc_hdr_profile_get_peak (GSettings *settings, GVariant *monitor);
++char *cc_hdr_profile_get_name (GSettings *settings, GVariant *monitor);
++GtkWindow *cc_hdr_profile_new (GSettings *settings, const char *name, GVariant *monitor);
++void cc_hdr_profile_load_file (CcHdrProfile *self, GFile *file);
++
++gboolean cc_hdr_rendering_supported (GSettings *settings);
++void cc_hdr_rendering_read (GSettings *settings, GVariant *monitor, gboolean *game, guint *saturation);
++gboolean cc_hdr_rendering_write (GSettings *settings, GVariant *monitor, gboolean game, guint saturation);
++
++G_END_DECLS
+diff --git a/panels/display/display.gresource.xml b/panels/display/display.gresource.xml
+index 11ebc2d..3b4bdae 100644
+--- a/panels/display/display.gresource.xml
++++ b/panels/display/display.gresource.xml
+@@ -3,6 +3,8 @@
+   <gresource prefix="/org/gnome/control-center/display">
+     <file preprocess="xml-stripblanks">cc-display-panel.ui</file>
+     <file preprocess="xml-stripblanks">cc-display-settings.ui</file>
++    <file preprocess="xml-stripblanks">cc-hdr-calibration.ui</file>
++    <file preprocess="xml-stripblanks">cc-hdr-profile.ui</file>
+     <file preprocess="xml-stripblanks">cc-night-light-page.ui</file>
+   </gresource>
+ </gresources>
+diff --git a/panels/display/hdr-test.gschema.xml b/panels/display/hdr-test.gschema.xml
+new file mode 100644
+index 0000000..36b9064
+--- /dev/null
++++ b/panels/display/hdr-test.gschema.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<schemalist>
++  <schema id="org.gnome.mutter" path="/org/gnome/mutter/">
++    <key name="hdr-calibration" type="a(ssssuu)">
++      <default>[]</default>
++    </key>
++    <key name="hdr-profiles" type="a(sssss(ddd)adadai)">
++      <default>[]</default>
++    </key>
++    <key name="hdr-rendering" type="a(ssssbu)">
++      <default>[]</default>
++    </key>
++  </schema>
++</schemalist>
+diff --git a/panels/display/meson.build b/panels/display/meson.build
+index 39d0ee8..e8785e4 100644
+--- a/panels/display/meson.build
++++ b/panels/display/meson.build
+@@ -13,6 +13,8 @@ i18n.merge_file(
+ ui_sources = files(
+   'cc-display-panel.blp',
+   'cc-display-settings.blp',
++  'cc-hdr-calibration.blp',
++  'cc-hdr-profile.blp',
+   'cc-night-light-page.blp',
+ )
+ 
+@@ -33,10 +35,12 @@ sources = files(
+   'cc-display-config.c',
+   'cc-display-config-manager.c',
+   'cc-display-settings.c',
++  'cc-hdr-calibration.c',
++  'cc-hdr-profile.c',
+   'cc-night-light-page.c',
+ )
+ 
+-sources += gnome.compile_resources(
++display_resources = gnome.compile_resources(
+   'cc-' + cappletname + '-resources',
+   cappletname + '.gresource.xml',
+   source_dir: ['.', 'icons'],
+@@ -45,6 +49,8 @@ sources += gnome.compile_resources(
+   dependencies: blueprints,
+ )
+ 
++sources += display_resources
++
+ deps = common_deps + [
+   colord_dep,
+   m_dep,
+@@ -66,3 +72,21 @@ display_panel_lib = static_library(
+ panels_libs += display_panel_lib
+ 
+ subdir('icons')
++
++if get_option('tests')
++  hdr_schemas = gnome.compile_schemas(depend_files: files('hdr-test.gschema.xml'))
++  hdr_test = executable(
++    'test-hdr-calibration',
++    'test-hdr-calibration.c',
++    display_resources[1],
++    dependencies: deps,
++    link_with: display_panel_lib,
++  )
++  test('hdr-calibration', hdr_test,
++    depends: hdr_schemas,
++    env: [
++      'GSETTINGS_BACKEND=memory',
++      'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
++    ],
++  )
++endif
+diff --git a/panels/display/test-hdr-calibration.c b/panels/display/test-hdr-calibration.c
+new file mode 100644
+index 0000000..8ba6b46
+--- /dev/null
++++ b/panels/display/test-hdr-calibration.c
+@@ -0,0 +1,454 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include "cc-display-resources.h"
++#include "cc-hdr-calibration.h"
++#include "cc-hdr-profile.h"
++
++#define KEY "hdr-calibration"
++#define OTHER "('DP-2', 'ACM', 'Panel', '123', 850, 150)"
++#define TARGET "('DP-1', 'ACM', 'Panel', '123', 650, 175)"
++#define REPLACEMENT "('DP-1', 'ACM', 'Panel', '456', 950, 195)"
++
++static GSettings *settings;
++
++static GtkWindow *
++open_wizard (void)
++{
++    GtkWindow *window = cc_hdr_calibration_new (settings, "Demo Display", "DP-1", "ACM", "Panel", "123");
++    gtk_window_present (window);
++    gtk_test_widget_wait_for_draw (GTK_WIDGET (window));
++    return window;
++}
++
++static GtkWidget *
++child (GtkWindow *window, const char *name)
++{
++    GtkWidget *widget = GTK_WIDGET (gtk_widget_get_template_child (GTK_WIDGET (window), G_OBJECT_TYPE (window), name));
++    g_assert_nonnull (widget);
++    return widget;
++}
++
++static void
++click (GtkWindow *window, const char *name)
++{
++    GtkWidget *button = child (window, name);
++
++    g_assert_true (gtk_widget_is_visible (button));
++    g_signal_emit_by_name (button, "clicked");
++}
++
++static void
++set_entries (const char *entries)
++{
++    GVariant *value = g_variant_parse (G_VARIANT_TYPE ("a(ssssuu)"), entries, NULL, NULL, NULL);
++    g_assert_nonnull (value);
++    g_assert_true (g_settings_set_value (settings, KEY, value));
++    g_variant_unref (value);
++}
++
++static void
++assert_entries (const char *entries)
++{
++    g_autoptr(GVariant) actual = g_settings_get_value (settings, KEY);
++    g_autoptr(GVariant) expected = g_variant_parse (G_VARIANT_TYPE ("a(ssssuu)"), entries, NULL, NULL, NULL);
++    g_assert_cmpvariant (actual, expected);
++}
++
++static void
++test_save (void)
++{
++    GtkWindow *window;
++    set_entries ("[" OTHER "]");
++    window = open_wizard ();
++    g_assert_false (gtk_widget_get_visible (child (window, "reset")));
++    adw_spin_row_set_value (ADW_SPIN_ROW (child (window, "peak")), 650);
++    click (window, "next");
++    adw_spin_row_set_value (ADW_SPIN_ROW (child (window, "white")), 651);
++    click (window, "next");
++    g_assert_true (gtk_widget_is_visible (child (window, "error")));
++    adw_spin_row_set_value (ADW_SPIN_ROW (child (window, "white")), 175);
++    click (window, "next");
++    g_assert_true (gtk_widget_is_visible (child (window, "peak_review")));
++    assert_entries ("[" OTHER "]");
++    set_entries ("[" OTHER "," REPLACEMENT "]");
++    click (window, "next");
++    click (window, "next");
++    assert_entries ("[" OTHER "," REPLACEMENT "," TARGET "]");
++}
++
++static void
++test_cancel (void)
++{
++    GtkWindow *window;
++    set_entries ("[" TARGET "]");
++    window = open_wizard ();
++    g_assert_cmpfloat (adw_spin_row_get_value (ADW_SPIN_ROW (child (window, "peak"))), ==, 650);
++    adw_spin_row_set_value (ADW_SPIN_ROW (child (window, "peak")), 750);
++    click (window, "next");
++    g_assert_cmpfloat (adw_spin_row_get_value (ADW_SPIN_ROW (child (window, "white"))), ==, 175);
++    click (window, "next");
++    click (window, "back");
++    click (window, "back");
++    click (window, "cancel");
++    assert_entries ("[" TARGET "]");
++}
++
++static void
++test_reset (void)
++{
++    GtkWindow *window;
++    set_entries ("[" TARGET "," OTHER "," TARGET "]");
++    window = open_wizard ();
++    click (window, "reset");
++    click (window, "back");
++    assert_entries ("[" TARGET "," OTHER "," TARGET "]");
++    click (window, "reset");
++    click (window, "next");
++    click (window, "next");
++    assert_entries ("[" OTHER "]");
++}
++
++static void
++test_cancel_preview (void)
++{
++    GtkWindow *window;
++
++    set_entries ("[" TARGET "]");
++    window = open_wizard ();
++    click (window, "reset");
++    click (window, "next");
++    assert_entries ("[]");
++    set_entries ("[" OTHER "]");
++    click (window, "cancel");
++    assert_entries ("[" OTHER "," TARGET "]");
++}
++
++static void
++test_external_change (void)
++{
++    GtkWindow *window;
++    set_entries ("[]");
++    window = open_wizard ();
++    click (window, "next");
++    click (window, "next");
++    set_entries ("[" TARGET "]");
++    click (window, "next");
++    g_assert_true (gtk_widget_is_visible (child (window, "error")));
++    click (window, "cancel");
++    assert_entries ("[" TARGET "]");
++}
++
++static void
++test_pattern (void)
++{
++    GtkWindow *window;
++    GdkTexture *texture;
++    g_autoptr(GdkTextureDownloader) downloader = NULL;
++    g_autoptr(GBytes) bytes = NULL;
++    gsize stride;
++    const float *row;
++
++    set_entries ("[]");
++    window = open_wizard ();
++    adw_spin_row_set_value (ADW_SPIN_ROW (child (window, "peak")), 1000);
++    texture = GDK_TEXTURE (gtk_picture_get_paintable (GTK_PICTURE (child (window, "pattern"))));
++    g_assert_true (gdk_color_state_equal (gdk_texture_get_color_state (texture), gdk_color_state_get_rec2100_pq ()));
++    downloader = gdk_texture_downloader_new (texture);
++    gdk_texture_downloader_set_format (downloader, GDK_MEMORY_R32G32B32A32_FLOAT);
++    gdk_texture_downloader_set_color_state (downloader, gdk_color_state_get_rec2100_pq ());
++    bytes = gdk_texture_downloader_download_bytes (downloader, &stride);
++    row = (const float *) g_bytes_get_data (bytes, NULL) + 48 * stride / sizeof (float);
++    g_assert_cmpfloat (row[0], ==, 0);
++    g_assert_cmpfloat_with_epsilon (row[50 * 4], 0.727525, 0.00001);
++    g_assert_cmpfloat_with_epsilon (row[150 * 4], 0.740346, 0.00001);
++    g_assert_cmpfloat_with_epsilon (row[250 * 4], 0.751827, 0.00001);
++    gtk_window_destroy (window);
++}
++
++#define PROFILE_KEY "hdr-profiles"
++#define PROFILE_TYPE "a(sssss(ddd)adadai)"
++#define MEASUREMENTS "(0.01, 850.0, 400.0), [0.68, 0.32, 0.265, 0.69, 0.15, 0.06, 0.3127, 0.329], [], []"
++#define ORIGINAL "('DP-1', 'ACM', 'Panel', '123', 'original.icc', " MEASUREMENTS ")"
++#define REPLACED "('DP-1', 'ACM', 'Panel', '123', 'other.icc', " MEASUREMENTS ")"
++#define NEIGHBOR "('DP-2', 'ACM', 'Panel', '123', 'other.icc', " MEASUREMENTS ")"
++#define NEW_SERIAL "('DP-1', 'ACM', 'Panel', '456', 'new.icc', " MEASUREMENTS ")"
++
++static void
++set_profiles (const char *entries)
++{
++    g_autoptr(GVariant) value = g_variant_parse (G_VARIANT_TYPE (PROFILE_TYPE), entries, NULL, NULL, NULL);
++    g_assert_nonnull (value);
++    g_assert_true (g_settings_set_value (settings, PROFILE_KEY, value));
++}
++
++static void
++assert_profiles (const char *entries)
++{
++    g_autoptr(GVariant) actual = g_settings_get_value (settings, PROFILE_KEY);
++    g_autoptr(GVariant) expected = g_variant_parse (G_VARIANT_TYPE (PROFILE_TYPE), entries, NULL, NULL, NULL);
++    g_assert_cmpvariant (actual, expected);
++}
++
++static GtkWindow *
++open_profile (void)
++{
++    g_autoptr(GVariant) id = g_variant_ref_sink (g_variant_new ("(ssss)", "DP-1", "ACM", "Panel", "123"));
++    GtkWindow *window = cc_hdr_profile_new (settings, "Demo Display", id);
++    gtk_window_present (window);
++    gtk_test_widget_wait_for_draw (GTK_WIDGET (window));
++    return window;
++}
++
++static void
++test_profile_peak (void)
++{
++    GtkWindow *window;
++
++    set_entries ("[]");
++    set_profiles ("[" NEIGHBOR "," ORIGINAL "]");
++    window = open_wizard ();
++    g_assert_cmpfloat (adw_spin_row_get_value (ADW_SPIN_ROW (child (window, "peak"))), ==, 850);
++    click (window, "cancel");
++
++    set_entries ("[" TARGET "]");
++    window = open_wizard ();
++    g_assert_cmpfloat (adw_spin_row_get_value (ADW_SPIN_ROW (child (window, "peak"))), ==, 650);
++    click (window, "reset");
++    click (window, "next");
++    click (window, "next");
++    assert_profiles ("[" NEIGHBOR "," ORIGINAL "]");
++    assert_entries ("[]");
++}
++
++static void
++test_rendering (void)
++{
++    g_autoptr(GVariant) a = g_variant_ref_sink (g_variant_new ("(ssss)", "DP-1", "ACM", "Panel", "123"));
++    g_autoptr(GVariant) b = g_variant_ref_sink (g_variant_new ("(ssss)", "DP-2", "ACM", "Panel", "123"));
++    gboolean game;
++    guint saturation;
++
++    g_assert_true (cc_hdr_rendering_supported (settings));
++    g_assert_true (cc_hdr_rendering_write (settings, a, TRUE, 125));
++    g_assert_true (cc_hdr_rendering_write (settings, b, FALSE, 0));
++    g_assert_false (cc_hdr_rendering_write (settings, a, FALSE, 151));
++    cc_hdr_rendering_read (settings, a, &game, &saturation);
++    g_assert_true (game);
++    g_assert_cmpuint (saturation, ==, 125);
++    g_assert_true (cc_hdr_rendering_write (settings, a, FALSE, 100));
++    cc_hdr_rendering_read (settings, a, &game, &saturation);
++    g_assert_false (game);
++    g_assert_cmpuint (saturation, ==, 100);
++    cc_hdr_rendering_read (settings, b, &game, &saturation);
++    g_assert_false (game);
++    g_assert_cmpuint (saturation, ==, 0);
++    g_settings_reset (settings, "hdr-rendering");
++}
++
++static void
++test_profile_remove (void)
++{
++    GtkWindow *window;
++    g_assert_true (cc_hdr_profile_supported (settings));
++    set_entries ("[" TARGET "]");
++    set_profiles ("[" ORIGINAL "," NEIGHBOR "," NEW_SERIAL "]");
++    window = open_profile ();
++    g_assert_true (gtk_widget_is_visible (child (window, "manual")));
++    g_assert_cmpstr (adw_action_row_get_subtitle (ADW_ACTION_ROW (child (window, "profile"))), ==, "original.icc");
++    click (window, "remove");
++    assert_profiles ("[" ORIGINAL "," NEIGHBOR "," NEW_SERIAL "]");
++    click (window, "apply");
++    assert_profiles ("[" NEIGHBOR "," NEW_SERIAL "]");
++    click (window, "apply");
++    assert_profiles ("[" NEIGHBOR "," NEW_SERIAL "]");
++    assert_entries ("[" TARGET "]");
++}
++
++static void
++test_profile_revert (void)
++{
++    GtkWindow *window;
++    set_profiles ("[" ORIGINAL "]");
++    window = open_profile ();
++    click (window, "remove");
++    click (window, "apply");
++    assert_profiles ("[]");
++    set_profiles ("[" NEIGHBOR "]");
++    click (window, "cancel");
++    assert_profiles ("[" NEIGHBOR "," ORIGINAL "]");
++
++    window = open_profile ();
++    click (window, "remove");
++    click (window, "apply");
++    gtk_window_destroy (window);
++    assert_profiles ("[" NEIGHBOR "," ORIGINAL "]");
++}
++
++static void
++test_profile_conflict (void)
++{
++    GtkWindow *window;
++    set_profiles ("[" ORIGINAL "]");
++    window = open_profile ();
++    click (window, "remove");
++    set_profiles ("[" REPLACED "]");
++    click (window, "apply");
++    g_assert_true (gtk_widget_is_visible (child (window, "error")));
++    click (window, "cancel");
++    assert_profiles ("[" REPLACED "]");
++
++    window = open_profile ();
++    click (window, "remove");
++    click (window, "apply");
++    set_profiles ("[" ORIGINAL "]");
++    click (window, "cancel");
++    assert_profiles ("[" ORIGINAL "]");
++}
++
++static void
++test_profile_timeout (void)
++{
++    GtkWindow *window;
++    gint64 deadline = g_get_monotonic_time () + 18 * G_USEC_PER_SEC;
++    set_profiles ("[" ORIGINAL "]");
++    window = open_profile ();
++    click (window, "remove");
++    click (window, "apply");
++    assert_profiles ("[]");
++    do {
++        g_autoptr(GVariant) rows = g_settings_get_value (settings, PROFILE_KEY);
++        if (g_variant_n_children (rows) > 0)
++            break;
++        g_main_context_iteration (NULL, FALSE);
++        g_usleep (10000);
++    } while (g_get_monotonic_time () < deadline);
++    assert_profiles ("[" ORIGINAL "]");
++}
++
++static void
++put_u32 (guint8 *data, guint32 value)
++{
++    guint32 be = GUINT32_TO_BE (value);
++    memcpy (data, &be, sizeof be);
++}
++
++/* A small ICC tag directory with measured RGB, white, full-screen and peak
++ * luminance. Exercise the installed importer rather than stubbing it. */
++static GFile *
++create_profile_file (void)
++{
++    const char *names[] = { "rXYZ", "gXYZ", "bXYZ", "wtpt", "lumi", "MHC2" };
++    const double values[][3] = { { .68, .32, 0 }, { .265, .69, .045 }, { .15, .06, .79 },
++                                 { .3127, .329, .3583 }, { 0, 400, 0 } };
++    guint8 data[132 + 6 * 12 + 5 * 20 + 36] = { 0 };
++    g_autoptr(GFileIOStream) stream = NULL;
++    GFile *file = g_file_new_tmp ("hdr-XXXXXX.icc", &stream, NULL);
++
++    g_assert_nonnull (file);
++    put_u32 (data, sizeof data);
++    data[8] = 4;
++    memcpy (data + 12, "mntrRGB XYZ ", 12);
++    memcpy (data + 36, "acsp", 4);
++    put_u32 (data + 128, 6);
++    for (guint i = 0; i < 6; i++) {
++        guint8 *entry = data + 132 + i * 12;
++        guint8 *tag = data + 204 + i * 20;
++        memcpy (entry, names[i], 4);
++        put_u32 (entry + 4, tag - data);
++        put_u32 (entry + 8, i == 5 ? 36 : 20);
++        if (i == 5) {
++            memcpy (tag, "MHC2", 4);
++            put_u32 (tag + 16, 850 * 65536);
++        } else {
++            memcpy (tag, "XYZ ", 4);
++            for (guint j = 0; j < 3; j++)
++                put_u32 (tag + 8 + j * 4, values[i][j] * 65536);
++        }
++    }
++    g_assert_true (g_output_stream_write_all (g_io_stream_get_output_stream (G_IO_STREAM (stream)),
++                                              data, sizeof data, NULL, NULL, NULL));
++    g_assert_true (g_io_stream_close (G_IO_STREAM (stream), NULL, NULL));
++    return file;
++}
++
++static void
++load_file (GtkWindow *window, GFile *file)
++{
++    gint64 deadline = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
++    cc_hdr_profile_load_file (CC_HDR_PROFILE (window), file);
++    while (!gtk_widget_is_sensitive (child (window, "choose")) && g_get_monotonic_time () < deadline) {
++        g_main_context_iteration (NULL, FALSE);
++        g_usleep (1000);
++    }
++    g_assert_true (gtk_widget_is_sensitive (child (window, "choose")));
++}
++
++static void
++test_profile_import (void)
++{
++    g_autofree char *reader = g_find_program_in_path ("mutter-hdr-calibrate");
++    g_autoptr(GFile) file = NULL;
++    g_autofree char *name = NULL;
++    g_autoptr(GVariant) id = g_variant_ref_sink (g_variant_new ("(ssss)", "DP-1", "ACM", "Panel", "123"));
++    g_autofree char *saved = NULL;
++    GtkWindow *window;
++
++    if (!reader) {
++        g_test_skip ("Requires the matching Mutter profile reader");
++        return;
++    }
++    set_profiles ("[" ORIGINAL "," NEIGHBOR "]");
++    file = create_profile_file ();
++    name = g_file_get_basename (file);
++    window = open_profile ();
++    load_file (window, file);
++    g_assert_false (gtk_widget_is_visible (child (window, "error")));
++    g_assert_true (gtk_widget_is_sensitive (child (window, "apply")));
++    g_assert_cmpstr (adw_action_row_get_subtitle (ADW_ACTION_ROW (child (window, "profile"))), ==, name);
++    assert_profiles ("[" ORIGINAL "," NEIGHBOR "]");
++    click (window, "cancel");
++    assert_profiles ("[" ORIGINAL "," NEIGHBOR "]");
++
++    window = open_profile ();
++    load_file (window, file);
++    click (window, "apply");
++    click (window, "apply");
++    saved = cc_hdr_profile_get_name (settings, id);
++    g_assert_cmpstr (saved, ==, name);
++    g_assert_true (g_file_replace_contents (file, "bad", 3, NULL, FALSE, G_FILE_CREATE_NONE, NULL, NULL, NULL));
++    window = open_profile ();
++    load_file (window, file);
++    g_assert_true (gtk_widget_is_visible (child (window, "error")));
++    g_assert_false (gtk_widget_is_sensitive (child (window, "apply")));
++    click (window, "cancel");
++    g_assert_true (g_file_delete (file, NULL, NULL));
++}
++
++int
++main (int argc, char **argv)
++{
++    g_test_init (&argc, &argv, NULL);
++    if (!gtk_init_check ())
++        return 77;
++    adw_init ();
++    g_assert_nonnull (cc_display_get_resource ());
++    /* Never write through the user's settings backend, even if run by hand. */
++    g_assert_cmpstr (g_getenv ("GSETTINGS_BACKEND"), ==, "memory");
++    settings = cc_hdr_calibration_settings_new ();
++    g_assert_nonnull (settings);
++    g_test_add_func ("/hdr/save", test_save);
++    g_test_add_func ("/hdr/cancel", test_cancel);
++    g_test_add_func ("/hdr/reset", test_reset);
++    g_test_add_func ("/hdr/cancel-preview", test_cancel_preview);
++    g_test_add_func ("/hdr/external-change", test_external_change);
++    g_test_add_func ("/hdr/pattern", test_pattern);
++    g_test_add_func ("/hdr/rendering", test_rendering);
++    g_test_add_func ("/hdr/profile/peak", test_profile_peak);
++    g_test_add_func ("/hdr/profile/remove", test_profile_remove);
++    g_test_add_func ("/hdr/profile/revert", test_profile_revert);
++    g_test_add_func ("/hdr/profile/conflict", test_profile_conflict);
++    g_test_add_func ("/hdr/profile/import", test_profile_import);
++    g_test_add_func ("/hdr/profile/timeout", test_profile_timeout);
++    int status = g_test_run ();
++    g_object_unref (settings);
++    return status;
++}
+diff --git a/po/POTFILES.in b/po/POTFILES.in
+index a1531c3..aa3d3b7 100644
+--- a/po/POTFILES.in
++++ b/po/POTFILES.in
+@@ -40,6 +40,10 @@ panels/display/cc-display-panel.blp
+ panels/display/cc-display-panel.c
+ panels/display/cc-display-settings.blp
+ panels/display/cc-display-settings.c
++panels/display/cc-hdr-calibration.blp
++panels/display/cc-hdr-calibration.c
++panels/display/cc-hdr-profile.blp
++panels/display/cc-hdr-profile.c
+ panels/display/cc-night-light-page.blp
+ panels/display/cc-night-light-page.c
+ panels/display/gnome-display-panel.desktop.in
