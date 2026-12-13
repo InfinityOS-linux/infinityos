@@ -1,6 +1,5 @@
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -303,7 +302,6 @@ export const PanelBlur = class PanelBlur {
         };
         this.actors_list.push(actors);
         background_group.connect('destroy', () => {
-            this._removeTerminalHandle(actors);
             actors.widgets.background_group = null;
         });
 
@@ -358,11 +356,6 @@ export const PanelBlur = class PanelBlur {
             this.update_size(actors);
             return GLib.SOURCE_REMOVE;
         });
-    }
-
-    refreshTerminalHandle() {
-        const primary = this.actors_list.find(actors => actors.widgets.panel === Main.panel && !actors.is_dtp_panel);
-        if (primary) this.queue_update_size(primary);
     }
 
     // Reuse the panel's live settings/pipeline for an application backdrop.
@@ -425,53 +418,6 @@ export const PanelBlur = class PanelBlur {
         return backdrop;
     }
 
-    _removeTerminalHandle(actors) {
-        actors.terminalBackdrop?.destroy();
-        actors.terminalSurface?.destroy();
-        actors.terminalSurface = actors.terminalBackdrop = actors.terminalClip = null;
-    }
-
-    _syncTerminalHandle(actors, handle) {
-        const monitor = Main.layoutManager.primaryMonitor;
-        // A mixed-version session can still have the old panel-wide handle.
-        if (!handle?.backdropExtension || !handle.backdropWidth || !monitor || !this.enabled) {
-            this._removeTerminalHandle(actors);
-            return;
-        }
-
-        // Never extend a monitor-wide BACKGROUND effect below the panel.
-        // Partial redraws can expose its rectangular lower edge outside the
-        // curved clip. Bound the second effect to the grip even before paint.
-        const {background_group: group, background: panel} = actors.widgets;
-        if (!actors.terminalBackdrop || actors.terminalBackdrop.destroyed ||
-            actors.terminalMonitor !== monitor.index || actors.terminalClip.handle !== handle) {
-            this._removeTerminalHandle(actors);
-            const surface = new St.Widget({reactive: false, clip_to_allocation: true});
-            // Proximity and overview can toggle the panel between size updates.
-            panel.bind_property('visible', surface, 'visible', GObject.BindingFlags.SYNC_CREATE);
-            group.add_child(surface);
-            actors.terminalSurface = surface;
-            actors.terminalClip = handle.createBackdropClip();
-            surface.add_effect(actors.terminalClip);
-            actors.terminalMonitor = monitor.index;
-            actors.terminalBackdrop = this.createMatchingBackdrop(surface, monitor.index, {full_redraw: false});
-        }
-        const {terminalSurface: surface, terminalBackdrop: backdrop} = actors;
-        const width = handle.backdropWidth;
-        const height = handle.backdropExtension;
-        const x = Math.round((Main.panel.width - width) / 2);
-        const y = Main.panel.height;
-        surface.set_position(Main.panel.x + x, Main.panel.y + y);
-        surface.set_size(width, height);
-        handle.clipBackdrop?.(surface);
-        if (backdrop.staticBlur) {
-            const [px, py] = Main.panel.get_transformed_position();
-            backdrop.background.set_position(monitor.x - px - x, monitor.y - py - y + backdrop.offsetY);
-        } else {
-            backdrop.background.set_size(width, height);
-        }
-    }
-
     update_size(actors) {
         let geometry_actor = actors.widgets.geometry_actor;
         let panel_box = actors.widgets.panel_box;
@@ -485,8 +431,6 @@ export const PanelBlur = class PanelBlur {
         }
 
         if (!actors.widgets.background_group) return;
-        if (geometry_actor === Main.panel && !actors.is_dtp_panel)
-            this._syncTerminalHandle(actors, Main.panel._infinityTerminalPullHandle);
 
         // if static blur, need to clip the background
         if (actors.static_blur) {
@@ -871,10 +815,6 @@ export const PanelBlur = class PanelBlur {
     update_pipeline() {
         this.actors_list.forEach(actors => {
             actors.bg_manager._bms_pipeline.change_pipeline_to(this.settings.panel.PIPELINE);
-            if (actors.terminalBackdrop?.staticBlur) {
-                this._removeTerminalHandle(actors);
-                this.queue_update_size(actors);
-            }
         });
     }
 

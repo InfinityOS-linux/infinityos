@@ -1,8 +1,9 @@
 # InfinityTerminal pull handle
 
 The GNOME panel has a 180 × 18 logical-pixel handle below its clock, centered
-on the primary monitor. The panel blur ends at the panel edge. A separate
-surface uses the same blur settings inside the handle's curved outline.
+on the primary monitor. The live panel blur ends at the panel edge.
+Cairo paints the grip, panel tint and dimming inside one curved outline.
+The grip has no separate rectangular blur surface.
 The handle reserves no extra desktop work area.
 
 Click or press Enter or Space to toggle InfinityTerminal. Pull down to preview
@@ -40,12 +41,10 @@ same source revision. The first package supplies the handle and Ghostty shell
 integration. The second supplies the panel blur and Snap Assist changes.
 
 The handle reconnects when Blur My Shell initializes late or replaces its panel
-background. The handle follows panel blur visibility immediately, including
-proximity changes. Its extra blur covers only the 15 pixels below the panel
-and clips to the animated grip width before applying the curved outline.
-A missing display view skips that paint. Check the strips on both sides of
-the grip while the clock updates and while hovering in and out of the grip.
-The native Shell smoke test exercises the BMS panel sizing and GPU clip path.
+background. Visibility and brightness changes update the translucent fill.
+The native Shell smoke test samples pixels inside both corners of the handle
+allocation, outside the curve, in normal and compact mode. Check those corners
+while hovering and while the clock updates.
 After installing updated GNOME extensions on Wayland, log out and back in so
 the session loads the new JavaScript for both the panel and terminal together.
 

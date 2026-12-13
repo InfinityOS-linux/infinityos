@@ -122,7 +122,7 @@ export default class Smoke extends Extension {
         const modalActors = () => Main.modalActorFocusStack.map(({actor}) => actor.toString()).join(', ');
         check(Main.modalCount === 0, `startup retained modal input: ${modalActors()}`);
         const screenshot = new Shell.Screenshot();
-        const edgeContrast = async (edgeX, sampleY) => {
+        const stageImage = async () => {
             // Capture the full stage so the blur kernel can sample surrounding
             // pixels. A one-pixel pick_color capture clips those neighbours.
             const stream = Gio.MemoryOutputStream.new_resizable();
@@ -130,7 +130,10 @@ export default class Smoke extends Extension {
             stream.close(null);
             const loader = GdkPixbuf.PixbufLoader.new();
             loader.write(stream.steal_as_bytes().get_data()); loader.close();
-            const image = loader.get_pixbuf();
+            return loader.get_pixbuf();
+        };
+        const edgeContrast = async (edgeX, sampleY) => {
+            const image = await stageImage();
             const pixels = image.get_pixels();
             const at = x => pixels[sampleY * image.rowstride + x * image.n_channels];
             const left = at(edgeX - 6), right = at(edgeX + 6);
@@ -538,21 +541,42 @@ export default class Smoke extends Extension {
         this._objects.push({disable: () => {
             global.blur_my_shell = previousBlur;
             blurController.enabled = false;
-            blurController._removeTerminalHandle(blurActors);
             blurGroup.destroy();
         }});
         blurController.update_size(blurActors);
         await wait();
         check(blurBackground.height === Main.panel.height, 'panel blur leaks below top bar');
-        check(blurActors.terminalSurface?.clip_to_allocation &&
-            blurActors.terminalSurface.width === pull.actor.width &&
-            blurActors.terminalBackdrop.background.width === pull.actor.width &&
-            blurActors.terminalSurface.y === Main.panel.y + Main.panel.height,
-            'pull handle blur is not confined to the grip');
+        // Exercise the corners INSIDE the grip's allocation but outside the
+        // actual curve. Sampling only beyond the allocation misses a dark box.
+        const checkGrip = async () => {
+            const panelBox = Main.panel.get_parent();
+            const blue = new St.Widget({width: primary.width, height: 120,
+                style: 'background-color: rgb(82, 102, 192);'});
+            panelBox.get_parent().insert_child_below(blue, panelBox);
+            try {
+                Main.panel.statusArea.dateMenu.queue_redraw();
+                pull.actor.queue_repaint();
+                await wait();
+                check(blurGroup.get_n_children() === 1 && blurGroup.get_first_child() === blurBackground,
+                    'a second rectangular blur surface is painting below the panel');
+                const image = await stageImage();
+                const pixels = image.get_pixels();
+                const [x, y] = pull.actor.get_transformed_position();
+                const [w, h] = pull.actor.get_transformed_size();
+                const blueAt = fraction => pixels[Math.floor(y + .7 * h) * image.rowstride +
+                    Math.floor(x + fraction * w) * image.n_channels + 2];
+                for (const fraction of [.03, .12, .88, .97])
+                    check(Math.abs(blueAt(fraction) - 192) <= 2, 'rectangle visible outside the handle curve');
+                check(blueAt(.45) < 170, 'missing handle fill');
+            } finally {
+                blue.destroy();
+            }
+        };
+        await checkGrip();
         blurBackground.hide();
-        check(!blurActors.terminalSurface.visible, 'orphan handle blur after the panel hid its background');
+        check(pull.dim === 0, 'handle kept the hidden panel dimming');
         blurBackground.show();
-        check(blurActors.terminalSurface.visible, 'handle blur missing after the panel restored its background');
+        check(pull.dim > 0, 'handle did not restore the panel dimming');
         // Use the production discovery proxy and native BMS dock pipeline.
         const dockHolder = new St.Widget({width: 1280, height: 131, x: 0, y: 660,
             clip_to_allocation: true,
@@ -729,13 +753,10 @@ export default class Smoke extends Extension {
         dockIntegration.bms_update_size(dockAnimator);
         check(dockInfo.background_group.visible, 'animation hides the recovered blur');
 
-        check(blurActors.terminalClip, 'native panel blur has no handle contour');
         terminalWindow.minimized = false; pull.sync();
         await wait();
         check(pull.actor.visible && pull.actor.scale_y === .5, 'open terminal did not compact handle');
-        const [clipX, clipY, clipWidth, clipHeight] = blurActors.terminalSurface.get_clip();
-        check(clipX === pull.actor.width / 4 && clipY === 0 && clipWidth === pull.actor.width / 2 &&
-            clipHeight === Math.ceil(pull.backdropExtension / 2), 'compact handle still paints a full-size backdrop');
+        await checkGrip();
         terminalWindow.minimized = true; pull.sync();
 
         iface.set_string('color-scheme', 'prefer-light'); await wait();

@@ -3,53 +3,17 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import GObject from 'gi://GObject';
-import Mtk from 'gi://Mtk';
 import Cairo from 'cairo';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const WIDTH = 180;
 const HEIGHT = 18;
 const SHOULDER = 2;
-const BOTTOM = 17;
 const EDGE_WIDTH = 1;
 const EDGE_ALPHA = .20;
 const EDGE_LIGHT = [70, 40, 100];
 const EDGE_DARK = [184, 166, 217];
 const PANEL_LAYERS = new Set(['wackPanelBackdrop', 'wackPanelBackdropOverlay', 'wackPanelProximityOverlay']);
-
-function handleInset(y) {
-    // Invert the vertical coordinate of the same cubic drawn in paint().
-    let low = 0, high = 1;
-    for (let i = 0; i < 12; i++) {
-        const t = (low + high) / 2;
-        if (t * t * (3 - 2 * t) < (y - SHOULDER) / (BOTTOM - SHOULDER)) low = t;
-        else high = t;
-    }
-    const t = (low + high) / 2;
-    const s = 1 - t;
-    return 96 * s * s * t + 144 * s * t * t + 78 * t * t * t;
-}
-
-const PanelBackdropClip = GObject.registerClass(
-class InfinityTerminalPanelBackdropClip extends Clutter.Effect {
-    vfunc_paint(_node, context, _flags) {
-        const actor = this.get_actor();
-        const framebuffer = context.get_framebuffer();
-        // PaintContext.get_stage_view() is not exposed to GJS. Resolve the
-        // compositor view through the panel's public Actor API instead.
-        const views = Main.panel.peek_stage_views();
-        const view = views.find(candidate => candidate.get_framebuffer() === framebuffer);
-        // Never paint a rectangular fallback while the panel is being remapped.
-        if (!view) return;
-        const region = this.handle.backdropRegion(view, framebuffer);
-        if (region.is_empty()) return;
-        // Clip just the handle's small blur surface in the stage framebuffer.
-        framebuffer.push_region_clip(region);
-        try { actor.continue_paint(context); }
-        finally { framebuffer.pop_clip(); }
-    }
-});
 
 // A separate chrome actor avoids enlarging the panel's reserved work area.
 export class TerminalPullHandle {
@@ -79,12 +43,8 @@ export class TerminalPullHandle {
         connect(this.actor, 'notify::scale-x', () => {
             this.syncPanelLine();
             this.actor.queue_repaint();
-            this.repaintBackdrop();
         });
-        connect(this.actor, 'notify::scale-y', () => {
-            this.actor.queue_repaint();
-            this.repaintBackdrop();
-        });
+        connect(this.actor, 'notify::scale-y', () => this.actor.queue_repaint());
         connect(Main.panel, 'child-added', sync);
         connect(Main.panel, 'child-removed', sync);
         this.interfaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -134,60 +94,26 @@ export class TerminalPullHandle {
         finally { this.centering = false; }
     }
 
-    createBackdropClip() {
-        const clip = new PanelBackdropClip();
-        clip.handle = this;
-        return clip;
-    }
-
-    backdropRegion(view, framebuffer) {
-        const region = Mtk.Region.create();
-        const [, py] = Main.panel.get_transformed_position();
-        const [, ph] = Main.panel.get_transformed_size();
-        // The boxed property is directly readable in GJS; get_layout() takes
-        // a caller-allocated rectangle rather than returning one.
-        const layout = view?.layout;
-        const scale = view?.get_scale() ?? 1;
-        const x = value => Math.round((value - (layout?.x ?? 0)) * scale);
-        const y = value => Math.round((value - (layout?.y ?? 0)) * scale);
-        const panelBottom = y(py + ph);
-        const add = (left, top, right, bottom) => {
-            if (right > left && bottom > top)
-                region.union_rectangle(new Mtk.Rectangle({x: left, y: top, width: right - left, height: bottom - top}));
-        };
-        if (!this.backdropExtension || !this.actor.mapped || !view ||
-            framebuffer !== view.get_framebuffer()) return region;
-
-        const [hx, hy] = this.actor.get_transformed_position();
-        const [hw, hh] = this.actor.get_transformed_size();
-        if (hh <= 0) return region;
-        const top = (hy - layout.y) * scale;
-        const height = hh * scale;
-        // Use the displayed geometry, including the compaction animation.
-        for (let row = panelBottom; row < y(hy + hh * BOTTOM / HEIGHT); row++) {
-            const localY = (row + .5 - top) * HEIGHT / height;
-            const inset = localY <= SHOULDER ? 0 : handleInset(localY) * hw / WIDTH;
-            add(x(hx + inset), row, x(hx + hw - inset), row + 1);
-        }
-        return region;
-    }
-
-    syncBackdrop(extension) {
+    syncBackdrop() {
+        // Match the live panel's dimming inside the Cairo path. A separate
+        // BACKGROUND effect can paint its whole rectangle on partial redraws.
         const blur = global.blur_my_shell?._panel_blur;
-        const native = blur?.actors_list?.find(actors =>
+        const panel = blur?.enabled && blur.actors_list?.find(actors =>
             actors.widgets.panel === Main.panel && !actors.is_dtp_panel);
-        // BMS may initialize or rebuild its background after the handle. The
-        // handle's height alone is not a sufficient cache key for that source.
-        const changed = extension !== this.backdropExtension || this.actor.width !== this.backdropWidth ||
-            blur !== this.panelBlur ||
-            native !== this.nativeBackdrop;
-        this.backdropExtension = extension;
-        this.backdropWidth = this.actor.width;
-        this.panelBlur = blur;
-        this.nativeBackdrop = native;
-        if (changed || (extension && native && native.terminalClip?.handle !== this)) {
-            blur?.refreshTerminalHandle?.();
-            this.repaintBackdrop();
+        const background = panel ? panel.widgets.background : null;
+        if (this.panelBackground !== background) {
+            this.panelBackground?.disconnectObject(this.actor);
+            this.panelBackground = background;
+            background?.connectObject('notify::visible', () => this.syncBackdrop(),
+                'destroy', () => { this.panelBackground = null; }, this.actor);
+        }
+        const brightness = background?.visible
+            ? panel.bg_manager?._bms_pipeline?.get_brightness?.() ?? blur.settings?.panel?.BRIGHTNESS
+            : 1;
+        const dim = Number.isFinite(brightness) ? Math.min(1, Math.max(0, 1 - brightness)) : 0;
+        if (this.dim !== dim) {
+            this.dim = dim;
+            this.actor.queue_repaint();
         }
         const layers = (Main.panel.get_children?.() ?? []).filter(layer => PANEL_LAYERS.has(layer.name));
         if (layers.length === this.panelLayers.length &&
@@ -199,21 +125,6 @@ export class TerminalPullHandle {
         const repaint = () => this.actor.queue_repaint();
         for (const layer of layers)
             layer.connectObject('style-changed', repaint, 'notify::opacity', repaint, 'notify::visible', repaint, this.actor);
-    }
-
-    clipBackdrop(surface) {
-        // Keep the blur texture stable. Bound partial redraws to the visible
-        // grip even while its curved framebuffer clip is being rebuilt.
-        const width = this.backdropWidth * this.actor.scale_x;
-        const height = this.backdropExtension * this.actor.scale_y;
-        surface.set_clip((this.backdropWidth - width) / 2, 0, width, Math.ceil(height));
-    }
-
-    repaintBackdrop() {
-        const surface = this.nativeBackdrop?.terminalSurface;
-        if (!surface) return;
-        this.clipBackdrop(surface);
-        surface.queue_redraw();
     }
 
     paintBackdrop(cr, height) {
@@ -236,6 +147,10 @@ export class TerminalPullHandle {
             cr.setSourceRGBA(...rgba.slice(0, 3), rgba[3] * opacity);
             cr.paint();
         };
+        if (this.dim > 0) {
+            cr.setSourceRGBA(0, 0, 0, this.dim);
+            cr.paint();
+        }
         paintTint(Main.panel);
         // Iterate in paint order because WACK can reorder the proximity tint.
         for (const layer of (Main.panel.get_children?.() ?? [])) {
@@ -288,7 +203,6 @@ export class TerminalPullHandle {
             this.actor.hide();
             this.panelLine.hide();
             this.panelLineRight.hide();
-            this.syncBackdrop(0);
             return;
         }
         this.centerClock(monitor);
@@ -339,7 +253,7 @@ export class TerminalPullHandle {
         this.actor.set_position(Math.round(monitor.x + monitor.width / 2 - WIDTH * scale / 2),
             Math.round(monitor.y + panelHeight - SHOULDER * scale));
         this.syncPanelLine();
-        this.syncBackdrop(visible ? (BOTTOM - SHOULDER) * scale : 0);
+        this.syncBackdrop();
     }
 
     syncPanelLine() {
@@ -520,7 +434,8 @@ export class TerminalPullHandle {
 
     destroy() {
         delete Main.panel._infinityTerminalPullHandle;
-        global.blur_my_shell?._panel_blur?.refreshTerminalHandle?.();
+        this.panelBackground?.disconnectObject(this.actor);
+        this.panelBackground = null;
         for (const layer of this.panelLayers)
             layer.disconnectObject(this.actor);
         this.panelLayers = [];

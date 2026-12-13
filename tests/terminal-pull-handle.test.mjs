@@ -17,16 +17,13 @@ function fixture() {
         get_transformed_position: () => [0, -52], get_transformed_size: () => [1500, 32], get_theme_node: () => ({get_background_color: () => ({red: 11, green: 9, blue: 18, alpha: 255})})},
         layoutManager: {...signal, primaryMonitor: {index: 0, x:0, y: 0,width:1500}, addTopChrome() {}, removeChrome() {}}, overview: {...signal, visible: false}, sessionMode: {...signal, isLocked: false}};
     const context = {
-        GObject: {registerClass: klass => klass},
-        Mtk: {Region: {create() {return {rows: [], is_empty() {return this.rows.length === 0;}, union_rectangle(rect) {this.rows.push(rect);}};}},
-            Rectangle: class {constructor(rect) {Object.assign(this, rect);}}},
         Cairo: {ImageSurface: {createFromPNG: path => ({path, getWidth: () => 3000})}},
         Gio: {Settings: class {constructor(){Object.assign(this, signal);} get_string(){return terminal.scheme || 'prefer-dark';}}}, GLib: {PRIORITY_DEFAULT: 0, timeout_add: () => 1, Source: {remove() {}}}, Main, Atk: {Role: {PUSH_BUTTON: 1}}, console,
         St: {DrawingArea: class {constructor() {Object.assign(this, signal); this.visible = true; this.mapped = true;}
             get_transformed_position() {return [this.x + this.width * (1 - this.scale_x) / 2, this.y];}
             get_transformed_size() {return [this.width * this.scale_x, this.height * this.scale_y];}
             set_cursor_type(value) {this.cursor=value;} contains(a) {return a === this;} set_pivot_point() {} ease(values) {Object.assign(this, values);} set_size(w,h) {this.width=w;this.height=h;} set_position(x,y) {this.x=x;this.y=y;} queue_repaint() {} get_context() {return cr;} get_surface_size() {return [180,18];} hide() {this.visible=false;} destroy() {this.destroyed=true;}}, ThemeContext: {get_for_stage: () => ({scale_factor: 1})}, Settings: {get: () => ({enable_animations: true})}},
-        Clutter: {Effect: class {}, CursorType: {GRAB: 17, GRABBING: 18}, EventType: {BUTTON_PRESS: 1, BUTTON_RELEASE: 2, MOTION: 3, KEY_PRESS: 4}, ModifierType: {BUTTON1_MASK: 1}, KEY_Escape: 27, KEY_Return: 13, KEY_space: 32, EVENT_STOP: true, EVENT_PROPAGATE: false, AnimationMode: {EASE_OUT_CUBIC: 1}},
+        Clutter: {CursorType: {GRAB: 17, GRABBING: 18}, EventType: {BUTTON_PRESS: 1, BUTTON_RELEASE: 2, MOTION: 3, KEY_PRESS: 4}, ModifierType: {BUTTON1_MASK: 1}, KEY_Escape: 27, KEY_Return: 13, KEY_space: 32, EVENT_STOP: true, EVENT_PROPAGATE: false, AnimationMode: {EASE_OUT_CUBIC: 1}},
         global: {get_current_time: () => 1, get_window_actors: () => terminal.windows || [], display: {...signal, get_monitor_in_fullscreen: () => fullscreen}, stage: {...signal, get_size: () => [1500, 1000], set_key_focus() {}, get_event_actor: () => handle.actor, grab() {grabs++;return {dismiss() {dismissed++;}};}}}, terminal};
     context.St.Widget = context.St.DrawingArea;
     const handle = vm.runInNewContext(`${source}\nnew TerminalPullHandle(terminal)`,context);
@@ -34,66 +31,43 @@ function fixture() {
     return {handle,terminal,actor,window,drawing,Main,event,global:context.global,get toggle(){return toggle;},get shown(){return shown;},get hidden(){return hidden;},get balanced(){return grabs===dismissed;},fullscreen(value){fullscreen=value;handle.sync();}};
 }
 
-test('late and rebuilt native panel backdrops reconnect without changing handle height', () => {
- const f=fixture();
- let refreshed=0, repainted=0;
- const create=()=>({widgets:{panel:f.Main.panel},
-  terminalSurface:{set_clip() {},queue_redraw(){repainted++;}},is_dtp_panel:false});
- const native=create();
- const blur={actors_list:[native],refreshTerminalHandle(){refreshed++;}};
- f.global.blur_my_shell={_panel_blur:blur};
- f.handle.sync();
- assert.equal(refreshed,1);
- assert.equal(repainted,1);
- // Retry until the asynchronous BMS allocation actually attaches its effect.
- f.handle.sync(); assert.equal(refreshed,2);
- native.terminalClip={handle:f.handle};
- for(let i=0;i<10;i++) f.handle.sync();
- assert.equal(refreshed,2);
- assert.equal(repainted,2, 'idle verification must not redraw the blur');
- blur.actors_list=[create()];
- f.handle.sync(); assert.equal(refreshed,3);
- assert.equal(repainted,3);
-});
-
-test('native clip paints through the GNOME 51 GJS API without PaintContext.get_stage_view', () => {
+test('panel dimming is painted inside the Cairo outline and follows blur visibility', () => {
  const f=fixture();
  f.Main.panel.get_transformed_position=()=>[0,0];
- const calls=[];
- const framebuffer={push_region_clip(region){calls.push(region.rows);},pop_clip(){calls.push('pop');}};
- const view={layout:{x:0,y:0},get_scale:()=>1,get_framebuffer:()=>framebuffer};
- f.Main.panel.peek_stage_views=()=>[view];
- const clip=f.handle.createBackdropClip();
- clip.get_actor=()=>({continue_paint(){calls.push('paint');}});
- clip.vfunc_paint(null,{get_framebuffer:()=>framebuffer},0);
- assert(calls[0].some(row=>row.y>32), 'blur includes the handle');
- assert.deepEqual(calls.slice(1),['paint','pop']);
-});
-test('unmapped or offscreen panel never paints an unclipped rectangle', () => {
- const f=fixture(), fb={};
- const clip=f.handle.createBackdropClip();
- clip.get_actor=()=>({continue_paint(){assert.fail('unexpected blur paint');}});
- const paint=()=>clip.vfunc_paint(null,{get_framebuffer:()=>fb},0);
- f.Main.panel.peek_stage_views=()=>[];
- paint();
- f.Main.panel.peek_stage_views=()=>[{layout:{x:0,y:0},get_scale:()=>1,get_framebuffer:()=>({})}];
- paint();
- f.Main.panel.peek_stage_views=()=>[{layout:{x:0,y:0},get_scale:()=>1,get_framebuffer:()=>fb}];
- f.handle.actor.mapped=false;
- paint();
- delete f.Main.panel.statusArea.dateMenu;
+ let repaints=0, visibility;
+ f.handle.actor.queue_repaint=()=>repaints++;
+ const background={visible:true, connectObject(signal, callback){visibility=callback;}, disconnectObject(){}};
+ const native={widgets:{panel:f.Main.panel,background},is_dtp_panel:false};
+ const blur={enabled:true,actors_list:[native],settings:{panel:{BRIGHTNESS:.64}}};
+ f.global.blur_my_shell={_panel_blur:blur};
  f.handle.sync();
+ assert.equal(repaints,1);
+ for(let i=0;i<10;i++) f.handle.sync();
+ assert.equal(repaints,1, 'idle verification must not queue a repaint');
+ f.handle.paint();
+ const commands=f.drawing.map(([name])=>name);
+ const dim=f.drawing.findIndex(([name,r,g,b,a])=>name==='setSourceRGBA' && r===0 && g===0 && b===0 && a===.36);
+ assert.ok(dim>0);
+ assert.ok(commands.indexOf('closePath')<commands.indexOf('clip'));
+ assert.ok(commands.indexOf('clip')<dim && dim<commands.indexOf('paint'));
+ background.visible=false;
+ visibility();
+ assert.equal(f.handle.dim,0);
+ background.visible=true;
+ visibility();
+ assert.equal(f.handle.dim,.36);
+ blur.actors_list=[{...native,bg_manager:{_bms_pipeline:{get_brightness:()=>.75}}}];
+ f.handle.sync();
+ assert.equal(f.handle.dim,.25);
+ blur.enabled=false;
+ f.handle.sync();
+ assert.equal(f.handle.dim,0);
 });
 
-test('partial repaint bounds track compact size and omit the panel overlap', () => {
- const f=fixture(), bounds=[];
- const surface={set_clip(...args){bounds.push(args);},queue_redraw(){}};
- f.handle.nativeBackdrop={terminalSurface:surface};
- for (const scale of [1,.75,.5,1]) {
-   f.handle.actor.scale_x=f.handle.actor.scale_y=scale;
-   f.handle.repaintBackdrop();
- }
- assert.deepEqual(bounds,[[0,0,180,15],[22.5,0,135,12],[45,0,90,8],[0,0,180,15]]);
+test('missing clock during panel teardown does not break sync', () => {
+ const f=fixture();
+ delete f.Main.panel.statusArea.dateMenu;
+ f.handle.sync();
 });
 
 test('symmetric curve stays screen-centered despite stale clock allocation',()=>{
@@ -208,25 +182,12 @@ test('clock correction is stable and follows text-width and allocation changes',
  f.handle.destroy(); assert.equal(clock.translation_x,0);
 });
 
-test('native panel blur extends through the contour and follows compact mode', () => {
+test('compact grip remains centered between the two panel lines', () => {
  const f=fixture();
- f.Main.panel.get_transformed_position=()=>[0,0];
- const framebuffer={};
- const view={layout:{x:0,y:0}, get_scale:()=>1, get_framebuffer:()=>framebuffer};
- const region=()=>f.handle.backdropRegion(view, framebuffer).rows;
- const rows=region();
- assert.ok(rows.every(row=>row.x>=660 && row.x+row.width<=840 && row.height===1));
- assert.equal(rows[0].y,32);
- assert.ok(rows[0].width>rows.at(-1).width);
- assert.equal(rows.at(-1).x+rows.at(-1).width/2,750);
- assert.equal(rows.at(-1).y,46);
  f.window.minimized=false;
  f.handle.sync();
- assert.ok(region().length<rows.length);
  assert.equal(f.handle.panelLine.width,705);
  assert.equal(f.handle.panelLineRight.x,795);
- f.fullscreen(true);
- assert.equal(region().length,0);
 });
 
 test('static vibrancy uses the panel strip at the same stage coordinates and reapplies its tint', () => {
