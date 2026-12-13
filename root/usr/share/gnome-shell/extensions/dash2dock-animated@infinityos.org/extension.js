@@ -756,18 +756,23 @@ export default class Dash2DockLiteExt extends Extension {
       this._clearWindowTarget(window);
       return;
     }
+    const previous = this._windowTargets.get(window);
+    const [valid, current] = window.get_icon_geometry();
+    // Restore an existing taskbar target only while we still own the geometry.
+    let original = valid ? current : null;
+    if (previous && valid && current.equal(previous.rect))
+      original = previous.original;
     const rect = new Mtk.Rectangle(target);
     window.set_icon_geometry(rect);
-    this._windowTargets.set(window, rect);
+    this._windowTargets.set(window, {rect, original});
   }
 
   _clearWindowTarget(window) {
     const target = this._windowTargets.get(window);
     if (!target) return;
     const [valid, current] = window.get_icon_geometry();
-    if (valid && current.x === target.x && current.y === target.y &&
-        current.width === target.width && current.height === target.height)
-      window.set_icon_geometry(null);
+    if (valid && current.equal(target.rect))
+      window.set_icon_geometry(target.original);
     this._windowTargets.delete(window);
   }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {windowTarget} from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/window-target.mjs';
 
@@ -60,4 +61,41 @@ test('ignore unrelated icons and stale renderers, including custom launchers wit
     d.item.visible = true;
     d.item.get_transformed_size = () => [0, 0];
     assert.equal(windowTarget([d], win, app), null);
+});
+
+test('minimize and restore preserve a pre-existing target and never erase a later owner', () => {
+    const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/extension.js', import.meta.url), 'utf8');
+    const methods = source.slice(source.indexOf('  _updateWindowTarget(window)'),
+        source.indexOf('  _watchDockWindow(window)'));
+    class Rectangle {
+        constructor(rect) { Object.assign(this, rect); }
+        equal(other) { return ['x', 'y', 'width', 'height'].every(k => this[k] === other[k]); }
+    }
+    const shell = {WindowTracker: {get_default: () => ({get_window_app: () => app})}};
+    const Dock = new Function('Shell', 'Mtk', 'windowTarget', 'return class {' + methods + '}')(
+        shell, {Rectangle}, windowTarget);
+    const ext = new Dock();
+    ext.docks = [dock(1, 0, 0)];
+    ext._windowTargets = new WeakMap();
+    const original = new Rectangle({x: 2, y: 3, width: 40, height: 40});
+    let geometry = original;
+    const window = {...win, get_icon_geometry: () => [!!geometry, geometry],
+        set_icon_geometry: value => { geometry = value; }};
+    ext._updateWindowTarget(window);
+    assert.equal(geometry.y, 518);
+    ext.docks[0].item._renderer._dockCenter = [200, 550];
+    ext._updateWindowTarget(window);
+    assert.equal(geometry.x, 168);
+    ext._clearWindowTarget(window);
+    assert.equal(geometry, original);
+    ext._updateWindowTarget(window);
+    const replacement = new Rectangle({...original, x: 90});
+    geometry = replacement;
+    ext._clearWindowTarget(window);
+    assert.equal(geometry, replacement);
+    geometry = null;
+    ext._updateWindowTarget(window);
+    ext.docks = [];
+    ext._updateWindowTarget(window);
+    assert.equal(geometry, null);
 });
