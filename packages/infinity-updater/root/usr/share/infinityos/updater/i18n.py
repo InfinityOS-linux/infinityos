@@ -4,6 +4,8 @@ import locale
 
 
 POLISH = {
+    'Turn off Beta Updates and restore stable packages before upgrading Infinity OS.':
+        'Przed aktualizacją Infinity OS wyłącz aktualizacje beta i przywróć stabilne pakiety.',
     'Update settings': 'Ustawienia aktualizacji',
     'Beta Updates': 'Aktualizacje beta',
     'Update settings unchanged.': 'Ustawienia aktualizacji nie zostały zmienione.',

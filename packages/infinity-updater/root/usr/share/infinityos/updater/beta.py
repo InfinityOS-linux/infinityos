@@ -28,9 +28,10 @@ skip_if_unavailable=0
 
 def installed():
     rows = subprocess.check_output(
-        ['rpm', '-qa', '--qf', '%{NAME}|%{ARCH}|%{RELEASE}\\n'], text=True)
-    return {f'{name}.{arch}' for name, arch, release in
-            (row.split('|') for row in rows.splitlines()) if MARKER.search(release)}
+        ['rpm', '-qa', '--qf', '%{NAME}|%{ARCH}|%{RELEASE}|%{VENDOR}\\n'], text=True)
+    return {f'{name}.{arch}' for name, arch, release, vendor in
+            (row.split('|', 3) for row in rows.splitlines())
+            if vendor == 'InfinityOS' and MARKER.search(release)}
 
 
 def restore_command(specs):

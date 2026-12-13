@@ -13,6 +13,7 @@ from pending import packages as pending_packages
 from compatibility import classify_updates
 import flatpak_updates
 import rpm_policy
+import beta
 
 
 def offline_status(directory=Path('/var/lib/infinityos'), trigger=Path('/system-update'), dnf_offline=OFFLINE):
@@ -102,7 +103,8 @@ def check_updates(report=None):
                            # A new user cache can inherit stale system metadata even with --refresh.
                            f'--setopt=system_cachedir={state_dir}/cache',
                            f'--setopt=system_state_dir={state_dir}', *rpm_policy.options(policy),
-                           'repoquery', '--upgrades', '--qf', '%{name}|%{evr}|%{repoid}|%{arch}\n'])
+                           'repoquery', '--upgrades',
+                           *(['--latest-limit=1'] if beta.REPO.exists() else []), '--qf', '%{name}|%{evr}|%{repoid}|%{arch}\n'])
         if result.returncode:
             raise RuntimeError(result.stderr.strip() or 'Could not check updates')
         for line in result.stdout.splitlines():

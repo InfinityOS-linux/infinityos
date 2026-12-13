@@ -689,6 +689,7 @@ def main():
         def render(self):
             offline = offline_status()
             restoring = beta.RESTORING.exists()
+            beta_active = beta.REPO.exists() or restoring
             locked = offline.get('pending') or Path('/etc/infinityos-release-pending.json').exists()
             with self.beta_toggle.handler_block(self.beta_handler):
                 self.beta_toggle.set_active(beta.REPO.exists() or (restoring and not locked))
@@ -742,7 +743,8 @@ def main():
                     version=release['version']), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
                 title.add_css_class('update-name')
                 card.append(title)
-                message = (tr('After restart, system and /var are backed up before updating. /home is preserved.')
+                message = (tr('Turn off Beta Updates and restore stable packages before upgrading Infinity OS.')
+                           if beta_active else tr('After restart, system and /var are backed up before updating. /home is preserved.')
                            if release.get('supported') else
                            tr('This release changes the Fedora base and needs a dedicated migration path.'))
                 detail = Gtk.Label(label=message, xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
@@ -822,6 +824,7 @@ def main():
             self.apply.set_sensitive(installable and not self.busy)
             self.release_apply.set_visible(bool(release))
             self.release_apply.set_sensitive(bool(release and release.get('supported')) and not self.busy
+                                             and not beta_active
                                              and not self.offline and not self.restart_ready)
             self.refresh.set_sensitive(not self.busy)
             self.layout_actions()

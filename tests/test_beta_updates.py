@@ -72,6 +72,13 @@ class Channels(unittest.TestCase):
             beta.finish_restore()
         self.assertFalse(beta.RESTORING.exists())
 
+    def test_only_our_marked_builds_are_restored(self):
+        rows = ('panel|x86_64|1.fc45.infinityos.702.beta.1|InfinityOS\n'
+                'other|noarch|1.fc45.infinityos.702.beta.1|Other vendor\n'
+                'stable|noarch|1.fc45.infinityos.702|InfinityOS\n')
+        with patch.object(subprocess, 'check_output', return_value=rows):
+            self.assertEqual(beta.installed(), {'panel.x86_64'})
+
     def test_invalid_transactions(self):
         row = dict(name='sample', arch='noarch', version='1-1', source='fedora')
         tx = {'rpms': [{'action': 'Downgrade'}]}

@@ -48,3 +48,5 @@ sudo dnf upgrade
 ```
 
 InfinityApps downloads the latest GitHub release RPMs for Storytold apps and OpenGamepadUI when selected. These third-party RPMs are installed directly, so their future upgrades do not come from the Infinity OS repository. Docker CE is installed from Docker's official Fedora repository, which stays disabled until Docker is selected.
+
+See [Beta updates](beta/README.md) for staging packages, promoting changes and restoring stable versions.

@@ -126,6 +126,21 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Build optional noarch beta overlay
+        if: hashFiles(format('packages/beta/{0}.patch', matrix.package)) != ''
+        run: |
+          docker run --rm -e GITHUB_RUN_NUMBER -v "$PWD:/work" -w /work fedora:45 bash -ec '
+            dnf -qy install rpm-build python3 patch
+            packages/beta/build.sh "${{ matrix.package }}" /build/overlay
+          '
+      - uses: actions/upload-artifact@v6
+        if: hashFiles(format('packages/beta/{0}.patch', matrix.package)) != ''
+        with:
+          name: beta-${{ matrix.package }}
+          path: .build/beta-output/*.rpm
+          if-no-files-found: error
+          retention-days: 1
+
   build-terminal:
     name: Build InfinityTerminal (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
