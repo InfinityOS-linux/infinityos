@@ -40,6 +40,8 @@ import BlurMyShell from '../blur-my-shell@aunetx/extension.js';
 import PanelIndicators from '../wack-shell@rinzler69-wastaken.github.com/panelIndicators.js';
 import {WackWorkspaceButton} from '../wack-shell@rinzler69-wastaken.github.com/panelComponents.js';
 import RamdriveRestart from '../wack-shell@rinzler69-wastaken.github.com/ramdriveRestart.js';
+import {UnlockDialog} from 'resource:///org/gnome/shell/ui/unlockDialog.js';
+import {LockScreenPlayer} from '../media-controller@infinityos.org/lockScreenPlayer.js';
 import SecurityIndicator from '../infinity-security@infinityos.org/extension.js';
 
 function check(ok, message) { if (!ok) throw new Error(message); }
@@ -1323,6 +1325,60 @@ export default class Smoke extends Extension {
         }
     }
 
+    async _checkLockPlayer(wait) {
+        const dialog = new UnlockDialog(Main.uiGroup);
+        const box = dialog._notificationsBox;
+        let local = 0;
+        const lock = LockScreenPlayer.attach(dialog);
+        try {
+            for (let i = 0; i < 6 && !lock.actor.visible; i++)
+                await wait();
+            check(lock.actor.visible && !lock._devices.visible, 'a single phone needs no device selector');
+            check(lock._title.text.includes('InfinityOS test'), 'missing lock screen track');
+            local = Gio.bus_own_name_on_connection(Gio.DBus.session,
+                'org.mpris.MediaPlayer2.infinityDesktop', Gio.BusNameOwnerFlags.NONE, null, null);
+            for (let i = 0; i < 6 && !lock._devices.visible; i++)
+                await wait();
+            check(lock._devices.visible && lock._pc.checked, 'PC and GSConnect did not share one lock player');
+            check(!box._notificationBox.get_children().some(child => child.visible && child.has_style_class_name('media-message')),
+                'stock lock screen player still visible');
+            lock._phone.emit('clicked', 1);
+            const phone = lock._player;
+            check(phone._busName.includes('.GSConnect.') && lock._phone.checked, 'phone selection did not stick');
+            lock._play.emit('clicked', 1);
+            for (let i = 0; i < 6 && phone.status !== 'Paused'; i++)
+                await wait();
+            check(phone.status === 'Paused' && lock._play.child.icon_name === 'media-playback-start-symbolic',
+                'lock screen did not pause playback');
+            const phoneMessage = box._players.get(phone);
+            phoneMessage.hide();
+            check(!lock._devices.visible && lock._player !== phone, 'hidden phone metadata leaked onto lock screen');
+            const pcMessage = box._players.get(lock._player);
+            pcMessage.hide();
+            check(!lock.actor.visible && !lock._title.text, 'private track was retained after hiding both sources');
+            pcMessage.show();
+            phoneMessage.show();
+            lock._phone.emit('clicked', 1);
+            lock._play.emit('clicked', 1);
+            for (let i = 0; i < 6 && phone.status !== 'Playing'; i++)
+                await wait();
+            check(phone.status === 'Playing', 'lock screen failed to resume');
+            Gio.bus_unown_name(local);
+            local = 0;
+            for (let i = 0; i < 6 && lock._devices.visible; i++)
+                await wait();
+            check(!lock._devices.visible && lock._player === phone, 'lost sole remaining GSConnect player');
+            lock.destroy();
+            check(phoneMessage.get_parent() === box._notificationBox &&
+                dialog._clock.get_first_child() === dialog._clock._time, 'original lock screen was not restored');
+        } finally {
+            if (local)
+                Gio.bus_unown_name(local);
+            lock?.destroy();
+            dialog.destroy();
+        }
+    }
+
     async _checkMediaControls(wait) {
         const uuid = 'media-controller@infinityos.org';
         const extensionManager = Main.extensionManager;
@@ -1455,6 +1511,8 @@ export default class Smoke extends Extension {
             check(indicator.container.get_parent() === Main.panel._rightBox, 'panel placement did not apply');
             checkDropdown();
 
+            quick.menu.close();
+            await this._checkLockPlayer(wait);
             Gio.bus_unown_name(nameId);
             nameId = 0;
             for (let attempt = 0; attempt < 8 && indicator.container.visible; attempt++)

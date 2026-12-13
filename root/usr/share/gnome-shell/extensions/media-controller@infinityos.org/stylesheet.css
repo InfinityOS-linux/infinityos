@@ -836,3 +836,69 @@
   background-color: rgba(255, 255, 255, 0.9);
   color: #222226;
 }
+
+/* Bare lock-screen player. The clock stack already handles monitor placement,
+ * the unlock transition and the accessibility hint. */
+.unlock-dialog-clock.mc-lock-active {
+  spacing: 4px;
+  padding-bottom: 0;
+}
+
+.unlock-dialog-clock.mc-lock-active .unlock-dialog-clock-date {
+  font-size: 15pt;
+  font-weight: 600;
+}
+
+.unlock-dialog-clock.mc-lock-active .unlock-dialog-clock-time {
+  padding-top: 0;
+  font-weight: 700;
+}
+
+.mc-lock-player {
+  padding-top: 30px;
+  spacing: 12px;
+  font-size: 12pt;
+  font-weight: normal;
+}
+
+.mc-lock-track {
+  max-width: 24em;
+  text-align: center;
+}
+
+.mc-lock-controls { spacing: 10px; }
+
+.mc-lock-button {
+  width: 42px;
+  height: 42px;
+  border-radius: 21px;
+}
+
+.mc-lock-play, .mc-lock-button:hover, .mc-lock-button:focus {
+  background-color: rgba(255,255,255,0.14);
+}
+
+.mc-lock-play:hover, .mc-lock-play:focus, .mc-lock-button:active {
+  background-color: rgba(255,255,255,0.26);
+}
+
+.mc-lock-button:insensitive { color: rgba(255,255,255,0.38); }
+
+.mc-lock-devices {
+  padding: 3px;
+  spacing: 3px;
+  border-radius: 24px;
+  background-color: rgba(13,10,26,0.34);
+}
+
+.mc-lock-device {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 10pt;
+  font-weight: 500;
+  color: rgba(255,255,255,0.86);
+}
+
+.mc-lock-device-label { spacing: 6px; }
+.mc-lock-device:hover, .mc-lock-device:focus { background-color: rgba(255,255,255,0.10); }
+.mc-lock-device:checked { color: white; background-color: rgba(255,255,255,0.18); }

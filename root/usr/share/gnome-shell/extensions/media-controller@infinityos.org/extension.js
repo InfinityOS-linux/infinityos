@@ -14,6 +14,7 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 
 import {ArtCache} from './artCache.js';
 import {boxOrientation, showOsd} from './compat.js';
+import {LockScreenPlayer} from './lockScreenPlayer.js';
 import {LyricsSource} from './lyrics.js';
 import {MediaCard} from './mediaCard.js';
 import {MprisManager} from './mpris.js';
@@ -469,6 +470,38 @@ class MediaIndicator extends PanelMenu.Button {
 
 export default class MediaControlsExtension extends Extension {
     enable() {
+        this._modeId = Main.sessionMode.connect('updated', () => this._syncSession());
+        this._syncSession();
+    }
+
+    _syncSession() {
+        const mode = Main.sessionMode;
+        if (mode.isLocked || mode.isGreeter) {
+            // The desktop menu, lyrics, artwork and audio settings are user-only.
+            this._disablePanel();
+            const dialog = mode.currentMode === 'unlock-dialog' && Main.screenShield?._dialog;
+            if (dialog && this._lockPlayer?.dialog !== dialog) {
+                this._lockPlayer?.destroy();
+                this._lockPlayer = LockScreenPlayer.attach(dialog);
+            }
+            return;
+        }
+
+        this._lockPlayer?.destroy();
+        this._lockPlayer = null;
+        if (!this._indicator)
+            this._enablePanel();
+    }
+
+    disable() {
+        Main.sessionMode.disconnect(this._modeId);
+        this._modeId = 0;
+        this._lockPlayer?.destroy();
+        this._lockPlayer = null;
+        this._disablePanel();
+    }
+
+    _enablePanel() {
         this._settings = this.getSettings();
         this._artCache = new ArtCache();
         this._lyricsSource = new LyricsSource(this._userAgent());
@@ -552,7 +585,9 @@ export default class MediaControlsExtension extends Extension {
         boxActor.insert_child_at_index(container, index);
     }
 
-    disable() {
+    _disablePanel() {
+        if (!this._settings)
+            return;
         /* The extension has no `destroy` signal, so this owner disconnects
          * explicitly. */
         this._settings.disconnectObject(this);
