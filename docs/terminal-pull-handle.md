@@ -40,7 +40,11 @@ same source revision. The first package supplies the handle and Ghostty shell
 integration. The second supplies the panel blur and Snap Assist changes.
 
 The handle reconnects when Blur My Shell initializes late or replaces its panel
-background. Its blur contour repaints throughout the compact-size animation.
+background. The handle follows panel blur visibility immediately, including
+proximity changes. Its extra blur covers only the 15 pixels below the panel
+and clips to the animated grip width before applying the curved outline.
+A missing display view skips that paint. Check the strips on both sides of
+the grip while the clock updates and while hovering in and out of the grip.
 The native Shell smoke test exercises the BMS panel sizing and GPU clip path.
 After installing updated GNOME extensions on Wayland, log out and back in so
 the session loads the new JavaScript for both the panel and terminal together.

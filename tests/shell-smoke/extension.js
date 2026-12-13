@@ -549,6 +549,10 @@ export default class Smoke extends Extension {
             blurActors.terminalBackdrop.background.width === pull.actor.width &&
             blurActors.terminalSurface.y === Main.panel.y + Main.panel.height,
             'pull handle blur is not confined to the grip');
+        blurBackground.hide();
+        check(!blurActors.terminalSurface.visible, 'orphan handle blur after the panel hid its background');
+        blurBackground.show();
+        check(blurActors.terminalSurface.visible, 'handle blur missing after the panel restored its background');
         // Use the production discovery proxy and native BMS dock pipeline.
         const dockHolder = new St.Widget({width: 1280, height: 131, x: 0, y: 660,
             clip_to_allocation: true,
@@ -729,6 +733,9 @@ export default class Smoke extends Extension {
         terminalWindow.minimized = false; pull.sync();
         await wait();
         check(pull.actor.visible && pull.actor.scale_y === .5, 'open terminal did not compact handle');
+        const [clipX, clipY, clipWidth, clipHeight] = blurActors.terminalSurface.get_clip();
+        check(clipX === pull.actor.width / 4 && clipY === 0 && clipWidth === pull.actor.width / 2 &&
+            clipHeight === Math.ceil(pull.backdropExtension / 2), 'compact handle still paints a full-size backdrop');
         terminalWindow.minimized = true; pull.sync();
 
         iface.set_string('color-scheme', 'prefer-light'); await wait();

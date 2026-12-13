@@ -1,5 +1,6 @@
 import St from 'gi://St';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -432,7 +433,8 @@ export const PanelBlur = class PanelBlur {
 
     _syncTerminalHandle(actors, handle) {
         const monitor = Main.layoutManager.primaryMonitor;
-        if (!handle?.backdropExtension || !monitor || !this.enabled) {
+        // A mixed-version session can still have the old panel-wide handle.
+        if (!handle?.backdropExtension || !handle.backdropWidth || !monitor || !this.enabled) {
             this._removeTerminalHandle(actors);
             return;
         }
@@ -445,6 +447,8 @@ export const PanelBlur = class PanelBlur {
             actors.terminalMonitor !== monitor.index || actors.terminalClip.handle !== handle) {
             this._removeTerminalHandle(actors);
             const surface = new St.Widget({reactive: false, clip_to_allocation: true});
+            // Proximity and overview can toggle the panel between size updates.
+            panel.bind_property('visible', surface, 'visible', GObject.BindingFlags.SYNC_CREATE);
             group.add_child(surface);
             actors.terminalSurface = surface;
             actors.terminalClip = handle.createBackdropClip();
@@ -459,7 +463,7 @@ export const PanelBlur = class PanelBlur {
         const y = Main.panel.height;
         surface.set_position(Main.panel.x + x, Main.panel.y + y);
         surface.set_size(width, height);
-        surface.visible = panel.visible;
+        handle.clipBackdrop?.(surface);
         if (backdrop.staticBlur) {
             const [px, py] = Main.panel.get_transformed_position();
             backdrop.background.set_position(monitor.x - px - x, monitor.y - py - y + backdrop.offsetY);
@@ -877,14 +881,12 @@ export const PanelBlur = class PanelBlur {
     show() {
         this.actors_list.forEach(actors => {
             actors.widgets.background.show();
-            actors.terminalSurface?.show();
         });
     }
 
     hide() {
         this.actors_list.forEach(actors => {
             actors.widgets.background.hide();
-            actors.terminalSurface?.hide();
         });
     }
 

@@ -39,12 +39,11 @@ class InfinityTerminalPanelBackdropClip extends Clutter.Effect {
         // PaintContext.get_stage_view() is not exposed to GJS. Resolve the
         // compositor view through the panel's public Actor API instead.
         const views = Main.panel.peek_stage_views();
-        const view = views.find(candidate => candidate.get_framebuffer() === framebuffer) ?? views[0];
+        const view = views.find(candidate => candidate.get_framebuffer() === framebuffer);
+        // Never paint a rectangular fallback while the panel is being remapped.
+        if (!view) return;
         const region = this.handle.backdropRegion(view, framebuffer);
-        if (!region) {
-            actor.continue_paint(context);
-            return;
-        }
+        if (region.is_empty()) return;
         // Clip just the handle's small blur surface in the stage framebuffer.
         framebuffer.push_region_clip(region);
         try { actor.continue_paint(context); }
@@ -117,6 +116,7 @@ export class TerminalPullHandle {
     centerClock(monitor) {
         if (this.centering || Main.sessionMode.isLocked) return;
         const clock = Main.panel.statusArea.dateMenu;
+        if (!clock) return;
         const label = clock._clockDisplay ?? clock;
         const [x] = label.get_transformed_position();
         const [width] = label.get_transformed_size();
@@ -201,10 +201,19 @@ export class TerminalPullHandle {
             layer.connectObject('style-changed', repaint, 'notify::opacity', repaint, 'notify::visible', repaint, this.actor);
     }
 
+    clipBackdrop(surface) {
+        // Keep the blur texture stable. Bound partial redraws to the visible
+        // grip even while its curved framebuffer clip is being rebuilt.
+        const width = this.backdropWidth * this.actor.scale_x;
+        const height = this.backdropExtension * this.actor.scale_y;
+        surface.set_clip((this.backdropWidth - width) / 2, 0, width, Math.ceil(height));
+    }
+
     repaintBackdrop() {
-        // The contour is painted by the panel's blur actor, independently of
-        // this DrawingArea. Invalidate that actor during every animation frame.
-        this.nativeBackdrop?.terminalSurface?.queue_redraw();
+        const surface = this.nativeBackdrop?.terminalSurface;
+        if (!surface) return;
+        this.clipBackdrop(surface);
+        surface.queue_redraw();
     }
 
     paintBackdrop(cr, height) {
@@ -330,7 +339,7 @@ export class TerminalPullHandle {
         this.actor.set_position(Math.round(monitor.x + monitor.width / 2 - WIDTH * scale / 2),
             Math.round(monitor.y + panelHeight - SHOULDER * scale));
         this.syncPanelLine();
-        this.syncBackdrop(visible ? HEIGHT * scale : 0);
+        this.syncBackdrop(visible ? (BOTTOM - SHOULDER) * scale : 0);
     }
 
     syncPanelLine() {

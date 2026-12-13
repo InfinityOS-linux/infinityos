@@ -18,7 +18,7 @@ function fixture() {
         layoutManager: {...signal, primaryMonitor: {index: 0, x:0, y: 0,width:1500}, addTopChrome() {}, removeChrome() {}}, overview: {...signal, visible: false}, sessionMode: {...signal, isLocked: false}};
     const context = {
         GObject: {registerClass: klass => klass},
-        Mtk: {Region: {create() {return {rows: [], union_rectangle(rect) {this.rows.push(rect);}};}},
+        Mtk: {Region: {create() {return {rows: [], is_empty() {return this.rows.length === 0;}, union_rectangle(rect) {this.rows.push(rect);}};}},
             Rectangle: class {constructor(rect) {Object.assign(this, rect);}}},
         Cairo: {ImageSurface: {createFromPNG: path => ({path, getWidth: () => 3000})}},
         Gio: {Settings: class {constructor(){Object.assign(this, signal);} get_string(){return terminal.scheme || 'prefer-dark';}}}, GLib: {PRIORITY_DEFAULT: 0, timeout_add: () => 1, Source: {remove() {}}}, Main, Atk: {Role: {PUSH_BUTTON: 1}}, console,
@@ -38,7 +38,7 @@ test('late and rebuilt native panel backdrops reconnect without changing handle 
  const f=fixture();
  let refreshed=0, repainted=0;
  const create=()=>({widgets:{panel:f.Main.panel},
-  terminalSurface:{queue_redraw(){repainted++;}},is_dtp_panel:false});
+  terminalSurface:{set_clip() {},queue_redraw(){repainted++;}},is_dtp_panel:false});
  const native=create();
  const blur={actors_list:[native],refreshTerminalHandle(){refreshed++;}};
  f.global.blur_my_shell={_panel_blur:blur};
@@ -69,6 +69,33 @@ test('native clip paints through the GNOME 51 GJS API without PaintContext.get_s
  assert(calls[0].some(row=>row.y>32), 'blur includes the handle');
  assert.deepEqual(calls.slice(1),['paint','pop']);
 });
+test('unmapped or offscreen panel never paints an unclipped rectangle', () => {
+ const f=fixture(), fb={};
+ const clip=f.handle.createBackdropClip();
+ clip.get_actor=()=>({continue_paint(){assert.fail('unexpected blur paint');}});
+ const paint=()=>clip.vfunc_paint(null,{get_framebuffer:()=>fb},0);
+ f.Main.panel.peek_stage_views=()=>[];
+ paint();
+ f.Main.panel.peek_stage_views=()=>[{layout:{x:0,y:0},get_scale:()=>1,get_framebuffer:()=>({})}];
+ paint();
+ f.Main.panel.peek_stage_views=()=>[{layout:{x:0,y:0},get_scale:()=>1,get_framebuffer:()=>fb}];
+ f.handle.actor.mapped=false;
+ paint();
+ delete f.Main.panel.statusArea.dateMenu;
+ f.handle.sync();
+});
+
+test('partial repaint bounds track compact size and omit the panel overlap', () => {
+ const f=fixture(), bounds=[];
+ const surface={set_clip(...args){bounds.push(args);},queue_redraw(){}};
+ f.handle.nativeBackdrop={terminalSurface:surface};
+ for (const scale of [1,.75,.5,1]) {
+   f.handle.actor.scale_x=f.handle.actor.scale_y=scale;
+   f.handle.repaintBackdrop();
+ }
+ assert.deepEqual(bounds,[[0,0,180,15],[22.5,0,135,12],[45,0,90,8],[0,0,180,15]]);
+});
+
 test('symmetric curve stays screen-centered despite stale clock allocation',()=>{
     const f=fixture();assert.equal(f.handle.actor.x,660);assert.equal(f.handle.actor.y,30);f.handle.paint();
     const curves=f.drawing.filter(x=>x[0]==='curveTo');assert.equal(curves.length,4);
