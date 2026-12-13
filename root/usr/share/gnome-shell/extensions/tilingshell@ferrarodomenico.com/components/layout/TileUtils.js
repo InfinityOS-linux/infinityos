@@ -2,21 +2,32 @@ import Tile from "./Tile.js";
 import { buildRectangle } from "../../utils/ui.js";
 
 class TileUtils {
-  static apply_props(tile, container) {
+  // Adjacent tiles share a boundary. Round both endpoints so that an odd
+  // pixel belongs to exactly one window, even on a negative-origin monitor.
+  static pixelRect({x, y, width, height}) {
+    const left = Math.round(x);
+    const top = Math.round(y);
     return buildRectangle({
-      x: Math.round(container.width * tile.x + container.x),
-      y: Math.round(container.height * tile.y + container.y),
-      width: Math.round(container.width * tile.width),
-      height: Math.round(container.height * tile.height)
+      x: left,
+      y: top,
+      width: Math.round(x + width) - left,
+      height: Math.round(y + height) - top
     });
   }
 
+  static apply_props(tile, container) {
+    const rect = TileUtils.apply_props_relative_to(tile, container);
+    rect.x += container.x;
+    rect.y += container.y;
+    return rect;
+  }
+
   static apply_props_relative_to(tile, container) {
-    return buildRectangle({
-      x: Math.round(container.width * tile.x),
-      y: Math.round(container.height * tile.y),
-      width: Math.round(container.width * tile.width),
-      height: Math.round(container.height * tile.height)
+    return TileUtils.pixelRect({
+      x: container.width * tile.x,
+      y: container.height * tile.y,
+      width: container.width * tile.width,
+      height: container.height * tile.height
     });
   }
 

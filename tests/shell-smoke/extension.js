@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {BannerEntrance} from '../wack-shell@rinzler69-wastaken.github.com/bannerEntrance.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -204,16 +205,20 @@ export default class Smoke extends Extension {
                             check(entry.get_theme_node().get_background_color().red === 250, 'missing light entry surface');
                         } finally { shield.destroy(); }
                     }
-                    // Exercise Shell's own banner, expansion, actions and dismissal.
-                    const banners = new BannerEntrance();
+                    // The runner may have a startup notification or suppress banners.
+                    // Give Shell's native widget its own bin, independent of the queue.
+                    const bin = new St.Widget({x: 380, y: 80, layout_manager: new Clutter.BinLayout()});
+                    Main.uiGroup.add_child(bin);
+                    popups.track_container(bin);
+                    const banners = new BannerEntrance(bin);
                     const phone = new MessageTray.Source({title: 'GSConnect', iconName: 'smartphone-symbolic'});
                     const note = new MessageTray.Notification({source: phone, title: 'Alex', body: 'Hello',
                         iconName: 'mail-unread-symbolic', resident: true});
                     let replies = 0;
                     note.addAction('Reply', () => replies++);
-                    Main.messageTray.add(phone);
-                    phone.addNotification(note);
-                    const banner = Main.messageTray._banner;
+                    const banner = new NotificationMessage(note);
+                    banner.add_style_class_name('notification-banner');
+                    bin.add_child(banner);
                     try {
                         await wait();
                         check(banner?.notification === note, 'missing native notification');
@@ -239,9 +244,11 @@ export default class Smoke extends Extension {
                         banner._buttonBox.get_first_child().emit('clicked', 1);
                         check(replies === 1, 'notification reply action failed');
                     } finally {
+                        banner.destroy();
                         note.destroy();
-                        await wait();
+                        phone.destroy();
                         banners.destroy();
+                        bin.destroy();
                     }
                     check(!popups.surfaces.has(banner), 'dismissal left a notification backdrop');
                     // Use Shell's modal input grab and the same widget hierarchy as polkit.

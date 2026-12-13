@@ -5,8 +5,8 @@ import {Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 // Let Shell move the banner and its blur together. Only mark critical messages,
 // including notifications whose urgency changes while they are on screen.
 export class BannerEntrance {
-    constructor() {
-        this.bin = Main.messageTray._bannerBin;
+    constructor(bin = Main.messageTray._bannerBin) {
+        this.bin = bin;
         this.bin.connectObject('child-added', (_bin, banner) => this._track(banner), this);
         for (const banner of this.bin.get_children())
             this._track(banner);

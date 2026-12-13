@@ -3,6 +3,7 @@ import {
   isPointInsideRect,
   clampPointInsideRect
 } from "../../utils/ui.js";
+import TileUtils from "../layout/TileUtils.js";
 import { GObject } from "../../gi/ext.js";
 import Settings from "../../settings/settings.js";
 import { EdgeTilingMode } from "../../settings/settings.js";
@@ -137,29 +138,34 @@ const _EdgeTilingManager = class _EdgeTilingManager extends GObject.Object {
 
   startEdgeTiling(pointerPos) {
     const { x, y } = clampPointInsideRect(pointerPos, this._workArea);
-    const previewRect = buildRectangle();
     if (this._activeEdgeTile && isPointInsideRect({ x, y }, this._activeEdgeTile)) {
       return {
         changed: false,
-        rect: previewRect
+        rect: buildRectangle()
       };
     }
     if (!this._activeEdgeTile) this._activeEdgeTile = buildRectangle();
     const edgeSnapMode = Settings.EDGE_TILING_MODE;
-    previewRect.width = this._workArea.width * QUARTER_PERCENTAGE;
-    previewRect.height = this._workArea.height * QUARTER_PERCENTAGE;
-    previewRect.y = this._workArea.y;
-    previewRect.x = this._workArea.x;
+    // Mtk.Rectangle truncates fractions on assignment. Keep the split
+    // precise until we know which side of the shared edge this window uses.
+    const previewRect = {
+      x: this._workArea.x,
+      y: this._workArea.y,
+      width: this._workArea.width * QUARTER_PERCENTAGE,
+      height: this._workArea.height * QUARTER_PERCENTAGE
+    };
+    let result;
     switch (edgeSnapMode) {
-      case EdgeTilingMode.DEFAULT:
-        return this._handleDefaultEdgeTiling(x, y, previewRect);
       case EdgeTilingMode.ADAPTIVE:
-        return this._handleAdaptiveEdgeTiling(x, y, previewRect);
+        result = this._handleAdaptiveEdgeTiling(x, y, previewRect);
+        break;
       case EdgeTilingMode.GRANULAR:
-        return this._handleGranularEdgeTiling(x, y, previewRect);
+        result = this._handleGranularEdgeTiling(x, y, previewRect);
+        break;
       default:
-        return this._handleDefaultEdgeTiling(x, y, previewRect);
+        result = this._handleDefaultEdgeTiling(x, y, previewRect);
     }
+    return {changed: result.changed, rect: TileUtils.pixelRect(result.rect)};
   }
 
   _handleDefaultEdgeTiling(x, y, previewRect) {
@@ -412,7 +418,7 @@ const _EdgeTilingManager = class _EdgeTilingManager extends GObject.Object {
   }
 
   _createRectForColumnTiles(tiles, isRightSide = false) {
-    const rect = buildRectangle();
+    const rect = {};
     rect.y = this._workArea.y;
     if (tiles.length === 0) {
       rect.width = this._workArea.width * QUARTER_PERCENTAGE;
@@ -517,7 +523,7 @@ const _EdgeTilingManager = class _EdgeTilingManager extends GObject.Object {
   }
 
   _createRectForSingleTile(tile) {
-    const rect = buildRectangle();
+    const rect = {};
     if (!tile) {
       rect.width = this._workArea.width * QUARTER_PERCENTAGE;
       rect.height = this._workArea.height * QUARTER_PERCENTAGE;
