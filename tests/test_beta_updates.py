@@ -81,7 +81,10 @@ class Channels(unittest.TestCase):
 
     def test_invalid_transactions(self):
         row = dict(name='sample', arch='noarch', version='1-1', source='fedora')
-        tx = {'rpms': [{'action': 'Downgrade'}]}
+        tx = {'rpms': [{'action': 'Downgrade', 'nevra': 'sample-1-1.noarch'}]}
+        with self.assertRaisesRegex(RuntimeError, 'unrelated'):
+            beta.validate_restore({'sample.noarch'}, {'rpms': tx['rpms'] + [
+                {'action': 'Replaced', 'nevra': 'different-2-1.noarch'}]}, [row])
         for entries in ([], [dict(row, source='third-party')], [dict(row, version='1-1.infinityos.2.beta.1')]):
             with self.assertRaises(RuntimeError):
                 beta.validate_restore({'sample.noarch'}, tx, entries)

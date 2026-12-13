@@ -46,8 +46,9 @@ def restore_command(specs):
         for repo in ('fedora', 'updates'):
             command.append(f'--setopt={repo}.excludepkgs=' + ','.join(sorted(downstream)))
     if specs - downstream:
-        command.append('--allow-vendor-change-for-pkgs=' +
-                       ','.join(sorted({s.rsplit('.', 1)[0] for s in specs - downstream})))
+        # Fedora 45 base images predate DNF's per-package option. This is
+        # scoped to one named distro-sync and validated before it is armed.
+        command.append('--allow-vendor-change')
     return command + ['distro-sync', '--offline', '--', *sorted(specs)]
 
 
@@ -56,6 +57,14 @@ def validate_restore(specs, transaction, inbound):
             any(row['action'] not in {'Install', 'Upgrade', 'Downgrade', 'Reinstall', 'Replaced'}
                 for row in transaction['rpms'])):
         raise RuntimeError('Stable restoration requires an unsupported removal or group change.')
+    # Never let dependency solving switch any other installed package.
+    # An additional dependency is only safe if it is a new installation.
+    for row in transaction['rpms']:
+        if row['action'] != 'Install':
+            nvr, arch = row['nevra'].rsplit('.', 1)
+            name, _, _ = nvr.rsplit('-', 2)
+            if name + '.' + arch not in specs:
+                raise RuntimeError(f'Refusing to change an unrelated package: {name}.{arch}')
     restored = set()
     for item in inbound:
         if item['source'] not in STABLE or MARKER.search(item['version']):

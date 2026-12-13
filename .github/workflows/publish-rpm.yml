@@ -365,6 +365,8 @@ jobs:
       - name: Upgrade the desktop packages using the InfinityOS vendor policy
         run: |
           docker run --rm -v "$PWD/desktop-rpms:/desktop-rpms:ro" \
+            -v "$PWD/packages/infinity-updater/root/usr/share/infinityos/updater:/updater:ro" \
+            -v "$PWD/tests/verify_hdr_restore.py:/verify_hdr_restore.py:ro" \
             -v "$PWD/hdr-rpms:/hdr-rpms:ro" -v "$PWD/packages/hdr:/hdr:ro" \
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
@@ -403,9 +405,7 @@ jobs:
                 [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.*.beta.1 ]]
               done
               mutter-hdr-calibrate --help >/dev/null
-              dnf -qy --disable-repo=infinityos-beta --allow-vendor-change-for-pkgs=mutter,mutter-common \
-                --setopt=fedora.excludepkgs=gnome-control-center* --setopt=updates.excludepkgs=gnome-control-center* \
-                distro-sync "${targets[@]}"
+              PYTHONPATH=/updater python3 /verify_hdr_restore.py
               for package in "${targets[@]}"; do
                 [[ $(rpm -q --qf "%{RELEASE}" "$package") != *.beta.1 ]]
               done
