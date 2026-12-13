@@ -24,6 +24,8 @@ import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
 import St from 'gi://St';
 import Shell from 'gi://Shell';
+import Mtk from 'gi://Mtk';
+import { windowTarget } from './window-target.mjs';
 import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -745,6 +747,30 @@ export default class Dash2DockLiteExt extends Extension {
     });
   }
 
+  _updateWindowTarget(window) {
+    // Mutter queues both effects before notifying us, then Shell reads the
+    // rectangle when it starts the effect. No per-frame window updates needed.
+    const app = Shell.WindowTracker.get_default().get_window_app(window);
+    const target = windowTarget(this.docks, window, app);
+    if (!target) {
+      this._clearWindowTarget(window);
+      return;
+    }
+    const rect = new Mtk.Rectangle(target);
+    window.set_icon_geometry(rect);
+    this._windowTargets.set(window, rect);
+  }
+
+  _clearWindowTarget(window) {
+    const target = this._windowTargets.get(window);
+    if (!target) return;
+    const [valid, current] = window.get_icon_geometry();
+    if (valid && current.x === target.x && current.y === target.y &&
+        current.width === target.width && current.height === target.height)
+      window.set_icon_geometry(null);
+    this._windowTargets.delete(window);
+  }
+
   _watchDockWindow(window) {
     if (this._dockWindows.has(window)) return;
     this._dockWindows.add(window);
@@ -764,6 +790,7 @@ export default class Dash2DockLiteExt extends Extension {
       changed();
     };
     window.connectObject(
+      'notify::minimized', () => this._updateWindowTarget(window),
       'size-changed', sizeChanged,
       'notify::window-type', changed,
       'notify::skip-taskbar', changed,
@@ -862,6 +889,7 @@ export default class Dash2DockLiteExt extends Extension {
     );
 
     this._dockWindows = new Set();
+    this._windowTargets = new WeakMap();
     global.display.connectObject(
       'window-created', (_display, window) => this._watchDockWindow(window),
       'notify::focus-window',
@@ -924,8 +952,10 @@ export default class Dash2DockLiteExt extends Extension {
     Main.layoutManager.disconnectObject(this);
     Main.sessionMode.disconnectObject(this);
     global.display.disconnectObject(this);
-    for (const window of this._dockWindows)
+    for (const window of this._dockWindows) {
+      this._clearWindowTarget(window);
       window.disconnectObject(this);
+    }
     this._dockWindows.clear();
     if (this._dockWindowRefresh) {
       GLib.Source.remove(this._dockWindowRefresh);
