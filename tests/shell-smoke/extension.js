@@ -536,11 +536,17 @@ export default class Smoke extends Extension {
         this._objects.push({disable: () => {
             global.blur_my_shell = previousBlur;
             blurController.enabled = false;
+            blurController._removeTerminalHandle(blurActors);
             blurGroup.destroy();
         }});
         blurController.update_size(blurActors);
         await wait();
-        check(blurBackground.height > Main.panel.height, 'panel blur stops above pull handle');
+        check(blurBackground.height === Main.panel.height, 'panel blur leaks below top bar');
+        check(blurActors.terminalSurface?.clip_to_allocation &&
+            blurActors.terminalSurface.width === pull.actor.width &&
+            blurActors.terminalBackdrop.background.width === pull.actor.width &&
+            blurActors.terminalSurface.y === Main.panel.y + Main.panel.height,
+            'pull handle blur is not confined to the grip');
         // Use the production discovery proxy and native BMS dock pipeline.
         const dockHolder = new St.Widget({width: 1280, height: 131, x: 0, y: 660,
             clip_to_allocation: true,

@@ -41,10 +41,15 @@ export class HardwareMonitor {
         this._manager.addMenu(this._menu);
         this._settingsId = this._settings.connect('changed', (_settings, key) => {
             if (!key.startsWith('monitor-')) return;
-            this._history.clear();
-            this._rebuild();
-            this._restart();
-            changed();
+            if (key === 'monitor-enabled') {
+                changed();
+                return;
+            }
+            if (key === 'monitor-interval' || key === 'monitor-history' || key === 'monitor-metrics')
+                this._history.clear();
+            if (key === 'monitor-metrics') this._rebuild();
+            else this._update(false);
+            if (key === 'monitor-metrics' || key === 'monitor-interval') this._restart();
         });
         const contextClick = new Clutter.ClickGesture({recognize_on_press: true});
         contextClick.connect('may-recognize', gesture => gesture.get_point_event(0).get_button() === 3);
@@ -355,6 +360,7 @@ export class HardwareMonitor {
             item.connect('activate', callback); menu.addMenuItem(item);
             return item;
         };
+        const fahrenheit = this._settings.get_boolean('monitor-fahrenheit');
         const sources = (title, select) => {
             const parent = new PopupMenu.PopupSubMenuMenuItem(title);
             this._menu.addMenuItem(parent);
@@ -368,7 +374,7 @@ export class HardwareMonitor {
                 const selected = this._cells.filter(cell => cell.metric?.id === metric.id);
                 const displayed = selected.some(cell => cell.actor.visible);
                 const hidden = selected.length && !displayed ? tr(' · hidden', ' · ukryty') : '';
-                const item = action(groups.get(metric.group), `${metric.label} (${formatMetric(metric)})${hidden}`, () => select(metric.id));
+                const item = action(groups.get(metric.group), `${metric.label} (${formatMetric(metric, fahrenheit)})${hidden}`, () => select(metric.id));
                 item.setOrnament(displayed ? PopupMenu.Ornament.CHECK
                     : selected.length ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
             }

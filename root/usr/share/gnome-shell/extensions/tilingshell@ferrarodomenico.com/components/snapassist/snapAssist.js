@@ -1,3 +1,4 @@
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { registerGObjectClass } from "../../utils/gjs.js";
 import { GObject, St, Clutter, Gio, Shell } from "../../gi/ext.js";
 import SnapAssistLayout from "./snapAssistLayout.js";
@@ -231,6 +232,13 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
     const minX = this._container.x + this.x - this._snapAssistantThreshold;
     const maxX = this._container.x + this.x + this.width + this._snapAssistantThreshold;
     const isNear = this.isBetween(minX, currPointerPos.x, maxX) && this.isBetween(minY, currPointerPos.y, maxY);
+    // The collapsed preview exposes a strip of padding over the terminal
+    // grip during unrelated window drags. Still open the full chooser on approach.
+    const grip = Main.panel._infinityTerminalPullHandle?.actor;
+    if (!isNear && grip?.visible && this._container.x === Main.layoutManager.primaryMonitor?.x) {
+      this.close(ease);
+      return;
+    }
     if (this._showing && this._isEnlarged === isNear) return;
     this._isEnlarged = isNear;
     this.open(ease);

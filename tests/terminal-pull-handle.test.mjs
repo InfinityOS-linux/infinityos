@@ -37,8 +37,8 @@ function fixture() {
 test('late and rebuilt native panel backdrops reconnect without changing handle height', () => {
  const f=fixture();
  let refreshed=0, repainted=0;
- const create=()=>({widgets:{panel:f.Main.panel,
-  background_group:{queue_redraw(){repainted++;}}},is_dtp_panel:false});
+ const create=()=>({widgets:{panel:f.Main.panel},
+  terminalSurface:{queue_redraw(){repainted++;}},is_dtp_panel:false});
  const native=create();
  const blur={actors_list:[native],refreshTerminalHandle(){refreshed++;}};
  f.global.blur_my_shell={_panel_blur:blur};
@@ -48,10 +48,12 @@ test('late and rebuilt native panel backdrops reconnect without changing handle 
  // Retry until the asynchronous BMS allocation actually attaches its effect.
  f.handle.sync(); assert.equal(refreshed,2);
  native.terminalClip={handle:f.handle};
- f.handle.sync(); assert.equal(refreshed,2);
+ for(let i=0;i<10;i++) f.handle.sync();
+ assert.equal(refreshed,2);
+ assert.equal(repainted,2, 'idle verification must not redraw the blur');
  blur.actors_list=[create()];
  f.handle.sync(); assert.equal(refreshed,3);
- assert.equal(repainted,4);
+ assert.equal(repainted,3);
 });
 
 test('native clip paints through the GNOME 51 GJS API without PaintContext.get_stage_view', () => {
@@ -186,9 +188,9 @@ test('native panel blur extends through the contour and follows compact mode', (
  const view={layout:{x:0,y:0}, get_scale:()=>1, get_framebuffer:()=>framebuffer};
  const region=()=>f.handle.backdropRegion(view, framebuffer).rows;
  const rows=region();
- assert.deepEqual({...rows[0]}, {x:0,y:0,width:1500,height:32});
- assert.equal(rows[1].y,32);
- assert.ok(rows[1].width>rows.at(-1).width);
+ assert.ok(rows.every(row=>row.x>=660 && row.x+row.width<=840 && row.height===1));
+ assert.equal(rows[0].y,32);
+ assert.ok(rows[0].width>rows.at(-1).width);
  assert.equal(rows.at(-1).x+rows.at(-1).width/2,750);
  assert.equal(rows.at(-1).y,46);
  f.window.minimized=false;
@@ -197,7 +199,7 @@ test('native panel blur extends through the contour and follows compact mode', (
  assert.equal(f.handle.panelLine.width,705);
  assert.equal(f.handle.panelLineRight.x,795);
  f.fullscreen(true);
- assert.equal(region().length,1);
+ assert.equal(region().length,0);
 });
 
 test('static vibrancy uses the panel strip at the same stage coordinates and reapplies its tint', () => {
@@ -266,4 +268,42 @@ test('release before the first frame uses the same pointer height', () => {
     f.event(2, 350);
     assert.equal(f.terminal._pendingShow, true);
     assert.equal(f.terminal.savedHeight, 236);
+});
+
+test('a large pull previews without changing saved height on Escape', () => {
+    for (const minimized of [true, false]) {
+        const f = fixture();
+        f.window.minimized = minimized;
+        f.event(1, 40);
+        f.event(3, 780);
+        assert.equal(f.handle.previewHeight, 750);
+        assert.equal(f.terminal.savedHeight, undefined);
+        f.event(4, 780, 1, 27);
+        assert.equal(f.handle.previewHeight, undefined);
+        assert.equal(f.terminal.savedHeight, undefined);
+        assert.equal(f.hidden, minimized ? 1 : 0);
+    }
+});
+
+test('Snap Assist avoids covering the grip until a dragged window approaches', () => {
+    const code = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/tilingshell@ferrarodomenico.com/components/snapassist/snapAssist.js', import.meta.url), 'utf8');
+    const start = code.indexOf('  handleOpening(window, currPointerPos, ease = false) {');
+    const end = code.indexOf('  handleTileHovering(cursorPos)', start);
+    const grip = {visible: true};
+    const Main = {panel: {_infinityTerminalPullHandle: {actor: grip}}, layoutManager: {primaryMonitor: {x: 0}}};
+    const chooser = vm.runInNewContext(`({${code.slice(start, end)}})`, {Main, global: {windowGroup: {}}});
+    Object.assign(chooser, {width: 560, height: 100, x: 470, _container: {x: 0, y: 30},
+        _desiredY: -84, _snapAssistantThreshold: 54, get_parent: () => null,
+        isBetween: (a, v, b) => a <= v && v <= b,
+        open() { this._showing = true; },
+        close() { this._showing = this._isEnlarged = false; }});
+    chooser.handleOpening({}, {x: 750, y: 500});
+    assert.equal(chooser._showing, false);
+    chooser.handleOpening({}, {x: 750, y: 40});
+    assert.ok(chooser._showing && chooser._isEnlarged);
+    chooser.handleOpening({}, {x: 750, y: 500});
+    assert.equal(chooser._showing, false);
+    grip.visible = false;
+    chooser.handleOpening({}, {x: 750, y: 500});
+    assert.equal(chooser._showing, true);
 });

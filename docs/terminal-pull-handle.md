@@ -1,18 +1,23 @@
 # InfinityTerminal pull handle
 
-The GNOME panel has a shallow symmetrical 180 × 18 logical-pixel handle below
-its clock, centered on the primary monitor rather than a transient clock allocation. Its two cubic curves use mirrored control points and match the panel
-background. It does not reserve additional desktop work area.
+The GNOME panel has a 180 × 18 logical-pixel handle below its clock, centered
+on the primary monitor. The panel blur ends at the panel edge. A separate
+surface uses the same blur settings inside the handle's curved outline.
+The handle reserves no extra desktop work area.
 
-Click or press Enter/Space to toggle InfinityTerminal. Hold the primary mouse
-button and pull down to reveal it, then release to settle open. A pull shorter
-than 60 pixels closes again; Escape restores the previous open/closed state.
-The existing Super+T shortcut, touchpad gestures and lower-edge resize remain.
-When a window reaches the primary panel or the terminal is open, the handle
-animates to half size. Fullscreen also selects the compact size, with a
-hamburger beside the clock when the panel is visible. GNOME retains
-its existing fullscreen panel visibility behavior; the extension does not force
-the panel over fullscreen applications. Overview and lock screen hide both.
+Click or press Enter or Space to toggle InfinityTerminal. Pull down to preview
+the drawer height and release to save it. Escape cancels the preview and keeps
+the saved height. Releasing with 60 pixels or less of terminal space closes
+the drawer. Super+T, three-finger swipes and lower-edge resize remain available.
+
+The handle shrinks to half size when the terminal is open or a window reaches
+the panel. Fullscreen, the GNOME overview and the lock screen hide the handle.
+While it is visible, the primary monitor's Snap Assist chooser stays hidden
+until a dragged window approaches the drop zone below the clock.
+
+InfinityTerminal's own tab overview stays inside the drawer. The overview
+background is transparent so Shell can show the same blur as the terminal.
+The controls and tab previews retain their normal colors.
 
 ## Validation
 
@@ -23,10 +28,16 @@ Node tests. Before release, run GNOME 51 shell smoke tests and visually check:
 - Click, slow drag, rapid drag/release, Escape, and cold terminal launch.
 - Fullscreen enter/exit, overview, lock/unlock and extension disable during drag.
 - Existing keyboard toggle, hardware strip, lower-edge resize and focus handling.
+- Dragging windows away from the handle and into the Snap Assist drop zone.
+- Opening tab overview in both light and dark themes.
+- Splitting left and right with a partially typed command, then closing panes.
+  Check for a single active prompt per pane and intact command text. The PTY
+  regression test in `tests/test_terminal_prompt.py` checks the OSC 133 prompt
+  markers emitted by the patched Ghostty Zsh integration and Powerlevel10k.
 
-Package installation includes the entire extension directory, including
-pull-handle.js. Rebuild infinity-terminal from the source commit before producing
-an ISO; the package build-revision marker remains required.
+Build `infinity-terminal` and `infinityos-shell-extensions` together from the
+same source revision. The first package supplies the handle and Ghostty shell
+integration. The second supplies the panel blur and Snap Assist changes.
 
 The handle reconnects when Blur My Shell initializes late or replaces its panel
 background. Its blur contour repaints throughout the compact-size animation.

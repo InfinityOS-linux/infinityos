@@ -82,6 +82,11 @@ test('opening a Shell menu keeps terminal visible; switching apps still hides it
     global.display.focus_window = window;
     callback.call(controller);
     assert.equal(hidden, 0);
+    const dialog = {};
+    window.is_ancestor_of_transient = focus => focus === dialog;
+    global.display.focus_window = dialog;
+    callback.call(controller);
+    assert.equal(hidden, 0);
     global.display.focus_window = {};
     callback.call(controller);
     assert.equal(hidden, 1);
@@ -374,4 +379,12 @@ test('network resume discards stale in-flight samples and starts a fresh baselin
     assert.equal(refreshes, 2);
     widgets.refreshNetwork();
     assert.equal(requests, 3, 'a failed read cannot trigger an immediate retry');
+});
+
+test('automatic temperature selection skips broken sensors and converts limits', () => {
+    const broken = {id: 'gpu:a', label: 'GPU Temp A', value: null, unit: '°C'};
+    const working = {id: 'gpu:b', label: 'GPU Temp B', value: 30, maximum: 100, unit: '°C'};
+    assert.equal(resolveMetric('auto:gpu-temp', [broken, working]), working);
+    assert.equal(resolveMetric('gpu:a', [broken, working]), broken);
+    assert.equal(formatMetric(working, true), '86 / 212 °F');
 });

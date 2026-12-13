@@ -141,3 +141,17 @@ test('hardware strip reserves space during placement and full-height resize', ()
     assert.equal(f.rect.y + f.rect.height, 1000);
     assert.equal(f.ratio, 0.848);
 });
+
+test('restoring an already placed drawer does not trigger a resize or maximize cycle', () => {
+    const f = fixture();
+    f.controller._settings.get_double = () => .5;
+    f.controller._place(f.controller._window);
+    assert.equal(f.moves, 0);
+    f.controller._settings.get_double = () => 1;
+    Object.assign(f.controller._window, {is_maximized: () => true,
+        maximized_horizontally: true, maximized_vertically: true,
+        unmaximize() { assert.fail('unexpected unmaximize'); }});
+    f.rect.height = 960;
+    f.controller._place(f.controller._window);
+    assert.equal(f.moves, 0);
+});

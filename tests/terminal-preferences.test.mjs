@@ -25,3 +25,13 @@ test('invalid values cannot inject additional Ghostty configuration', () => {
         {'background-opacity': 3}, {background: '#fff\ncommand=x'}, {'cursor-style': 'invalid'}])
         assert.throws(() => writePreferences(values));
 });
+
+test('indented settings and independent vertical padding survive font edits', () => {
+    const previous = '  font-size = 13\n window-padding-x = 15\n window-padding-y = 7\n';
+    const values = readPreferences(previous);
+    assert.equal(values['font-size'], 13);
+    const next = readPreferences(writePreferences({...values, 'font-size': 14}, previous));
+    assert.equal(next['window-padding-x'], 15);
+    assert.equal(next['window-padding-y'], 7);
+    assert.equal(defaults['window-padding-y'], 10);
+});

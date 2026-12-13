@@ -45,7 +45,8 @@ export default class TerminalPreferences extends ExtensionPreferences {
         };
         const size = spin('font-size', tr('Font size', 'Rozmiar czcionki'), 6, 48, 1);
         const opacity = spin('background-opacity', tr('Background opacity', 'Krycie tła'), 0, 1, 0.05, 2);
-        const padding = spin('window-padding-x', tr('Inner padding', 'Margines wewnętrzny'), 0, 40, 1);
+        const paddingX = spin('window-padding-x', tr('Horizontal padding', 'Margines poziomy'), 0, 40, 1);
+        const paddingY = spin('window-padding-y', tr('Vertical padding', 'Margines pionowy'), 0, 40, 1);
         const custom = new Adw.SwitchRow({title: tr('Custom colors', 'Własne kolory'),
             subtitle: tr('Off: follow the system light/dark theme.', 'Wyłączone: używaj jasnego lub ciemnego motywu systemu.'),
             active: !!(values.background || values.foreground)});
@@ -108,7 +109,8 @@ export default class TerminalPreferences extends ExtensionPreferences {
         reset.connect('clicked', () => {
             font.set_font_desc(Pango.FontDescription.from_string(defaults['font-family']));
             size.value = defaults['font-size']; opacity.value = defaults['background-opacity'];
-            padding.value = defaults['window-padding-x']; custom.active = false;
+            paddingX.value = defaults['window-padding-x'];
+            paddingY.value = defaults['window-padding-y']; custom.active = false;
             cursor.selected = ['block', 'bar', 'underline'].indexOf(defaults['cursor-style']);
             blink.active = defaults['cursor-style-blink']; copy.active = defaults['copy-on-select'];
             apply.emit('clicked');
@@ -138,7 +140,8 @@ export default class TerminalPreferences extends ExtensionPreferences {
                 }
                 const content = writePreferences({
                     'font-family': font.get_font_desc().get_family(), 'font-size': size.value,
-                    'background-opacity': opacity.value, 'window-padding-x': padding.value,
+                    'background-opacity': opacity.value,
+                    'window-padding-x': paddingX.value, 'window-padding-y': paddingY.value,
                     background: custom.active ? hex(background) : '', foreground: custom.active ? hex(foreground) : '',
                     'cursor-style': ['block', 'bar', 'underline'][cursor.selected],
                     'cursor-style-blink': blink.active, 'copy-on-select': copy.active,

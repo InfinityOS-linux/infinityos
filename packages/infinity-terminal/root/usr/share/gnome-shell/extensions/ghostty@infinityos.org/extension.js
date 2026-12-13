@@ -27,6 +27,7 @@ export default class InfinityTerminal extends Extension {
         this._pendingShow = false;
         this._firstFrame = null;
         this._closingWindow = null;
+        this._sliding = false;
         this._sourceId = 0;
         this._placementId = 0;
         this._geometryIds = [];
@@ -41,11 +42,13 @@ export default class InfinityTerminal extends Extension {
         Main.layoutManager.addChrome(this._resizeHandle);
         this._drawerBackdrop = new PanelBackdrop({exportReadiness: false});
         this._hardware = new HardwareMonitor(this, () => {
-            if (this._window) this._place(this._window);
+            if (this._window && !this._window.minimized && !this._firstFrame)
+                this._place(this._window);
         }, () => this._syncResizeHandle());
         this._fullHeight = false;
         this._pullHandle = new TerminalPullHandle(this);
         this._hideRequestId = this._settings.connect('changed::hide-request', () => {
+            this._pendingShow = false;
             const window = this._findWindow();
             if (window && !window.minimized)
                 this._hide(window);
@@ -108,6 +111,8 @@ export default class InfinityTerminal extends Extension {
             if (!window || window.minimized)
                 return Clutter.EVENT_PROPAGATE;
 
+            if (global.display.focus_window && window.is_ancestor_of_transient?.(global.display.focus_window))
+                return Clutter.EVENT_PROPAGATE;
             const [x, y] = event.get_coords();
             const rect = window.get_frame_rect();
             if (x < rect.x || x >= rect.x + rect.width ||
@@ -119,7 +124,8 @@ export default class InfinityTerminal extends Extension {
         this._focusId = global.display.connect('notify::focus-window', () => {
             const window = this._findWindow();
             if (!this._firstFrame && !this._hardware.menuOpen && !this._settings.get_boolean('pinned') && window && !window.minimized &&
-                global.display.focus_window && global.display.focus_window !== window)
+                global.display.focus_window && global.display.focus_window !== window &&
+                !window.is_ancestor_of_transient?.(global.display.focus_window))
                 this._hide(window);
         });
         this._windowCreatedId = global.display.connect('window-created', (_display, window) => {
@@ -269,8 +275,9 @@ export default class InfinityTerminal extends Extension {
     }
 
     _isGhosTTY(window) {
-        return window?.get_gtk_application_id?.() === APP_ID ||
-            window?.get_wm_class?.() === APP_ID;
+        // Confirmation dialogs share the app ID but must never replace the drawer.
+        return !window?.get_transient_for?.() && (window?.get_gtk_application_id?.() === APP_ID ||
+            window?.get_wm_class?.() === APP_ID);
     }
 
     _setResizeCursor(active) {
@@ -296,7 +303,7 @@ export default class InfinityTerminal extends Extension {
         this._resizeHandle.visible = visible && !this._sliding;
         this._hardware?.sync(rect, visible, actor, visible && window === this._closingWindow);
         // Keep the blur under the client until the closing slide actually ends.
-        if (actor?.mapped && !window.minimized)
+        if (visible)
             this._drawerBackdrop?.attach(window, null, this._hardware);
         else if (window)
             this._drawerBackdrop?.detach(window);
@@ -483,6 +490,10 @@ export default class InfinityTerminal extends Extension {
     _hideForOverview() {
         this._closingWindow = null;
         this._sliding = false;
+        if (this._sourceId) {
+            GLib.Source.remove(this._sourceId);
+            this._sourceId = 0;
+        }
         this._finishResize();
         if (this._resizeHandle) this._resizeHandle.visible = false;
         this._hardware?.hide();
@@ -494,6 +505,7 @@ export default class InfinityTerminal extends Extension {
         if (actor) {
             actor.remove_all_transitions();
             Main.wm.skipNextEffect(actor);
+            actor.opacity = 0;
             actor.translation_y = 0;
         }
         window.minimize();
@@ -530,6 +542,8 @@ export default class InfinityTerminal extends Extension {
             return;
         }
         const window = this._findWindow();
+        if (!window && this._pendingShow)
+            return;
         if (!window || window.minimized || window === this._closingWindow)
             this._toggle({bounce});
         else {
@@ -635,8 +649,14 @@ export default class InfinityTerminal extends Extension {
                 window.minimize();
         }
         this._minimizedId = window.connect('notify::minimized', () => {
+            // A native restore can bypass _reveal (e.g. a GTK activation).
+            if (!window.minimized && !this._sliding && !this._firstFrame) {
+                const actor = window.get_compositor_private();
+                if (actor) actor.opacity = 255;
+            }
             this._syncResizeHandle();
-            Main.overview._overview.controls._workspacesDisplay._updateWorkspacesViews();
+            if (Main.overview.visible)
+                Main.overview._overview.controls._workspacesDisplay._updateWorkspacesViews();
         });
         this._unmanagedId = window.connect('unmanaged', () => {
             this._clearFirstFrame();
@@ -656,22 +676,24 @@ export default class InfinityTerminal extends Extension {
         const ready = () => {
             this._clearFirstFrame();
             this._sourceId = 0;
-            this._place(window);
             if (this._pendingShow) {
                 this._pendingShow = false;
                 this._reveal(window, {bounce: this._pendingBounce ?? true});
             } else if (fresh) {
+                this._place(window);
                 const actor = window.get_compositor_private();
                 if (actor)
                     Main.wm.skipNextEffect(actor);
                 window.minimize();
+            } else {
+                this._place(window);
             }
             return GLib.SOURCE_REMOVE;
         };
         const actor = window.get_compositor_private();
         if (waitForFrame && actor) {
-            // Cold starts may draw after the entire slide would have finished.
-            this._place(window);
+            // A new Wayland window cannot be resized until it is ready.
+            // Place it in ready() while the first frame is still invisible.
             this._firstFrame = {actor, id: actor.connect('first-frame', ready),
                 destroyId: actor.connect('destroy', () => this._clearFirstFrame())};
         } else {
@@ -680,11 +702,12 @@ export default class InfinityTerminal extends Extension {
     }
 
     _enforcePlacement(window) {
-        if (window !== this._window || window.minimized || this._resize || this._placementId)
+        if (window !== this._window || window.minimized || this._firstFrame ||
+            this._resize || this._pullHandle?.active || this._placementId)
             return;
         this._placementId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._placementId = 0;
-            if (window !== this._window || window.minimized || this._resize)
+            if (window !== this._window || window.minimized || this._resize || this._pullHandle?.active)
                 return GLib.SOURCE_REMOVE;
             const monitor = this._monitor();
             if (!monitor)
@@ -693,7 +716,7 @@ export default class InfinityTerminal extends Extension {
             const height = clampTerminalHeight(monitor.height, this._topInset(),
                 monitor.height * this._settings.get_double('height-ratio'));
             const full = isFullHeight(monitor.height, this._topInset(), height);
-            if ((!full || this._hardware?.height || window.get_maximized() !== Meta.MaximizeFlags.BOTH) &&
+            if ((!full || this._hardware?.height || !window.is_maximized()) &&
                 (rect.x !== monitor.x || rect.y !== monitor.y + this._topInset() ||
                  rect.width !== monitor.width || rect.height !== height))
                 this._place(window);
@@ -707,13 +730,18 @@ export default class InfinityTerminal extends Extension {
             return;
         const y = monitor.y + this._topInset();
         const height = clampTerminalHeight(monitor.height, this._topInset(),
-            monitor.height * this._settings.get_double('height-ratio'));
-        window.unmaximize();
-        window.move_resize_frame(true, monitor.x, y, monitor.width, height);
-        window.move_frame(true, monitor.x, y);
+            this._pullHandle?.previewHeight ?? monitor.height * this._settings.get_double('height-ratio'));
         this._fullHeight = isFullHeight(monitor.height, this._topInset(), height);
-        if (this._fullHeight && !this._hardware?.height)
-            window.maximize();
+        const maximize = this._fullHeight && !this._hardware?.height;
+        const rect = window.get_frame_rect();
+        const maximized = window.maximized_horizontally || window.maximized_vertically;
+        if (!maximize || !window.is_maximized() || rect.x !== monitor.x || rect.y !== y) {
+            if (maximized) window.unmaximize();
+            if (maximized || rect.x !== monitor.x || rect.y !== y ||
+                rect.width !== monitor.width || rect.height !== height)
+                window.move_resize_frame(true, monitor.x, y, monitor.width, height);
+            if (maximize) window.maximize();
+        }
         this._syncResizeHandle();
     }
 
@@ -725,8 +753,8 @@ export default class InfinityTerminal extends Extension {
         }
         const window = this._findWindow();
         if (!window) {
-            this._pendingShow = true;
-            this._spawn();
+            this._pendingShow = !this._pendingShow;
+            if (this._pendingShow) this._spawn();
         } else if (window.minimized || window === this._closingWindow) {
             this._reveal(window, {bounce});
         } else {
@@ -815,8 +843,12 @@ export default class InfinityTerminal extends Extension {
             if (this._closingWindow !== window)
                 return;
             const currentActor = window.get_compositor_private();
-            if (currentActor)
+            // Mutter may keep the minimized actor mapped for another frame.
+            // Hide it before returning its translation to the resting position.
+            if (currentActor) {
                 Main.wm.skipNextEffect(currentActor);
+                currentActor.opacity = 0;
+            }
             window.minimize();
             if (currentActor)
                 currentActor.translation_y = 0;

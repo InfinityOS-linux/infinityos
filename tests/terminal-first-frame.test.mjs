@@ -247,6 +247,7 @@ for (const cold of [false, true]) {
 test('a regular click or keyboard toggle restores the default bounce after a manual pull', () => {
     const f = fixture();
     f.controller._pendingBounce = false;
+    f.controller._pendingShow = false;
     f.controller._findWindow = () => null;
     f.controller._spawn = () => {};
     f.controller._toggle();
@@ -373,7 +374,12 @@ test('collapse keeps widgets with the drawer, closes the menu and cleans up on i
     f.animations[0].onStopped(false);
     assert.equal(f.window.minimized, true);
     assert.equal(f.actor.translation_y, 0);
+    assert.equal(f.actor.opacity, 0);
     assert.equal(hardware.actor.visible, false);
+    f.controller._toggle();
+    f.flush();
+    assert.equal(f.actor.opacity, 255);
+    assert.equal(hardware.actor.visible, true);
 });
 
 test('reopening during collapse cancels the stale collapse callback', () => {
@@ -414,4 +420,74 @@ test('widgets stay hidden while the screen shield is up and for locked or greete
     f.window.minimized = true;
     f.controller._syncResizeHandle();
     assert.equal(hardware.actor.visible, false);
+});
+
+test('cold launch waits for a ready window and places it once', () => {
+    const f = fixture();
+    let placements = 0;
+    f.controller._place = () => placements++;
+    f.controller._track(f.window, true, true);
+    f.window.emit('size-changed');
+    f.flush();
+    assert.equal(placements, 0);
+    f.firstFrame();
+    f.flush();
+    assert.equal(placements, 1);
+});
+
+test('hidden and unready actors never attach the drawer backdrop', () => {
+    const f = fixture();
+    f.monitor();
+    const attached = new Set();
+    f.controller._drawerBackdrop = {
+        attach(window) { attached.add(window); },
+        detach(window) { attached.delete(window); },
+    };
+    f.controller._track(f.window, true, true);
+    f.controller._syncResizeHandle();
+    assert.equal(attached.size, 0);
+    f.firstFrame();
+    assert.ok(attached.has(f.window));
+    f.controller._hideForOverview();
+    f.window.emit('notify::minimized');
+    assert.equal(f.actor.opacity, 0);
+    assert.equal(attached.size, 0);
+});
+
+test('two toggles before window creation cancel, repeated show requests only start once', () => {
+    const f = fixture();
+    f.controller._pendingShow = false;
+    let starts = 0;
+    f.controller._spawn = () => starts++;
+    f.controller._toggle();
+    f.controller._showTerminal();
+    f.controller._showTerminal();
+    assert.equal(starts, 1);
+    f.controller._toggle();
+    assert.equal(f.controller._pendingShow, false);
+    f.controller._track(f.window, true, true);
+    f.firstFrame();
+    f.flush();
+    assert.equal(f.window.minimized, true);
+    assert.equal(f.animations.length, 0);
+});
+
+test('native restore makes a previously collapsed client visible', () => {
+    const f = fixture();
+    f.controller._pendingShow = false;
+    f.controller._track(f.window, true, true);
+    f.firstFrame();
+    assert.equal(f.actor.opacity, 0);
+    f.window.unminimize();
+    f.window.emit('notify::minimized');
+    assert.equal(f.actor.opacity, 255);
+});
+
+test('a transient confirmation cannot become the tracked drawer', () => {
+    const f = fixture();
+    const get_wm_class = () => 'com.infinityos.GhosTTY';
+    f.window.get_wm_class = get_wm_class;
+    const dialog = {get_wm_class, get_transient_for: () => f.window};
+    f.windows.push({meta_window: dialog}, {meta_window: f.window});
+    assert.equal(f.controller._findWindow(), f.window);
 });

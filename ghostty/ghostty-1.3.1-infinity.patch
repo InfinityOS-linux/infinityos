@@ -318,3 +318,23 @@ diff --git a/src/apprt/gtk/ui/1.5/window.blp b/src/apprt/gtk/ui/1.5/window.blp
 +  }
 +
 +  item {
+diff --git a/src/shell-integration/zsh/ghostty-integration b/src/shell-integration/zsh/ghostty-integration
+--- a/src/shell-integration/zsh/ghostty-integration
++++ b/src/shell-integration/zsh/ghostty-integration
+@@ -236 +236,11 @@
++    # Powerlevel10k rebuilds PS1 after precmd. Let it emit OSC 133 on
++    # every redraw. A fallback initial mark at ZLE line-init would mark
++    # the last row as a new prompt and leave the first row behind on split.
++    builtin local -i p10k_marks=0
++    if (( $+functions[_p9k_precmd] )) && [[ ${POWERLEVEL9K_TERM_SHELL_INTEGRATION-true} == true ]]; then
++        builtin typeset -g POWERLEVEL9K_TERM_SHELL_INTEGRATION=true
++        p10k_marks=1
++        _ghostty_precmd _ghostty_preexec() { builtin true; }
++    fi
++
+     # Enable reporting current working dir to terminal. Ghostty supports
+@@ -279,3 +289,3 @@
+     functions[_ghostty_zle_line_init]="
+-        if [[ \$PS1 != *$'%{\\e]133;A'* ]]; then
++        if (( ! $p10k_marks )) && [[ \$PS1 != *$'%{\\e]133;A'* ]]; then
+             builtin print -nu \$_ghostty_fd '\\e]133;P;k=i\\a\\e]133;B\\a'

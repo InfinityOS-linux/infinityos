@@ -9,7 +9,8 @@ export function resolveMetric(id, metrics, tdp = 0) {
         'auto:cpu-power': ['CPU Power', 'W'],
     }[id];
     if (automatic) {
-        return metrics.find(m => m.label.startsWith(automatic[0]) && !m.label.includes('Limit')) ??
+        const matches = metrics.filter(m => m.label.startsWith(automatic[0]) && !m.label.includes('Limit'));
+        return matches.find(m => Number.isFinite(m.value)) ?? matches[0] ??
             {id, label: automatic[0], value: null, unit: automatic[1]};
     }
     return metrics.find(m => m.id === id) ?? {id, label: id, value: null, unit: ''};
@@ -17,11 +18,15 @@ export function resolveMetric(id, metrics, tdp = 0) {
 
 export function formatMetric(metric, fahrenheit = false) {
     if (!Number.isFinite(metric.value)) return 'N/A';
-    let {value, unit} = metric;
-    if (unit === '°C' && fahrenheit) { value = value * 9 / 5 + 32; unit = '°F'; }
+    let {value, unit, maximum} = metric;
+    if (unit === '°C' && fahrenheit) {
+        value = value * 9 / 5 + 32;
+        if (Number.isFinite(maximum)) maximum = maximum * 9 / 5 + 32;
+        unit = '°F';
+    }
     const digits = ['GHz', 'GiB'].includes(unit) ? 1 : 0;
-    const maximum = Number.isFinite(metric.maximum) ? ` / ${metric.maximum.toFixed(digits)}` : '';
-    return `${value.toFixed(digits)}${maximum} ${unit}`;
+    const limit = Number.isFinite(maximum) ? ` / ${maximum.toFixed(digits)}` : '';
+    return `${value.toFixed(digits)}${limit} ${unit}`;
 }
 
 export function appendSample(history, value, limit) {

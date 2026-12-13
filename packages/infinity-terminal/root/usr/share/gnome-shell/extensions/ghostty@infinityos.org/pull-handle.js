@@ -45,8 +45,7 @@ class InfinityTerminalPanelBackdropClip extends Clutter.Effect {
             actor.continue_paint(context);
             return;
         }
-        // Clip the output of the panel's blur in the stage framebuffer. The
-        // blur still reads one rectangular input containing the full backdrop.
+        // Clip just the handle's small blur surface in the stage framebuffer.
         framebuffer.push_region_clip(region);
         try { actor.continue_paint(context); }
         finally { framebuffer.pop_clip(); }
@@ -143,8 +142,8 @@ export class TerminalPullHandle {
 
     backdropRegion(view, framebuffer) {
         const region = Mtk.Region.create();
-        const [px, py] = Main.panel.get_transformed_position();
-        const [pw, ph] = Main.panel.get_transformed_size();
+        const [, py] = Main.panel.get_transformed_position();
+        const [, ph] = Main.panel.get_transformed_size();
         // The boxed property is directly readable in GJS; get_layout() takes
         // a caller-allocated rectangle rather than returning one.
         const layout = view?.layout;
@@ -156,7 +155,6 @@ export class TerminalPullHandle {
             if (right > left && bottom > top)
                 region.union_rectangle(new Mtk.Rectangle({x: left, y: top, width: right - left, height: bottom - top}));
         };
-        add(x(px), y(py), x(px + pw), panelBottom);
         if (!this.backdropExtension || !this.actor.mapped || !view ||
             framebuffer !== view.get_framebuffer()) return region;
 
@@ -180,20 +178,24 @@ export class TerminalPullHandle {
             actors.widgets.panel === Main.panel && !actors.is_dtp_panel);
         // BMS may initialize or rebuild its background after the handle. The
         // handle's height alone is not a sufficient cache key for that source.
-        const changed = extension !== this.backdropExtension || blur !== this.panelBlur ||
+        const changed = extension !== this.backdropExtension || this.actor.width !== this.backdropWidth ||
+            blur !== this.panelBlur ||
             native !== this.nativeBackdrop;
         this.backdropExtension = extension;
+        this.backdropWidth = this.actor.width;
         this.panelBlur = blur;
         this.nativeBackdrop = native;
-        if (changed || (extension && native && native.terminalClip?.handle !== this))
+        if (changed || (extension && native && native.terminalClip?.handle !== this)) {
             blur?.refreshTerminalHandle?.();
-        this.repaintBackdrop();
+            this.repaintBackdrop();
+        }
         const layers = (Main.panel.get_children?.() ?? []).filter(layer => PANEL_LAYERS.has(layer.name));
         if (layers.length === this.panelLayers.length &&
             layers.every((layer, i) => layer === this.panelLayers[i])) return;
         for (const layer of this.panelLayers)
             layer.disconnectObject(this.actor);
         this.panelLayers = layers;
+        this.actor.queue_repaint();
         const repaint = () => this.actor.queue_repaint();
         for (const layer of layers)
             layer.connectObject('style-changed', repaint, 'notify::opacity', repaint, 'notify::visible', repaint, this.actor);
@@ -202,7 +204,7 @@ export class TerminalPullHandle {
     repaintBackdrop() {
         // The contour is painted by the panel's blur actor, independently of
         // this DrawingArea. Invalidate that actor during every animation frame.
-        this.nativeBackdrop?.widgets.background_group?.queue_redraw();
+        this.nativeBackdrop?.terminalSurface?.queue_redraw();
     }
 
     paintBackdrop(cr, height) {
@@ -255,6 +257,7 @@ export class TerminalPullHandle {
 
     contains(actor) { return !!actor && (actor === this.actor || this.actor.contains(actor)); }
     get active() { return !!this.drag?.moved; }
+    get previewHeight() { return this.drag?.previewHeight; }
 
     trackWindow(window) {
         if (this.closedWindows.has(window) || this.windowSignals.has(window) || !window.connect) return;
@@ -283,7 +286,8 @@ export class TerminalPullHandle {
         const visible = !global.display.get_monitor_in_fullscreen(monitor.index) &&
             !Main.overview.visible && !Main.sessionMode.isLocked;
         const window = this.terminal._findWindow();
-        const open = !!window && !window.minimized && !this.terminal._firstFrame;
+        const open = !!window && !window.minimized && !this.terminal._firstFrame &&
+            window.get_compositor_private?.()?.opacity !== 0;
         const [, panelHeight] = Main.panel.get_transformed_size();
         const windows = (global.get_window_actors?.() ?? []).map(actor => actor.meta_window).filter(candidate => candidate && !this.closedWindows.has(candidate));
         for (const candidate of windows) this.trackWindow(candidate);
@@ -314,16 +318,19 @@ export class TerminalPullHandle {
         const scheme = this.interfaceSettings.get_string('color-scheme');
         this.light = scheme === 'prefer-light' || (scheme === 'default' &&
             !Main.panel.has_style_pseudo_class?.('dark'));
-        this.edgeColor = this.light ? EDGE_LIGHT : EDGE_DARK;
-        const lineStyle = `background-color: rgba(${this.edgeColor.join(', ')}, ${EDGE_ALPHA});`;
-        this.panelLine.style = this.panelLineRight.style = lineStyle;
+        const edgeColor = this.light ? EDGE_LIGHT : EDGE_DARK;
+        if (this.edgeColor !== edgeColor) {
+            this.edgeColor = edgeColor;
+            this.panelLine.style = this.panelLineRight.style =
+                `background-color: rgba(${edgeColor.join(', ')}, ${EDGE_ALPHA});`;
+            this.actor.queue_repaint();
+        }
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         this.actor.set_size(WIDTH * scale, HEIGHT * scale);
         this.actor.set_position(Math.round(monitor.x + monitor.width / 2 - WIDTH * scale / 2),
             Math.round(monitor.y + panelHeight - SHOULDER * scale));
         this.syncPanelLine();
         this.syncBackdrop(visible ? HEIGHT * scale : 0);
-        this.actor.queue_repaint();
     }
 
     syncPanelLine() {
@@ -455,8 +462,10 @@ export class TerminalPullHandle {
         const monitor = this.terminal._monitor();
         const bottom = this.bottomAt(this.drag.y, monitor);
         const height = bottom - monitor.y - this.terminal._topInset();
-        if (height > window.get_frame_rect().height) {
-            this.terminal._settings.set_double('height-ratio', height / monitor.height);
+        if (height > window.get_frame_rect().height && height !== this.drag.previewHeight) {
+            // Preview the larger surface without committing a preference on
+            // every pointer update. Escape and a cancelled pull keep the old size.
+            this.drag.previewHeight = height;
             this.terminal._place(window);
         }
         // Mutter can still report the previous frame while a resize is pending.
@@ -490,7 +499,8 @@ export class TerminalPullHandle {
         const actor = window.get_compositor_private();
         if (!actor) return;
         actor.remove_all_transitions();
-        this.terminal._settings.set_double('height-ratio', Math.max(96, height) / this.terminal._monitor().height);
+        if (!cancel)
+            this.terminal._settings.set_double('height-ratio', Math.max(96, height) / monitor.height);
         this.terminal._place(window);
         actor.translation_y = 0;
         global.stage.set_key_focus(null);

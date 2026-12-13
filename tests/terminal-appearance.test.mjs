@@ -23,3 +23,8 @@ test('terminal delegates live theme switching to Ghostty without fixed color ove
   assert.ok((luminance('background') + .05) / (luminance('foreground') + .05) > 7);
   assert.match(read(base + 'style.css'), /@media \(prefers-color-scheme: light\)/);
 });
+
+test('tab overview lets the drawer backdrop through in both color schemes', () => {
+  const css = read(base + 'style.css').split('@media')[0];
+  assert.match(css, /window:not\(\.background\) taboverview > \.overview,[^{]+\{\s*background-color: transparent;\s*background-image: none;/);
+});

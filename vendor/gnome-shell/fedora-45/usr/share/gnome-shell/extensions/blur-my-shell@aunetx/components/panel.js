@@ -302,6 +302,7 @@ export const PanelBlur = class PanelBlur {
         };
         this.actors_list.push(actors);
         background_group.connect('destroy', () => {
+            this._removeTerminalHandle(actors);
             actors.widgets.background_group = null;
         });
 
@@ -423,6 +424,50 @@ export const PanelBlur = class PanelBlur {
         return backdrop;
     }
 
+    _removeTerminalHandle(actors) {
+        actors.terminalBackdrop?.destroy();
+        actors.terminalSurface?.destroy();
+        actors.terminalSurface = actors.terminalBackdrop = actors.terminalClip = null;
+    }
+
+    _syncTerminalHandle(actors, handle) {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!handle?.backdropExtension || !monitor || !this.enabled) {
+            this._removeTerminalHandle(actors);
+            return;
+        }
+
+        // Never extend a monitor-wide BACKGROUND effect below the panel.
+        // Partial redraws can expose its rectangular lower edge outside the
+        // curved clip. Bound the second effect to the grip even before paint.
+        const {background_group: group, background: panel} = actors.widgets;
+        if (!actors.terminalBackdrop || actors.terminalBackdrop.destroyed ||
+            actors.terminalMonitor !== monitor.index || actors.terminalClip.handle !== handle) {
+            this._removeTerminalHandle(actors);
+            const surface = new St.Widget({reactive: false, clip_to_allocation: true});
+            group.add_child(surface);
+            actors.terminalSurface = surface;
+            actors.terminalClip = handle.createBackdropClip();
+            surface.add_effect(actors.terminalClip);
+            actors.terminalMonitor = monitor.index;
+            actors.terminalBackdrop = this.createMatchingBackdrop(surface, monitor.index, {full_redraw: false});
+        }
+        const {terminalSurface: surface, terminalBackdrop: backdrop} = actors;
+        const width = handle.backdropWidth;
+        const height = handle.backdropExtension;
+        const x = Math.round((Main.panel.width - width) / 2);
+        const y = Main.panel.height;
+        surface.set_position(Main.panel.x + x, Main.panel.y + y);
+        surface.set_size(width, height);
+        surface.visible = panel.visible;
+        if (backdrop.staticBlur) {
+            const [px, py] = Main.panel.get_transformed_position();
+            backdrop.background.set_position(monitor.x - px - x, monitor.y - py - y + backdrop.offsetY);
+        } else {
+            backdrop.background.set_size(width, height);
+        }
+    }
+
     update_size(actors) {
         let geometry_actor = actors.widgets.geometry_actor;
         let panel_box = actors.widgets.panel_box;
@@ -435,20 +480,9 @@ export const PanelBlur = class PanelBlur {
             return;
         }
 
-        const handle = geometry_actor === Main.panel && !actors.is_dtp_panel
-            ? Main.panel._infinityTerminalPullHandle : null;
-        const extension = handle?.backdropExtension ?? 0;
-        const group = actors.widgets.background_group;
-        if (!group) return;
-        if (extension && !actors.terminalClip) {
-            actors.terminalClip = handle.createBackdropClip();
-            group.add_effect(actors.terminalClip);
-        } else if (!extension && actors.terminalClip) {
-            group.remove_effect(actors.terminalClip);
-            actors.terminalClip = null;
-        } else if (extension && actors.terminalClip.handle !== handle) {
-            actors.terminalClip.handle = handle;
-        }
+        if (!actors.widgets.background_group) return;
+        if (geometry_actor === Main.panel && !actors.is_dtp_panel)
+            this._syncTerminalHandle(actors, Main.panel._infinityTerminalPullHandle);
 
         // if static blur, need to clip the background
         if (actors.static_blur) {
@@ -492,7 +526,7 @@ export const PanelBlur = class PanelBlur {
             const clip_h = Math.ceil(geometry_height) +
                 inset + workspace_edge_inset;
 
-            background.set_clip(clip_x, clip_y, clip_w, clip_h + extension);
+            background.set_clip(clip_x, clip_y, clip_w, clip_h);
             background.x = g_x - x + inset;
             background.y = offset + g_y - y + inset;
         } else {
@@ -505,7 +539,7 @@ export const PanelBlur = class PanelBlur {
                 background.y = geometry_actor.y;
             }
             background.width = geometry_width;
-            background.height = geometry_height + extension;
+            background.height = geometry_height;
         }
 
         // update the monitor panel is on
@@ -831,22 +865,26 @@ export const PanelBlur = class PanelBlur {
     }
 
     update_pipeline() {
-        this.actors_list.forEach(actors =>
-            actors.bg_manager._bms_pipeline.change_pipeline_to(
-                this.settings.panel.PIPELINE
-            )
-        );
+        this.actors_list.forEach(actors => {
+            actors.bg_manager._bms_pipeline.change_pipeline_to(this.settings.panel.PIPELINE);
+            if (actors.terminalBackdrop?.staticBlur) {
+                this._removeTerminalHandle(actors);
+                this.queue_update_size(actors);
+            }
+        });
     }
 
     show() {
         this.actors_list.forEach(actors => {
             actors.widgets.background.show();
+            actors.terminalSurface?.show();
         });
     }
 
     hide() {
         this.actors_list.forEach(actors => {
             actors.widgets.background.hide();
+            actors.terminalSurface?.hide();
         });
     }
 
