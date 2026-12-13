@@ -4,6 +4,7 @@
     "date": "2026-12-13",
     "title": "A steadier terminal, one lock-screen player and easier Android updates",
     "summary": "InfinityTerminal keeps its blur inside the pull handle. The lock screen puts phone and computer playback in one place, and InfinityUpdater can update Droidloom directly from upstream.",
+    "buildSha": "9f569117cba79df85d0843baadfc90d6524769f0",
     "changes": [
       {
         "title": "InfinityTerminal",
