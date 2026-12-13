@@ -93,6 +93,62 @@ class CompatibilityTests(unittest.TestCase):
 
 
 class NativeSolverTests(unittest.TestCase):
+    def test_installed_infinityos_package_only_upgrades_from_its_own_repo(self):
+        if not (importlib.util.find_spec('libdnf5') and
+                all(shutil.which(name) for name in ('rpmbuild', 'rpm', 'createrepo_c', 'dnf5'))):
+            self.skipTest('Requires Fedora RPM tools and libdnf5')
+        import libdnf5
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            system = root / 'system'
+            repos = system / 'etc/yum.repos.d'
+            repos.mkdir(parents=True)
+            spec = root / 'patched.spec'
+            spec.write_text("""Name: infinity-test-patched
+Version: %{fixture_version}
+Release: 1
+Vendor: %{fixture_vendor}
+Summary: Disposable vendor policy fixture
+License: MIT
+BuildArch: noarch
+%description
+Metadata only.
+%files
+""")
+            def build(version, vendor):
+                subprocess.run(['rpmbuild', '-bb', '--quiet', '--define', f'_topdir {root}',
+                                '--define', f'fixture_version {version}', '--define', f'fixture_vendor {vendor}',
+                                str(spec)], check=True)
+                return root / f'RPMS/noarch/infinity-test-patched-{version}-1.noarch.rpm'
+
+            # Keep this test's RPM database, DNF cache and repositories separate
+            # from the fixture which changes dependency metadata between solves.
+            db = system / 'usr/lib/sysimage/rpm'
+            db.mkdir(parents=True)
+            subprocess.run(['rpm', '--dbpath', str(db), '--noplugins', '--justdb', '-i',
+                            '--nodeps', '--nosignature', str(build(1, 'InfinityOS'))], check=True)
+            for name, package in [('fixture', build(3, 'Fedora Project')), ('infinityos', build(2, 'InfinityOS'))]:
+                folder = root / name
+                folder.mkdir()
+                shutil.copy2(package, folder)
+                subprocess.run(['createrepo_c', '--quiet', str(folder)], check=True)
+                (repos / f'{name}.repo').write_text(
+                    f'[{name}]\nname={name}\nbaseurl={folder.as_uri()}\ngpgcheck=0\n')
+            base = libdnf5.base.Base()
+            base.get_config().installroot = str(system)
+            base.get_config().plugins = False
+            base.get_vars().get().set('releasever', '45')
+            base.setup()
+            policy = rpm_policy.system_exclusions(base, libdnf5)
+            self.assertEqual(policy, {'fixture': ['infinity-test-patched.noarch']})
+            def upgrades(*options):
+                return subprocess.check_output([
+                    'dnf5', '-q', '--installroot', str(system), '--releasever=45',
+                    *rpm_policy.options(policy), *options, 'repoquery', '--upgrades', '--qf',
+                    '%{repoid}|%{evr}\n', 'infinity-test-patched'], text=True).strip()
+            self.assertEqual(upgrades(), 'infinityos|2-1')
+            self.assertEqual(upgrades('--disable-repo=infinityos'), '')
+
     def test_real_solver_holds_and_releases_an_update_without_installing_anything(self):
         ready = (importlib.util.find_spec('libdnf5') is not None and
                  all(shutil.which(name) for name in ('rpmbuild', 'rpm', 'createrepo_c', 'dnf5')) and os.geteuid() == 0)
@@ -112,12 +168,11 @@ class NativeSolverTests(unittest.TestCase):
                     return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
                 except subprocess.CalledProcessError as error:
                     self.fail(f'{args}:\n{error.output}')
-            def build(name, version, requires='', vendor='Fedora Project'):
+            def build(name, version, requires=''):
                 spec = top / 'SPECS' / f'{name}-{version}.spec'
                 spec.write_text(f'''Name: {name}
 Version: {version}
 Release: 1
-Vendor: {vendor}
 Summary: Disposable InfinityUpdater solver fixture
 License: MIT
 BuildArch: noarch
@@ -129,37 +184,12 @@ A metadata-only dependency solver test package.
                 run(['rpmbuild', '--quiet', '--define', f'_topdir {top}', '-bb', str(spec)])
                 return top / 'RPMS/noarch' / f'{name}-{version}-1.noarch.rpm'
             old = [build(name, '1') for name in ('infinity-test-ready', 'infinity-test-held')]
-            old.append(build('infinity-test-patched', '1', vendor='InfinityOS'))
-            shutil.copy2(build('infinity-test-patched', '3'), repo)
             for name, requires in (('infinity-test-ready', ''), ('infinity-test-held', 'Requires: infinity-test-dependency >= 2')):
                 shutil.copy2(build(name, '2', requires), repo)
             run(['createrepo_c', '--quiet', str(repo)])
             run(['rpm', '--root', str(system), '--initdb'])
             run(['rpm', '--root', str(system), '-i', '--nodeps', '--nosignature', *map(str, old)])
             installed = run(['rpm', '--root', str(system), '-qa'])
-            # A newer Fedora EVR must neither displace a patched update nor
-            # produce a phantom update when the signed channel has no build.
-            own = root / 'infinityos'
-            own.mkdir()
-            shutil.copy2(build('infinity-test-patched', '2', vendor='InfinityOS'), own)
-            run(['createrepo_c', '--quiet', str(own)])
-            repos = system / 'etc/yum.repos.d'
-            repos.mkdir(parents=True)
-            for name, folder in [('fixture', repo), ('infinityos', own)]:
-                (repos / f'{name}.repo').write_text(
-                    f'[{name}]\nname={name}\nbaseurl={folder.as_uri()}\ngpgcheck=0\n')
-            base = libdnf5.base.Base()
-            base.get_config().installroot = str(system)
-            base.get_config().plugins = False
-            base.get_vars().get().set('releasever', '45')
-            base.setup()
-            policy = rpm_policy.system_exclusions(base, libdnf5)
-            self.assertEqual(policy, {'fixture': ['infinity-test-patched.noarch']})
-            query = ['dnf5', '-q', '--installroot', str(system), '--releasever=45',
-                     *rpm_policy.options(policy), 'repoquery', '--upgrades', '--qf',
-                     '%{repoid}|%{evr}\n', 'infinity-test-patched']
-            self.assertEqual(run(query).strip(), 'infinityos|2-1')
-            self.assertEqual(run([*query[:2], '--disable-repo=infinityos', *query[2:]]).strip(), '')
             rows = [row(name, arch='noarch') for name in ('infinity-test-ready', 'infinity-test-held')]
             def inspect(phase):
                 base = libdnf5.base.Base()
@@ -202,8 +232,7 @@ A metadata-only dependency solver test package.
                                    '--setopt=reposdir=/nonexistent', '--repofrompath=fixture,' + repo.as_uri(),
                                    '--setopt=fixture.gpgcheck=0', '--setopt=fixture.repo_gpgcheck=0',
                                    *command[1:]], **kwargs)
-            with patch.object(rpm_policy, 'exclusions', return_value=policy), \
-                 patch.object(pending, 'OFFLINE', offline), patch.object(pending, 'TRIGGER', trigger), \
+            with patch.object(pending, 'OFFLINE', offline), patch.object(pending, 'TRIGGER', trigger), \
                  patch.object(pending, 'RESULT_DIRECTORY', root), patch.object(subprocess, 'run', side_effect=fixture_dnf):
                 pending.stage()
             self.assertTrue(trigger.is_symlink())
