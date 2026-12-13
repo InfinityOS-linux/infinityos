@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, '/usr/share/infinityos/updater')
+import rpm_policy
 from pending import read_result
 from release import (available_release, installed_version, load_manifest,
                      repository_url, version_tuple)
@@ -69,14 +70,15 @@ def prepare(argv):
     run(['mountpoint', '-q', '/.snapshots'])
 
     # Ordinary updates must finish before the target repository is enabled.
-    pending = run(['dnf', '--quiet', '--assumeyes', '--refresh', 'repoquery',
+    policy_options = rpm_policy.options(rpm_policy.exclusions())
+    pending = run(['dnf', '--quiet', '--assumeyes', '--refresh', *policy_options, 'repoquery',
                    '--upgrades', '--qf', '%{name}\n'], capture=True)
     if pending.stdout.strip():
         raise ValueError('Install the current system package updates first')
 
     arch = run(['rpm', '--eval', '%{_arch}'], capture=True).stdout.strip()
     target_url = repository_url(requested, requested_fedora, arch)
-    command = ['dnf', '-y', '--refresh', '--disable-repo=infinityos',
+    command = ['dnf', '-y', '--refresh', *policy_options, '--disable-repo=infinityos',
                f'--repofrompath=infinityos-next,{target_url}',
                '--setopt=infinityos-next.gpgcheck=1',
                '--setopt=infinityos-next.repo_gpgcheck=1',

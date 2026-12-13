@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+import rpm_policy
+
 RESULT_DIRECTORY = Path('/var/lib/infinityos')
 OFFLINE = Path('/usr/lib/sysimage/libdnf5/offline')
 TRIGGER = Path('/system-update')
@@ -155,6 +157,7 @@ def stage(local_rpm=None):
     existing = TRIGGER.is_symlink()
     if (TRIGGER.exists() or existing) and (not existing or TRIGGER.resolve() != OFFLINE):
         raise RuntimeError('Another updater owns the pending transaction. Restart first.')
+    policy_options = rpm_policy.options(rpm_policy.exclusions())
     previous = read_result()
     result = failed_result(previous)
     if result != previous:
@@ -181,7 +184,7 @@ def stage(local_rpm=None):
                 TRIGGER.unlink()
                 existing = False
                 pending = []
-    command = ['dnf', '-y']
+    command = ['dnf', '-y', *policy_options]
     if holds:
         # Exclude exact builds from repositories only. A global exclusion also
         # hides an installed copy from DNF, preventing upgrades to fixed builds.
@@ -199,7 +202,7 @@ def stage(local_rpm=None):
             raise RuntimeError(f'{name} {version} is on hold after a failed offline update.')
     if pending:
         import rpm
-        query = subprocess.run(['dnf', '--quiet', '--refresh', 'repoquery', '--available',
+        query = subprocess.run(['dnf', '--quiet', '--refresh', *policy_options, 'repoquery', '--available',
                                 '--qf', '%{name}|%{arch}|%{evr}\\n',
                                 *sorted({p['name'] for p in pending})],
                                check=True, capture_output=True, text=True)

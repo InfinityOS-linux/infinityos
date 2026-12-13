@@ -942,6 +942,7 @@ def main():
             def work():
                 errors = []
                 firmware_updated = False
+                rpm_noop = False
                 completed = 0
                 with privileged_transaction():
                     for label, args in commands:
@@ -951,10 +952,12 @@ def main():
                             result = apply_flatpak(item, scope, label, args, self.report_progress)
                         else:
                             result = apply_command(label, args, self.report_progress)
+                        status = 'Failed' if result.returncode else 'Completed'
+                        if not result.returncode and label == 'System packages':
+                            rpm_noop = not offline_status().get('pending')
+                            status = 'No changes' if rpm_noop else 'Downloaded; restart required'
                         try:
-                            record_operation(label, 'Failed' if result.returncode else
-                                             'Downloaded; restart required' if offline_status().get('pending') and
-                                             any('infinityos-upgrade-system' in arg for arg in args) else 'Completed',
+                            record_operation(label, status,
                                              (result.stderr.strip() or result.stdout.strip()) if result.returncode else
                                              label if item else ', '.join(row.get('name', '') for row in updates
                                                        if row['kind'] == {'System packages': 'RPM',
@@ -994,6 +997,7 @@ def main():
                               if prepared else tr('Firmware updated. Restart may be required.')
                               if firmware_updated else tr('Some packages are waiting for compatible versions.')
                               if any(item.get('deferred') and not item.get('offline_failure') for item in rows)
+                              else tr('No changes') if rpm_noop and completed == 1
                               else tr('Updates installed.'))
                     GLib.idle_add(self.finish_refresh, state, notice, None, prepared)
             def guarded_work():

@@ -5,6 +5,8 @@ on:
     branches: [main, 'review/**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
 
 permissions:
   contents: read
@@ -14,7 +16,28 @@ concurrency:
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/review/') }}
 
 jobs:
+  check-upstream:
+    name: Check for updated Fedora desktop packages
+    runs-on: ubuntu-24.04
+    outputs:
+      rebuild: ${{ steps.check.outputs.rebuild }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: check
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/work:ro" -w /work fedora:45 sh -ec '
+            dnf -qy install python3-rpm
+            install -Dm644 root/etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos /etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos
+            install -Dm644 root/usr/share/infinityos/repos/infinityos.repo /etc/yum.repos.d/infinityos.repo
+            scripts/check-desktop-rpms
+          ' | tee "$RUNNER_TEMP/desktop-rpms"
+          grep -Ex 'rebuild=(true|false)' "$RUNNER_TEMP/desktop-rpms" >> "$GITHUB_OUTPUT"
+
   verify-source:
+    needs: check-upstream
+    if: github.event_name != 'schedule' || needs.check-upstream.outputs.rebuild == 'true'
     name: Verify release source
     runs-on: ubuntu-24.04
     steps:

@@ -11,7 +11,7 @@ METHOD = next(node for node in ast.walk(ast.parse(SOURCE.read_text()))
 
 
 class CancelledInstallTests(unittest.TestCase):
-    def exercise(self, codes):
+    def exercise(self, codes, system=False):
         items = [dict(kind='RPM', name='infinity-updater')]
         app = SimpleNamespace(state={'updates': items}, hold=Mock(), progress=Mock(),
                               recovery=Mock(), pulse_progress=Mock(), render=Mock(),
@@ -21,7 +21,7 @@ class CancelledInstallTests(unittest.TestCase):
         namespace = {
             'update_rows': lambda updates, offline: updates,
             'offline_status': lambda: {},
-            'install_commands': lambda updates: [(f'Command {i}', ['pkexec', 'test']) for i in range(len(codes))],
+            'install_commands': lambda updates: [('System packages' if system else f'Command {i}', ['pkexec', 'test']) for i in range(len(codes))],
             'apply_command': Mock(side_effect=[code if isinstance(code, Exception) else SimpleNamespace(returncode=code, stdout='',
                                 stderr='Authorization was cancelled or failed.' if code else '') for code in codes]),
             'privileged_transaction': nullcontext, 'record_operation': Mock(),
@@ -33,7 +33,15 @@ class CancelledInstallTests(unittest.TestCase):
         }
         exec(compile(ast.Module(body=[METHOD], type_ignores=[]), str(SOURCE), 'exec'), namespace)
         namespace['on_apply'](app, None)
+        app.history = namespace['record_operation']
         return app, check, save
+
+    def test_no_offline_transaction_does_not_claim_system_packages_were_installed(self):
+        app, check, save = self.exercise([0], system=True)
+        app.history.assert_called_once_with('System packages', 'No changes', 'infinity-updater')
+        self.assertEqual(app.finish_refresh.call_args.args[1], 'No changes')
+        check.assert_called_once()
+        save.assert_called_once()
 
     def test_cancelled_or_denied_authorization_keeps_updates_without_recheck(self):
         for code in (1, 126, 127):

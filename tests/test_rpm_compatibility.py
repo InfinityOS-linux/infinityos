@@ -16,6 +16,7 @@ sys.path.insert(0, str(SOURCE.parents[5] / 'infinity-setup/root/usr/share/infini
 import compatibility
 import checker
 import pending
+import rpm_policy
 import updater
 
 
@@ -28,6 +29,23 @@ def row(name, version='2-1', arch='x86_64', **extra):
 
 
 class CompatibilityTests(unittest.TestCase):
+    def test_discovery_and_solver_receive_the_same_vendor_policy(self):
+        policy = {'updates': ['nautilus.x86_64', 'nautilus-extensions.x86_64']}
+        results = [SimpleNamespace(returncode=0, stdout=value, stderr='') for value in
+                   ('nautilus|51.2-3.fc45.infinityos.678|infinityos|x86_64\n', '', '', '{"Devices": []}')]
+        with patch.object(rpm_policy, 'exclusions', return_value=policy), \
+             patch.object(checker, '_run', side_effect=results) as run, \
+             patch.object(checker, 'classify_updates', side_effect=lambda rows, _: rows) as solve, \
+             patch.object(checker, 'check_github_updates', return_value=([], [])), \
+             patch.object(checker, 'installed_version', return_value=('2.0', 45)), \
+             patch.object(checker, 'load_manifest', return_value={'version': '2.0', 'fedora_release': 45}):
+            state = checker.check_updates()
+        self.assertIn('--setopt=updates.excludepkgs=nautilus.x86_64,nautilus-extensions.x86_64',
+                      run.call_args_list[0].args[0])
+        self.assertEqual(solve.call_args.args[1], policy)
+        self.assertTrue(state['rpm_check_ok'])
+        self.assertEqual([item['source'] for item in state['updates']], ['infinityos'])
+
     def test_only_exact_skipped_versions_and_architectures_are_deferred(self):
         transaction = SimpleNamespace(get_broken_dependency_packages=lambda: [package('held')],
                                       get_conflicting_packages=lambda: [package('conflict')])
@@ -94,11 +112,12 @@ class NativeSolverTests(unittest.TestCase):
                     return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
                 except subprocess.CalledProcessError as error:
                     self.fail(f'{args}:\n{error.output}')
-            def build(name, version, requires=''):
+            def build(name, version, requires='', vendor='Fedora Project'):
                 spec = top / 'SPECS' / f'{name}-{version}.spec'
                 spec.write_text(f'''Name: {name}
 Version: {version}
 Release: 1
+Vendor: {vendor}
 Summary: Disposable InfinityUpdater solver fixture
 License: MIT
 BuildArch: noarch
@@ -110,12 +129,37 @@ A metadata-only dependency solver test package.
                 run(['rpmbuild', '--quiet', '--define', f'_topdir {top}', '-bb', str(spec)])
                 return top / 'RPMS/noarch' / f'{name}-{version}-1.noarch.rpm'
             old = [build(name, '1') for name in ('infinity-test-ready', 'infinity-test-held')]
+            old.append(build('infinity-test-patched', '1', vendor='InfinityOS'))
+            shutil.copy2(build('infinity-test-patched', '3'), repo)
             for name, requires in (('infinity-test-ready', ''), ('infinity-test-held', 'Requires: infinity-test-dependency >= 2')):
                 shutil.copy2(build(name, '2', requires), repo)
             run(['createrepo_c', '--quiet', str(repo)])
             run(['rpm', '--root', str(system), '--initdb'])
             run(['rpm', '--root', str(system), '-i', '--nodeps', '--nosignature', *map(str, old)])
             installed = run(['rpm', '--root', str(system), '-qa'])
+            # A newer Fedora EVR must neither displace a patched update nor
+            # produce a phantom update when the signed channel has no build.
+            own = root / 'infinityos'
+            own.mkdir()
+            shutil.copy2(build('infinity-test-patched', '2', vendor='InfinityOS'), own)
+            run(['createrepo_c', '--quiet', str(own)])
+            repos = system / 'etc/yum.repos.d'
+            repos.mkdir(parents=True)
+            for name, folder in [('fixture', repo), ('infinityos', own)]:
+                (repos / f'{name}.repo').write_text(
+                    f'[{name}]\nname={name}\nbaseurl={folder.as_uri()}\ngpgcheck=0\n')
+            base = libdnf5.base.Base()
+            base.get_config().installroot = str(system)
+            base.get_config().plugins = False
+            base.get_vars().get().set('releasever', '45')
+            base.setup()
+            policy = rpm_policy.system_exclusions(base, libdnf5)
+            self.assertEqual(policy, {'fixture': ['infinity-test-patched.noarch']})
+            query = ['dnf5', '-q', '--installroot', str(system), '--releasever=45',
+                     *rpm_policy.options(policy), 'repoquery', '--upgrades', '--qf',
+                     '%{repoid}|%{evr}\n', 'infinity-test-patched']
+            self.assertEqual(run(query).strip(), 'infinityos|2-1')
+            self.assertEqual(run([*query[:2], '--disable-repo=infinityos', *query[2:]]).strip(), '')
             rows = [row(name, arch='noarch') for name in ('infinity-test-ready', 'infinity-test-held')]
             def inspect(phase):
                 base = libdnf5.base.Base()
@@ -158,7 +202,8 @@ A metadata-only dependency solver test package.
                                    '--setopt=reposdir=/nonexistent', '--repofrompath=fixture,' + repo.as_uri(),
                                    '--setopt=fixture.gpgcheck=0', '--setopt=fixture.repo_gpgcheck=0',
                                    *command[1:]], **kwargs)
-            with patch.object(pending, 'OFFLINE', offline), patch.object(pending, 'TRIGGER', trigger), \
+            with patch.object(rpm_policy, 'exclusions', return_value=policy), \
+                 patch.object(pending, 'OFFLINE', offline), patch.object(pending, 'TRIGGER', trigger), \
                  patch.object(pending, 'RESULT_DIRECTORY', root), patch.object(subprocess, 'run', side_effect=fixture_dnf):
                 pending.stage()
             self.assertTrue(trigger.is_symlink())

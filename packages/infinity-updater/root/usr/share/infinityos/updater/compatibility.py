@@ -32,7 +32,7 @@ def resolve(base, libdnf5):
     return transaction
 
 
-def classify_updates(updates):
+def classify_updates(updates, policy):
     if not any(item['kind'] == 'RPM' for item in updates):
         return updates
     try:
@@ -54,6 +54,11 @@ def classify_updates(updates):
         base.setup()
         sack = base.get_repo_sack()
         sack.create_repos_from_system_configuration()
+        for repo in libdnf5.repo.RepoQuery(base):
+            specs = policy.get(repo.get_id())
+            if specs:
+                config = repo.get_config()
+                config.excludepkgs = [*config.excludepkgs, *specs]
         sack.load_repos()
         transaction = resolve(base, libdnf5)
         return classify_transaction(updates, transaction)

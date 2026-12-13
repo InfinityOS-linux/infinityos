@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+"""Compare published InfinityOS rebuilds with Fedora before a scheduled build."""
+import subprocess
+import sys
+import tempfile
+
+
+def outdated(rows, names, compare):
+    latest = {}
+    for line in rows.splitlines():
+        name, epoch, version, release, repo, vendor = line.split('|')
+        published = repo == 'infinityos'
+        if published and (vendor != 'InfinityOS' or '.infinityos.' not in release):
+            raise ValueError(f'Unexpected InfinityOS build for {name}')
+        key = name, published
+        evr = epoch, version, release
+        if key not in latest or compare(evr, latest[key]) > 0:
+            latest[key] = evr
+
+    for name in names:
+        if (name, False) not in latest or (name, True) not in latest:
+            raise ValueError(f'Missing Fedora or InfinityOS metadata for {name}')
+        upstream, published = latest[name, False], latest[name, True]
+        if compare(upstream, published) > 0:
+            print(f'{name}: Fedora {upstream}, InfinityOS {published}', file=sys.stderr)
+            yield name
+
+
+def main():
+    import rpm
+    rebuild = False
+    for arch in ('x86_64', 'aarch64'):
+        print(f'Checking {arch}', file=sys.stderr)
+        names = ['nautilus', 'libinput', 'gnome-control-center']
+        if arch == 'x86_64':
+            names.append('gamescope')
+        with tempfile.TemporaryDirectory() as state:
+            rows = subprocess.check_output([
+                'dnf', '-qy', '--refresh', f'--forcearch={arch}',
+                f'--setopt=cachedir={state}/cache', f'--setopt=system_state_dir={state}/state',
+                '--repo=fedora', '--repo=updates', '--repo=infinityos',
+                '--setopt=*.skip_if_unavailable=0', 'repoquery', '--available', f'--arch={arch}',
+                '--qf', '%{name}|%{epoch}|%{version}|%{release}|%{repoid}|%{vendor}\\n', *names,
+            ], text=True)
+        for name in outdated(rows, names, rpm.labelCompare):
+            if name == 'gamescope':
+                # The NVIDIA patch, bundled sources and ISO checks pin this exact build.
+                print('::warning::New Fedora Gamescope available. Review the pinned spec, sources and ISO version.')
+            else:
+                rebuild = True
+    print('rebuild=' + str(rebuild).lower())
+
+
+if __name__ == '__main__':
+    main()

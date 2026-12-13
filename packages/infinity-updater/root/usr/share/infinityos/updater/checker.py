@@ -12,6 +12,7 @@ from pending import OFFLINE, failed_result, package_key, read_result
 from pending import packages as pending_packages
 from compatibility import classify_updates
 import flatpak_updates
+import rpm_policy
 
 
 def offline_status(directory=Path('/var/lib/infinityos'), trigger=Path('/system-update'), dnf_offline=OFFLINE):
@@ -93,28 +94,26 @@ def check_updates(report=None):
     errors = []
     # The user only needs the RPM database for this read-only query. Fresh
     # images can have root-only DNF system state files that repoquery cannot open.
-    with tempfile.TemporaryDirectory(prefix='infinityos-dnf-state-') as state_dir:
-        result = _run(['dnf', '--quiet', '--assumeyes', '--refresh',
-                       f'--setopt=system_state_dir={state_dir}', 'repoquery', '--upgrades',
-                       '--qf', '%{name}|%{evr}|%{repoid}|%{arch}\n'])
-    rpm_check_ok = result.returncode == 0
-    if rpm_check_ok:
+    rpm_check_ok = False
+    try:
+        policy = rpm_policy.exclusions()
+        with tempfile.TemporaryDirectory(prefix='infinityos-dnf-state-') as state_dir:
+            result = _run(['dnf', '--quiet', '--assumeyes', '--refresh',
+                           f'--setopt=system_state_dir={state_dir}', *rpm_policy.options(policy),
+                           'repoquery', '--upgrades', '--qf', '%{name}|%{evr}|%{repoid}|%{arch}\n'])
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or 'Could not check updates')
         for line in result.stdout.splitlines():
             fields = line.split('|', 3)
             if len(fields) in (3, 4):
                 updates.append({'kind': 'RPM', 'name': fields[0],
                                 'version': fields[1], 'source': fields[2],
                                 **({'arch': fields[3]} if len(fields) == 4 else {})})
-    else:
-        errors.append('RPM: ' + (result.stderr.strip() or 'Could not check updates'))
-
-    if rpm_check_ok:
-        try:
-            updates = classify_updates(updates)
-        except Exception as error:
-            # Keep candidates visible when the solver or metadata is unavailable.
-            errors.append('RPM compatibility: ' + str(error))
-            rpm_check_ok = False
+        updates = classify_updates(updates, policy)
+        rpm_check_ok = True
+    except Exception as error:
+        # Keep candidates visible when only the solver failed.
+        errors.append(('RPM compatibility: ' if updates else 'RPM: ') + str(error))
 
     report("InfinityApps apps")
     github_updates, github_errors = check_github_updates()
