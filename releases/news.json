@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-13-hdr-steam-dock",
+    "date": "2026-12-13",
+    "title": "HDR arrives on the stable channel and windows minimize to their dock icons",
+    "summary": "The new InfinityOS 2.0 images for x86_64 and ARM64 include HDR controls in GNOME and a fix for windows flying to the top-left corner. If you already use InfinityOS, install the regular updates in InfinityUpdater and restart to get the same changes.",
+    "buildSha": "4f07fd1f90970a92ddb5b93c98a445bb64a36d95",
+    "changes": [
+      {
+        "title": "HDR on each display",
+        "text": "Open Settings → Displays and turn on HDR for a compatible monitor. Use Calibrate HDR to set peak brightness and SDR white for that screen. You have 15 seconds to keep the changes before the previous settings return. Under HDR Rendering, you can adjust SDR color intensity and let games use their own HDR calibration."
+      },
+      {
+        "title": "HDR in Steam games",
+        "text": "On x86_64 with GNOME Wayland, enable HDR on your primary monitor before launching a game. The native Steam (Desktop) client now starts standard Proton games in fullscreen Gamescope at your display’s resolution. Remove any manual Gamescope command from Launch Options first. In Cyberpunk 2077, select Settings → Video → HDR Mode → HDR10 PQ. We tested the automatic launch at 3440 × 1440 on an RTX 4060."
+      },
+      {
+        "title": "Beta Updates in InfinityUpdater",
+        "text": "Open the gear menu in the top-right corner and select Beta Updates to receive test packages alongside regular updates. If you tested HDR, install the regular updates and restart before clearing Beta Updates. This restores stable versions of any remaining beta packages and keeps HDR available. Restart again if prompted."
+      },
+      {
+        "title": "Dock and Downloads",
+        "text": "Windows now minimize to their own app icon and restore from the same spot. You can also drag a file from the dock’s Downloads stack into a Wayland app by grabbing either the icon or the filename."
+      },
+      {
+        "title": "InfinityTerminal and Droidloom",
+        "text": "InfinityTerminal waits for its full width before appearing on the first pull. Droidloom fixes a problem that kept Android windows from appearing on NVIDIA systems."
+      }
+    ]
+  },
+  {
     "id": "2026-12-13-terminal-android-welcome",
     "date": "2026-12-13",
     "title": "A steadier terminal, one lock-screen player and easier Android updates",
