@@ -21,3 +21,14 @@ export function downloadsFan(files, openFolder, iconSize, scale, roomForSteps) {
   const visibleFiles = [...files].sort((a, b) => a.index - b.index).slice(0, fileCount);
   return { items: [openFolder, ...visibleFiles.reverse()], step };
 }
+
+// Fan icons pivot at their top left. Place the label relative to the painted
+// center and leave clearance for the corners of a rotated square.
+export function fanLabel(size, degrees, rotate, scale) {
+  const angle = degrees * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const half = size / 2;
+  const extent = rotate ? half : half * (Math.abs(cos) + Math.abs(sin));
+  return {x: half * (cos - sin), y: half * (cos + sin),
+    offset: extent + 8 * scale, rotation: rotate ? degrees : 0};
+}

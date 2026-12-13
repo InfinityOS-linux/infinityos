@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { downloadsFan, folderItemsOrOpen } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
+import { downloadsFan, fanLabel, folderItemsOrOpen } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
 
 test('empty Downloads opens the folder', async () => {
   let files;
@@ -56,4 +56,22 @@ test('a short Downloads fan keeps the folder action and the newest files that fi
   const files = [{index: 0}, {index: 1}, {index: 2}];
   assert.deepEqual(downloadsFan(files, open, 40, 1, 60).items, [open, files[0]]);
   assert.deepEqual(downloadsFan(files, open, 40, 1, 0).items, [open]);
+});
+
+test('fan labels stay centered beside tilted icons with a scaled gap', () => {
+  for (const scale of [1, 1.25, 2]) {
+    const size = 50 * scale;
+    for (const degrees of [0, -12, 8, 24]) {
+      const label = fanLabel(size, degrees, false, scale);
+      const angle = degrees * Math.PI / 180;
+      const left = Math.min(0, -Math.sin(angle) * size);
+      const center = size * (Math.cos(angle) + Math.sin(angle)) / 2;
+      assert.ok(Math.abs(label.y - center) < .001);
+      assert.ok(Math.abs(left - (label.x - label.offset) - 8 * scale) < .001);
+      assert.equal(label.rotation, 0);
+      const rotated = fanLabel(size, degrees, true, scale);
+      assert.equal(rotated.rotation, degrees);
+      assert.equal(rotated.offset, size / 2 + 8 * scale);
+    }
+  }
 });

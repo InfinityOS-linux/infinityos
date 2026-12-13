@@ -136,7 +136,7 @@ class ManageWindow {
                 }
             }
             // This string must match the one at desktopManager.js
-            const fileTarget = /^File drop (-?\d+),(-?\d+)@!T$/.exec(title);
+            const fileTarget = /^File (?:drop|drag) (-?\d+),(-?\d+)@!T$/.exec(title);
             if (fileTarget) {
                 // Sending a configure before the first xdg-shell configure
                 // handshake leaves the new GTK surface permanently unmapped.

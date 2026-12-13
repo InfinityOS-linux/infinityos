@@ -45,6 +45,7 @@ export INFINITY_DING_CSS="$repo/root/usr/share/gnome-shell/extensions/ding@raste
 export INFINITY_PHONE_OVERLAY="$repo/root/usr/share/infinityos/gsconnect-overlays"
 export INFINITY_PHONE_REPLY_TEST="$repo/tests/gsconnect-reply.gjs"
 export INFINITY_DING_TEST="$repo/tests/ding-menu-backdrop.gjs"
+export INFINITY_DOCK_SOURCE_TEST="$repo/tests/ding-dock-source.gjs"
 export SMOKE_LOG="$sandbox/shell.log"
 # The persistent terminal binary is not installed in this disposable Shell.
 # Keep its desktop ID while using an available inert executable for AppInfo.
@@ -76,6 +77,7 @@ dbus-run-session -- bash -euo pipefail -c '
             WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
                 G_RESOURCE_OVERLAYS="/org/gnome/Shell/Extensions/GSConnect=$INFINITY_PHONE_OVERLAY" \
                 gjs -m "$INFINITY_PHONE_REPLY_TEST"
+            WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_DOCK_SOURCE_TEST"
             for mode in DARK LIGHT; do
                 log="$XDG_RUNTIME_DIR/ding-$mode.log"
                 WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode" 2>"$log" || { tail -80 "$log"; exit 1; }

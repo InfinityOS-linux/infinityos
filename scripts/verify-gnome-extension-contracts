@@ -123,9 +123,11 @@ for uuid in enabled:
         raise SystemExit(f"GNOME {shell_major} is unsupported by enabled extension: {uuid}")
 
 dock = extensions / new_dock
-for name in ("extension.js", "dockItemMenu.js", "folderClick.js", "dock-outline.mjs", "metadata.json"):
+for name in ("extension.js", "dockItemMenu.js", "folderClick.js", "downloadDrag.js", "dock-outline.mjs", "metadata.json"):
     if not (dock / name).is_file():
         raise SystemExit(f"Infinity OS dock file missing: {name}")
+if not (extensions / "ding@rastersoft.com/app/dockFileSource.js").is_file():
+    raise SystemExit("Downloads native drag source is missing")
 if "./folderClick.js" not in (dock / "dockItemMenu.js").read_text():
     raise SystemExit("Empty-folder behavior is no longer connected to the dock")
 

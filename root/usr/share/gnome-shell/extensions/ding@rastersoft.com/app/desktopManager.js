@@ -28,6 +28,7 @@ import Adw from 'gi://Adw?version=1';
 
 import * as dndClipboardUtils from './dndClipboardUtils.js';
 import {registerDockFileTarget} from './binDrop.js';
+import {registerDockFileSource} from './dockFileSource.js';
 import * as FileItem from './fileItem.js';
 import * as stackItem from './stackItem.js';
 import * as DesktopGrid from './desktopGrid.js';
@@ -52,8 +53,10 @@ const _ = Gettext.gettext;
 export var DesktopManager = class {
     constructor(mainApp, dbusManager, desktopList, codePath, asDesktop, primaryIndex) {
         this.mainApp = mainApp;
-        if (asDesktop)
+        if (asDesktop) {
+            registerDockFileSource(mainApp);
             registerDockFileTarget(mainApp);
+        }
         this.dbusManager = dbusManager;
         this._lastSelected = null;
         this._fileList = [];

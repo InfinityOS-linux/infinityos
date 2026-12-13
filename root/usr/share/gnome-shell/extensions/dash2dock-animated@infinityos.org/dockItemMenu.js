@@ -4,13 +4,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { trySpawnCommandLine } from './utils.js';
-import { downloadsFan, folderItemsOrOpen } from './folderClick.js';
+import { DownloadDrag } from './downloadDrag.js';
+import { downloadsFan, fanLabel, folderItemsOrOpen } from './folderClick.js';
 // import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 import Graphene from 'gi://Graphene';
 const Point = Graphene.Point;
@@ -34,6 +36,7 @@ export const DockItemList = GObject.registerClass(
       this._box = null;
       this._labels = null;
 
+      this.connect('destroy', () => this._dragSource?.destroy());
       this.connect('button-press-event', (obj, evt) => {
         if (!this._box || !this._box.get_children().length) {
           return Clutter.EVENT_PROPAGATE;
@@ -144,6 +147,10 @@ export const DockItemList = GObject.registerClass(
       this.height = dock._monitor.height;
 
       this._hidden = false;
+      this.reactive = true;
+      this.pressed = null;
+      this._dragSource?.destroy();
+      this._dragSource = null;
       this._hiddenFrames = 0;
 
       this._target = target;
@@ -163,8 +170,6 @@ export const DockItemList = GObject.registerClass(
       // if (dock._scaleFactor != 1 && dock._scaleFactor != 2) {
       //   iconAdjust += 0.5;
       // }
-
-      let file_explorer = dock.extension.file_explorer();
 
       let icon_size = iconSize * iconAdjust;
       list.forEach((l) => {
@@ -199,28 +204,48 @@ export const DockItemList = GObject.registerClass(
         };
         label.opacity = 0;
 
-        // label.style = 'font-size: 32pt';
-        // label.set_scale(0.5, 0.5);
-
-        icon.connect('button-press-event', () => {
-          // let path = Gio.File.new_for_path(`Downloads/${l.name}`).get_path();
-          let path = l.path;
-          let cmd = `xdg-open "${path}"`;
-
-          if (l.type.includes('directory')) {
-            cmd = `${file_explorer} "${path}"`;
-          }
-          if (l.type.includes('exec')) {
-            cmd = l.exec;
-          }
-
-          this.visible = false;
-          this.dock._maybeBounce(this._target);
-
-          trySpawnCommandLine(cmd).catch((err) => {
-            console.log(err);
+        if (target === dock._downloadsIcon && l.path)
+          w.file = l;
+        label.reactive = true;
+        // A press starts a possible drag. Only an ordinary release opens the
+        // file, including while the fan is animating or DING is unavailable.
+        const moved = event => {
+          const [x, y] = event.get_coords();
+          return Math.hypot(x - this.pressed.x, y - this.pressed.y) >= Meta.prefs_get_drag_threshold();
+        };
+        for (const part of [icon, label]) {
+          part.connect('button-press-event', (_, event) => {
+            if (event.get_button() === 1) {
+              const [x, y] = event.get_coords();
+              this.pressed = {x, y, part};
+            }
+            return Clutter.EVENT_STOP;
           });
-        });
+          part.connect('motion-event', (_, event) => {
+            if (this.pressed && moved(event)) this.pressed.moved = true;
+            return Clutter.EVENT_PROPAGATE;
+          });
+          part.connect('button-release-event', (_, event) => {
+            if (!this.pressed || event.get_button() !== 1) return Clutter.EVENT_STOP;
+            const click = this.pressed.part === part && !this.pressed.moved && !moved(event);
+            this.pressed = null;
+            if (click) {
+              this.dock._maybeBounce(this._target);
+              if (l.type === 'exec') {
+                trySpawnCommandLine(l.exec).catch(console.error);
+              } else {
+                const uri = Gio.File.new_for_path(l.path).get_uri();
+                Gio.AppInfo.launch_default_for_uri_async(uri, global.create_app_launch_context(0, -1), null,
+                  (_, result) => {
+                    try { Gio.AppInfo.launch_default_for_uri_finish(result); }
+                    catch (error) { console.error(error); }
+                  });
+              }
+            }
+            this.dock._destroyList();
+            return Clutter.EVENT_STOP;
+          });
+        }
       });
 
       let tp = this._target.get_transformed_position();
@@ -290,11 +315,6 @@ export const DockItemList = GObject.registerClass(
 
         l.rotation_angle_z = angle - startAngle;
 
-        l._label_container.x = l.x;
-        l._label_container.y = l.y;
-        if (dock._position == DockPosition.TOP) {
-          l._label_container.y = l.y + -rad / 4;
-        }
       });
 
       if (children.length == 0) return;
@@ -345,6 +365,8 @@ export const DockItemList = GObject.registerClass(
 
     slideOut() {
       if (!this._hidden) {
+        this._dragSource?.destroy();
+        this.reactive = true;
         this._hidden = true;
         this._hiddenFrames = 80;
       }
@@ -364,7 +386,8 @@ export const DockItemList = GObject.registerClass(
       let list = dock._list;
       if (!list) return;
 
-      // list.opacity = 255;
+      // Freeze the expanded fan while GTK owns the corresponding input rows.
+      if (this._dragSource && !this._hidden) return;
 
       let target = list._target;
       let list_coef = 2;
@@ -401,7 +424,7 @@ export const DockItemList = GObject.registerClass(
         }
 
         if (list._hidden) {
-          c._icon.reactive = false;
+          c._icon.reactive = c._label.reactive = false;
         }
 
         let posVector = new Vector([c.x, c.y]);
@@ -423,50 +446,16 @@ export const DockItemList = GObject.registerClass(
         c.x = posVector.x;
         c.y = posVector.y;
 
-        c._label_container.x = c.x;
-        c._label_container.y = c.y;
-
-        switch (dock._position) {
-          case DockPosition.BOTTOM:
-            c._label_container.y = c.y;
-            break;
-          case DockPosition.TOP:
-            c._label_container.y = c.y + -this._iconSize / 4;
-            break;
-          case DockPosition.RIGHT:
-            c._label_container.x = c.x;
-            break;
-          case DockPosition.LEFT:
-            c._label_container.x = c.x + -this._iconSize / 4;
-            break;
-        }
-
-        let lsz = c._label.get_transformed_size();
-
-        if (dock.isVertical()) {
-          // c._label.translationY = -lsz[1]; // c._label.height;
-          c._label.translationX = -lsz[0]; // c._label.width;
-        } else {
-          c._label.translationX = -lsz[0]; // c._label.width;
-        }
-
-        if (list._hidden) {
-          // let opacity = c._label.opacity - dt;
-          // if (opacity < 50) opacity = 0;
-          // c._label.opacity = opacity;
-          c._label.opacity = 0;
-        } else {
-          c._label.opacity = 255;
-        }
         c.rotation_angle_z =
           (c.rotation_angle_z + (wp.rotation_angle_z || 0)) / 2;
-
-        if (dock.extension.downloads_icon_rotate_labels) {
-          c._label_container.rotation_angle_z = c.rotation_angle_z;
-          if (dock.isVertical()) {
-            c._label_container.rotation_angle_z += 90;
-          }
-        }
+        const pos = fanLabel(this._iconSize, c.rotation_angle_z,
+          dock.extension.downloads_icon_rotate_labels, dock._monitor.geometry_scale);
+        c._label_container.set_position(c.x + pos.x, c.y + pos.y);
+        c._label_container.rotation_angle_z = pos.rotation;
+        const [, width] = c._label.get_preferred_width(-1);
+        const [, height] = c._label.get_preferred_height(width);
+        c._label.set_position(-width - pos.offset, -height / 2);
+        c._label.opacity = list._hidden ? 0 : 255;
 
         if (!c._icon.first_child) {
           c.createActualIcon();
@@ -481,6 +470,10 @@ export const DockItemList = GObject.registerClass(
         list.opacity = 255;
       }
 
+      if (!didAnimate && !list._hidden && !this._dragSource) {
+        const files = list._box.get_children().filter(item => item.file);
+        if (files.length) this._dragSource = new DownloadDrag(this, files);
+      }
       if (!didAnimate && list._hidden) {
         // console.log('destroy');
         dock._destroyList();
