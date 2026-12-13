@@ -15,6 +15,63 @@ from gi.repository import GLib, Gtk
 
 
 class WelcomeTests(unittest.TestCase):
+    def test_play_only_cannot_reinstall_removed_android(self):
+        backend, apps = systems.catalog()
+        with patch.object(backend, "installed", return_value=False) as installed, \
+             patch.object(backend, "install") as install:
+            with self.assertRaisesRegex(RuntimeError, "Android"):
+                systems._apply_selected((systems.GOOGLE_PLAY,), False, Mock(), ())
+            installed.assert_called_once_with(apps["Android"])
+            install.assert_not_called()
+
+    def test_mail_clients_match_architecture_in_preview_and_install(self):
+        self.assertIn("Mozilla Thunderbird", systems.available_mail_clients("x86_64"))
+        self.assertEqual(systems.available_mail_clients("aarch64"), ("GNOME Evolution",))
+        with patch.object(systems, "available_mail_clients", return_value=("GNOME Evolution",)), \
+             patch.object(systems, "verify_mail_accounts") as verify:
+            for preview in (True, False):
+                with self.assertRaisesRegex(RuntimeError, "Thunderbird"):
+                    systems.apply_mail("Mozilla Thunderbird", ({"id": "test"},), preview, Mock())
+            verify.assert_not_called()
+
+    def test_revealed_qr_and_failed_setup_on_short_display(self):
+        app = wizard.Wizard(preview=True)
+        app.register(None)
+        gtk = Gtk.Settings.get_default()
+        animations = gtk.get_property("gtk-enable-animations")
+        self.addCleanup(gtk.set_property, "gtk-enable-animations", animations)
+        gtk.set_property("gtk-enable-animations", False)
+        with patch.object(wizard.shared, "CatalogWatch"), patch.object(wizard.Goa.Client, "new"), \
+             patch.object(wizard.Gst.ElementFactory, "make", return_value=None):
+            app.activate()
+        self.addCleanup(app.window.destroy)
+        app.window.set_default_size(800, 600)
+        app.page = 4
+        app.render()
+        def settle():
+            loop = GLib.MainLoop()
+            GLib.timeout_add(200, loop.quit)
+            loop.run()
+        settle()
+        app.phone_info.get_prev_sibling().get_first_child().set_active(True)
+        settle()
+        adjustment = app.scroll.get_vadjustment()
+        self.assertGreater(adjustment.get_value(), 0)
+        ok, bounds = app.phone_info.compute_bounds(app.scroll)
+        self.assertTrue(ok)
+        self.assertLessEqual(bounds.get_y() + bounds.get_height(), app.scroll.get_height() + 1)
+        app.page = wizard.REVIEW_PAGE
+        app.selected.update(wizard.CHOICES)
+        app.mail_accounts = ({"address": "test@example.test"},)
+        app.finished("failed-" * 40)
+        settle()
+        self.assertEqual(adjustment.get_value(), 0)
+        self.assertTrue(app.notice.get_visible())
+        self.assertEqual(app.notice, app.body.get_first_child().get_next_sibling())
+        self.assertLessEqual(app.notice.get_width(), app.scroll.get_width())
+        self.assertEqual(app.statuses["Mozilla Thunderbird"].get_parent().get_next_sibling().get_text(),
+                         "test@example.test")
+
     def test_mail_dock_position(self):
         settings = Mock()
         settings.get_strv.return_value = ["first", "play", "boat", "mail", "last"]
@@ -80,7 +137,7 @@ class WelcomeTests(unittest.TestCase):
         polish = os.environ.get("LANGUAGE") == "pl"
         pages = (
             ("Welcome to InfinityOS _02", "Witaj w InfinityOS _02"),
-            ("Are there any services You want to login?", "Z którymi usługami chcesz połączyć swoje konto?"),
+            ("Which accounts would you like to connect?", "Z którymi usługami chcesz połączyć swoje konto?"),
             ("What’s on the menu today?", "Co dziś w menu?"),
             ("Couch mode: engaged. Grab your controller.", "Czas na kanapę. Chwyć kontroler!"),
             ("Connect your phone", "Połącz telefon"),
@@ -157,6 +214,11 @@ class WelcomeTests(unittest.TestCase):
                     self.assertTrue(app.play_check.get_sensitive())
                     app.play_check.set_active(True)
                     self.assertEqual(app.selected, {systems.GOOGLE_PLAY})
+                    app.shared_state_changed({}, {}, {})
+                    self.assertFalse(app.selected)
+                    self.assertFalse(app.play_option.get_reveal_child())
+                    app.shared_state_changed({apps["Android"]: True}, {}, {})
+                    app.play_check.set_active(True)
                     app.shared_state_changed({apps["Android"]: True, apps[systems.GOOGLE_PLAY]: True}, {}, {})
                     self.assertTrue(app.play_check.get_active())
                     self.assertFalse(app.play_check.get_sensitive())

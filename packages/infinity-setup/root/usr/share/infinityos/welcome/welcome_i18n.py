@@ -2,6 +2,8 @@
 from gi.repository import GLib
 
 POLISH = {
+    "Android was removed. Select Android again before adding Google Play.":
+        "Usunięto system Android. Wybierz go ponownie przed dodaniem Google Play.",
     "TV Mode is installed. Open Steam from the desktop to finish its first update.":
         "Tryb TV jest zainstalowany. Otwórz Steam na pulpicie, aby dokończyć pierwszą aktualizację.",
     "Configure installed email client": "Skonfiguruj zainstalowany program pocztowy",
@@ -12,7 +14,7 @@ POLISH = {
     "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
     'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':
         'Witaj w Infinity<span foreground="#c5a0f4">OS</span> _02',
-    "This creator will help you to set everything up.": "Ten kreator pomoże Ci wszystko skonfigurować.",
+    "This wizard will help you set up your desktop.": "Ten kreator pomoże Ci wszystko skonfigurować.",
     "Rules are yours to break, limits are yours to push.": "Zasady możesz łamać, a granice przesuwać.",
     "Suggestion or problem? Visit us on": "Masz pomysł lub problem? Odwiedź nas na",
     "Discord": "Discordzie",
@@ -40,7 +42,7 @@ POLISH = {
     "Close Thunderbird, then retry to finish mail setup.": "Zamknij Thunderbirda i spróbuj ponownie, aby dokończyć konfigurację poczty.",
     "The installed email launcher could not be found.": "Nie znaleziono skrótu do zainstalowanego klienta poczty.",
     "The email client could not open.": "Nie udało się otworzyć klienta poczty.",
-    "Are there any services You want to login?": "Z którymi usługami chcesz połączyć swoje konto?",
+    "Which accounts would you like to connect?": "Z którymi usługami chcesz połączyć swoje konto?",
     "Choose an account to connect, or continue with Next.":
         "Wybierz konto, które chcesz połączyć, lub kliknij „Dalej”.",
     "Calendar, contacts, files": "Kalendarz, kontakty, pliki",

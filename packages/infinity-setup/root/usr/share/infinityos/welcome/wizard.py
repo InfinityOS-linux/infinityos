@@ -14,10 +14,10 @@ gi.require_version("Adw", "1")
 gi.require_version("Goa", "1.0")
 gi.require_version("Graphene", "1.0")
 gi.require_version("Gst", "1.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk, Pango
 
 from welcome_i18n import tr
-from systems import GOOGLE_PLAY, PHONE, SYSTEM_DIR, apply_choices, catalog, tv_available
+from systems import GOOGLE_PLAY, PHONE, SYSTEM_DIR, apply_choices, available_mail_clients, catalog, tv_available
 import launcher_shared as shared
 from welcome_mail import MAIL_CLIENTS, connected_mail
 
@@ -120,7 +120,8 @@ class Wizard(Adw.Application):
         self.supported = {}
         self.provider_rows = {}
         self.mail_accounts = ()
-        self.mail_client = next(iter(MAIL_CLIENTS))
+        self.mail_clients = available_mail_clients()
+        self.mail_client = next(iter(self.mail_clients), None)
         self.mail_option = None
         self.client = None
         self.account_error = ""
@@ -346,6 +347,7 @@ class Wizard(Adw.Application):
     def show_error(self, message):
         self.notice.set_text(tr(message))
         self.notice.set_visible(True)
+        self.scroll.get_vadjustment().set_value(0)
 
     def render(self, transition=Gtk.StackTransitionType.NONE):
         # Keep the outgoing page intact while GTK animates the incoming one.
@@ -382,7 +384,7 @@ class Wizard(Adw.Application):
             content.append(hero)
         self.body = style(Gtk.Box(orientation=VERTICAL, spacing=12), "body")
         content.append(self.body)
-        self.notice = label("", "error", visible=False, selectable=True)
+        self.notice = label("", "error", visible=False, selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
         if self.page == 0:
             self.welcome()
         elif self.page == 1:
@@ -416,7 +418,8 @@ class Wizard(Adw.Application):
             self.team_message()
         else:
             self.review()
-        self.body.append(self.notice)
+        # Keep errors visible even if the review extends below the viewport.
+        self.body.insert_child_after(self.notice, self.body.get_first_child())
         self.pages.set_visible_child_full(name, transition)
         self.footer()
 
@@ -425,7 +428,7 @@ class Wizard(Adw.Application):
         title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02'))
         self.body.append(title)
         self.body.append(style(Gtk.Label(
-            label=tr("This creator will help you to set everything up."),
+            label=tr("This wizard will help you set up your desktop."),
             wrap=True, justify=Gtk.Justification.CENTER,
         ), "message"))
         line = Adw.WrapBox(align=0.5, child_spacing=4, line_spacing=3, margin_top=5)
@@ -443,7 +446,7 @@ class Wizard(Adw.Application):
         ), "message"))
 
     def accounts(self):
-        self.body.append(label("Are there any services You want to login?", "wizard-title"))
+        self.body.append(label("Which accounts would you like to connect?", "wizard-title"))
         hint = ("Signing in here connects a real desktop account, even in preview." if self.preview else
                 "Choose an account to connect, or continue with Next.")
         self.body.append(label(hint, "muted"))
@@ -469,31 +472,33 @@ class Wizard(Adw.Application):
             rows.append(row)
             row.get_parent().set_focusable(False)
             self.provider_rows[key] = (row, indicator)
+        self.update_providers()
+        if self.account_error:
+            self.show_error(self.account_error)
+        if not self.mail_clients:
+            return
         self.mail_option = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
                                        transition_duration=220)
         panel = style(Gtk.Box(orientation=VERTICAL, spacing=6), "mail-option")
         line = Adw.WrapBox(child_spacing=10, line_spacing=5)
         self.mail_check = Gtk.CheckButton(label=tr("Install and configure:"),
                                          active=self.mail_client in self.selected)
-        self.mail_dropdown = Gtk.DropDown.new_from_strings(list(MAIL_CLIENTS))
-        self.mail_dropdown.set_selected(list(MAIL_CLIENTS).index(self.mail_client))
+        self.mail_dropdown = Gtk.DropDown.new_from_strings(self.mail_clients)
+        self.mail_dropdown.set_selected(self.mail_clients.index(self.mail_client))
         self.mail_dropdown.update_property([Gtk.AccessibleProperty.LABEL], [tr("Email client")])
         self.mail_check.connect("toggled", self.mail_changed)
         self.mail_dropdown.connect("notify::selected", self.mail_changed)
         line.append(self.mail_check)
         line.append(self.mail_dropdown)
         panel.append(line)
-        self.mail_hint = label("", "detail")
+        self.mail_hint = label("", "detail", wrap_mode=Pango.WrapMode.WORD_CHAR)
         panel.append(self.mail_hint)
         self.mail_option.set_child(panel)
         self.body.append(self.mail_option)
         self.refresh_mail_option()
-        self.update_providers()
-        if self.account_error:
-            self.show_error(self.account_error)
 
     def refresh_mail_option(self):
-        self.mail_option.set_reveal_child(bool(self.mail_accounts))
+        self.reveal_option(self.mail_option, bool(self.mail_accounts))
         self.mail_check.set_active(self.mail_client in self.selected)
         self.mail_dropdown.set_sensitive(self.mail_check.get_active())
         addresses = ", ".join(dict.fromkeys(mail["address"] for mail in self.mail_accounts))
@@ -504,7 +509,10 @@ class Wizard(Adw.Application):
         self.mail_hint.set_text(tr(hint).format(accounts=addresses))
 
     def mail_changed(self, *_):
-        self.mail_client = list(MAIL_CLIENTS)[self.mail_dropdown.get_selected()]
+        index = self.mail_dropdown.get_selected()
+        if index >= len(self.mail_clients):
+            return
+        self.mail_client = self.mail_clients[index]
         self.selected.difference_update(MAIL_CLIENTS)
         if self.mail_accounts and self.mail_check.get_active():
             self.selected.add(self.mail_client)
@@ -522,11 +530,16 @@ class Wizard(Adw.Application):
         self.installed_choices, self.session_messages = installed, messages
         if not self.complete and not self.results:
             self.selected.difference_update(installed - MAIL_CLIENTS.keys())
+        if not self.complete and "Android" not in self.selected | installed:
+            self.selected.discard(GOOGLE_PLAY)
         # Leave an installation or launch error visible until the user acts.
-        if self.page == REVIEW_PAGE and self.notice.get_visible():
-            return
         if self.page in (1, 2, 3, 4, REVIEW_PAGE):
+            error = self.notice.get_text() if self.page == REVIEW_PAGE and self.notice.get_visible() else None
             self.render()
+            if error:
+                self.show_error(error)
+                if self.selected and not self.complete:
+                    self.next_btn.set_label(tr("Retry"))
 
     def systems(self):
         menu = Adw.WrapBox(child_spacing=7, line_spacing=2)
@@ -670,6 +683,22 @@ class Wizard(Adw.Application):
             tile.connect("toggled", self.toggle_system, name, check)
             tiles.append(tile)
 
+    def reveal_option(self, option, active):
+        if active == option.get_reveal_child():
+            return
+        option.set_reveal_child(active)
+        if active and option.get_mapped():
+            # Wait for the expanded allocation even with animations off.
+            # Don't scroll a page the user has left.
+            def after_expand(widget, _clock):
+                if not widget.get_reveal_child() or not widget.is_ancestor(self.body):
+                    return False
+                if not widget.get_child_revealed() or not widget.get_height():
+                    return True
+                self.scroll.get_child().scroll_to(widget)
+                return False
+            option.add_tick_callback(after_expand)
+
     def toggle_system(self, tile, name, check):
         if tile.get_active():
             self.selected.add(name)
@@ -679,11 +708,11 @@ class Wizard(Adw.Application):
         if name == "Android":
             if not tile.get_active():
                 self.play_check.set_active(False)
-            self.play_option.set_reveal_child(tile.get_active())
+            self.reveal_option(self.play_option, tile.get_active())
         elif name == PHONE:
-            self.phone_info.set_reveal_child(tile.get_active())
+            self.reveal_option(self.phone_info, tile.get_active())
         elif name == "Emulators":
-            self.emulator_info.set_reveal_child(tile.get_active())
+            self.reveal_option(self.emulator_info, tile.get_active())
 
     def toggle_play(self, checkbox):
         if checkbox.get_active() and "Android" in self.selected | self.installed_choices:
@@ -740,6 +769,9 @@ class Wizard(Adw.Application):
                 row.append(status)
                 self.statuses[name] = status
                 group.append(row)
+                if name in MAIL_CLIENTS:
+                    addresses = ", ".join(dict.fromkeys(mail["address"] for mail in self.mail_accounts))
+                    group.append(label(addresses, "detail", wrap_mode=Pango.WrapMode.WORD_CHAR))
 
     def build_footer(self):
         bar = style(Gtk.CenterBox(), "footer")

@@ -1,5 +1,37 @@
 [
   {
+    "id": "2026-12-13-terminal-android-welcome",
+    "date": "2026-12-13",
+    "title": "A steadier terminal, one lock-screen player and easier Android updates",
+    "summary": "InfinityTerminal keeps its blur inside the pull handle. The lock screen puts phone and computer playback in one place, and InfinityUpdater can update Droidloom directly from upstream.",
+    "changes": [
+      {
+        "title": "InfinityTerminal",
+        "text": "The top bar and pull handle now draw their backgrounds separately to prevent flashing strips below the clock. The tab overview keeps the transparent, blurred background. Splitting a terminal side by side keeps a single active prompt in each pane."
+      },
+      {
+        "title": "One player on the lock screen",
+        "text": "When GSConnect and your computer both have media controls, switch between This PC and Phone below the playback buttons. With one source, the selector stays hidden."
+      },
+      {
+        "title": "Files and system updates",
+        "text": "InfinityUpdater keeps modified packages such as Files (Nautilus) on the InfinityOS repository. Daily checks look for new Fedora versions of Files, Settings and libinput so the InfinityOS builds can stay current."
+      },
+      {
+        "title": "Droidloom",
+        "text": "Update InfinityOS and restart, then refresh InfinityUpdater to move from the patched Android build to upstream Droidloom. The update keeps Android storage in place and updates Google Play with the matching base image if you already use it."
+      },
+      {
+        "title": "InfinityOS Welcome",
+        "text": "On smaller screens, the phone pairing code scrolls into view and setup errors appear near the top. Welcome lists compatible email clients and shows which addresses you selected. Removing Android in InfinityApps clears a pending Google Play selection."
+      },
+      {
+        "title": "RAMDrive",
+        "text": "If files remain on the RAM drive when you restart or shut down, a centered dialog offers to save or remove them."
+      }
+    ]
+  },
+  {
     "id": "2026-12-10-steam-dock-codex-fixes",
     "date": "2026-12-10",
     "title": "Steam startup, dock resizing, and Codex fixes",

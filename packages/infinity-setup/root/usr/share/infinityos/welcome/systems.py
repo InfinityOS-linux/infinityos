@@ -23,9 +23,12 @@ def apply_choices(selected, preview, report, mail_accounts=()):
 
 
 def _apply_selected(selected, preview, report, mail_accounts):
-    if GOOGLE_PLAY in selected:
-        selected = ("Android", GOOGLE_PLAY, *selected)
     backend, apps = catalog() if any(name in KINDS for name in selected) else (None, {})
+    if GOOGLE_PLAY in selected:
+        if "Android" in selected:
+            selected = ("Android", GOOGLE_PLAY, *selected)
+        elif not backend.installed(apps["Android"]):
+            raise RuntimeError(tr("Android was removed. Select Android again before adding Google Play."))
     dock_ids = []
     for name in dict.fromkeys(selected):
         if name in MAIL_CLIENTS:
@@ -53,9 +56,17 @@ def _apply_selected(selected, preview, report, mail_accounts):
             pin_launchers(dock_ids)
 
 
+def available_mail_clients(arch=None):
+    from launcher_backend import APPS, available
+    supported = {app.source for app in APPS if available(app, arch)}
+    return tuple(name for name, source in MAIL_CLIENTS.items() if source in supported)
+
+
 def apply_mail(name, accounts, preview, report):
     import launcher_backend as backend
 
+    if name not in available_mail_clients():
+        raise RuntimeError(tr("{name} is unavailable on this architecture.").format(name=name))
     if not accounts:
         raise RuntimeError(tr("Connect a mail account in GNOME Online Accounts first."))
     if preview:
