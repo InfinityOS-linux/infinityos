@@ -37,11 +37,14 @@ def installed():
 def restore_command(specs):
     # Keep downstream customizations whenever Infinity OS has the package.
     # Only Fedora packages absent from that channel may change back to Fedora.
+    # DNF 5.4.6 can reuse the pre-promotion cache even with --refresh.
+    # Require fresh stable metadata for both discovery and the transaction.
+    refresh = ['--refresh', '--setopt=infinityos.metadata_expire=0']
     rows = subprocess.check_output([
-        'dnf', '-qy', '--refresh', '--repo=infinityos', 'repoquery', '--available',
+        'dnf', '-qy', *refresh, '--repo=infinityos', 'repoquery', '--available',
         '--qf', '%{name}.%{arch}\\n', '--', *sorted(specs)], text=True)
     downstream = specs.intersection(rows.splitlines())
-    command = ['dnf', '-y', '--refresh', *('--repo=' + repo for repo in STABLE)]
+    command = ['dnf', '-y', *refresh, *('--repo=' + repo for repo in STABLE)]
     if downstream:
         for repo in ('fedora', 'updates'):
             command.append(f'--setopt={repo}.excludepkgs=' + ','.join(sorted(downstream)))
