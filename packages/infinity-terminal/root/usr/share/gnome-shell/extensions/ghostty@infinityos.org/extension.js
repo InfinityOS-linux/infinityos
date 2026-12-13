@@ -611,8 +611,11 @@ export default class InfinityTerminal extends Extension {
 
     _clearFirstFrame() {
         if (this._firstFrame) {
-            this._firstFrame.actor.disconnect(this._firstFrame.id);
-            this._firstFrame.actor.disconnect(this._firstFrame.destroyId);
+            const {actor, id, destroyId, paintId, sourceId} = this._firstFrame;
+            if (id) actor.disconnect(id);
+            actor.disconnect(destroyId);
+            if (paintId) global.stage.disconnect(paintId);
+            if (sourceId) GLib.Source.remove(sourceId);
             this._firstFrame = null;
         }
     }
@@ -691,28 +694,65 @@ export default class InfinityTerminal extends Extension {
             return GLib.SOURCE_REMOVE;
         };
         const actor = window.get_compositor_private();
-        if (waitForFrame && actor) {
-            // A new Wayland window cannot be resized until it is ready.
-            // Place it in ready() while the first frame is still invisible.
-            this._firstFrame = {actor, id: actor.connect('first-frame', ready),
-                destroyId: actor.connect('destroy', () => this._clearFirstFrame())};
-        } else {
+        if (!actor || !fresh) {
             this._sourceId = GLib.idle_add(GLib.PRIORITY_DEFAULT, ready);
+            return;
         }
+
+        const pending = {actor, destroyId: actor.connect('destroy', () => this._clearFirstFrame())};
+        this._firstFrame = pending;
+        const prepare = () => {
+            pending.sourceId = 0;
+            if (!this._pendingShow) return ready();
+
+            // The first Wayland buffer is often Ghostty's centered 800x600
+            // default. Keep the drawer and widgets hidden until the compositor
+            // has painted the requested width, even if the pointer is moving.
+            this._selectMonitor();
+            const placed = () => {
+                const monitor = this._monitor();
+                const frame = window.get_frame_rect();
+                return !monitor?.width || (frame.x === monitor.x && frame.width === monitor.width &&
+                    actor.width >= monitor.width);
+            };
+            if (placed()) return ready();
+            this._place(window);
+            pending.paintId = global.stage.connect('after-paint', () => {
+                if (placed()) ready();
+            });
+            // A constrained client or a monitor change must not strand the
+            // drawer invisibly. The normal reveal path retries placement.
+            pending.sourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                pending.sourceId = 0;
+                return ready();
+            });
+            return GLib.SOURCE_REMOVE;
+        };
+        if (waitForFrame)
+            pending.id = actor.connect('first-frame', prepare);
+        else
+            pending.sourceId = GLib.idle_add(GLib.PRIORITY_DEFAULT, prepare);
     }
 
     _enforcePlacement(window) {
         if (window !== this._window || window.minimized || this._firstFrame ||
-            this._resize || this._pullHandle?.active || this._placementId)
+            this._resize || this._placementId)
             return;
         this._placementId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._placementId = 0;
-            if (window !== this._window || window.minimized || this._resize || this._pullHandle?.active)
+            if (window !== this._window || window.minimized || this._resize || this._firstFrame)
                 return GLib.SOURCE_REMOVE;
             const monitor = this._monitor();
             if (!monitor)
                 return GLib.SOURCE_REMOVE;
             const rect = window.get_frame_rect();
+            if (this._pullHandle?.active) {
+                // A late client configure can undo the first placement. Keep
+                // the pull's preview height while correcting its width.
+                if (rect.x !== monitor.x || rect.width !== monitor.width)
+                    this._place(window);
+                return GLib.SOURCE_REMOVE;
+            }
             const height = clampTerminalHeight(monitor.height, this._topInset(),
                 monitor.height * this._settings.get_double('height-ratio'));
             const full = isFullHeight(monitor.height, this._topInset(), height);

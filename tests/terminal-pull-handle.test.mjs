@@ -26,9 +26,11 @@ function fixture() {
         Clutter: {CursorType: {GRAB: 17, GRABBING: 18}, EventType: {BUTTON_PRESS: 1, BUTTON_RELEASE: 2, MOTION: 3, KEY_PRESS: 4}, ModifierType: {BUTTON1_MASK: 1}, KEY_Escape: 27, KEY_Return: 13, KEY_space: 32, EVENT_STOP: true, EVENT_PROPAGATE: false, AnimationMode: {EASE_OUT_CUBIC: 1}},
         global: {get_current_time: () => 1, get_window_actors: () => terminal.windows || [], display: {...signal, get_monitor_in_fullscreen: () => fullscreen}, stage: {...signal, get_size: () => [1500, 1000], set_key_focus() {}, get_event_actor: () => handle.actor, grab() {grabs++;return {dismiss() {dismissed++;}};}}}, terminal};
     context.St.Widget = context.St.DrawingArea;
+    const displaySignals = new Map();
+    context.global.display.connect = (name, handler) => displaySignals.set(name, handler);
     const handle = vm.runInNewContext(`${source}\nnew TerminalPullHandle(terminal)`,context);
     const event = (type,y,held=1,key=0) => handle.event({type:()=>type,get_coords:()=>[750,y],get_button:()=>1,get_state:()=>held,get_key_symbol:()=>key});
-    return {handle,terminal,actor,window,drawing,Main,event,global:context.global,get toggle(){return toggle;},get shown(){return shown;},get hidden(){return hidden;},get balanced(){return grabs===dismissed;},fullscreen(value){fullscreen=value;handle.sync();}};
+    return {handle,terminal,actor,window,drawing,Main,event,global:context.global,get toggle(){return toggle;},get shown(){return shown;},get hidden(){return hidden;},get balanced(){return grabs===dismissed;},fullscreen(value){fullscreen=value;displaySignals.get('in-fullscreen-changed')();}};
 }
 
 test('panel dimming is painted inside the Cairo outline and follows blur visibility', () => {
@@ -294,4 +296,17 @@ test('Snap Assist avoids covering the grip until a dragged window approaches', (
     grip.visible = false;
     chooser.handleOpening({}, {x: 750, y: 500});
     assert.equal(chooser._showing, true);
+});
+
+
+test('a fullscreen notification on first map only cancels a pull if the grip disappears', () => {
+    const f = fixture();
+    f.event(1, 40);
+    f.event(3, 240);
+    f.fullscreen(false);
+    assert.equal(f.handle.active, true);
+    assert.equal(f.hidden, 0);
+    f.fullscreen(true);
+    assert.equal(f.handle.active, false);
+    assert.equal(f.hidden, 1);
 });

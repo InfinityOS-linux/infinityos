@@ -57,7 +57,11 @@ export class TerminalPullHandle {
         connect(global.display, 'restacked', sync);
         connect(global.display, 'window-created', (_display, window) => { this.trackWindow(window); this.sync(); });
         if (global.workspace_manager) connect(global.workspace_manager, 'active-workspace-changed', sync);
-        connect(global.display, 'in-fullscreen-changed', () => { this.finish(true); this.sync(); });
+        connect(global.display, 'in-fullscreen-changed', () => {
+            // Mutter also emits this when mapping the first ordinary window.
+            this.sync();
+            if (!this.actor.visible) this.finish(true);
+        });
         connect(Main.overview, 'showing', () => { this.finish(true); this.sync(); });
         connect(Main.overview, 'hidden', sync);
         connect(Main.sessionMode, 'updated', () => { this.finish(true); this.sync(); });

@@ -13,6 +13,7 @@ function fixture(enableAnimations = true, inset = 0) {
     const callbacks = new Map();
     const signals = new Map();
     const windowSignals = new Map();
+    const stageSignals = new Map();
     const emit = (handlers, signal) => {
         for (const [id, {name, callback}] of [...handlers])
             if (name === signal && handlers.has(id)) callback();
@@ -59,13 +60,17 @@ function fixture(enableAnimations = true, inset = 0) {
             wm: {skipNextEffect() { actor.skipEffect = true; }}},
         Clutter: {AnimationMode: {EASE_OUT_CUBIC: 1, EASE_IN_CUBIC: 2, EASE_OUT_ELASTIC: 3}},
         global: {get_current_time: () => 0, get_window_actors: () => windows,
-            stage: {set_key_focus(value) {focus.owner = value;}}},
+            stage: {set_key_focus(value) {focus.owner = value;},
+                connect(name, callback) { const id = nextId++; stageSignals.set(id, {name, callback}); return id; },
+                disconnect(id) { stageSignals.delete(id); }}},
     });
     vm.runInContext(source + '\nglobalThis.Controller = InfinityTerminal;', context);
     const controller = new context.Controller();
     Object.assign(controller, {_geometryIds: [], _pendingShow: true, _sourceId: 0,
         _firstFrame: null, _topInset: () => inset, _place() {}, _setResizeCursor() {}});
     return {controller, actor, window, animations, focus, windows, sessionMode, screenShieldGroup,
+        paint() { emit(stageSignals, 'after-paint'); },
+        pending() { return stageSignals.size + callbacks.size; },
         monitor() {
             const prototype = vm.runInContext(monitorSource + '\nHardwareMonitor.prototype', context);
             const hardware = Object.create(prototype, {height: {value: 72}});
@@ -490,4 +495,81 @@ test('a transient confirmation cannot become the tracked drawer', () => {
     const dialog = {get_wm_class, get_transient_for: () => f.window};
     f.windows.push({meta_window: dialog}, {meta_window: f.window});
     assert.equal(f.controller._findWindow(), f.window);
+});
+
+function coldPull() {
+    const f = fixture(true, 114);
+    const frame = {x: 560, y: 256, width: 800, height: 600};
+    f.window.get_frame_rect = () => frame;
+    f.actor.width = frame.width;
+    let placements = 0, pulls = 0;
+    f.controller._monitor = () => ({x: 0, y: 0, width: 1920, height: 1080});
+    f.controller._place = () => placements++;
+    f.controller._pullHandle = {active: true, apply() { pulls++; }};
+    f.controller._pendingBounce = false;
+    f.controller._track(f.window, true, true);
+    f.firstFrame();
+    return {...f, frame, placements: () => placements, pulls: () => pulls};
+}
+
+test('first pull hides the default Wayland buffer until the full-width actor is painted', () => {
+    const f = coldPull();
+    assert.equal(f.placements(), 1);
+    f.paint();
+    assert.equal(f.actor.opacity, 0);
+    Object.assign(f.frame, {x: 0, y: 114, width: 1920});
+    f.window.emit('size-changed');
+    f.paint();
+    assert.equal(f.actor.opacity, 0, 'frame changed before the client buffer');
+    f.actor.width = 1920;
+    f.paint();
+    f.flush();
+    assert.equal(f.actor.opacity, 255);
+    assert.equal(f.pulls(), 1);
+    assert.equal(f.animations.length, 0);
+    assert.equal(f.pending(), 0);
+
+    const previous = f.placements();
+    f.frame.height = 720;
+    f.window.emit('size-changed');
+    f.flush();
+    assert.equal(f.placements(), previous, 'do not override preview height');
+    f.frame.width = 800;
+    f.window.emit('size-changed');
+    f.flush();
+    assert.equal(f.placements(), previous + 1, 'correct late width changes during the drag');
+});
+
+test('release while the first resize is pending reveals once without bounce', () => {
+    const f = coldPull();
+    f.controller._pullHandle.active = false;
+    f.actor.width = f.frame.width = 1920;
+    f.paint();
+    assert.equal(f.actor.opacity, 0, 'still centered at the initial x offset');
+    f.frame.x = 0;
+    f.paint();
+    f.flush();
+    assert.equal(f.animations.length, 1);
+    assert.equal(f.animations[0].translation_y, 0);
+    assert.equal(f.pending(), 0);
+});
+
+test('teardown during the first resize removes the paint listener and fallback', () => {
+    for (const destroy of [f => f.actor.destroy(), f => f.window.emit('unmanaged')]) {
+        const f = coldPull();
+        destroy(f);
+        assert.equal(f.pending(), 0);
+        f.paint();
+        f.flush();
+        assert.equal(f.actor.opacity, 0);
+        assert.equal(f.pulls(), 0);
+    }
+});
+
+test('a constrained Wayland client cannot leave the drawer hidden indefinitely', () => {
+    const f = coldPull();
+    f.flush();
+    assert.equal(f.actor.opacity, 255);
+    assert.equal(f.placements(), 2);
+    assert.equal(f.pending(), 0);
 });
