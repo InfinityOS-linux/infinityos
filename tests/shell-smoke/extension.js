@@ -6,6 +6,8 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import {BannerEntrance} from '../wack-shell@rinzler69-wastaken.github.com/bannerEntrance.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -139,6 +141,25 @@ export default class Smoke extends Extension {
             const left = at(edgeX - 6), right = at(edgeX + 6);
             return {left, right, contrast: right - left};
         };
+        const checkBackdrop = async (surface, edge, y, label) => {
+            const field = new St.Widget({width: global.stage.width, height: global.stage.height,
+                style: 'background-color: black;'});
+            field.add_child(new St.Widget({x: edge, width: global.stage.width - edge,
+                height: global.stage.height, style: 'background-color: white;'}));
+            surface.parent.insert_child_below(field, surface.actor);
+            try {
+                await wait();
+                const blurred = await edgeContrast(edge, y);
+                surface.pipeline.effect.enabled = false;
+                await wait();
+                const sharp = await edgeContrast(edge, y);
+                check(sharp.contrast > 20 && blurred.contrast + 6 < sharp.contrast,
+                    `${label} obscures the wallpaper or lacks blur: ${JSON.stringify({blurred, sharp})}`);
+            } finally {
+                surface.pipeline.effect.enabled = true;
+                field.destroy();
+            }
+        };
         const popupSettings = new Settings(KEYS, Gio.Settings.new('org.gnome.shell.extensions.blur-my-shell'));
         const effectSignals = new Connections();
         const popupEffects = new EffectsManager(effectSignals);
@@ -183,6 +204,46 @@ export default class Smoke extends Extension {
                             check(entry.get_theme_node().get_background_color().red === 250, 'missing light entry surface');
                         } finally { shield.destroy(); }
                     }
+                    // Exercise Shell's own banner, expansion, actions and dismissal.
+                    const banners = new BannerEntrance();
+                    const phone = new MessageTray.Source({title: 'GSConnect', iconName: 'smartphone-symbolic'});
+                    const note = new MessageTray.Notification({source: phone, title: 'Alex', body: 'Hello',
+                        iconName: 'mail-unread-symbolic', resident: true});
+                    let replies = 0;
+                    note.addAction('Reply', () => replies++);
+                    Main.messageTray.add(phone);
+                    phone.addNotification(note);
+                    const banner = Main.messageTray._banner;
+                    try {
+                        await wait();
+                        check(banner?.notification === note, 'missing native notification');
+                        const surface = popups.surfaces.get(banner);
+                        const tintAlpha = banner.get_theme_node().get_background_color().alpha;
+                        check(surface?.blur_actor?.mapped && tintAlpha > 100 && tintAlpha < 200,
+                            `${variant} notification has no translucent backdrop`);
+                        const height = banner.height;
+                        banner.expand(false);
+                        await wait();
+                        const [left, top] = banner.get_transformed_position();
+                        const blur = surface.blur_actor;
+                        check(banner.height > height && blur.height === banner.height && blur.width === banner.width &&
+                            blur.x === Math.round(left) && blur.y === Math.round(top) && !blur.reactive,
+                            'notification blur does not follow expanded actions');
+                        // Measure in the empty area to the right of the short message.
+                        await checkBackdrop(surface, Math.round(left + banner.width - 75),
+                            Math.round(top + height / 2), variant + ' notification');
+                        note.urgency = MessageTray.Urgency.CRITICAL;
+                        check(banner.has_style_class_name('infinity-urgent'), 'critical alert lost its border');
+                        note.urgency = MessageTray.Urgency.NORMAL;
+                        check(!banner.has_style_class_name('infinity-urgent'), 'urgent border stuck');
+                        banner._buttonBox.get_first_child().emit('clicked', 1);
+                        check(replies === 1, 'notification reply action failed');
+                    } finally {
+                        note.destroy();
+                        await wait();
+                        banners.destroy();
+                    }
+                    check(!popups.surfaces.has(banner), 'dismissal left a notification backdrop');
                     // Use Shell's modal input grab and the same widget hierarchy as polkit.
                     const prompt = new ModalDialog.ModalDialog({styleClass: 'prompt-dialog'});
                     const passwordBox = new St.BoxLayout({style_class: 'prompt-dialog-password-layout',
@@ -236,23 +297,7 @@ export default class Smoke extends Extension {
                                 const [width, height] = menu.box.get_transformed_size();
                                 const edge = Math.round(left + width - 24);
                                 const y = Math.round(top + height / 2);
-                                const field = new St.Widget({width: global.stage.width, height: global.stage.height,
-                                    style: 'background-color: black;'});
-                                field.add_child(new St.Widget({x: edge, width: global.stage.width - edge,
-                                    height: global.stage.height, style: 'background-color: white;'}));
-                                surface.parent.insert_child_below(field, surface.actor);
-                                try {
-                                    await wait();
-                                    const blurred = await edgeContrast(edge, y);
-                                    surface.pipeline.effect.enabled = false;
-                                    await wait();
-                                    const sharp = await edgeContrast(edge, y);
-                                    check(sharp.contrast > 20 && blurred.contrast + 6 < sharp.contrast,
-                                        `light menu obscures the wallpaper or lacks blur: ${JSON.stringify({blurred, sharp})}`);
-                                } finally {
-                                    surface.pipeline.effect.enabled = true;
-                                    field.destroy();
-                                }
+                                await checkBackdrop(surface, edge, y, 'light menu');
                             }
                         }
                         menu.close();
