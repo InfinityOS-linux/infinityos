@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -I
+"""Steam supplies its original shell command as a single argument on the host."""
+
+import os
+from pathlib import Path
+import shlex
+import sys
+
+GAMESCOPE = '/usr/bin/gamescope'
+WSI = '/usr/share/vulkan/implicit_layer.d/VkLayer_FROG_gamescope_wsi.x86_64.json'
+
+
+def proton_game(command, env):
+    app = env.get('SteamAppId', '')
+    if not app.isdecimal() or app == '0' or env.get('SteamGameId', app) != app:
+        return False
+    if env.get('XDG_SESSION_TYPE') != 'wayland' or not env.get('WAYLAND_DISPLAY'):
+        return False
+    if any(env.get(k) for k in ('GAMESCOPE_WAYLAND_DISPLAY', 'ENABLE_GAMESCOPE_WSI',
+                                'INFINITYOS_TV_EXIT_REQUEST', 'DISABLE_GAMESCOPE_WSI')):
+        return False
+    if env.get('INFINITYOS_STEAM_HDR') == '0' or env.get('DXVK_HDR') == '0':
+        return False
+    # Inspect only. Do not evaluate, quote again or rebuild the game's arguments.
+    # Leave existing wrappers, overlays with custom commands and native titles alone.
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return False
+    if (len(args) < 9 or Path(args[0]).name != 'steam-launch-wrapper'
+            or args[1] != '--' or Path(args[2]).name != 'reaper'
+            or args[3:6] != ['SteamLaunch', 'AppId=' + app, '--']):
+        return False
+    for i, arg in enumerate(args[6:-2], 6):
+        if Path(arg).name == 'proton' and args[i+1] == 'waitforexitandrun':
+            return args[i+2].lower().endswith('.exe')
+    return False
+
+
+def primary_mode(state):
+    _, monitors, logical, _ = state
+    for _, _, _, transform, primary, specs, _ in logical:
+        if not primary or len(specs) != 1:
+            continue
+        for spec, modes, props in monitors:
+            if spec != specs[0] or props.get('color-mode') != 1:
+                continue
+            for _, width, height, _, _, _, flags in modes:
+                if flags.get('is-current') and width > 0 and height > 0:
+                    return (height, width) if transform % 2 else (width, height)
+    return None
+
+
+def current_mode():
+    from gi.repository import Gio
+    api = 'org.gnome.Mutter.DisplayConfig'
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    state = bus.call_sync(api, '/org/gnome/Mutter/DisplayConfig', api, 'GetCurrentState',
+                          None, None, Gio.DBusCallFlags.NO_AUTO_START, 1500, None)
+    return primary_mode(state.unpack())
+
+
+def launch(args, env):
+    shell = ['/bin/sh', '-c', *args] if len(args) == 1 else ['/bin/sh', *args]
+    try:
+        if (len(args) == 1 and proton_game(args[0], env)
+                and os.access(GAMESCOPE, os.X_OK) and Path(WSI).is_file()):
+            mode = current_mode()
+            if mode:
+                width, height = map(str, mode)
+                return [GAMESCOPE, '--backend', 'wayland', '--hdr-enabled', '-f',
+                        '-W', width, '-H', height, '-w', width, '-h', height, '--', *shell]
+    except Exception as error:
+        print(f'InfinityOS: HDR check unavailable ({error}), using Steam defaults', file=sys.stderr)
+    return shell
+
+
+if __name__ == '__main__':
+    command = launch(sys.argv[1:], os.environ)
+    try:
+        os.execv(command[0], command)
+    except OSError:
+        if command[0] != GAMESCOPE:
+            raise
+        os.execv('/bin/sh', ['/bin/sh', '-c', sys.argv[1]])

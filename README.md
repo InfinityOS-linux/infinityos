@@ -172,3 +172,23 @@ installed into the native Steam compatibility-tools directory.
 
 When installing the RPM, Setup removes an existing Steam Flatpak only after the
 RPM installation succeeds. It does not migrate Flatpak games or settings.
+
+### HDR in Steam games
+
+Enable HDR on your primary display in **Settings → Displays** before starting
+the game. On x86_64 GNOME Wayland, native Steam automatically runs standard
+Proton Windows games in fullscreen Gamescope at the current primary display
+resolution. Select HDR in the game if needed. SDR content stays SDR. Games
+already running need a relaunch after you change monitor modes.
+
+The launcher leaves native Linux titles, existing command wrappers, TV Mode,
+mirrored displays and SDR desktops alone. It does not edit Steam profiles.
+Remove a previous manual Gamescope command to use automatic resolution selection.
+To bypass automatic HDR for a particular game, set its Steam launch options to
+`INFINITYOS_STEAM_HDR=0 %command%`. To bypass it for the whole client, exit
+Steam and run `INFINITYOS_STEAM_HDR=0 steam`.
+
+After installing the update, restart the computer. If you also have Flatpak
+Steam installed, launch the native client from **Steam (Desktop)** with Steam
+fully closed. The integration uses the native client’s game launch shell and
+preserves a preconfigured custom shell. Flatpak Steam is outside its scope.

@@ -22,6 +22,16 @@ For other packages, upload a separate `beta-*` artifact containing RPMs with ven
 
 ## GNOME HDR
 
-The [Mutter fork](https://github.com/godorowski/mutter-hdr/tree/infinityos/hdr-51) and [Settings fork](https://github.com/godorowski/gnome-control-center-hdr/tree/infinityos/hdr-51) use cumulative patches against 51.2 and 51.2.1 respectively. The Fedora 45 source RPM must match each version. Review and rebase on a new upstream version. Keep MacCurves in both builds. Settings requires the matching Mutter build. The workflow checks both architectures and tests an x86_64 installation and downgrade before signing. Stock and beta repositories and their metadata are signed using the existing release key.
+The [Mutter fork](https://github.com/godorowski/mutter-hdr/tree/infinityos/hdr-51) and [Settings fork](https://github.com/godorowski/gnome-control-center-hdr/tree/infinityos/hdr-51) use cumulative patches against 51.2 and 51.2.1 respectively. The Fedora 45 source RPM must match each version. Review and rebase on a new upstream version. Keep MacCurves in both builds. Settings requires the matching Mutter build. The workflow checks both architectures and tests an x86_64 installation and downgrade before signing. Stable and beta repositories and their metadata are signed using the existing release key.
 
-Leave `packages/hdr/channel` set to `beta` during testing. For promotion, change it to `stable` in a later run after hardware acceptance. This rebuilds both packages together, replaces the previous stable Settings packages and stops publishing HDR builds to beta. A signed empty beta index remains available. The publisher rejects missing architectures, mixed runs, incorrectly marked HDR packages and beta releases in the normal input.
+GNOME HDR is now in the stable channel. Install the latest normal updates, including
+`infinity-setup` for [automatic Steam HDR](../../README.md#hdr-in-steam-games),
+then restart. You can clear **Beta Updates** without losing the HDR compositor
+or Settings once the promoted builds are available. Update before opting out
+so that the launch integration is included as well.
+
+The `packages/hdr/channel` file selects the destination for both GNOME builds.
+Promotion to `stable` in a later run supersedes the older beta releases, replaces
+the regular Settings packages and leaves a signed beta index available.
+The publisher rejects missing architectures, mixed runs, incorrectly marked
+HDR packages and beta releases in the normal input.

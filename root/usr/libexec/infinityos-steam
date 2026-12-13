@@ -1,6 +1,12 @@
 #!/usr/bin/bash
 set -euo pipefail
 
+# Also work immediately after installing native Steam, before the next login.
+if [[ -z ${INFINITYOS_TV_EXIT_REQUEST:-} && -z ${STEAM_GAME_LAUNCH_SHELL:-} &&
+      -x /usr/libexec/infinityos-steam-hdr && $(uname -m) == x86_64 ]]; then
+    export STEAM_GAME_LAUNCH_SHELL=/usr/libexec/infinityos-steam-hdr
+fi
+
 steam_dir="$HOME/.local/share/Steam"
 runtime="$steam_dir/steamrt64/pv-runtime/steam-runtime-steamrt/run"
 client="$steam_dir/steamrt64/steam"

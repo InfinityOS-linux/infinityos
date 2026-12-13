@@ -231,6 +231,7 @@ elif [[ "$package" == infinity-setup ]]; then
     "$work/source/$package-$version/usr/share/licenses/infinity-setup/UsbXbox360Dxe-LICENSE"
   install -m 0755 "$repo/root/usr/libexec/infinityos-tv-control" \
     "$repo/root/usr/libexec/infinityos-steam" \
+    "$repo/root/usr/libexec/infinityos-steam-hdr" \
     "$repo/root/usr/libexec/infinityos-install-session" \
     "$repo/root/usr/libexec/infinityos-tv-enter" \
     "$repo/root/usr/libexec/infinityos-tv-run" \

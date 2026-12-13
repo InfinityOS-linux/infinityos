@@ -171,6 +171,25 @@ Test channel solver.
             beta.finish_restore()
         self.assertFalse(beta.REPO.exists() or beta.RESTORING.exists())
 
+        # After promotion the newer stable pair must both come from InfinityOS,
+        # even when the previous stable compositor only existed in Fedora.
+        self.trigger.unlink()
+        install(betas)
+        beta.REPO.write_text(beta.configuration())
+        promoted = [build(name, '1.fc45.infinityos.3') for name in ('panel', 'wm')]
+        for file in promoted:
+            shutil.copy(file, self.root / 'infinityos')
+        subprocess.run(['createrepo_c', '--quiet', str(self.root / 'infinityos')], check=True)
+        with patch.object(subprocess, 'run', side_effect=isolated):
+            beta.change(False, pending.stage, self.trigger)
+            self.assertEqual({p['name']: p['source'] for p in pending.packages()},
+                             {'wm': 'infinityos', 'panel': 'infinityos'})
+            self.assertTrue(all(p['version'].endswith('.infinityos.3') for p in pending.packages()))
+        install(promoted)
+        with patch.object(subprocess, 'run', side_effect=isolated):
+            beta.finish_restore()
+        self.assertFalse(beta.REPO.exists() or beta.RESTORING.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

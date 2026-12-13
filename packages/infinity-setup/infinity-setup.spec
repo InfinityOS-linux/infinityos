@@ -126,6 +126,8 @@ fi
 /usr/share/infinityos/efi-drivers/config.ini
 /usr/libexec/infinityos-tv-control
 /usr/libexec/infinityos-steam
+/usr/libexec/infinityos-steam-hdr
+/usr/lib/systemd/user-environment-generators/80-infinityos-steam-hdr
 /usr/libexec/infinityos-install-session
 /usr/libexec/infinityos-tv-enter
 /usr/libexec/infinityos-tv-run

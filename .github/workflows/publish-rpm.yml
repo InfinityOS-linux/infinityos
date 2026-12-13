@@ -371,8 +371,12 @@ jobs:
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
             dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils gnome-control-center mutter createrepo_c python3
+            # Check every native and common HDR build before any signing key is loaded.
+            mkdir /tmp/stable
+            cp /desktop-rpms/*.rpm /tmp/stable/
+            python3 /hdr/route.py /tmp/stable /hdr-rpms /tmp/beta
             mkdir -p /tmp/infinityos
-            cp /desktop-rpms/*.{x86_64,noarch}.rpm /tmp/infinityos/
+            cp /tmp/stable/*.{x86_64,noarch}.rpm /tmp/infinityos/
             createrepo_c -q /tmp/infinityos
             # The disposable CI repository contains locally built, unsigned RPMs.
             printf "[unapproved]\nname=InfinityOS test repository\nbaseurl=file:///tmp/infinityos\ngpgcheck=0\n" \
@@ -390,10 +394,6 @@ jobs:
               [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.* ]]
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "InfinityOS" ]]
             done
-            # Check every native and common HDR build before any signing key is loaded.
-            mkdir /tmp/stable
-            cp /desktop-rpms/*.rpm /tmp/stable/
-            python3 /hdr/route.py /tmp/stable /hdr-rpms /tmp/beta
             if [[ $(cat /hdr/channel) == beta ]]; then
               mkdir /tmp/test-beta
               cp /tmp/beta/*.{x86_64,noarch}.rpm /tmp/test-beta/
@@ -411,6 +411,12 @@ jobs:
               done
               [[ $(rpm -q --qf "%{VENDOR}" mutter) == "Fedora Project" ]]
               [[ $(rpm -q --qf "%{VENDOR}" gnome-control-center) == InfinityOS ]]
+            else
+              for package in mutter mutter-common gnome-control-center gnome-control-center-filesystem; do
+                [[ $(rpm -q --qf "%{VENDOR}" "$package") == InfinityOS ]]
+                [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos."${{ github.run_number }}" ]]
+              done
+              mutter-hdr-calibrate --help >/dev/null
             fi
           '
 

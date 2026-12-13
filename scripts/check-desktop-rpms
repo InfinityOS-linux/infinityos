@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Compare published InfinityOS rebuilds with Fedora before a scheduled build."""
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,8 @@ def main():
     for arch in ('x86_64', 'aarch64'):
         print(f'Checking {arch}', file=sys.stderr)
         names = ['nautilus', 'libinput', 'gnome-control-center']
+        if (Path(__file__).resolve().parents[1] / 'packages/hdr/channel').read_text().strip() == 'stable':
+            names.append('mutter')
         if arch == 'x86_64':
             names.append('gamescope')
         with tempfile.TemporaryDirectory() as state:

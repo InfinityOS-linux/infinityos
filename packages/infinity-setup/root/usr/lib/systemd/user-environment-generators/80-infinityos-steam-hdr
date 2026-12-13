@@ -1,0 +1,10 @@
+#!/bin/sh
+# Cover the RPM's own desktop entry and steam:// activation after login.
+# The host hook is unavailable inside Flatpak.
+if [ "$(uname -m)" = x86_64 ] && [ -x /usr/bin/steam ] &&
+   [ -x /usr/libexec/infinityos-steam-hdr ] &&
+   [ -z "${STEAM_GAME_LAUNCH_SHELL:-}" ] &&
+   [ ! -d /var/lib/flatpak/app/com.valvesoftware.Steam ] &&
+   [ ! -d "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/com.valvesoftware.Steam" ]; then
+    echo STEAM_GAME_LAUNCH_SHELL=/usr/libexec/infinityos-steam-hdr
+fi
