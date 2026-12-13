@@ -1,6 +1,6 @@
 diff --git a/panels/display/HDR.md b/panels/display/HDR.md
 new file mode 100644
-index 0000000..01d31cb
+index 0000000..ef051a1
 --- /dev/null
 +++ b/panels/display/HDR.md
 @@ -0,0 +1,33 @@
@@ -16,7 +16,7 @@ index 0000000..01d31cb
 +2. Enter SDR white at 100% desktop brightness. The center patch carries that signal level. White must be positive and no greater than the peak. The maximum peak is 10,000 nits.
 +3. Review both values and the connector before saving. Cancel, Escape and display reconfiguration discard unsaved edits. To remove an override, reopen the wizard and confirm **Restore Display Defaults**.
 +
-+For an unconfigured display the starting values of 600 and 203 nits are examples. They are not measurements. Patterns use floating-point Rec. 2100 PQ textures. GTK, the compositor, brightness settings, Night Light and the panel can all change the result. A clipped preview alone cannot establish the panel’s peak. Edits change only these patches until saved. After saving or resetting, choose Keep within 15 seconds or the change reverts. The timer runs in Settings and cannot recover from a process crash.
++For an unconfigured display the starting values of 600 and 203 nits are examples. They are not measurements. Patterns use floating-point Rec. 2100 PQ textures. GTK, the compositor, brightness settings, Night Light and the panel can all change the result. A clipped preview alone cannot establish the panel’s peak. Edits change only these patches until saved. After saving or resetting, choose Keep within 15 seconds or the change reverts. The matching Mutter helper can restore an unconfirmed change if Settings crashes while the session stays active. During the patch steps, Settings requests a calibration session to suspend Night Light and profile corrections where supported.
 +
 +Use **HDR Profile** to import a measured MHC2 ICC profile or remove a correction. The companion Mutter package must install `mutter-hdr-calibrate` on PATH. The chooser validates the file before Apply and provides the same timed confirmation. Reset a manual override to use profile luminance.
 +
@@ -504,10 +504,10 @@ index 0000000..2772e49
 +}
 diff --git a/panels/display/cc-hdr-calibration.c b/panels/display/cc-hdr-calibration.c
 new file mode 100644
-index 0000000..1aa19ed
+index 0000000..fa823bc
 --- /dev/null
 +++ b/panels/display/cc-hdr-calibration.c
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,564 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +#include "cc-hdr-calibration.h"
 +#include "cc-hdr-profile.h"
@@ -515,6 +515,7 @@ index 0000000..1aa19ed
 +#include <glib/gi18n.h>
 +#include <math.h>
 +
++#define COLOR_MANAGER "org.gnome.Mutter.ColorManager"
 +#define KEY "hdr-calibration"
 +#define ENTRY_LIST "a(ssssuu)"
 +
@@ -551,6 +552,11 @@ index 0000000..1aa19ed
 +    GSettings *settings;
 +    GVariant *original;
 +    GVariant *preview;
++    GSubprocess *guard;
++    GDBusConnection *bus;
++    char *session;
++    gboolean starting_session;
++    gboolean measuring;
 +    guint timer;
 +    gint64 deadline;
 +    char *connector;
@@ -621,12 +627,16 @@ index 0000000..1aa19ed
 +    g_autoptr(GVariant) preview = g_steal_pointer (&self->preview);
 +
 +    g_clear_handle_id (&self->timer, g_source_remove);
-+    if (!preview)
++    if (!preview) {
++        cc_hdr_preview_finish (&self->guard);
 +        return;
++    }
 +
 +    current = collect_entries (self, &updated);
-+    if (!g_variant_equal (current, preview))
++    if (!g_variant_equal (current, preview)) {
++        cc_hdr_preview_finish (&self->guard);
 +        return;
++    }
 +
 +    for (gsize i = 0; i < g_variant_n_children (self->original); i++) {
 +        g_autoptr(GVariant) row = g_variant_get_child_value (self->original, i);
@@ -634,6 +644,7 @@ index 0000000..1aa19ed
 +    }
 +    if (!g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated)))
 +        g_warning ("Could not restore the previous HDR calibration");
++    cc_hdr_preview_finish (&self->guard);
 +}
 +
 +static gboolean
@@ -661,6 +672,8 @@ index 0000000..1aa19ed
 +{
 +    g_auto(GVariantBuilder) updated = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE (ENTRY_LIST));
 +    g_autoptr(GVariant) current = collect_entries (self, &updated);
++    g_auto(GVariantBuilder) selected = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE (ENTRY_LIST));
++    g_autoptr(GVariant) staged = NULL;
 +
 +    if (!g_variant_equal (current, self->original)) {
 +        show_error (self, _("The calibration changed elsewhere. Cancel and reopen to see the new values."));
@@ -676,17 +689,22 @@ index 0000000..1aa19ed
 +            return;
 +        }
 +
-+        g_variant_builder_add (&updated, "(ssssuu)", self->connector, self->vendor, self->product, self->serial, peak,
-+                               white);
++        g_autoptr(GVariant) row = g_variant_ref_sink (g_variant_new ("(ssssuu)", self->connector, self->vendor,
++                                                                     self->product, self->serial, peak, white));
++        g_variant_builder_add_value (&selected, row);
++        g_variant_builder_add_value (&updated, row);
 +    }
 +
++    staged = g_variant_ref_sink (g_variant_builder_end (&selected));
 +    if (!g_settings_is_writable (self->settings, KEY)
++        || !cc_hdr_preview_start (&self->guard, KEY, current, staged)
 +        || !g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated))) {
++        cc_hdr_preview_finish (&self->guard);
 +        show_error (self, _("Could not save this display’s calibration."));
 +        return;
 +    }
 +
-+    self->preview = collect_entries (self, NULL);
++    self->preview = g_steal_pointer (&staged);
 +    gtk_label_set_text (self->title_label, _("Keep These Brightness Settings?"));
 +    gtk_label_set_text (self->instructions, _("Cancel to restore the previous values."));
 +    gtk_widget_set_visible (self->back, FALSE);
@@ -750,6 +768,50 @@ index 0000000..1aa19ed
 +    gtk_picture_set_paintable (self->pattern, GDK_PAINTABLE (texture));
 +}
 +
++/* Mutter ties a calibration session to the D-Bus peer and monitor.
++ * Request it only while showing measurement patches. In particular,
++ * release it before Apply so the normal output transform is visible. */
++static void
++stop_measuring (CcHdrCalibration *self)
++{
++    self->measuring = FALSE;
++    if (self->session) {
++        g_dbus_connection_call (self->bus, COLOR_MANAGER, self->session, COLOR_MANAGER ".Calibration", "Stop",
++                                NULL, NULL, G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, NULL, NULL, NULL);
++        g_clear_pointer (&self->session, g_free);
++    }
++}
++
++static void
++session_started (GObject *object, GAsyncResult *result, gpointer data)
++{
++    g_autoptr(CcHdrCalibration) self = data;
++    g_autoptr(GVariant) reply = g_dbus_connection_call_finish (G_DBUS_CONNECTION (object), result, NULL);
++
++    self->starting_session = FALSE;
++    if (reply)
++        g_variant_get (reply, "(o)", &self->session);
++    if (!self->measuring) {
++        stop_measuring (self);
++        return;
++    }
++    if (!reply)
++        gtk_label_set_text (self->note, _("Could not suspend display corrections. Turn off Night Light before judging the patches."));
++}
++
++static void
++start_measuring (CcHdrCalibration *self)
++{
++    if (!self->bus || self->session || self->starting_session)
++        return;
++
++    self->measuring = TRUE;
++    self->starting_session = TRUE;
++    g_dbus_connection_call (self->bus, COLOR_MANAGER, "/org/gnome/Mutter/ColorManager", COLOR_MANAGER,
++                            "CalibrateMonitor", g_variant_new ("(s)", self->connector), G_VARIANT_TYPE ("(o)"),
++                            G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, NULL, session_started, g_object_ref (self));
++}
++
 +static void
 +set_page (CcHdrCalibration *self, Page page)
 +{
@@ -757,6 +819,8 @@ index 0000000..1aa19ed
 +    g_autofree char *step = NULL;
 +
 +    self->page = page;
++    if (!preview)
++        stop_measuring (self);
 +    gtk_widget_set_visible (GTK_WIDGET (self->error), FALSE);
 +    gtk_widget_set_visible (GTK_WIDGET (self->pattern), preview);
 +    gtk_widget_set_visible (GTK_WIDGET (self->peak), page == PEAK);
@@ -811,6 +875,8 @@ index 0000000..1aa19ed
 +
 +    update_pattern (self);
 +    if (preview)
++        start_measuring (self);
++    if (preview)
 +        gtk_widget_grab_focus (GTK_WIDGET (page == PEAK ? self->peak : self->white));
 +    else
 +        gtk_widget_grab_focus (self->back);
@@ -862,6 +928,8 @@ index 0000000..1aa19ed
 +{
 +    CcHdrCalibration *self = CC_HDR_CALIBRATION (object);
 +
++    stop_measuring (self);
++    g_clear_object (&self->bus);
 +    end_preview (self);
 +    g_clear_object (&self->settings);
 +    g_clear_object (&self->target);
@@ -910,6 +978,7 @@ index 0000000..1aa19ed
 +cc_hdr_calibration_init (CcHdrCalibration *self)
 +{
 +    gtk_widget_init_template (GTK_WIDGET (self));
++    g_signal_connect (self, "unmap", G_CALLBACK (stop_measuring), NULL);
 +    g_signal_connect (self, "unmap", G_CALLBACK (end_preview), NULL);
 +}
 +
@@ -988,7 +1057,12 @@ index 0000000..1aa19ed
 +{
 +    GdkSurface *surface;
 +
++    GApplication *application = g_application_get_default ();
++
 +    self->target = g_object_ref (monitor);
++    if (application && g_application_get_is_registered (application))
++        g_set_object (&self->bus, g_application_get_dbus_connection (application));
++    start_measuring (self);
 +    update_preview_visibility (self);
 +    g_signal_connect_object (monitor, "invalidate", G_CALLBACK (gtk_window_destroy), self, G_CONNECT_SWAPPED);
 +    g_signal_connect_swapped (self, "notify::fullscreened", G_CALLBACK (update_preview_visibility), self);
@@ -1148,14 +1222,16 @@ index 0000000..1d83227
 +}
 diff --git a/panels/display/cc-hdr-profile.c b/panels/display/cc-hdr-profile.c
 new file mode 100644
-index 0000000..7adcc0e
+index 0000000..162710e
 --- /dev/null
 +++ b/panels/display/cc-hdr-profile.c
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,543 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +#include "cc-hdr-profile.h"
 +
 +#include <glib/gi18n.h>
++#include <glib/gstdio.h>
++#include <unistd.h>
 +
 +#define KEY "hdr-profiles"
 +#define PROFILE_ROW "(sssss(ddd)adadai)"
@@ -1185,6 +1261,7 @@ index 0000000..7adcc0e
 +    GVariant *staged;
 +    GCancellable *cancellable;
 +    GSubprocess *reader;
++    GSubprocess *guard;
 +    gint64 deadline;
 +    guint timer;
 +    gboolean preview;
@@ -1205,6 +1282,49 @@ index 0000000..7adcc0e
 +        return FALSE;
 +    key = g_settings_schema_get_key (schema, name);
 +    return g_variant_type_equal (g_settings_schema_key_get_value_type (key), type);
++}
++
++/* Keep the selected monitor's rows out of argv and out of persistent
++ * storage. The helper sees EOF if the Settings process dies during Apply.
++ * The memory backend has no cross-process state to recover. */
++gboolean
++cc_hdr_preview_start (GSubprocess **guard, const char *key, GVariant *before, GVariant *after)
++{
++    g_autoptr(GSubprocessLauncher) launcher = NULL;
++    g_autofree char *path = NULL;
++    g_autoptr(GVariant) data = NULL;
++    gsize size;
++    int fd;
++
++    if (g_strcmp0 (g_getenv ("GSETTINGS_BACKEND"), "memory") == 0 || g_variant_equal (before, after))
++        return TRUE;
++
++    data = g_variant_ref_sink (g_variant_new ("(svv)", key, before, after));
++    size = g_variant_get_size (data);
++    if (size > 256 * 1024)
++        return FALSE;
++    fd = g_file_open_tmp ("hdr-preview-XXXXXX", &path, NULL);
++    if (fd < 0)
++        return FALSE;
++    if (g_unlink (path) < 0 || write (fd, g_variant_get_data (data), size) != (ssize_t) size
++        || lseek (fd, 0, SEEK_SET) < 0) {
++        close (fd);
++        return FALSE;
++    }
++    launcher = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_STDIN_PIPE);
++    g_subprocess_launcher_take_fd (launcher, fd, 3);
++    *guard = g_subprocess_launcher_spawn (launcher, NULL, "mutter-hdr-calibrate", "guard", NULL);
++    return *guard != NULL;
++}
++
++void
++cc_hdr_preview_finish (GSubprocess **guard)
++{
++    if (*guard) {
++        g_settings_sync ();
++        g_subprocess_force_exit (*guard);
++        g_clear_object (guard);
++    }
 +}
 +
 +/* Both profile and brightness entries begin with the full monitor spec. */
@@ -1376,7 +1496,9 @@ index 0000000..7adcc0e
 +        g_variant_builder_add_value (&updated, row);
 +    }
 +    if (!g_settings_is_writable (self->settings, KEY)
++        || (replacement == self->staged && !cc_hdr_preview_start (&self->guard, KEY, expected, replacement))
 +        || !g_settings_set_value (self->settings, KEY, g_variant_builder_end (&updated))) {
++        cc_hdr_preview_finish (&self->guard);
 +        show_error (self, _("Could not update this display’s HDR profile."));
 +        return FALSE;
 +    }
@@ -1392,6 +1514,7 @@ index 0000000..7adcc0e
 +    self->preview = FALSE;
 +    if (!replace_rows (self, self->staged, self->original))
 +        g_debug ("Could not restore the previous HDR profile");
++    cc_hdr_preview_finish (&self->guard);
 +}
 +
 +static void
@@ -1429,6 +1552,7 @@ index 0000000..7adcc0e
 +            return;
 +        }
 +        self->preview = FALSE;
++        cc_hdr_preview_finish (&self->guard);
 +        g_clear_handle_id (&self->timer, g_source_remove);
 +        gtk_window_destroy (GTK_WINDOW (self));
 +        return;
@@ -1581,6 +1705,7 @@ index 0000000..7adcc0e
 +    CcHdrProfile *self = CC_HDR_PROFILE (object);
 +
 +    g_clear_handle_id (&self->timer, g_source_remove);
++    revert (self);
 +    g_clear_object (&self->reader);
 +    g_clear_object (&self->cancellable);
 +    g_clear_object (&self->settings);
@@ -1646,10 +1771,10 @@ index 0000000..7adcc0e
 +}
 diff --git a/panels/display/cc-hdr-profile.h b/panels/display/cc-hdr-profile.h
 new file mode 100644
-index 0000000..a002fb0
+index 0000000..6d66622
 --- /dev/null
 +++ b/panels/display/cc-hdr-profile.h
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,24 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +#pragma once
 +
@@ -1669,6 +1794,9 @@ index 0000000..a002fb0
 +gboolean cc_hdr_rendering_supported (GSettings *settings);
 +void cc_hdr_rendering_read (GSettings *settings, GVariant *monitor, gboolean *game, guint *saturation);
 +gboolean cc_hdr_rendering_write (GSettings *settings, GVariant *monitor, gboolean game, guint saturation);
++
++gboolean cc_hdr_preview_start (GSubprocess **guard, const char *key, GVariant *before, GVariant *after);
++void cc_hdr_preview_finish (GSubprocess **guard);
 +
 +G_END_DECLS
 diff --git a/panels/display/display.gresource.xml b/panels/display/display.gresource.xml

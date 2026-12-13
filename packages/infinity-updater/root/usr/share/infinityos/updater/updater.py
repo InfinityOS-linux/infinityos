@@ -421,7 +421,7 @@ def main():
             self.beta_info = Gtk.Label(wrap=True, xalign=0, max_width_chars=32)
             self.beta_info.add_css_class('dim-label')
             menu.append(self.beta_info)
-            self.beta_menu = Gtk.Popover(child=menu, position=Gtk.PositionType.BOTTOM)
+            self.beta_menu = Gtk.Popover(child=menu, position=Gtk.PositionType.BOTTOM, halign=Gtk.Align.END)
             gear.set_popover(self.beta_menu)
             header.add_overlay(gear)
             layout.append(header)

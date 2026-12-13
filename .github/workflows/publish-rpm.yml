@@ -342,12 +342,18 @@ jobs:
         with:
           name: rpm-gnome-control-center-common
           path: desktop-rpms
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: hdr-*
+          merge-multiple: true
+          path: hdr-rpms
       - name: Upgrade the desktop packages using the InfinityOS vendor policy
         run: |
           docker run --rm -v "$PWD/desktop-rpms:/desktop-rpms:ro" \
+            -v "$PWD/hdr-rpms:/hdr-rpms:ro" -v "$PWD/packages/hdr:/hdr:ro" \
             -v "$PWD/packages/infinityos-repos/root/usr/share/dnf5/vendors.d/40-infinityos.conf:/vendor-policy:ro" \
             fedora:45 bash -euo pipefail -c '
-            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils gnome-control-center createrepo_c
+            dnf -qy --setopt=install_weak_deps=False install gamescope nautilus libinput libinput-utils gnome-control-center mutter createrepo_c python3
             mkdir -p /tmp/infinityos
             cp /desktop-rpms/*.{x86_64,noarch}.rpm /tmp/infinityos/
             createrepo_c -q /tmp/infinityos
@@ -367,6 +373,30 @@ jobs:
               [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.* ]]
               [[ $(rpm -q --qf "%{VENDOR}" "$package") == "InfinityOS" ]]
             done
+            # Check every native and common HDR build before any signing key is loaded.
+            mkdir /tmp/stable
+            cp /desktop-rpms/*.rpm /tmp/stable/
+            python3 /hdr/route.py /tmp/stable /hdr-rpms /tmp/beta
+            if [[ $(cat /hdr/channel) == beta ]]; then
+              mkdir /tmp/test-beta
+              cp /tmp/beta/*.{x86_64,noarch}.rpm /tmp/test-beta/
+              createrepo_c -q /tmp/test-beta
+              printf "[infinityos-beta]\nname=Test beta\nbaseurl=file:///tmp/test-beta\ngpgcheck=0\n" > /etc/yum.repos.d/infinityos-beta.repo
+              targets=(mutter mutter-common gnome-control-center gnome-control-center-filesystem)
+              dnf -qy --setopt=install_weak_deps=False --no-allow-vendor-change upgrade "${targets[@]}"
+              for package in "${targets[@]}"; do
+                [[ $(rpm -q --qf "%{RELEASE}" "$package") == *.infinityos.*.beta.1 ]]
+              done
+              mutter-hdr-calibrate --help >/dev/null
+              dnf -qy --disable-repo=infinityos-beta --allow-vendor-change-for-pkgs=mutter,mutter-common \
+                --setopt=fedora.excludepkgs=gnome-control-center* --setopt=updates.excludepkgs=gnome-control-center* \
+                distro-sync "${targets[@]}"
+              for package in "${targets[@]}"; do
+                [[ $(rpm -q --qf "%{RELEASE}" "$package") != *.beta.1 ]]
+              done
+              [[ $(rpm -q --qf "%{VENDOR}" mutter) == "Fedora Project" ]]
+              [[ $(rpm -q --qf "%{VENDOR}" gnome-control-center) == InfinityOS ]]
+            fi
           '
 
   publish:
