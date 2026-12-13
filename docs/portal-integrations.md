@@ -85,9 +85,19 @@ folder automatically.
 
 Droidloom comes directly from the upstream package repository. On x86-64,
 the installer requires [release 65 or newer](https://github.com/denialwm/droidloom/releases/tag/v0.1.0-65)
-for the Gatekeeper and NVIDIA fixes. InfinityUpdater offers one **Droidloom**
-update for an installed Android environment. Updating replaces the old
-InfinityOS compatibility files with the upstream runtime and vendor image.
+for the Gatekeeper fix. InfinityUpdater offers one **Droidloom** update for
+an installed Android environment. The Android images remain upstream builds.
+
+On NVIDIA, GNOME can reject linear buffers on the first frame even when
+Android reports a successful boot ([upstream issue 122](https://github.com/denialwm/droidloom/issues/122)).
+InfinityOS ships a matching presenter for release 66 on both architectures.
+A systemd user generator checks the managed installation, forwarded NVIDIA
+device and exact upstream binary before selecting it for every Android
+shortcut. The presenter prefers GPU layouts only when the compositor uses
+that same NVIDIA device. Other GPUs keep the normal buffer selection.
+A changed upstream binary automatically uses its own presenter. When
+updating the compatibility package, check both upstream binary hashes and
+test Settings and Play Store on NVIDIA before publishing.
 
 The Android base can have a different release number from the runtime.
 The updater follows the image's declared dependency and updates Google Play

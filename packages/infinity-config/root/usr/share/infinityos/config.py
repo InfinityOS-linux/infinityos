@@ -267,11 +267,15 @@ class InfinityConfig(Gtk.Application):
         if self.ai_page.busy:
             self.status.set_text(ai_tr('Wait for the current AI operation to finish.'))
             return True
+        # A veto must leave every other tab usable. close() also tears
+        # down callbacks on idle pages, so check the busy page first.
+        security = getattr(self, "security_page", None)
+        if security is not None and security.busy:
+            return security.close()
         if self.proton_page.close():
             return True
-        security = getattr(self, "security_page", None)
-        if security is not None and security.close():
-            return True
+        if security is not None:
+            security.close()
         if design := getattr(self, "design", None):
             design.close()
         if touchpad := getattr(self, "touchpad", None):

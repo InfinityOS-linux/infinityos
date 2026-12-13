@@ -14,6 +14,7 @@ PACKAGES = (
     "infinity-setup",
     "infinity-terminal",
     "infinity-updater",
+    "infinityos-droidloom-presenter",
     "infinityos-fluxcast",
     "infinityos-repos",
     "infinityos-wallpapers",

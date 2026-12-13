@@ -376,6 +376,7 @@ class InfinityApps(Gtk.Application):
         self.pending_phone_open = False
         self.syncing_shared = False
         self.tv_switches = {}
+        self.tv_rows = {}
         self.tv_initial = {}
         self.tv_notes = {}
         self.installer_buttons = []
@@ -737,6 +738,7 @@ class InfinityApps(Gtk.Application):
                 self.switches[app] = switch
                 self.notes[app] = status
                 switch.connect("notify::active", self._droidloom_gapps_toggled)
+                switch.connect("notify::active", self._app_switch_changed, app)
                 continue
 
             if app.group != previous_group:
@@ -880,6 +882,7 @@ class InfinityApps(Gtk.Application):
                 active = tv_enabled(mode)
                 switch.set_active(active)
                 self.tv_initial[mode] = active
+                self.tv_rows[mode] = row
                 self.tv_switches[mode] = switch
                 self.tv_notes[mode] = status
                 if mode == "steam":
@@ -1065,6 +1068,13 @@ class InfinityApps(Gtk.Application):
                 matches.append(app.category.lower())
         for row in self.rows.values():
             row.set_visible(row in visible_rows)
+        for mode, row in self.tv_rows.items():
+            name, _, description = TV_MODES[mode]
+            terms = " ".join((name, tr(name), tr(description), "TV Mode", tr("TV Mode")))
+            visible = query in terms.casefold()
+            row.set_visible(visible)
+            if visible:
+                matches.append("tv mode")
         if matches and self.stack.get_visible_child_name() not in matches:
             self.tabs[matches[0]].set_active(True)
         self.status.set_text(tr("Matching applications: {count}").format(count=len(matches)))
@@ -1372,6 +1382,8 @@ class InfinityApps(Gtk.Application):
 
     def _installed(self, app, enabled):
         status = self.notes[app]
+        status.remove_css_class("pending-install")
+        status.remove_css_class("pending-remove")
         status.set_text(tr("Active local model") if enabled and app.kind == "local-model"
                         else tr("Downloaded; inactive") if app.kind == "local-model"
                         else tr("Installed") if enabled else "")

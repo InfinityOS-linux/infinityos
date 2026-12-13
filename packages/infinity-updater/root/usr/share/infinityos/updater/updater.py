@@ -697,7 +697,7 @@ def main():
             count_row = Gtk.Box(halign=Gtk.Align.CENTER)
             count_row.append(count)
             self.items.append(count_row)
-            if not updates:
+            if not updates and not (release or self.restart_ready):
                 message = (tr('Could not confirm whether updates are available.') if errors
                            else tr('No updates ready to install.') if deferred or problems or failed_offline
                            else tr('Your system is up to date.'))

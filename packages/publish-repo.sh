@@ -25,7 +25,7 @@ rpm --import "$repo/root/etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos"
 
 source_dir="$public/rpm/$fedora/releases/$version/source"
 mkdir -p "$source_dir"
-cp "$rpms"/{libinput,gnome-control-center}-*.src.rpm "$source_dir/"
+cp "$rpms"/{libinput,gnome-control-center,infinityos-droidloom-presenter}-*.src.rpm "$source_dir/"
 for source_rpm in "$source_dir"/*.src.rpm; do
   rpmsign --addsign --define "_gpg_name $fingerprint" "$source_rpm"
   rpm --checksig "$source_rpm" | grep -q 'digests signatures OK'

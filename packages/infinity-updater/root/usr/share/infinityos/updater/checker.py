@@ -166,27 +166,55 @@ def save_state(state, path=None):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
                                      dir=path.parent, delete=False) as temp:
-        json.dump(state, temp)
-        temp.write('\n')
-        temporary = temp.name
-    os.chmod(temporary, 0o600)
-    os.replace(temporary, path)
+        temporary = Path(temp.name)
+        try:
+            json.dump(state, temp)
+            temp.write('\n')
+            temp.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def read_json(path):
+    try:
+        with open(path, encoding='utf-8') as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        return None
 
 
 def read_state(path=None):
-    try:
-        with open(path or state_path(), encoding='utf-8') as file:
-            state = json.load(file)
-        if isinstance(state, dict):
-            if state.get('boot_id') != boot_id():
-                return empty_state()
-            for item in state.get('updates', []):
-                kind = item.get('kind', '')
-                if kind.endswith((' RPM', ' AppImage')):
-                    item['kind'] = 'InfinityApps ' + kind.rsplit(' ', 1)[1]
-        return reconcile_offline_result(state)
-    except (OSError, ValueError):
+    state = read_json(path or state_path())
+    if not isinstance(state, dict) or state.get('boot_id') != boot_id():
         return empty_state()
+    # A partial cache must trigger a new check, never a partial install.
+    updates = state.get('updates')
+    errors = state.get('errors', [])
+    release = state.get('release')
+    if not isinstance(updates, list) or not isinstance(errors, list) or not all(
+            isinstance(error, str) for error in errors):
+        return empty_state()
+    if release is not None:
+        if not isinstance(release, dict) or not isinstance(release.get('version'), str):
+            return empty_state()
+        if release.get('supported') and type(release.get('fedora_release')) is not int:
+            return empty_state()
+    if state.get('checked_at') is not None:
+        try:
+            datetime.fromisoformat(state['checked_at']).astimezone()
+        except (TypeError, ValueError, OverflowError, OSError):
+            return empty_state()
+    for item in updates:
+        if not isinstance(item, dict) or not all(isinstance(item.get(key), str)
+                for key in ('kind', 'name', 'source', 'version')):
+            return empty_state()
+        if any(key in item and not isinstance(item[key], str) for key in ('ref', 'arch', 'problem')):
+            return empty_state()
+        kind = item['kind']
+        if kind.endswith((' RPM', ' AppImage')):
+            item['kind'] = 'InfinityApps ' + kind.rsplit(' ', 1)[1]
+    return reconcile_offline_result(state)
 
 
 def empty_state():

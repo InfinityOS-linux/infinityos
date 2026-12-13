@@ -411,6 +411,8 @@ for package in gnome-software mpv infinity-config infinity-terminal infinityos-f
     }
 done
 test -x "$rootpoint/usr/bin/fluxcast"
+test -x "$rootpoint/usr/lib/systemd/user-generators/infinityos-droidloom"
+test -x "$rootpoint/usr/libexec/infinityos/droidloom-wayland"
 for required in \
     etc/profile.d/50-infinity-terminal-keybindings.sh \
     usr/share/infinityos/ghostty/keybindings.zsh; do

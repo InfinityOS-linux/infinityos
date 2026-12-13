@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+# Called by the systemd user manager at login and by daemon-reload. Droidloom
+# reloads user units after setup. Never replace the upstream files in /usr/bin.
+set -eu
+runtime=/etc/droidloom/runtime.env
+presenter=/usr/libexec/infinityos/droidloom-wayland
+[[ -f /var/lib/infinityos-droidloom/ready.json && -r $runtime && -x $presenter ]] || exit 0
+# The forwarding device may differ from the render node on a hybrid laptop.
+# The presenter also checks Mutter's main device before choosing a layout.
+gpu=$(sed -n 's/^DROIDLOOM_GPU=//p' "$runtime")
+[[ $gpu =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ ]] || exit 0
+driver=$(readlink "/sys/bus/pci/devices/$gpu/driver") || exit 0
+[[ ${driver##*/} == nvidia ]] || exit 0
+
+# Only pair with verified release 66 host binaries. New releases use their own
+# presenter automatically, even if the InfinityOS RPM has not yet been updated.
+case $(uname -m) in
+    x86_64) digest=4b02acd7803740968db9d111dd570e2cf0bd11644f5a5f8facc4c67b8d08c360 ;;
+    aarch64) digest=58b71622a7796f41f0bab86798708df1784292a13075bbe4fb948da3a06334c6 ;;
+    *) exit 0 ;;
+esac
+printf '%s  /usr/bin/droidloom-wayland\n' "$digest" | sha256sum --check --status || exit 0
+mkdir -p "$1/droidloom.service.d"
+printf '[Service]\nExecStart=\nExecStart=%s\n' "$presenter" > "$1/droidloom.service.d/50-infinityos-nvidia.conf"

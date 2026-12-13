@@ -38,6 +38,13 @@ class ImprovementsTests(unittest.TestCase):
             (root / 'renderer.patch').write_text('two')
             self.assertNotEqual(key, module.cache_key(root, 'sha256:one', 'linux/amd64'))
 
+    def test_history_ignores_damaged_rows_and_keeps_good_entries(self):
+        history = load(SOURCE / 'history.py', 'operation_history')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(history, 'state_path', return_value=Path(tmp)/'state.json'):
+            valid = {'time': '2026-12-13', 'source': 'System packages', 'status': 'Completed'}
+            history.save_state([None, {}, valid, {**valid, 'detail': []}], Path(tmp)/'history.json')
+            self.assertEqual(history.read_history(), [valid])
+
     def test_history_keeps_newest_100_private_entries(self):
         history = load(SOURCE / 'history.py', 'operation_history')
         with tempfile.TemporaryDirectory() as tmp, patch.object(history, 'state_path', return_value=Path(tmp)/'state.json'):

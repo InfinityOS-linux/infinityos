@@ -1,12 +1,16 @@
 """Private, bounded operation history shared by updater windows."""
 import fcntl
 from datetime import datetime, timezone
-from checker import state_path, read_state, save_state
+from checker import state_path, read_json, save_state
 
 
 def read_history():
-    value = read_state(state_path().parent / 'history.json')
-    return value if isinstance(value, list) else []
+    value = read_json(state_path().parent / 'history.json')
+    if not isinstance(value, list):
+        return []
+    return [entry for entry in value if isinstance(entry, dict)
+            and all(isinstance(entry.get(key), str) for key in ('time', 'source', 'status'))
+            and isinstance(entry.get('detail', ''), str)][:100]
 
 
 def record_operation(source, status, detail=''):

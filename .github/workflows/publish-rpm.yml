@@ -177,6 +177,30 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-droidloom:
+    name: Build NVIDIA Droidloom presenter (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: verify-source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the release-matched Wayland presenter
+        run: |
+          INFINITY_PACKAGE_RELEASE="$((10000000 + GITHUB_RUN_NUMBER))" packages/infinityos-droidloom-presenter/build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rpm-droidloom-${{ matrix.arch }}
+          path: .build/rpm-output/*.rpm
+          if-no-files-found: error
+          retention-days: 1
+
   build-gamescope:
     name: Build Gamescope NVIDIA fix (x86_64)
     runs-on: ubuntu-24.04
@@ -339,7 +363,7 @@ jobs:
     name: Sign RPMs and prepare Pages
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    needs: [verify-fedora, verify-shell, build-noarch, build-terminal, build-gamescope, build-nautilus, verify-desktop-rpms]
+    needs: [verify-fedora, verify-shell, build-noarch, build-terminal, build-droidloom, build-gamescope, build-nautilus, verify-desktop-rpms]
     permissions:
       contents: write
       actions: read

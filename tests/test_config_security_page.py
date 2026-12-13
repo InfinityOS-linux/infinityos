@@ -109,11 +109,19 @@ class SecurityPageTests(unittest.TestCase):
         self.app.tweaks = SimpleNamespace(busy=False)
         self.app.backups_page = SimpleNamespace(busy=False, alive=True)
         self.app.ai_page = SimpleNamespace(busy=False, close=lambda: False)
-        self.app.proton_page = SimpleNamespace(close=lambda: False)
+        from config_proton_page import ProtonPage
+        self.app.proton_page = ProtonPage(self.app, Gtk.Box(), Gtk.ToggleButton())
         self.app.security_page = self.page
         self.assertTrue(InfinityConfig._close_requested(self.app))
+        self.assertTrue(self.app.proton_page.alive)
         self.page.updating_clamav = False
+        self.app.proton_page.busy = True
+        self.assertTrue(InfinityConfig._close_requested(self.app))
+        self.assertTrue(self.page.alive)
+        self.app.proton_page.busy = False
         self.assertFalse(InfinityConfig._close_requested(self.app))
+        self.assertFalse(self.app.proton_page.alive)
+        self.assertFalse(self.page.alive)
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ Provides:       infinityos-flatpak-ref-update
 Provides:       infinityos-droidloom-update
 Obsoletes:      infinity-launcher < 1.0.1
 Requires:       infinityos-phone-panel >= 3
+Requires:       infinityos-droidloom-presenter = 0.1.0-66.%{release}
 Requires:       python3-gobject
 Requires:       libadwaita >= 1.7
 Requires:       gnome-online-accounts

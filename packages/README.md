@@ -3,7 +3,7 @@
 `infinity-config`, `infinity-setup`, `infinity-updater`, `infinityos-repos`, `infinityos-wallpapers`, `infinityos-ramdrive`, and `infinityos-shell-extensions` are `noarch` RPMs. `infinity-terminal` includes the patched Ghostty binary and is built separately for `aarch64` and `x86_64`. InfinityApps replaces the previous application RPM through RPM Obsoletes/Provides. Hidden desktop aliases keep existing user favorites working, while the first-run marker stays in place so an update does not repeat onboarding. The package ships **InfinityApps** (`infinity-setup`) and **InfinityOS Welcome** (`infinity-welcome`). GNOME autostarts the wizard with `infinity-welcome --first-run`.
 
 Each RPM contains the source commit in `/usr/share/infinityos/build-revisions/`.
-Commit changes before packaging and publish all eight RPMs from the same commit.
+Commit changes before packaging and publish all source-stamped RPMs from the same commit.
 The image build refuses an RPM from a different commit, including an older
 published package with the same version number. Build a new image from the
 repository's `kiwi-build` wrapper, which uses a fresh source archive.
@@ -12,6 +12,7 @@ Edit the app files under `packages/infinity-config/root/`, `packages/infinity-se
 
 ```sh
 packages/build-rpm.sh infinity-config
+packages/infinityos-droidloom-presenter/build.sh
 packages/build-rpm.sh infinity-setup
 packages/build-rpm.sh infinity-updater
 packages/build-rpm.sh infinityos-repos
