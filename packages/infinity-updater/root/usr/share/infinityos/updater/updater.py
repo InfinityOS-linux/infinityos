@@ -248,6 +248,9 @@ def install_commands(updates):
     commands = []
     if 'RPM' in kinds:
         commands.append(('System packages', ['pkexec', '/usr/libexec/infinityos-upgrade-system']))
+    if 'InfinityApps Android' in kinds:
+        commands.append(('Droidloom', ['pkexec', '/usr/bin/python3',
+                                       '/usr/share/infinityos/launcher_android.py', '--update']))
     for item in updates:
         if item['kind'] in ('InfinityApps RPM', 'InfinityApps AppImage'):
             commands.append((item['name'], ['python3',

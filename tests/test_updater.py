@@ -1,6 +1,7 @@
 import importlib.util
 import ast
 import hashlib
+import os
 import subprocess
 from importlib.machinery import SourceFileLoader
 import sys
@@ -298,6 +299,35 @@ class UpdaterTests(unittest.TestCase):
                  {'kind': 'Flatpak user', 'name': 'org.example.App'}]
         self.assertEqual(updater.pending_rpm_names(before, after), ['libheif-ffmpeg'])
         self.assertEqual(updater.pending_rpm_names(before, []), [])
+
+    def test_droidloom_offers_one_owner_only_update_and_rechecks_installed_versions(self):
+        app = next(app for app in github_update.APPS if app.kind == 'droidloom')
+        android = github_update.android
+        state = dict(architecture=os.uname().machine, runtime_version='0.1.0-63',
+                     image_version='0.1.0-63', base_version='0.1.0-62', fallback_sha256='old')
+        spec = {'host_uid': os.getuid() + 1}
+        packages = {'droidloom-runtime': {'version': '0.1.0-66'}, 'droidloom-image': {'version': '0.1.0-66'},
+                    'droidloom-base': {'version': '0.1.0-65'}}
+        self.enterContext(patch.object(github_update, 'APPS', [app]))
+        self.enterContext(patch.object(github_update, '_installed', return_value={}))
+        self.enterContext(patch.object(github_update, 'available', return_value=True))
+        self.enterContext(patch.object(github_update, 'installed', return_value=True))
+        self.enterContext(patch.object(android, 'configured_addon', return_value=None))
+        self.enterContext(patch.object(android, 'read_json', side_effect={android.READY: state,
+                                                                       android.CELL_SPEC: spec}.get))
+        fetch = self.enterContext(patch.object(android, 'resolve_packages', return_value=packages))
+        self.assertEqual(github_update.check_github_updates(self.home), ([], []))
+        fetch.assert_not_called()
+        spec['host_uid'] = os.getuid()
+        updates, errors = github_update.check_github_updates(self.home)
+        self.assertFalse(errors)
+        self.assertEqual(updates, [{'kind': 'InfinityApps Android', 'name': 'Droidloom',
+                                    'version': '0.1.0-66', 'source': app.source}])
+        self.assertEqual(updater.install_commands(updates), [
+            ('Droidloom', ['pkexec', '/usr/bin/python3', android.HELPER, '--update'])])
+        state.update(runtime_version='0.1.0-66', image_version='0.1.0-66', base_version='0.1.0-65')
+        self.assertEqual(github_update.check_github_updates(self.home), ([], []))
+        fetch.assert_called_once()
 
     def test_installed_setup_rpm_appears_and_uses_verified_update_path(self):
         app = next(app for app in github_update.APPS if app.name == 'PhotoCraft')

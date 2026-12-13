@@ -40,22 +40,6 @@ SELINUX_POLICY = Path(__file__).with_name("infinityos_droidloom.cil")
 DB_URL = "https://denialwm.github.io/droidloom/{arch}/droidloom.db"
 RELEASES_API = "https://api.github.com/repos/denialwm/droidloom/releases/tags/packages"
 DOWNLOAD_PREFIX = "https://github.com/denialwm/droidloom/releases/download/packages/"
-FALLBACK_VERSION = "0.1.0-63"
-FALLBACK_IMAGE_SHA256 = "4c62ba95867aa76fec6286b97c2d596df074a3e3766200663d3fb943f0c5b12f"
-FALLBACK = {
-    "name": "InfinityOS Droidloom fallback",
-    "version": "0.1.0-63.1",
-    "filename": "droidloom-x86_64-infinityos-0.1.0-63.1.tar.zst",
-    "size": 24524801,
-    "sha256": "b9dfbe9f3642c4f53f214772848e8a544d887f2fe2c7f0fb2e450e16d5f36b2a",
-}
-FALLBACK_PREFIX = "https://github.com/InfinityOS-linux/infinityos/releases/download/droidloom-infinityos-0.1.0-63.1/"
-FALLBACK_FILES = {
-    "usr/bin/droidloom-wayland": "b0a38b073e35a21f1a348f811bb1738feacc3f6f6d419037ddbc36534073bb53",
-    "usr/lib/droidloom/images/images/vendor.raw.img": "fc2fdf3055b7e519c9fd15953c73db3428abe23bec5d2f1a81a592eff4224bf2",
-}
-FALLBACK_FREE_SPACE = 2_500_000_000
-
 SUPPORTED_ARCHES = ("x86_64", "aarch64")
 SUPPORTED_GPUS = {
     "amdgpu", "i915", "xe", "nvidia",
@@ -494,6 +478,13 @@ def _parse_desc(text):
     return fields
 
 
+def version_key(version):
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)*-[0-9]+", version):
+        raise RuntimeError(f"Unrecognized Droidloom package version: {version}")
+    upstream, release = version.split("-")
+    return tuple(map(int, upstream.split("."))), int(release)
+
+
 def parse_repo_db(archive_bytes, arch):
     if arch not in SUPPORTED_ARCHES:
         raise RuntimeError(f"Droidloom requires x86_64 or aarch64 (found {arch}).")
@@ -514,8 +505,8 @@ def parse_repo_db(archive_bytes, arch):
             depends = tuple(desc.get("DEPENDS", ()))
             if name not in {"droidloom-runtime", "droidloom-image", "droidloom-base", "droidloom-gapps"}:
                 continue
-            if (Path(filename).name != filename
-                    or not re.fullmatch(rf"{re.escape(name)}-[A-Za-z0-9._-]+-{arch}\.pkg\.tar\.zst", filename)
+            version_key(version)
+            if (filename != f"{name}-{version}-{arch}.pkg.tar.zst"
                     or not re.fullmatch(r"[0-9a-f]{64}", sha256)
                     or not 0 < csize <= 2_000_000_000):
                 raise RuntimeError(f"Invalid Droidloom package metadata for {name}.")
@@ -533,6 +524,8 @@ def parse_repo_db(archive_bytes, arch):
     runtime = packages["droidloom-runtime"]
     image = packages["droidloom-image"]
     base = packages["droidloom-base"]
+    if arch == "x86_64" and version_key(image["version"]) < version_key("0.1.0-65"):
+        raise RuntimeError("The x86_64 Android image predates the upstream Gatekeeper fix. Refresh and retry.")
     if f"droidloom-image={image['version']}" not in runtime["depends"]:
         raise RuntimeError("Droidloom runtime and image versions do not match.")
     if f"droidloom-base={base['version']}" not in image["depends"]:
@@ -545,10 +538,15 @@ def parse_repo_db(archive_bytes, arch):
     return packages
 
 
-def resolve_packages(arch):
-    db_bytes = _fetch_bytes(DB_URL.format(arch=arch), 2_000_000, timeout=30)
-    packages = parse_repo_db(db_bytes, arch)
-    release = json.loads(_fetch_bytes(RELEASES_API, 5_000_000, timeout=30).decode("utf-8"))
+def resolve_packages(arch, timeout=30):
+    db_bytes = _fetch_bytes(DB_URL.format(arch=arch), 2_000_000, timeout=timeout)
+    try:
+        packages = parse_repo_db(db_bytes, arch)
+    except (tarfile.TarError, EOFError, ValueError) as error:
+        raise RuntimeError("Invalid Droidloom repository database.") from error
+    release = json.loads(_fetch_bytes(RELEASES_API, 5_000_000, timeout=timeout).decode("utf-8"))
+    if not isinstance(release, dict) or not isinstance(release.get("assets"), list):
+        raise RuntimeError("Invalid Droidloom package release.")
     assets = {
         asset["name"]: asset
         for asset in release.get("assets", ())
@@ -565,9 +563,9 @@ def resolve_packages(arch):
     return packages
 
 
-def download_verified(entry, directory, prefix=DOWNLOAD_PREFIX):
+def download_verified(entry, directory):
     destination = Path(directory) / entry["filename"]
-    url = prefix + entry["filename"]
+    url = DOWNLOAD_PREFIX + entry["filename"]
     print(f"Downloading {entry['name']} ({entry['version']})…", flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "InfinityApps"})
     digest = hashlib.sha256()
@@ -608,17 +606,14 @@ def _validate_archive_members(listing):
     return members
 
 
-def install_archive(archive_path, root=Path("/"), previous_files=(), *, expected_files=None):
+def install_archive(archive_path, root=Path("/"), previous_files=()):
     root = Path(root)
     listing = subprocess.run(
         ["bsdtar", "-tf", str(archive_path)],
         capture_output=True, text=True, check=True,
     ).stdout
-    archive_members = _validate_archive_members(listing)
-    if expected_files is not None and (len(archive_members) != len(expected_files)
-                                       or set(archive_members) != expected_files):
-        raise RuntimeError("The InfinityOS Droidloom fallback has unexpected archive contents.")
-    with tempfile.TemporaryDirectory(prefix="droidloom-stage-") as staging_dir:
+    _validate_archive_members(listing)
+    with tempfile.TemporaryDirectory(prefix="droidloom-stage-", dir="/var/tmp") as staging_dir:
         staging = Path(staging_dir)
         subprocess.run(
             [
@@ -635,8 +630,6 @@ def install_archive(archive_path, root=Path("/"), previous_files=(), *, expected
             rel = item.relative_to(staging)
             rel_posix = rel.as_posix()
             mode = item.lstat().st_mode
-            if expected_files is not None and rel_posix in expected_files and not stat.S_ISREG(mode):
-                raise RuntimeError(f"Expected a regular file in the Droidloom fallback: {rel_posix}")
             if rel_posix in ARCHIVE_ROOT_DIRECTORIES:
                 if not stat.S_ISDIR(mode):
                     raise RuntimeError(f"Expected a directory in Droidloom archive: {rel_posix}")
@@ -956,69 +949,67 @@ def _configure_user(uid, home):
     ])
 
 
-def fallback_matches_release(arch, image_version, runtime_version):
-    return arch == "x86_64" and image_version == runtime_version == FALLBACK_VERSION
+def update_version(state, versions, gapps=None):
+    """Only offer complete upgrades. The base can lag the runtime by several builds."""
+    installed_versions = {
+        "droidloom-runtime": state.get("runtime_version"),
+        "droidloom-image": state.get("image_version"),
+        "droidloom-base": state.get("base_version"),
+    }
+    if gapps is not None:
+        installed_versions["droidloom-gapps"] = gapps.get("version")
+    newer = False
+    for name, current in installed_versions.items():
+        if name not in versions:
+            raise RuntimeError(f"Upstream has no matching {name} package. Existing installation kept.")
+        candidate = version_key(versions[name])
+        installed = version_key(current)
+        if candidate < installed:
+            raise RuntimeError(f"Refusing a downgrade of {name}. Refresh the repository and retry.")
+        newer |= candidate > installed
+    return versions["droidloom-runtime"] if newer else None
 
 
-def fallback_needed(state):
-    return (
-        isinstance(state, dict)
-        and fallback_matches_release(
-            state.get("architecture"), state.get("image_version"), state.get("runtime_version")
-        )
-        and state.get("fallback_sha256") != FALLBACK["sha256"]
-    )
+def configured_addon(spec):
+    """Keep Google Play opt-in across upgrades, including a change of Android base."""
+    if not GAPPS_READY.is_file() and not spec.get("gapps_dir"):
+        return None
+    addon = read_json(GAPPS_READY)
+    if not isinstance(addon, dict) or spec.get("gapps_dir") != str(GAPPS_DIR):
+        raise RuntimeError("Check the existing Google Play installation in InfinityApps before updating.")
+    return addon
 
 
-def fallback_already_installed(root=Path("/")):
-    for path, digest in FALLBACK_FILES.items():
-        target = root / path
-        if not target.is_file() or target.is_symlink():
-            return False
-        with target.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
-                return False
-    return True
-
-
-def repair_fallback():
-    uid, _home = _invoking_user()
-    state = read_json(READY)
-    spec = read_json(CELL_SPEC)
-    if not isinstance(spec, dict) or spec.get("host_uid") != uid:
-        raise RuntimeError("Droidloom is configured for a different desktop user.")
-    if not fallback_needed(state):
-        return
-    if not fallback_already_installed():
-        if shutil.disk_usage(IMAGES_DIR).free < FALLBACK_FREE_SPACE:
-            raise RuntimeError("Not enough free disk space to apply the InfinityOS Droidloom fallback.")
-        with tempfile.TemporaryDirectory(prefix="infinity-droidloom-fallback-") as download_dir:
-            archive = download_verified(FALLBACK, download_dir, FALLBACK_PREFIX)
-            run([str(PACKAGE_HELPER), "before-upgrade"])
-            install_archive(archive, expected_files=set(FALLBACK_FILES))
-        _restore_selinux_labels()
-    install_selinux_policy()
-    state["fallback_sha256"] = FALLBACK["sha256"]
-    atomic_write_json(READY, state)
-
-
-def initialize():
+def initialize(*, update_only=False):
     uid, home = _invoking_user()
     username = pwd.getpwuid(uid).pw_name
     os.umask(0o022)
     arch = os.uname().machine
     if arch not in SUPPORTED_ARCHES:
         raise RuntimeError("Droidloom is available on x64 and ARM64 computers.")
+    previous = read_json(READY) if READY.exists() else {}
+    spec = read_json(CELL_SPEC) if CELL_SPEC.exists() else {}
+    if not isinstance(previous, dict) or not isinstance(spec, dict):
+        raise RuntimeError("Cannot read the existing Droidloom installation records.")
+    if spec and spec.get("host_uid") != uid:
+        raise RuntimeError("Droidloom is configured for a different desktop user.")
+    if update_only and (not previous or not spec or previous.get("architecture") != arch):
+        raise RuntimeError("Droidloom is no longer installed for this desktop user.")
+    addon = configured_addon(spec)
+    packages = resolve_packages(arch)
+    versions = {name: package["version"] for name, package in packages.items()}
+    if addon is not None and not previous:
+        raise RuntimeError("Cannot update the Google Play add-on without a Droidloom installation record.")
+    if previous:
+        available = update_version(previous, versions, addon)
+        if update_only and not available:
+            print("Droidloom is already up to date.", flush=True)
+            return
     ensure_binder()
     if not supported_gpu_available():
         raise RuntimeError(
             "Droidloom requires an AMD, Intel, NVIDIA, Qualcomm Adreno or Arm Mali GPU."
         )
-    packages = resolve_packages(arch)
-    use_fallback = fallback_matches_release(
-        arch, packages["droidloom-image"]["version"], packages["droidloom-runtime"]["version"]
-    ) and packages["droidloom-image"]["sha256"] == FALLBACK_IMAGE_SHA256
-    previous = read_json(READY) or {}
     prev_files = previous.get("files") if isinstance(previous.get("files"), dict) else {}
     reuse_base = (
         previous.get("base_version") == packages["droidloom-base"]["version"]
@@ -1027,32 +1018,35 @@ def initialize():
         and bool(shutil.which("droidloomctl"))
         and bool(prev_files.get("droidloom-base"))
     )
-    required_free = 500_000_000 if reuse_base else 4_000_000_000
-    if use_fallback:
-        required_free = max(required_free, FALLBACK_FREE_SPACE)
-    if shutil.disk_usage("/var/lib").free < required_free:
-        raise RuntimeError("Not enough free disk space in /var/lib to install Droidloom.")
+    order = ["droidloom-image", "droidloom-runtime"]
+    if not reuse_base:
+        order.insert(0, "droidloom-base")
+    if addon is not None and (not reuse_base or addon["version"] != versions["droidloom-gapps"]):
+        order.append("droidloom-gapps")
+
+    # Keep large archives off the session tmpfs. Even a small runtime update
+    # replaces a 1 GiB vendor image. Fetch and verify the whole set before stop.
+    required_free = 1_500_000_000 + sum(packages[name]["size"] for name in order)
+    if not reuse_base:
+        required_free += 1_500_000_000
+    if "droidloom-gapps" in order:
+        required_free += 750_000_000
+    if shutil.disk_usage("/var/tmp").free < required_free:
+        raise RuntimeError("Not enough free disk space in /var/tmp to update Droidloom.")
 
     recorded_files = dict(prev_files)
-    order = ("droidloom-image", "droidloom-runtime") if reuse_base else (
-        "droidloom-base", "droidloom-image", "droidloom-runtime"
-    )
-    with tempfile.TemporaryDirectory(prefix="infinity-droidloom-") as download_dir:
-        downloaded = [
-            (name, download_verified(packages[name], download_dir))
-            for name in order
-        ]
-        fallback_archive = download_verified(FALLBACK, download_dir, FALLBACK_PREFIX) if use_fallback else None
+    addon_files = None
+    with tempfile.TemporaryDirectory(prefix="infinity-droidloom-", dir="/var/tmp") as download_dir:
+        downloaded = [(name, download_verified(packages[name], download_dir)) for name in order]
         install_rpm_groups()
         if PACKAGE_HELPER.is_file():
             run([str(PACKAGE_HELPER), "before-upgrade"])
-        READY.unlink(missing_ok=True)
+        print("Installing Droidloom…", flush=True)
         for name, archive in downloaded:
-            recorded_files[name] = install_archive(
-                archive, Path("/"), prev_files.get(name, ())
-            )
-        if fallback_archive is not None:
-            install_archive(fallback_archive, expected_files=set(FALLBACK_FILES))
+            if name == "droidloom-gapps":
+                addon_files = install_archive(archive, Path("/"), addon.get("files", ()))
+            else:
+                recorded_files[name] = install_archive(archive, Path("/"), prev_files.get(name, ()))
 
     _restore_selinux_labels()
     install_selinux_policy()
@@ -1061,12 +1055,20 @@ def initialize():
     if not CELL_SPEC.is_file():
         raise RuntimeError("Droidloom setup did not create /etc/droidloom/cell.json.")
     ensure_subordinate_ids(username, uid=uid, spec_path=CELL_SPEC)
+    if addon is not None:
+        updated = read_json(CELL_SPEC)
+        if not isinstance(updated, dict) or updated.get("gapps_dir") != str(GAPPS_DIR):
+            raise RuntimeError("Droidloom did not reactivate the installed Google Play add-on.")
+        if addon_files is not None:
+            atomic_write_json(GAPPS_READY, {
+                "architecture": arch, "version": versions["droidloom-gapps"],
+                "base_version": versions["droidloom-base"], "files": addon_files,
+            })
     atomic_write_json(READY, {
         "architecture": arch,
         "runtime_version": packages["droidloom-runtime"]["version"],
         "image_version": packages["droidloom-image"]["version"],
         "base_version": packages["droidloom-base"]["version"],
-        **({"fallback_sha256": FALLBACK["sha256"]} if use_fallback else {}),
         "files": recorded_files,
     })
 
@@ -1118,13 +1120,6 @@ def launch(play_store=False):
         raise RuntimeError("Finish installing Droidloom in InfinityApps before starting Android.")
     if play_store and not gapps_installed():
         raise RuntimeError("Enable Google Play for Droidloom in InfinityApps before opening Play Store.")
-    if fallback_needed(read_json(READY)):
-        result = subprocess.run(
-            ["pkexec", "/usr/bin/python3", "-I", HELPER, "--repair-fallback"],
-            capture_output=True, text=True,
-        )
-        if result.returncode or fallback_needed(read_json(READY)):
-            raise RuntimeError(result.stderr.strip() or "Droidloom needs its InfinityOS compatibility update.")
     home = Path.home()
     if sync_android_folder(home, True) and gapps_installed():
         sync_play_store_launcher(home, True)
@@ -1197,7 +1192,7 @@ if __name__ == "__main__":
         "--uninstall": deinitialize,
         "--uninstall-gapps": deinitialize_gapps,
         "--repair-selinux": repair_selinux_policy,
-        "--repair-fallback": repair_fallback,
+        "--update": lambda: initialize(update_only=True),
     }
     try:
         args = sys.argv[1:]

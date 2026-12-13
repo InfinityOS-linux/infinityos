@@ -269,12 +269,88 @@ class PortalTests(unittest.TestCase):
                 android.uninstall_gapps(home, Mock())
                 self.assertFalse(entry.exists())
 
-    def test_only_affected_existing_x86_64_version_needs_fallback(self):
-        state = {"architecture": "x86_64", "image_version": "0.1.0-63", "runtime_version": "0.1.0-63"}
-        self.assertTrue(android.fallback_needed(state))
-        self.assertFalse(android.fallback_needed(dict(state, fallback_sha256=android.FALLBACK["sha256"])))
-        self.assertFalse(android.fallback_needed(dict(state, architecture="aarch64")))
-        self.assertFalse(android.fallback_needed(dict(state, image_version="0.1.0-64")))
+    def test_upstream_gatekeeper_release_floor_allows_future_builds(self):
+        for version in ("0.1.0-63", "0.1.0-64"):
+            with self.assertRaisesRegex(RuntimeError, "Gatekeeper"):
+                android.parse_repo_db(_repo_db_bytes("x86_64", version), "x86_64")
+        for version in ("0.1.0-65", "0.1.0-100", "0.2.0-1"):
+            android.parse_repo_db(_repo_db_bytes("x86_64", version), "x86_64")
+        with patch.object(android, "_fetch_bytes", return_value=b"not a database"):
+            with self.assertRaisesRegex(RuntimeError, "repository database"):
+                android.resolve_packages("x86_64")
+
+    def test_android_upgrade_never_downgrades_or_drops_play(self):
+        state = dict(runtime_version="0.1.0-99", image_version="0.1.0-99", base_version="0.1.0-65")
+        versions = {"droidloom-runtime": "0.1.0-100", "droidloom-image": "0.1.0-100",
+                    "droidloom-base": "0.1.0-65"}
+        self.assertEqual(android.update_version(state, versions), "0.1.0-100")
+        with self.assertRaisesRegex(RuntimeError, "droidloom-gapps"):
+            android.update_version(state, versions, {"version": "4.9.20260513-65"})
+        versions["droidloom-base"] = "0.1.0-62"
+        with self.assertRaisesRegex(RuntimeError, "downgrade"):
+            android.update_version(state, versions)
+
+    def test_android_upgrade_migrates_patched_install_and_preserves_play_preference(self):
+        arch = os.uname().machine
+        packages = android.parse_repo_db(_repo_db_bytes(arch, "0.1.0-66", "0.1.0-65", "4.9.20260513-65"), arch)
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for key in ("READY", "GAPPS_READY", "CELL_SPEC", "PACKAGE_HELPER"):
+            self.enterContext(patch.object(android, key, home / key))
+        android.PACKAGE_HELPER.touch()
+        self.enterContext(patch.object(android, "_invoking_user", return_value=(os.getuid(), home)))
+        self.enterContext(patch.object(android, "resolve_packages", return_value=packages))
+        self.enterContext(patch.object(android.os, "umask"))
+        self.enterContext(patch.object(android.shutil, "disk_usage", return_value=Mock(free=10**10)))
+        for key in ("ensure_binder", "supported_gpu_available", "install_rpm_groups", "install_selinux_policy",
+                    "_restore_selinux_labels", "_configure_user", "ensure_subordinate_ids"):
+            self.enterContext(patch.object(android, key))
+        run = self.enterContext(patch.object(android, "run"))
+        download = self.enterContext(patch.object(android, "download_verified"))
+        install = self.enterContext(patch.object(android, "install_archive", return_value=["new-file"]))
+        with self.assertRaisesRegex(RuntimeError, "no longer installed"):
+            android.initialize(update_only=True)
+        android.atomic_write_json(android.CELL_SPEC, {"host_uid": os.getuid() + 1})
+        with self.assertRaisesRegex(RuntimeError, "different desktop user"):
+            android.initialize(update_only=True)
+        download.assert_not_called()
+        for play in (False, True):
+            with self.subTest(play=play):
+                state = dict(architecture=arch, image_version="0.1.0-63", runtime_version="0.1.0-63",
+                             base_version="0.1.0-62", fallback_sha256="old")
+                android.atomic_write_json(android.READY, state)
+                spec = {"host_uid": os.getuid()}
+                if play:
+                    spec["gapps_dir"] = str(android.GAPPS_DIR)
+                    android.atomic_write_json(android.GAPPS_READY, {"version": "4.9.20260513-62", "files": ["old"]})
+                android.atomic_write_json(android.CELL_SPEC, spec)
+                names = ["droidloom-base", "droidloom-image", "droidloom-runtime"]
+                if play:
+                    names.append("droidloom-gapps")
+                run.reset_mock()
+                install.reset_mock()
+                download.side_effect = [*names[:-1], RuntimeError("verification failed")]
+                with self.assertRaisesRegex(RuntimeError, "verification failed"):
+                    android.initialize(update_only=True)
+                run.assert_not_called()
+                install.assert_not_called()
+                self.assertEqual(android.read_json(android.READY), state)
+                download.side_effect = lambda entry, directory: entry["name"]
+                android.initialize(update_only=True)
+                run.assert_any_call([str(android.PACKAGE_HELPER), "before-upgrade"])
+                self.assertEqual([call.args[0] for call in install.call_args_list], names)
+                updated = android.read_json(android.READY)
+                self.assertNotIn("fallback_sha256", updated)
+                self.assertEqual(updated["runtime_version"], "0.1.0-66")
+                self.assertEqual(updated["base_version"], "0.1.0-65")
+                self.assertEqual(android.GAPPS_READY.exists(), play)
+                if play:
+                    self.assertEqual(android.read_json(android.GAPPS_READY)["version"], "4.9.20260513-65")
+                    self.assertNotIn("droidloom-gapps", updated["files"])
+                run.reset_mock()
+                download.reset_mock()
+                android.initialize(update_only=True)
+                run.assert_not_called()
+                download.assert_not_called()
 
     def test_droidloom_and_gapps_are_removable_and_uninstall_delegates_to_helper(self):
         droidloom = next(a for a in catalog.APPS if a.kind == "droidloom")
@@ -489,6 +565,9 @@ class PortalTests(unittest.TestCase):
         loader.exec_module(session)
         with patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize"]))
+            self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--update"]))
+            self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--update", "/tmp/file"]))
+            self.assertFalse(session.allowed(["/usr/bin/python3", android.HELPER, "--repair-fallback"]))
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--initialize-gapps"]))
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--uninstall"]))
             self.assertTrue(session.allowed(["/usr/bin/python3", android.HELPER, "--uninstall-gapps"]))

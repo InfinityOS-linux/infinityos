@@ -1,4 +1,4 @@
-"""Updates for GitHub RPMs and AppImages installed by InfinityApps."""
+"""Updates for GitHub RPMs, AppImages and Droidloom installed by InfinityApps."""
 
 import hashlib
 import json
@@ -12,6 +12,7 @@ import time
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import launcher_android as android
 from launcher_backend import (APPS, _latest_rpm, appimage_paths, available, install,
                               installed, latest_appimage_asset, latest_rpm_asset, run_privileged)
 
@@ -104,9 +105,16 @@ def check_github_updates(home=None):
             errors.append("InfinityApps: check timed out; some apps could not be checked")
             break
         appimage = app.kind == 'github-appimage'
-        if appimage:
+        droidloom = app.kind == 'droidloom'
+        if appimage or droidloom:
             if not available(app) or not installed(app, home):
                 continue
+            if droidloom:
+                state = android.read_json(android.READY)
+                spec = android.read_json(android.CELL_SPEC)
+                if (not isinstance(state, dict) or state.get('architecture') != arch or
+                        not isinstance(spec, dict) or spec.get('host_uid') != os.getuid()):
+                    continue
             package = None
         elif app.kind in ('github-rpm', 'winboat-rpm'):
             package = app.package or app.source.rsplit('/', 1)[-1].lower()
@@ -120,15 +128,21 @@ def check_github_updates(home=None):
         has_cache = (isinstance(cached, dict) and isinstance(cached.get('tag'), str) and
                      isinstance(cached.get('checked'), (int, float)) and
                      0 <= now - cached['checked'] < STALE_RELEASE_TTL and
-                     (not appimage or isinstance(cached.get('digest'), str)))
+                     (not appimage or isinstance(cached.get('digest'), str)) and
+                     (not droidloom or isinstance(cached.get('versions'), dict)))
         if not has_cache or now - cached['checked'] >= RELEASE_TTL:
             if now >= retry_at:
                 try:
-                    fetch = latest_appimage_asset if appimage else latest_rpm_asset
-                    release, asset = fetch(app, arch, timeout=min(15, remaining))
-                    cached = {'tag': release['tag_name'], 'checked': now}
-                    if appimage:
-                        cached['digest'] = asset['digest']
+                    if droidloom:
+                        packages = android.resolve_packages(arch, timeout=min(15, remaining / 2))
+                        versions = {name: package['version'] for name, package in packages.items()}
+                        cached = {'tag': versions['droidloom-runtime'], 'versions': versions, 'checked': now}
+                    else:
+                        fetch = latest_appimage_asset if appimage else latest_rpm_asset
+                        release, asset = fetch(app, arch, timeout=min(15, remaining))
+                        cached = {'tag': release['tag_name'], 'checked': now}
+                        if appimage:
+                            cached['digest'] = asset['digest']
                     releases[key] = cached
                     has_cache = dirty = True
                 except (OSError, ValueError, KeyError, RuntimeError, TimeoutError) as error:
@@ -144,7 +158,12 @@ def check_github_updates(home=None):
                 continue
         try:
             tag = cached['tag']
-            if appimage:
+            if droidloom:
+                version = android.update_version(state, cached['versions'], android.configured_addon(spec))
+                if version:
+                    updates.append({'kind': 'InfinityApps Android', 'name': 'Droidloom',
+                                    'version': version, 'source': app.source})
+            elif appimage:
                 binary, _desktop = appimage_paths(app, home)
                 with binary.open('rb') as current:
                     digest = hashlib.file_digest(current, 'sha256').hexdigest()

@@ -79,6 +79,7 @@ def allowed(command):
             return args[1:] in (['--enable-firewall'], ['--remove-firewall'])
         if args in (['/usr/share/infinityos/launcher_android.py', '--initialize'],
                     ['/usr/share/infinityos/launcher_android.py', '--initialize-gapps'],
+                    ['/usr/share/infinityos/launcher_android.py', '--update'],
                     ['/usr/share/infinityos/launcher_android.py', '--uninstall'],
                     ['/usr/share/infinityos/launcher_android.py', '--uninstall-gapps']):
             return True

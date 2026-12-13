@@ -83,12 +83,17 @@ to the dash. Droidloom's app catalog exports later-installed Android apps
 with their own icons and the `X-Droidloom` category, which adds them to the
 folder automatically.
 
-On x86-64, InfinityApps checks for the affected upstream `0.1.0-63` image and
-uses the verified [InfinityOS compatibility build](https://github.com/InfinityOS-linux/infinityos/releases/tag/droidloom-infinityos-0.1.0-63.1)
-for that release. It adds Gatekeeper to Android and fixes NVIDIA presentation
-in GNOME. The next launch from the Droidloom desktop entry also offers this
-update for existing affected installs. Google Play continues to use the
-matching upstream add-on.
+Droidloom comes directly from the upstream package repository. On x86-64,
+the installer requires [release 65 or newer](https://github.com/denialwm/droidloom/releases/tag/v0.1.0-65)
+for the Gatekeeper and NVIDIA fixes. InfinityUpdater offers one **Droidloom**
+update for an installed Android environment. Updating replaces the old
+InfinityOS compatibility files with the upstream runtime and vendor image.
+
+The Android base can have a different release number from the runtime.
+The updater follows the image's declared dependency and updates Google Play
+with the base only if it was already enabled. It verifies all required downloads
+before stopping the cell, keeps Android user storage in place and leaves
+normal launches independent of the network.
 
 InfinityApps installs a Fedora SELinux policy for the Droidloom service.
 After upgrading InfinityApps, an existing Droidloom installation may prompt for
