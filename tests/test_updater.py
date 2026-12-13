@@ -154,6 +154,7 @@ class UpdaterTests(unittest.TestCase):
 
         self.assertEqual(state['errors'], [])
         self.assertTrue(any(arg.startswith('--setopt=system_state_dir=') for arg in calls[0]))
+        self.assertTrue(any(arg.startswith('--setopt=system_cachedir=') for arg in calls[0]))
         self.assertIn('--assumeyes', calls[0])
 
     def test_signed_new_release_is_separate_from_ordinary_updates(self):

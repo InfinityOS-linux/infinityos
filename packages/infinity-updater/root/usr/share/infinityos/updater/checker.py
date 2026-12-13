@@ -99,6 +99,8 @@ def check_updates(report=None):
         policy = rpm_policy.exclusions()
         with tempfile.TemporaryDirectory(prefix='infinityos-dnf-state-') as state_dir:
             result = _run(['dnf', '--quiet', '--assumeyes', '--refresh',
+                           # A new user cache can inherit stale system metadata even with --refresh.
+                           f'--setopt=system_cachedir={state_dir}/cache',
                            f'--setopt=system_state_dir={state_dir}', *rpm_policy.options(policy),
                            'repoquery', '--upgrades', '--qf', '%{name}|%{evr}|%{repoid}|%{arch}\n'])
         if result.returncode:

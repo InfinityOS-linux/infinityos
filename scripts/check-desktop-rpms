@@ -37,7 +37,10 @@ def main():
         with tempfile.TemporaryDirectory() as state:
             rows = subprocess.check_output([
                 'dnf', '-qy', '--refresh', f'--forcearch={arch}',
-                f'--setopt=cachedir={state}/cache', f'--setopt=system_state_dir={state}/state',
+                # Root and unprivileged DNF use different caches. Keep both
+                # isolated to avoid seeding one architecture with old metadata.
+                f'--setopt=cachedir={state}/cache', f'--setopt=system_cachedir={state}/system',
+                f'--setopt=system_state_dir={state}/state',
                 '--repo=fedora', '--repo=updates', '--repo=infinityos',
                 '--setopt=*.skip_if_unavailable=0', 'repoquery', '--available', f'--arch={arch}',
                 '--qf', '%{name}|%{epoch}|%{version}|%{release}|%{repoid}|%{vendor}\\n', *names,
