@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-14-hdr-screenshots",
+    "date": "2026-12-14",
+    "title": "HDR screenshots, clearer notifications and gapless window snapping",
+    "summary": "Press Print Screen to save an HDR screenshot straight from GNOME. Stable build 702 also improves HDR in Steam games. Install the regular updates in InfinityUpdater and restart. You can leave Beta Updates off.",
+    "buildSha": "5fe05a5704be35f69eb6acf0c39bdba4cc2a8cdf",
+    "changes": [
+      {
+        "title": "Choose HDR for each screenshot",
+        "text": "Turn on HDR next to the pointer button to save and copy a 16-bit BT.2020/PQ PNG. The toggle appears when you capture an HDR display, a window on it or a selection that overlaps it. It starts off each time, so you can still take standard SDR screenshots."
+      },
+      {
+        "title": "Steam games get more accurate brightness information",
+        "text": "On x86_64, Gamescope now passes your display’s brightness limits to supported Proton games. Our Proton test reported 497 nits for a 500-nit display target, down from 1,499. Turn on “Use Game HDR Calibration” to let supported games control HDR10 and scRGB output when Gamescope presents their frames directly. We also fixed a Gamescope shutdown issue on NVIDIA."
+      },
+      {
+        "title": "Record lossless HDR video",
+        "text": "With FFmpeg installed, run mutter-hdr-capture --seconds 10 --fps 15 recording.mkv and choose an HDR display in the screen picker. This saves ten seconds of 10-bit video without audio or the pointer. Use a new filename and allow plenty of disk space. The HDR toggle in Print Screen applies only to still images."
+      },
+      {
+        "title": "Notifications and window snapping",
+        "text": "Banners from GSConnect and other apps now have a blurred backdrop and clearer action buttons. Snapped windows meet at the edges by default, even when the screen width doesn’t divide evenly. Any custom gap sizes you set stay in place."
+      },
+      {
+        "title": "Experimental highlight range on SDR laptops",
+        "text": "On compatible built-in panels with a linear backlight, mutter-hdr-calibrate extend can reserve brightness for highlights while the laptop is plugged in. This option is off by default and requires measured brightness values."
+      }
+    ]
+  },
+  {
     "id": "2026-12-13-hdr-steam-dock",
     "date": "2026-12-13",
     "title": "HDR arrives on the stable channel and windows minimize to their dock icons",
