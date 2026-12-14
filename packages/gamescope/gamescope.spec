@@ -6,7 +6,7 @@
 
 Name:           gamescope
 Version:        3.16.31
-Release:        3.infinityos%{?dist}
+Release:        4.infinityos%{?dist}
 Vendor:         InfinityOS
 Summary:        Micro-compositor for video games on Wayland
 # Automatically converted from old format: BSD - review is highly recommended.
@@ -31,6 +31,7 @@ Patch:          0001-cstdint.patch
 Patch:          Allow-to-use-system-wlroots.patch
 Patch:          Use-system-stb-glm.patch
 Patch:          infinityos-hdr.patch
+Patch:          infinityos-shutdown.patch
 
 BuildRequires:  cmake
 BuildRequires:  gcc
@@ -144,6 +145,9 @@ export PKG_CONFIG_PATH=pkgconfig
 %{_datadir}/vulkan/implicit_layer.d/VkLayer_FROG_gamescope_wsi.*.json
 
 %changelog
+* Mon Dec 14 2026 Infinity OS Contributors <noreply@infinityos.org> - 3.16.31-4.infinityos
+- Drain nested Vulkan work before driver teardown on Wayland
+
 * Mon Dec 14 2026 Infinity OS Contributors <noreply@infinityos.org> - 3.16.31-3.infinityos
 - Relay the Wayland display target and Windows HDR calibration for Proton
 

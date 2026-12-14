@@ -1,0 +1,69 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 6a0fdb1..38bed99 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1113,6 +1113,11 @@ int main(int argc, char **argv)
+ 
+ 	steamCompMgrThread.join();
+ 
++	// The driver may unregister Vulkan entry points before C++ global
++	// destructors run. Drain the nested renderer while the driver is live.
++	if ( eCurrentBackend == gamescope::GamescopeBackend::Wayland )
++		g_device.ShutdownNestedRenderer();
++
+ 	gamescope::Process::KillAllChildren( getpid(), SIGTERM );
+ 	gamescope::Process::WaitForAllChildren();
+ }
+diff --git a/src/rendervulkan.cpp b/src/rendervulkan.cpp
+index 220e555..d014387 100644
+--- a/src/rendervulkan.cpp
++++ b/src/rendervulkan.cpp
+@@ -1201,6 +1201,23 @@ VkPipeline CVulkanDevice::compilePipeline(uint32_t layerCount, uint32_t ycbcrMas
+ 	return result;
+ }
+ 
++void CVulkanDevice::ShutdownNestedRenderer()
++{
++	if (!m_bInitialized)
++		return;
++
++	if (m_pipelineThread.joinable())
++	{
++		m_pipelineThread.request_stop();
++		m_pipelineThread.join();
++	}
++
++	waitIdle(true);
++	m_unusedCmdBufs.clear();
++	g_reshadeManager.clear();
++	g_output = {};
++}
++
+ void CVulkanDevice::compileAllPipelines(std::stop_token st)
+ {
+ 	pthread_setname_np( pthread_self(), "gamescope-shdr" );
+@@ -1231,7 +1248,11 @@ void CVulkanDevice::compileAllPipelines(std::stop_token st)
+ 					{
+ 						std::lock_guard<std::mutex> lock(m_pipelineMutex);
+ 						PipelineInfo_t key = {info.shaderType, layerCount, ycbcrMask, blur_layers, info.compositeDebug};
+-						if (st.stop_requested()) return;
++						if (st.stop_requested())
++						{
++							vk.DestroyPipeline(device(), newPipeline, nullptr);
++							return;
++						}
+ 						auto result = m_pipelineMap.emplace(std::make_pair(key, newPipeline));
+ 						if (!result.second)
+ 							vk.DestroyPipeline(device(), newPipeline, nullptr);
+diff --git a/src/rendervulkan.hpp b/src/rendervulkan.hpp
+index fa519db..d9af04e 100644
+--- a/src/rendervulkan.hpp
++++ b/src/rendervulkan.hpp
+@@ -831,6 +831,7 @@ class CVulkanDevice
+ {
+ public:
+ 	bool BInit(VkInstance instance, VkSurfaceKHR surface);
++	void ShutdownNestedRenderer();
+ 
+ 	VkSampler sampler(SamplerState key);
+ 	VkPipeline pipeline(ShaderType type, uint32_t layerCount = 1, uint32_t ycbcrMask = 0, uint32_t blur_layers = 0, uint32_t colorspace_mask = 0, uint32_t output_eotf = EOTF_Gamma22, bool itm_enable = false);

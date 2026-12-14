@@ -252,8 +252,8 @@ if [[ $(uname -m) == x86_64 ]]; then
         echo 'Gamescope package is missing or its RPM metadata cannot be read' >&2
         exit 1
     }
-    [[ "$gamescope_release" == '3.16.31-3.infinityos.fc45.x86_64' ]] || {
-        echo "Infinity OS Gamescope HDR and NVIDIA fixes is missing from ISO: found $gamescope_release; expected 3.16.31-3.infinityos.fc45.x86_64" >&2
+    [[ "$gamescope_release" == '3.16.31-4.infinityos.fc45.x86_64' ]] || {
+        echo "Infinity OS Gamescope HDR and NVIDIA fixes is missing from ISO: found $gamescope_release; expected 3.16.31-4.infinityos.fc45.x86_64" >&2
         exit 1
     }
 fi
