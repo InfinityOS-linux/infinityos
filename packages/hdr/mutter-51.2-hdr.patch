@@ -1,9 +1,9 @@
 diff --git a/HDR.md b/HDR.md
 new file mode 100644
-index 0000000..94afcad
+index 0000000..d37bd49
 --- /dev/null
 +++ b/HDR.md
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,111 @@
 +# Experimental HDR support for Mutter 51.2
 +
 +Branch `infinityos/hdr-51` starts at GNOME 51.2 (`4613adac57f3`). It is for development and isolated testing. Keep your distribution compositor installed.
@@ -37,7 +37,20 @@ index 0000000..94afcad
 +
 +GNOME’s existing PipeWire monitor source offers BT.2020 PQ to compatible consumers. When a consumer requests BT.709 gamma 2.2 on an HDR monitor, the fork renders an independent SDR image. It uses SDR white as the peak, fits colors to BT.709 and uses the existing highlight curve. For PQ and extended scRGB without peak metadata it uses a conservative 10,000-nit source bound for this SDR conversion only. The shared-memory path repaints when the view’s color state differs from the recording target. The DMA-BUF blending cache checks image size and both color states before reuse.
 +
-+The integration test paints four PQ and four HLG patches onto a virtual HDR monitor and reads the BGRx pixels from a real PipeWire shared-memory stream. It checks each channel against the reference within two 8-bit levels. The same test negotiates PQ in both 10-bit RGB layouts and RGBA F16, verifies the packed pixels and checks full and cropped stage screenshots. Explicit HDR screenshots and shared-memory HDR recordings use floating-point render targets. Standard SDR consumers get a bounded highlight curve, including when a PQ or scRGB surface moves to an SDR display. This does not add a new file format to GNOME Shell. Window-only recording and DMA-BUF interoperability still need hardware checks.
++The integration test paints four PQ and four HLG patches onto a virtual HDR monitor and reads the BGRx pixels from a real PipeWire shared-memory stream. It checks each channel against the reference within two 8-bit levels. The same test negotiates PQ in both 10-bit RGB layouts and RGBA F16, verifies the packed pixels and checks full and cropped stage screenshots. Explicit HDR screenshots and shared-memory HDR recordings use floating-point render targets. Standard SDR consumers get a bounded highlight curve, including when a PQ or scRGB surface moves to an SDR display. This does not add a new file format to GNOME Shell. On an NVIDIA RTX 4060, an isolated virtual HDR output also passed explicit-sync DMA-BUF readback for PQ monitor capture and SDR monitor, area and window capture.
++
++### Saving HDR files
++
++With the InfinityOS RPMs, enable HDR in Settings, run one of these commands, and select one monitor in the desktop portal. A new permission prompt is requested for each capture. No permission is saved.
++
++```sh
++mutter-hdr-capture screenshot.png
++mutter-hdr-capture --seconds 10 --fps 15 recording.mkv
++```
++
++The PNG stores RGB in 16-bit channels with a full-range BT.2020/PQ cICP tag. The video stores lossless 10-bit RGB using FFV1 in Matroska. Both start from 10-bit PipeWire frames, exclude the pointer and audio, and require an HDR-aware viewer. Some viewers ignore PNG color metadata. Video capture samples the latest frame at the chosen rate and repeats frames for static content. Recordings can be large. Reduce the frame rate if the encoder falls behind. Select a new file name on a filesystem that supports hard links. An incompatible source, interrupted capture or encoding error leaves the destination untouched. The usual GNOME screenshot shortcut still saves SDR images.
++
++The helper requires libportal with Python GObject bindings, FFmpeg and PipeWire. Run `python3 tools/test-hdr-capture.py` to verify the encoder without access to a screen.
 +
 +## Per-monitor calibration
 +
@@ -5821,11 +5834,394 @@ index 0000000..509b5b8
 +        main()
 +    except (GLib.Error, OSError, ValueError) as exc:
 +        sys.exit(str(exc))
+diff --git a/tools/hdr-capture.py b/tools/hdr-capture.py
+new file mode 100644
+index 0000000..17a582a
+--- /dev/null
++++ b/tools/hdr-capture.py
+@@ -0,0 +1,137 @@
++#!/usr/bin/python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Save one HDR monitor through the GNOME screen picker."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import struct
++import subprocess
++import sys
++import tempfile
++import zlib
++
++import gi
++
++gi.require_version("Xdp", "1.0")
++from gi.repository import GLib, Xdp
++
++
++READER = str(Path(__file__).resolve().parents[1] / "libexec" / "mutter-hdr-reader")
++
++
++def portal_call(start, finish, *args):
++    loop = GLib.MainLoop()
++    replies = []
++
++    def done(source, result, *_):
++        replies.append(result)
++        loop.quit()
++
++    start(*args, None, done)
++    if not replies:
++        loop.run()
++    return finish(replies[0])
++
++
++def tag_png(path):
++    # PNG cICP uses BT.2020 primaries, PQ, RGB matrix and full range.
++    data = path.read_bytes()
++    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR" or data[24:26] != b"\x10\x02":
++        raise ValueError("Expected a 16-bit RGB PNG")
++    color = b"cICP" + bytes((9, 16, 0, 1))
++    out = bytearray(data[:33])
++    out.extend(struct.pack(">I", 4) + color + struct.pack(">I", zlib.crc32(color)))
++    offset = 33
++    while offset < len(data):
++        size = int.from_bytes(data[offset:offset + 4], "big") + 12
++        if offset + size > len(data):
++            raise ValueError("Truncated PNG")
++        if data[offset + 4:offset + 8] not in {b"cICP", b"sRGB", b"gAMA", b"cHRM", b"iCCP"}:
++            out.extend(data[offset:offset + size])
++        offset += size
++    if out[-8:-4] != b"IEND":
++        raise ValueError("Missing PNG end marker")
++    path.write_bytes(out)
++
++
++def capture(fd, node, destination, seconds, fps):
++    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
++        output = Path(tmp) / ("video.mkv" if seconds else "frame.png")
++        command = [READER, str(fd), str(node), str(seconds), str(fps)]
++        with subprocess.Popen(command, pass_fds=(fd,), stdout=subprocess.PIPE, bufsize=0) as reader:
++            try:
++                line = reader.stdout.readline(64)
++                if not line:
++                    raise RuntimeError("The monitor did not supply HDR frames")
++                width, height = map(int, line.split())
++                args = ["ffmpeg", "-nostdin", "-v", "error", "-f", "rawvideo",
++                        "-pixel_format", "x2rgb10le", "-video_size", f"{width}x{height}",
++                        "-framerate", str(fps), "-i", "pipe:0", "-color_range", "pc",
++                        "-colorspace", "rgb", "-color_primaries", "bt2020", "-color_trc", "smpte2084"]
++                if seconds:
++                    args += ["-vf", "format=gbrp10le,setparams=range=full:color_primaries=bt2020:color_trc=smpte2084:colorspace=gbr",
++                             "-c:v", "ffv1", "-level", "3", "-pix_fmt", "gbrp10le"]
++                else:
++                    args += ["-frames:v", "1", "-pix_fmt", "rgb48be", "-update", "1"]
++                subprocess.run([*args, str(output)], stdin=reader.stdout, check=True,
++                               timeout=seconds + 30)
++                if reader.wait(timeout=5):
++                    raise RuntimeError("HDR capture interrupted")
++            finally:
++                if reader.poll() is None:
++                    reader.kill()
++        if not seconds:
++            tag_png(output)
++        os.chmod(output, 0o600)
++        os.link(output, destination)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("output", type=Path, help="New .png screenshot or lossless .mkv video")
++    parser.add_argument("--seconds", type=int, help="Video duration from 1 to 3600 seconds")
++    parser.add_argument("--fps", type=int, default=15, help="Video frames per second (1–60)")
++    args = parser.parse_args()
++    video = args.seconds is not None
++    if video and not 1 <= args.seconds <= 3600:
++        parser.error("--seconds must be between 1 and 3600")
++    if not 1 <= args.fps <= 60:
++        parser.error("--fps must be between 1 and 60")
++    if args.output.suffix.lower() != (".mkv" if video else ".png"):
++        parser.error("Use .png for a screenshot or .mkv with --seconds for video")
++    if os.path.lexists(args.output):
++        parser.error("Choose a new file name")
++    if not args.output.parent.is_dir():
++        parser.error("The output folder does not exist")
++    if not shutil.which("ffmpeg"):
++        parser.error("Install FFmpeg to use HDR capture")
++    portal = Xdp.Portal.new()
++    session = portal_call(portal.create_screencast_session, portal.create_screencast_session_finish,
++                          Xdp.OutputType.MONITOR, Xdp.ScreencastFlags.NONE,
++                          Xdp.CursorMode.HIDDEN, Xdp.PersistMode.NONE, None)
++    try:
++        if not portal_call(session.start, session.start_finish, None):
++            raise RuntimeError("Screen selection cancelled")
++        streams = session.get_streams().unpack()
++        if len(streams) != 1:
++            raise RuntimeError("Select one HDR monitor")
++        fd = session.open_pipewire_remote()
++        if fd < 0:
++            raise RuntimeError("Could not open the portal's PipeWire connection")
++        try:
++            capture(fd, streams[0][0], args.output, args.seconds or 0, args.fps)
++        finally:
++            os.close(fd)
++    finally:
++        session.close()
++    print(f"Saved {args.output}")
++
++
++if __name__ == "__main__":
++    try:
++        main()
++    except KeyboardInterrupt:
++        sys.exit(130)
++    except (GLib.Error, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
++        sys.exit(str(error))
+diff --git a/tools/hdr-reader.c b/tools/hdr-reader.c
+new file mode 100644
+index 0000000..90b6502
+--- /dev/null
++++ b/tools/hdr-reader.c
+@@ -0,0 +1,234 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/* Read one PQ monitor from the PipeWire remote opened by the screen picker.
++ * stdout is a size line, then packed little-endian XRGB2101010 frames.
++ * Only run the process callback on the main loop, never on a realtime thread. */
++#include <errno.h>
++#include <stdbool.h>
++#include <unistd.h>
++#include <string.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <time.h>
++#include <pipewire/pipewire.h>
++#include <spa/param/video/format-utils.h>
++#include <spa/param/buffers.h>
++
++static struct pw_stream *stream;
++static struct spa_video_info_raw video;
++static unsigned char *pixels;
++static size_t length;
++static bool failed;
++
++static void
++on_state (void *data, enum pw_stream_state old, enum pw_stream_state state,
++          const char *error)
++{
++  if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED ||
++      (pixels && state == PW_STREAM_STATE_PAUSED))
++    {
++      fprintf (stderr, "Screen capture closed: %s\n", error ?: "disconnected");
++      failed = true;
++    }
++}
++
++static void
++on_param (void *data, uint32_t id, const struct spa_pod *param)
++{
++  struct spa_rectangle previous = video.size;
++  uint8_t bytes[512];
++  struct spa_pod_builder builder = SPA_POD_BUILDER_INIT (bytes, sizeof bytes);
++  const struct spa_pod *buffers;
++
++  if (id != SPA_PARAM_Format)
++    return;
++  if (!param)
++    {
++      if (pixels)
++        failed = true;
++      return;
++    }
++
++  if (spa_format_video_raw_parse (param, &video) < 0 ||
++      video.format != SPA_VIDEO_FORMAT_xRGB_210LE ||
++      video.transfer_function != SPA_VIDEO_TRANSFER_SMPTE2084 ||
++      video.color_primaries != SPA_VIDEO_COLOR_PRIMARIES_BT2020 ||
++      !video.size.width || !video.size.height ||
++      video.size.width > 16384 || video.size.height > 16384 ||
++      (pixels && (previous.width != video.size.width || previous.height != video.size.height)))
++    {
++      fprintf (stderr, "Expected a fixed-size 10-bit PQ / BT.2020 monitor\n");
++      failed = true;
++      return;
++    }
++  buffers = spa_pod_builder_add_object (
++    &builder, SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers,
++    SPA_PARAM_BUFFERS_buffers, SPA_POD_CHOICE_RANGE_Int (4, 2, 8),
++    SPA_PARAM_BUFFERS_dataType, SPA_POD_Int (1 << SPA_DATA_MemFd));
++  if (pw_stream_update_params (stream, &buffers, 1) < 0)
++    failed = true;
++}
++
++static void
++on_process (void *data)
++{
++  struct pw_buffer *buffer = pw_stream_dequeue_buffer (stream);
++  struct spa_data *plane;
++  size_t row = (size_t) video.size.width * 4;
++  size_t height = video.size.height;
++
++  if (!buffer)
++    return;
++  if (failed || !buffer->buffer->n_datas)
++    goto done;
++  plane = &buffer->buffer->datas[0];
++  if (!plane->chunk || !plane->chunk->size ||
++      plane->chunk->flags & SPA_CHUNK_FLAG_CORRUPTED)
++    goto done;
++  if (!row || !height || !plane->data || plane->type != SPA_DATA_MemFd ||
++      plane->chunk->stride < (int) row ||
++      plane->chunk->offset > plane->maxsize ||
++      plane->chunk->size > plane->maxsize - plane->chunk->offset ||
++      (height - 1) * plane->chunk->stride + row > plane->chunk->size)
++    {
++      fprintf (stderr, "Invalid PipeWire frame\n");
++      failed = true;
++      goto done;
++    }
++  if (!pixels)
++    {
++      length = height * row;
++      pixels = malloc (length);
++      if (!pixels)
++        {
++          failed = true;
++          goto done;
++        }
++    }
++  for (size_t y = 0; y < height; y++)
++    memcpy (pixels + y * row,
++            (uint8_t *) plane->data + plane->chunk->offset + y * plane->chunk->stride,
++            row);
++done:
++  pw_stream_queue_buffer (stream, buffer);
++}
++
++static const struct pw_stream_events events = {
++  PW_VERSION_STREAM_EVENTS,
++  .state_changed = on_state,
++  .param_changed = on_param,
++  .process = on_process,
++};
++
++static int64_t
++now_ms (void)
++{
++  struct timespec ts;
++  clock_gettime (CLOCK_MONOTONIC, &ts);
++  return ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
++}
++
++int
++main (int argc, char **argv)
++{
++  struct pw_loop *loop;
++  struct pw_context *context;
++  struct pw_core *core;
++  struct spa_hook hook = { 0 };
++  uint8_t bytes[1024];
++  struct spa_pod_builder builder = SPA_POD_BUILDER_INIT (bytes, sizeof bytes);
++  const struct spa_pod *format;
++  int fd, fps, seconds;
++  uint32_t node;
++  int64_t start, deadline, frames = 0;
++
++  if (argc != 5 || isatty (STDOUT_FILENO))
++    return 2;
++  fd = atoi (argv[1]);
++  node = strtoul (argv[2], NULL, 10);
++  seconds = atoi (argv[3]);
++  fps = atoi (argv[4]);
++  if (fd < 3 || !node || node == PW_ID_ANY || seconds < 0 || seconds > 3600 ||
++      fps < 1 || fps > 60)
++    return 2;
++
++  pw_init (NULL, NULL);
++  loop = pw_loop_new (NULL);
++  if (!loop)
++    return 1;
++  pw_loop_enter (loop);
++  context = pw_context_new (loop, NULL, 0);
++  if (!context)
++    return 1;
++  core = pw_context_connect_fd (context, fd, NULL, 0);
++  if (!core)
++    return 1;
++
++  stream = pw_stream_new (core, "InfinityOS HDR Capture",
++                          pw_properties_new (PW_KEY_MEDIA_TYPE, "Video",
++                                             PW_KEY_MEDIA_CATEGORY, "Capture", NULL));
++  if (!stream)
++    return 1;
++  pw_stream_add_listener (stream, &hook, &events, NULL);
++  format = spa_pod_builder_add_object (
++    &builder, SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
++    SPA_FORMAT_mediaType, SPA_POD_Id (SPA_MEDIA_TYPE_video),
++    SPA_FORMAT_mediaSubtype, SPA_POD_Id (SPA_MEDIA_SUBTYPE_raw),
++    SPA_FORMAT_VIDEO_format, SPA_POD_Id (SPA_VIDEO_FORMAT_xRGB_210LE),
++    SPA_FORMAT_VIDEO_colorPrimaries, SPA_POD_Id (SPA_VIDEO_COLOR_PRIMARIES_BT2020),
++    SPA_FORMAT_VIDEO_transferFunction, SPA_POD_Id (SPA_VIDEO_TRANSFER_SMPTE2084),
++    SPA_FORMAT_VIDEO_maxFramerate, SPA_POD_CHOICE_RANGE_Fraction (
++      &SPA_FRACTION (fps, 1), &SPA_FRACTION (1, 1), &SPA_FRACTION (fps, 1)));
++  if (pw_stream_connect (stream, PW_DIRECTION_INPUT, node,
++                         PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS,
++                         &format, 1) < 0)
++    return 1;
++
++  deadline = now_ms () + 8000;
++  while (!failed && !pixels && now_ms () < deadline)
++    {
++      int ret = pw_loop_iterate (loop, 100);
++      if (ret < 0 && ret != -EINTR)
++        failed = true;
++    }
++  if (!pixels || failed)
++    {
++      fprintf (stderr, "No PQ frames. Check HDR is enabled on the selected monitor.\n");
++      return 1;
++    }
++  printf ("%u %u\n", video.size.width, video.size.height);
++  start = now_ms ();
++  /* PipeWire only sends changed frames. Repeat static content at the selected rate. */
++  do
++    {
++      if (fwrite (pixels, 1, length, stdout) != length || fflush (stdout))
++        return 1;
++      frames++;
++      if (frames >= (int64_t) seconds * fps)
++        break;
++      deadline = start + frames * 1000 / fps;
++      if (now_ms () - deadline > 2000)
++        {
++          fprintf (stderr, "Encoder too slow. Reduce the frame rate.\n");
++          return 1;
++        }
++      do
++        {
++          int wait = SPA_CLAMP (deadline - now_ms (), 0, 100);
++          int ret = pw_loop_iterate (loop, wait);
++          if (ret < 0 && ret != -EINTR)
++            failed = true;
++        }
++      while (!failed && now_ms () < deadline);
++    }
++  while (!failed);
++
++  spa_hook_remove (&hook);
++  pw_stream_destroy (stream);
++  pw_core_disconnect (core);
++  pw_context_destroy (context);
++  pw_loop_leave (loop);
++  pw_loop_destroy (loop);
++  pw_deinit ();
++  free (pixels);
++  return failed;
++}
 diff --git a/tools/meson.build b/tools/meson.build
-index 639e0cf..cdd2cb5 100644
+index 639e0cf..18ebaba 100644
 --- a/tools/meson.build
 +++ b/tools/meson.build
-@@ -1,3 +1,11 @@
+@@ -1,3 +1,26 @@
 +install_data(
 +  'hdr-calibrate.py',
 +  rename: 'mutter-hdr-calibrate',
@@ -5833,6 +6229,21 @@ index 639e0cf..cdd2cb5 100644
 +  install_mode: 'rwxr-xr-x',
 +  install_tag: 'runtime',
 +)
++
++if have_remote_desktop
++  executable('mutter-hdr-reader',
++    'hdr-reader.c',
++    dependencies: libpipewire_dep,
++    install: true,
++    install_dir: libexecdir,
++  )
++  install_data('hdr-capture.py',
++    rename: 'mutter-hdr-capture',
++    install_dir: bindir,
++    install_mode: 'rwxr-xr-x',
++    install_tag: 'runtime',
++  )
++endif
 +
  install_data(
    'gdctl',
@@ -6000,6 +6411,102 @@ index 0000000..e0542bd
 +        self.assertEqual(settings.get_value(tool.KEY).unpack(), [(*a, 600, 175)])
 +        tool.update_profile(settings, b, None)
 +        tool.update(settings, a, None)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/test-hdr-capture.py b/tools/test-hdr-capture.py
+new file mode 100644
+index 0000000..6da73f1
+--- /dev/null
++++ b/tools/test-hdr-capture.py
+@@ -0,0 +1,90 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""File-level checks. No screen, portal connection or display contents needed."""
++import importlib.util
++import json
++import os
++from pathlib import Path
++import shutil
++import struct
++import subprocess
++import tempfile
++import unittest
++from unittest.mock import Mock, patch
++
++spec = importlib.util.spec_from_file_location("capture", Path(__file__).with_name("hdr-capture.py"))
++capture = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(capture)
++
++
++class CaptureTest(unittest.TestCase):
++    def setUp(self):
++        directory = tempfile.TemporaryDirectory()
++        self.addCleanup(directory.cleanup)
++        self.directory = Path(directory.name)
++        self.fd = os.open("/dev/null", os.O_RDONLY)
++        self.addCleanup(os.close, self.fd)
++
++    def test_existing(self):
++        path = self.directory / "old.png"
++        path.write_bytes(b"old")
++        with patch("sys.argv", ["capture", str(path)]), self.assertRaises(SystemExit) as exc:
++            capture.main()
++        self.assertEqual(exc.exception.code, 2)
++        self.assertEqual(path.read_bytes(), b"old")
++
++    def test_cancelled_picker(self):
++        session = Mock()
++        path = self.directory / "cancelled.png"
++        with (patch("sys.argv", ["capture", str(path)]),
++              patch.object(capture.shutil, "which", return_value="/usr/bin/ffmpeg"),
++              patch.object(capture, "Xdp"),
++              patch.object(capture, "portal_call", side_effect=[session, False]),
++              self.assertRaisesRegex(RuntimeError, "cancelled")):
++            capture.main()
++        session.close.assert_called_once()
++        session.open_pipewire_remote.assert_not_called()
++        self.assertFalse(path.exists())
++
++    def test_no_pq(self):
++        with patch.object(capture, "READER", "/usr/bin/false"), self.assertRaises(RuntimeError):
++            capture.capture(self.fd, 1, self.directory / "sdr.png", 0, 15)
++        self.assertEqual(list(self.directory.iterdir()), [])
++
++    def test_wrong_depth(self):
++        path = self.directory / "sdr.png"
++        path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(32))
++        with self.assertRaises(ValueError):
++            capture.tag_png(path)
++
++    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
++    def test_file_roundtrip(self):
++        reader = self.directory / "reader"
++        reader.write_text("""#!/usr/bin/python3
++import struct, sys
++print("64 32", flush=True)
++sys.stdout.buffer.write(struct.pack("<I", (923 << 20) | (594 << 10) | 497) *
++                        64 * 32 * max(1, int(sys.argv[3]) * int(sys.argv[4])))
++""")
++        reader.chmod(0o700)
++        for extension, seconds in [("png", 0), ("mkv", 1)]:
++            path = self.directory / ("image." + extension)
++            with patch.object(capture, "READER", str(reader)):
++                capture.capture(self.fd, 1, path, seconds, 3)
++            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
++            stream = json.loads(subprocess.check_output(
++                ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", path]
++            ))["streams"][0]
++            self.assertEqual(stream["color_transfer"], "smpte2084")
++            self.assertEqual(stream["color_primaries"], "bt2020")
++            self.assertEqual(stream["color_range"], "pc")
++            self.assertEqual(int(stream["nb_read_frames"]), 3 if seconds else 1)
++            data = subprocess.check_output(
++                ["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1",
++                 "-pix_fmt", "gbrp10le", "-f", "rawvideo", "-"])
++            channels = [struct.unpack_from("<H", data, plane * 64 * 32 * 2)[0] for plane in range(3)]
++            self.assertEqual(channels, [594, 497, 923])
 +
 +
 +if __name__ == "__main__":

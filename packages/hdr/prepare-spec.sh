@@ -20,8 +20,8 @@ case "$name" in
     grep -q '^%autosetup -S git ' "$spec"
     grep -qx '%{_bindir}/mutter' "$spec"
     sed -i -e 's/^%global wayland_protocols_version 1.48$/%global wayland_protocols_version 1.49/' \
-      -e '/^%{_bindir}\/mutter$/a%{_bindir}/mutter-hdr-calibrate' "$spec"
-    extra="Provides: infinityos-hdr-mutter = $run\nRequires: python3-gobject" ;;
+      -e '/^%{_bindir}\/mutter$/a%{_bindir}/mutter-hdr-calibrate\n%{_bindir}/mutter-hdr-capture\n%{_libexecdir}/mutter-hdr-reader' "$spec"
+    extra="Provides: infinityos-hdr-mutter = $run\nRequires: python3-gobject\nRequires: libportal\nRecommends: /usr/bin/ffmpeg" ;;
   gnome-control-center)
     version=51.2.1
     grep -q '^%autosetup -p1 ' "$spec"
