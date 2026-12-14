@@ -9,15 +9,15 @@ export const html = `<!doctype html>
 <main>
 <section>
 <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="54" height="37" rx="6"/><path d="M22 55h20M32 46v9M24 28l8-8 8 8m-8-7v15"/></svg>
-<h1 id="title">View a shared screen</h1>
+<h1 id="title">Join a live stream</h1>
 <p id="info" role="status">Only join someone you trust. A direct connection can reveal your IP address to the host.</p>
 <strong id="code"></strong>
 <button hidden id="join">Request access</button>
 </section>
-<video hidden muted autoplay playsinline aria-label="Shared screen"></video>
+<video hidden muted autoplay playsinline aria-label="Shared video"></video>
 </main>
 <footer><span id="status">View only · No audio</span>
-<button hidden id="full">Full screen</button><button hidden id="leave">Leave</button></footer>
+<button hidden id="sound">Unmute</button><button hidden id="full">Full screen</button><button hidden id="leave">Leave</button></footer>
 </html>`;
 
 export const style = `
@@ -34,7 +34,7 @@ button{color:white;background:#343343;border:0;border-radius:12px;padding:12px 2
 button:hover{filter:brightness(1.16)}#join{background:#bdaaff;color:#17112b}
 video{width:100%;height:calc(100dvh - 146px);object-fit:contain;background:black}
 footer span{margin-right:auto}footer{min-height:46px}footer button{padding:10px 14px}
-@media(max-width:450px){footer{gap:7px;font-size:.8rem}footer button{padding:10px}}
+@media(max-width:450px){footer{gap:5px;font-size:.8rem;flex-wrap:wrap}footer button{padding:9px}}
 `;
 
 export const script = String.raw`
@@ -44,6 +44,15 @@ const panel = document.querySelector('section');
 const ticket = location.hash.slice(1);
 history.replaceState(null, '', '/');
 let peer, socket, timer, ended = false;
+const stream = new MediaStream();
+function status() {
+    get('status').textContent = 'Live · ' + video.videoWidth + '×' + video.videoHeight;
+}
+get('sound').onclick = () => {
+    video.muted = !video.muted;
+    get('sound').textContent = video.muted ? 'Unmute' : 'Mute';
+    video.play().catch(() => { video.controls = true; });
+};
 function show(title, info) {
     get('title').textContent = title;
     get('info').textContent = info;
@@ -57,7 +66,7 @@ function end(reason = 'Ask the host for a new link to join again.') {
     peer?.close();
     video.srcObject = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    video.hidden = get('leave').hidden = get('full').hidden = true;
+    video.hidden = get('sound').hidden = get('leave').hidden = get('full').hidden = true;
     panel.hidden = false;
     get('status').textContent = 'Disconnected';
     show('Session ended', reason);
@@ -70,7 +79,9 @@ const pending = [];
 async function handle(raw) {
     if (ended) return;
     const message = JSON.parse(raw);
-    if (message.type === 'joined') {
+    if (message.type === 'removed') {
+        end('The host declined or ended your access.');
+    } else if (message.type === 'joined') {
         show('Waiting for approval', 'Tell the host this code so they can verify your request.');
         get('code').textContent = message.code;
     } else if (message.type === 'offer') {
@@ -78,13 +89,18 @@ async function handle(raw) {
         timer = setTimeout(() => end(failed), 45000);
         peer = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.cloudflare.com:3478'}]});
         peer.onicecandidate = ({candidate}) => {
-            if (candidate?.candidate) send({type: 'ice', candidate: candidate.candidate});
+            if (candidate?.candidate) send({type: 'ice', candidate: candidate.candidate, index: candidate.sdpMLineIndex ?? 0});
         };
         peer.onconnectionstatechange = () => {
             if (['disconnected','failed','closed'].includes(peer.connectionState)) end(failed);
         };
         peer.ontrack = ({track}) => {
-            video.srcObject = new MediaStream([track]);
+            stream.addTrack(track);
+            if (track.kind === 'audio') {
+                get('sound').hidden = false;
+                return;
+            }
+            video.srcObject = stream;
             panel.hidden = true;
             video.hidden = false;
             get('status').textContent = 'Connecting…';
@@ -96,7 +112,7 @@ async function handle(raw) {
         await peer.setLocalDescription(await peer.createAnswer());
         send({type:'answer', sdp:peer.localDescription.sdp});
     } else if (message.type === 'ice') {
-        const ice = {candidate:message.candidate, sdpMLineIndex:0};
+        const ice = {candidate:message.candidate, sdpMLineIndex:message.index ?? 0};
         if (peer?.remoteDescription) await peer.addIceCandidate(ice);
         else pending.push(ice);
     }
@@ -105,7 +121,8 @@ video.onplaying = () => {
     if (ended) return;
     clearTimeout(timer);
     panel.hidden = true;
-    get('status').textContent = 'Live · View only';
+    status();
+    video.onresize = () => { if (!ended) status(); };
     video.hidden = false;
     get('full').hidden = !video.requestFullscreen && !video.webkitEnterFullscreen;
 };
@@ -124,7 +141,7 @@ if (!/^[a-f0-9]{64}$/.test(ticket)) {
         show('Requesting access', 'Contacting the host…');
         socket = new WebSocket(location.origin.replace(/^http/,'ws') + '/join', 'room.' + ticket);
         socket.onclose = () => end();
-        socket.onerror = () => end('This link is unavailable, expired or already used. Ask for a new one.');
+        socket.onerror = () => end('The room is full or the link has expired. Check with the host.');
         let queue = Promise.resolve();
         socket.onmessage = event => {
             queue = queue.then(() => handle(event.data)).catch(() => end(failed));
