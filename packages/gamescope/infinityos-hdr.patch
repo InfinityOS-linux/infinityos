@@ -1,0 +1,278 @@
+diff --git a/protocol/meson.build b/protocol/meson.build
+index cf8fbd1..b14652d 100644
+--- a/protocol/meson.build
++++ b/protocol/meson.build
+@@ -5,7 +5,7 @@ wayland_scanner_path = wayland_scanner_dep.get_variable(pkgconfig: 'wayland_scan
+ wayland_scanner = find_program(wayland_scanner_path, native: true)
+ 
+ wayland_protos = dependency('wayland-protocols',
+-	version: '>=1.17',
++	version: '>=1.49',
+ 	fallback: 'wayland-protocols',
+ 	default_options: ['tests=false'],
+ )
+@@ -24,7 +24,7 @@ protocols = [
+ 	wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml',
+ 	wl_protocol_dir / 'staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml',
+ 
+-	'color-management-v1.xml',
++	wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
+ 
+ 	# Wayland Protocols not yet in a release.
+ 	'xdg-toplevel-icon-v1.xml',
+diff --git a/src/Backends/WaylandBackend.cpp b/src/Backends/WaylandBackend.cpp
+index d53c2c4..7d0e785 100644
+--- a/src/Backends/WaylandBackend.cpp
++++ b/src/Backends/WaylandBackend.cpp
+@@ -143,6 +143,7 @@ namespace gamescope
+         int32_t nDstHeight;
+         GamescopeAppTextureColorspace eColorspace;
+         std::shared_ptr<gamescope::BackendBlob> pHDRMetadata;
++        bool bWindowsPQ = false;
+         bool bOpaque;
+         uint32_t uFractionalScale;
+     };
+@@ -201,6 +202,7 @@ namespace gamescope
+     {
+         GamescopeAppTextureColorspace eColorspace;
+         std::shared_ptr<gamescope::BackendBlob> pHDRMetadata;
++        bool bWindowsPQ = false;
+ 
+         bool operator ==( const WaylandPlaneColorState &other ) const = default;
+         bool operator !=( const WaylandPlaneColorState &other ) const = default;
+@@ -217,7 +219,7 @@ namespace gamescope
+         uint32_t GetScale() const;
+ 
+         void Present( std::optional<WaylandPlaneState> oState );
+-        void Present( const FrameInfo_t::Layer_t *pLayer );
++        void Present( const FrameInfo_t::Layer_t *pLayer, bool bGameLayer = false );
+ 
+         void CommitLibDecor( libdecor_configuration *pConfiguration );
+         void Commit();
+@@ -338,6 +340,10 @@ namespace gamescope
+     const wp_color_management_surface_feedback_v1_listener CWaylandPlane::s_WPColorManagementSurfaceListener =
+     {
+         .preferred_changed = WAYLAND_USERDATA_TO_THIS( CWaylandPlane, Wayland_WPColorManagementSurfaceFeedback_PreferredChanged ),
++        .preferred_changed2 = []( void *data, wp_color_management_surface_feedback_v1 *, uint32_t, uint32_t )
++        {
++            static_cast<CWaylandPlane *>( data )->UpdateWPPreferredColorManagement();
++        },
+     };
+     const wp_image_description_info_v1_listener CWaylandPlane::s_ImageDescriptionInfoListener =
+     {
+@@ -714,6 +720,13 @@ namespace gamescope
+         wp_viewporter *GetViewporter() const { return m_pViewporter; }
+         wp_presentation *GetPresentation() const { return m_pPresentation; }
+         frog_color_management_factory_v1 *GetFrogColorManagementFactory() const { return m_pFrogColorMgmtFactory; }
++        bool IsProtonHDR() const { return m_bProtonHDR; }
++        bool UseWindowsPQ() const
++        {
++            return m_bProtonHDR && m_pWPColorManager &&
++                   wp_color_manager_v1_get_version( m_pWPColorManager ) >= WP_COLOR_MANAGER_V1_CREATE_WINDOWS_BT2100_SINCE_VERSION &&
++                   Algorithm::Contains( m_WPColorManagerFeatures.eFeatures, WP_COLOR_MANAGER_V1_FEATURE_WINDOWS_BT2100 );
++        }
+         wp_color_manager_v1 *GetWPColorManager() const { return m_pWPColorManager; }
+         wp_image_description_v1 *GetWPImageDescription( GamescopeAppTextureColorspace eColorspace ) const { return m_pWPImageDescriptions[ (uint32_t)eColorspace ]; }
+         wp_fractional_scale_manager_v1 *GetFractionalScaleManager() const { return m_pFractionalScaleManager; }
+@@ -802,6 +815,7 @@ namespace gamescope
+         OwningRc<CVulkanTexture> m_pBlackTexture;
+         wp_presentation *m_pPresentation = nullptr;
+         frog_color_management_factory_v1 *m_pFrogColorMgmtFactory = nullptr;
++        const bool m_bProtonHDR = getenv( "INFINITYOS_PROTON_HDR" ) && !strcmp( getenv( "INFINITYOS_PROTON_HDR" ), "1" );
+         wp_color_manager_v1 *m_pWPColorManager = nullptr;
+         wp_image_description_v1 *m_pWPImageDescriptions[ GamescopeAppTextureColorspace_Count ]{};
+         zwp_pointer_constraints_v1 *m_pPointerConstraints = nullptr;
+@@ -948,6 +962,11 @@ namespace gamescope
+ 
+     void CWaylandFb::OnCompositorAcquire()
+     {
++        // The immutable single-pixel background lives for the backend's
++        // lifetime. Consecutive commits may produce more than one release.
++        if ( this == m_pBackend->GetBlackFb() && m_pBackend->GetSinglePixelBufferManager() )
++            return;
++
+         // If the compositor has acquired us, track that
+         // and increment the ref count.
+         if ( !m_bCompositorAcquired )
+@@ -959,6 +978,9 @@ namespace gamescope
+ 
+     void CWaylandFb::OnCompositorRelease()
+     {
++        if ( this == m_pBackend->GetBlackFb() && m_pBackend->GetSinglePixelBufferManager() )
++            return;
++
+         // Compositor has released us, decrement rc.
+         //assert( m_bCompositorAcquired );
+ 
+@@ -1124,7 +1146,7 @@ namespace gamescope
+                 }
+ 
+                 for ( int i = 0; uCurrentPlane < std::size( m_Planes ); i++ )
+-                    m_Planes[uCurrentPlane++].Present( i < pFrameInfo->layers.count() ? &pFrameInfo->layers.get( i ) : nullptr );
++                    m_Planes[uCurrentPlane++].Present( i < pFrameInfo->layers.count() ? &pFrameInfo->layers.get( i ) : nullptr, i == 0 );
+             }
+             else
+             {
+@@ -1475,6 +1497,7 @@ namespace gamescope
+                 {
+                     .eColorspace  = oState->eColorspace,
+                     .pHDRMetadata = oState->pHDRMetadata,
++                    .bWindowsPQ = oState->bWindowsPQ,
+                 };
+ 
+                 float flScale = cv_wayland_hdr10_saturation_scale;
+@@ -1494,6 +1517,11 @@ namespace gamescope
+                     {
+                         m_pCurrentImageDescription = wp_color_manager_v1_create_windows_scrgb( m_pBackend->GetWPColorManager() );
+                     }
++                    else if ( oState->bWindowsPQ && close_enough( flScale, 1.0f ) )
++                    {
++                        // Only the original Proton game layer has Windows calibration semantics.
++                        m_pCurrentImageDescription = wp_color_manager_v1_create_windows_bt2100( m_pBackend->GetWPColorManager() );
++                    }
+                     else if ( oState->eColorspace == GAMESCOPE_APP_TEXTURE_COLORSPACE_HDR10_PQ )
+                     {
+                         wp_image_description_creator_params_v1 *pParams = wp_color_manager_v1_create_parametric_creator( m_pBackend->GetWPColorManager() );
+@@ -1654,7 +1682,7 @@ namespace gamescope
+         return libdecor_frame_get_xdg_toplevel( m_pFrame );
+     }
+ 
+-    void CWaylandPlane::Present( const FrameInfo_t::Layer_t *pLayer )
++    void CWaylandPlane::Present( const FrameInfo_t::Layer_t *pLayer, bool bGameLayer )
+     {
+         CWaylandFb *pWaylandFb = pLayer && pLayer->tex != nullptr ? static_cast<CWaylandFb*>( pLayer->tex->GetBackendFb()->EnsureImported() ) : nullptr;
+         wl_buffer *pBuffer = pWaylandFb ? pWaylandFb->GetHostBuffer() : nullptr;
+@@ -1677,6 +1705,9 @@ namespace gamescope
+                     .nDstHeight  = int32_t( ceil( pLayer->tex->height() / double( pLayer->scale.y ) ) ),
+                     .eColorspace = pLayer->colorspace,
+                     .pHDRMetadata = pLayer->hdr_metadata_blob,
++                    .bWindowsPQ = bGameLayer && m_pConnector->GetHDRInfo().IsHDR10() &&
++                                  pLayer->colorspace == GAMESCOPE_APP_TEXTURE_COLORSPACE_HDR10_PQ &&
++                                  m_pBackend->UseWindowsPQ(),
+                     .bOpaque     = pLayer->zpos == g_zposBase,
+                     .uFractionalScale = GetScale(),
+                 } ) );
+@@ -1864,6 +1895,13 @@ namespace gamescope
+         if ( m_pParent )
+             return;
+ 
++        // Optional target events may disappear when crossing outputs.
++        if ( m_pBackend->IsProtonHDR() )
++        {
++            m_pConnector->m_uMaxTargetLuminance = 0;
++            m_pConnector->m_HDRInfo.uMinContentLightLevel = 0;
++            m_pConnector->m_HDRInfo.uMaxFrameAverageLuminance = 0;
++        }
+         wp_image_description_v1 *pImageDescription = wp_color_management_surface_feedback_v1_get_preferred( m_pWPColorManagedSurfaceFeedback );
+         wp_image_description_info_v1 *pImageDescInfo = wp_image_description_v1_get_information( pImageDescription );
+         wp_image_description_info_v1_add_listener( pImageDescInfo, &s_ImageDescriptionInfoListener, this );
+@@ -1881,6 +1919,16 @@ namespace gamescope
+             pHDRInfo->eOutputEncodingEOTF = pHDRInfo->bExposeHDRSupport ? EOTF_PQ : EOTF_Gamma22;
+         }
+ 
++        if ( m_pBackend->IsProtonHDR() )
++        {
++            // The target peak differs from both the PQ ceiling and MaxCLL.
++            // A compositor with no target may repeat the 10000 nit ceiling.
++            const uint32_t peak = m_pConnector->m_uMaxTargetLuminance;
++            pHDRInfo->uMaxContentLightLevel = peak < 10000 ? peak : 0;
++            if ( m_pBackend->GetCurrentConnector() == m_pConnector && !m_pConnector->GetRawEDID().empty() )
++                m_pBackend->HackUpdatePatchedEdid();
++        }
++
+         xdg_log.infof( "HDR INFO" );
+         xdg_log.infof( "  cv_hdr_enabled: %s", cv_hdr_enabled ? "true" : "false" );
+         xdg_log.infof( "  uMaxLum: %u, uRefLum: %u", m_pConnector->m_uMaxTargetLuminance, m_pConnector->m_uReferenceLuminance);
+@@ -1921,6 +1969,8 @@ namespace gamescope
+     void CWaylandPlane::Wayland_WPImageDescriptionInfo_TargetLuminance( wp_image_description_info_v1 *pImageDescInfo, uint32_t uMinLum, uint32_t uMaxLum )
+     {
+         m_pConnector->m_uMaxTargetLuminance = uMaxLum;
++        if ( m_pBackend->IsProtonHDR() )
++            m_pConnector->m_HDRInfo.uMinContentLightLevel = std::min( uMinLum, 65535u );
+     }
+     void CWaylandPlane::Wayland_WPImageDescriptionInfo_Target_MaxCLL( wp_image_description_info_v1 *pImageDescInfo, uint32_t uMaxCLL )
+     {
+@@ -2358,6 +2408,13 @@ namespace gamescope
+             setenv( "DXVK_HDR", "0", true );
+         }
+ 
++        if ( m_bProtonHDR && GetPatchedEdidPath() )
++        {
++            auto info = GetCurrentConnector()->GetHDRInfo();
++            info.bAlwaysPatchEdid = false; // The generated CTA collection is already complete.
++            WritePatchedEdid( GenerateSimpleEdid( g_nNestedWidth, g_nNestedHeight, &info ), info, false );
++            return;
++        }
+         WritePatchedEdid( GetCurrentConnector()->GetRawEDID(), GetCurrentConnector()->GetHDRInfo(), false );
+     }
+ 
+@@ -2562,7 +2619,7 @@ namespace gamescope
+         }
+         else if ( !strcmp( pInterface, wp_color_manager_v1_interface.name ) )
+         {
+-            m_pWPColorManager = (wp_color_manager_v1 *)wl_registry_bind( pRegistry, uName, &wp_color_manager_v1_interface, 1u );
++            m_pWPColorManager = (wp_color_manager_v1 *)wl_registry_bind( pRegistry, uName, &wp_color_manager_v1_interface, m_bProtonHDR ? std::min( uVersion, 3u ) : 1u );
+             wp_color_manager_v1_add_listener( m_pWPColorManager, &s_WPColorManagerListener, this );
+         }
+         else if ( !strcmp( pInterface, zwp_pointer_constraints_v1_interface.name ) )
+diff --git a/src/edid.cpp b/src/edid.cpp
+index 45c83cf..c74ce2d 100644
+--- a/src/edid.cpp
++++ b/src/edid.cpp
+@@ -322,7 +322,7 @@ namespace gamescope
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x36
+     };
+-    std::vector<uint8_t> GenerateSimpleEdid( uint32_t uWidth, uint32_t uHeight )
++    std::vector<uint8_t> GenerateSimpleEdid( uint32_t uWidth, uint32_t uHeight, const BackendConnectorHDRInfo *target )
+     {
+         uWidth  = std::min<uint32_t>( uWidth,  3840 );
+         uHeight = std::min<uint32_t>( uHeight, 3840 );
+@@ -353,6 +353,34 @@ namespace gamescope
+ 
+         patch_edid_checksum(&edid[0]);
+ 
++        // Only populate the unused collection in our virtual template. Never rewrite a
++        // physical display or advertise HDR on an SDR fallback.
++        if ( target && target->IsHDR10() && target->uMaxContentLightLevel > 0 )
++        {
++            static_assert( sizeof( s_GamescopeBaseEdid ) == 2 * EDID_BLOCK_SIZE );
++            uint8_t *cta = edid.data() + EDID_BLOCK_SIZE;
++            if ( cta[0] == DI_EDID_EXT_CEA && cta[1] == 3 && cta[2] == 0 )
++            {
++                auto encode = []( uint16_t nits ) -> uint8_t
++                {
++                    if ( !nits )
++                        return 0;
++                    return std::clamp( std::lround( 32.0 * std::log2( nits / 50.0 ) ), 1L, 255L );
++                };
++                const auto peak = target->uMaxContentLightLevel;
++                const auto fall = std::min( peak, target->uMaxFrameAverageLuminance );
++                const double black = target->uMinContentLightLevel / 10000.0;
++                const uint8_t minimum = std::clamp( std::lround( 255.0 * std::sqrt( 100.0 * black / peak ) ), 0L, 255L );
++                const uint8_t blocks[] = {
++                    0xe6, 6, 5, 1, encode( peak ), encode( fall ), minimum, // SDR, PQ, type 1
++                    0xe3, 5, 0xe0, 0, // BT.2020 cYCC, YCC and RGB
++                };
++                memcpy( cta + 4, blocks, sizeof( blocks ) );
++                cta[2] = 4 + sizeof( blocks );
++                patch_edid_checksum( cta );
++            }
++        }
++
+         return edid;
+     }
+ 
+diff --git a/src/edid.h b/src/edid.h
+index 137350c..eb8861b 100644
+--- a/src/edid.h
++++ b/src/edid.h
+@@ -11,7 +11,7 @@ namespace gamescope
+ 
+     const char *GetPatchedEdidPath();
+     void WritePatchedEdid( std::span<const uint8_t> pEdid, const BackendConnectorHDRInfo &hdrInfo, bool bRotate );
+-    std::vector<uint8_t> GenerateSimpleEdid( uint32_t uWidth, uint32_t uHeight );
++    std::vector<uint8_t> GenerateSimpleEdid( uint32_t uWidth, uint32_t uHeight, const BackendConnectorHDRInfo *target = nullptr );
+     const char *EnsureVirtualEdid();
+ 
+     std::optional<std::vector<uint8_t>> PatchEdid( std::span<const uint8_t> pEdid, const BackendConnectorHDRInfo &hdrInfo, bool bRotate );

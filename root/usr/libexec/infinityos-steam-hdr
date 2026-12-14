@@ -1,10 +1,14 @@
 #!/usr/bin/python3 -I
 """Steam supplies its original shell command as a single argument on the host."""
 
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import shlex
+import signal
+import subprocess
 import sys
+import tempfile
 
 GAMESCOPE = '/usr/bin/gamescope'
 WSI = '/usr/share/vulkan/implicit_layer.d/VkLayer_FROG_gamescope_wsi.x86_64.json'
@@ -17,6 +21,7 @@ def proton_game(command, env):
     if env.get('XDG_SESSION_TYPE') != 'wayland' or not env.get('WAYLAND_DISPLAY'):
         return False
     if any(env.get(k) for k in ('GAMESCOPE_WAYLAND_DISPLAY', 'ENABLE_GAMESCOPE_WSI',
+                                'GAMESCOPE_PATCHED_EDID_FILE',
                                 'INFINITYOS_TV_EXIT_REQUEST', 'DISABLE_GAMESCOPE_WSI')):
         return False
     if env.get('INFINITYOS_STEAM_HDR') == '0' or env.get('DXVK_HDR') == '0':
@@ -75,11 +80,43 @@ def launch(args, env):
     return shell
 
 
+def run_game(command, env):
+    # Pressure Vessel shares the user's home. Keep files private and unique even
+    # when multiple games run at once. Gamescope publishes updates by rename.
+    with ExitStack() as session:
+        try:
+            cache = Path.home() / '.cache'
+            cache.mkdir(mode=0o700, exist_ok=True)
+            directory = session.enter_context(tempfile.TemporaryDirectory(
+                prefix='infinityos-hdr-', dir=cache, ignore_cleanup_errors=True))
+            child_env = dict(env, INFINITYOS_PROTON_HDR='1',
+                             GAMESCOPE_PATCHED_EDID_FILE=str(Path(directory) / 'display.bin'))
+            child = subprocess.Popen(command, env=child_env)
+        except OSError as error:
+            print(f'InfinityOS: cannot start HDR session ({error}), using Steam defaults',
+                  file=sys.stderr)
+            return None
+
+        # A game that has already started must never be relaunched on failure.
+        with child:
+            def forward(signum, frame):
+                child.send_signal(signum)
+
+            previous = {sig: signal.signal(sig, forward)
+                        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+            try:
+                status = child.wait()
+                return 128 - status if status < 0 else status
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
+
+
 if __name__ == '__main__':
     command = launch(sys.argv[1:], os.environ)
-    try:
-        os.execv(command[0], command)
-    except OSError:
-        if command[0] != GAMESCOPE:
-            raise
-        os.execv('/bin/sh', ['/bin/sh', '-c', sys.argv[1]])
+    if command[0] == GAMESCOPE:
+        status = run_game(command, os.environ)
+        if status is not None:
+            sys.exit(status)
+        command = ['/bin/sh', '-c', sys.argv[1]]
+    os.execv(command[0], command)

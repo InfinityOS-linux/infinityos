@@ -181,12 +181,26 @@ Proton Windows games in fullscreen Gamescope at the current primary display
 resolution. Select HDR in the game if needed. SDR content stays SDR. Games
 already running need a relaunch after you change monitor modes.
 
+Gamescope supplies each automatic Proton session with a private virtual display
+description based on the compositor’s target peak and sustained brightness.
+EDID rounding can make a 500-nit target appear as about 497 nits in a game.
+Keep SDR white below the peak. On supporting compositors, **Use Game HDR
+Calibration** applies to directly presented Windows PQ and scRGB content.
+Gamescope effects that composite the image can change this path.
+
 The launcher leaves native Linux titles, existing command wrappers, TV Mode,
 mirrored displays and SDR desktops alone. It does not edit Steam profiles.
 Remove a previous manual Gamescope command to use automatic resolution selection.
 To bypass automatic HDR for a particular game, set its Steam launch options to
 `INFINITYOS_STEAM_HDR=0 %command%`. To bypass it for the whole client, exit
 Steam and run `INFINITYOS_STEAM_HDR=0 steam`.
+
+Run `mutter-hdr-calibrate list` to compare display-reported brightness, saved
+overrides and effective values. On built-in SDR-only panels with a measured
+linear backlight, `mutter-hdr-calibrate extend CONNECTOR PEAK WHITE` reserves
+available highlight range on AC power. Use measured nits and an SDR white level
+below peak. This experimental option is off by default. Remove it with
+`mutter-hdr-calibrate unextend CONNECTOR`.
 
 After installing the update, restart the computer. If you also have Flatpak
 Steam installed, launch the native client from **Steam (Desktop)** with Steam

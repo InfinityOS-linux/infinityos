@@ -6,7 +6,7 @@
 
 Name:           gamescope
 Version:        3.16.31
-Release:        2.infinityos%{?dist}
+Release:        3.infinityos%{?dist}
 Vendor:         InfinityOS
 Summary:        Micro-compositor for video games on Wayland
 # Automatically converted from old format: BSD - review is highly recommended.
@@ -30,6 +30,7 @@ Patch:          0001-cstdint.patch
 # We'll hold on rebases of gamescope if tags diverge in the future
 Patch:          Allow-to-use-system-wlroots.patch
 Patch:          Use-system-stb-glm.patch
+Patch:          infinityos-hdr.patch
 
 BuildRequires:  cmake
 BuildRequires:  gcc
@@ -56,7 +57,7 @@ BuildRequires:  pkgconfig(luajit)
 BuildRequires:  pkgconfig(openvr) >= 2.12
 BuildRequires:  pkgconfig(sdl2)
 BuildRequires:  pkgconfig(vulkan)
-BuildRequires:  pkgconfig(wayland-protocols) >= 1.17
+BuildRequires:  pkgconfig(wayland-protocols) >= 1.49
 BuildRequires:  pkgconfig(wayland-scanner)
 BuildRequires:  pkgconfig(wayland-server)
 BuildRequires:  pkgconfig(wlroots-0.20)
@@ -143,5 +144,8 @@ export PKG_CONFIG_PATH=pkgconfig
 %{_datadir}/vulkan/implicit_layer.d/VkLayer_FROG_gamescope_wsi.*.json
 
 %changelog
+* Mon Dec 14 2026 Infinity OS Contributors <noreply@infinityos.org> - 3.16.31-3.infinityos
+- Relay the Wayland display target and Windows HDR calibration for Proton
+
 * Sun Oct 25 2026 Infinity OS Contributors <noreply@infinityos.org> - 3.16.29-2.infinityos
 - Revert e383171 to prevent NVIDIA DRM output corruption in Steam Big Picture

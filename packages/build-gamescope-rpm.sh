@@ -30,7 +30,7 @@ docker run --rm --platform linux/amd64 \
     rpmbuild -bb --define "_topdir /build/rpmbuild" /source/gamescope.spec
     rpmfile=(/build/rpmbuild/RPMS/x86_64/gamescope-"$version"-*.x86_64.rpm)
     [[ ${#rpmfile[@]} -eq 1 ]]
-    [[ $(rpm -qp --qf "%{NAME} %{VERSION}-%{RELEASE} %{ARCH}" "${rpmfile[0]}") == "gamescope $version-2.infinityos.fc45 x86_64" ]]
+    [[ $(rpm -qp --qf "%{NAME} %{VERSION}-%{RELEASE} %{ARCH}" "${rpmfile[0]}") == "gamescope $version-3.infinityos.fc45 x86_64" ]]
     rpm_files=$(rpm -qpl "${rpmfile[0]}")
     grep -qx /usr/bin/gamescope <<< "$rpm_files"
     cp -a "${rpmfile[0]}" /output/
