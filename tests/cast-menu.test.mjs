@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -10,7 +12,7 @@ const layout = readFileSync(new URL(extension + 'trayLayout.js', import.meta.url
     .replace(/^export /gm, '');
 const caffeine = readFileSync(new URL('../vendor/gnome-shell/fedora-45/usr/share/gnome-shell/extensions/caffeine@patapon.info/extension.js', import.meta.url), 'utf8');
 
-function fixture(installed = true) {
+function fixture(installed = true, implementation = source) {
     const calls = [];
     const errors = [];
     let quickSettingsClosed = 0;
@@ -20,8 +22,8 @@ function fixture(installed = true) {
     class Section {
         removeAll() { this.items = []; }
         addMenuItem(item) { this.items.push(item); }
-        addAction(text, activate) {
-            this.items.push({text, action: () => { activate(); this.itemActivated(); }});
+        addAction(text, activate, icon) {
+            this.items.push({text, icon, action: () => { activate(); this.itemActivated(); }});
         }
     }
 
@@ -93,7 +95,7 @@ function fixture(installed = true) {
             },
         }},
     };
-    const menu = vm.runInNewContext(source + '\nnew CastMenu({gettext: string => string})', context);
+    const menu = vm.runInNewContext(implementation + '\nnew CastMenu({gettext: string => string})', context);
     return {menu, calls, errors, added, sessionMode, closed: () => quickSettingsClosed};
 }
 
@@ -189,4 +191,39 @@ test('Cast selects the exact receiver with desktop defaults and stops the runnin
     assert.deepEqual(errors, []);
     menu.destroy();
     assert.equal(item.destroyed, true);
+});
+
+test('beta Share uses a single host process, stops on lock and keeps stable unchanged', () => {
+    const patch = readFileSync(new URL('../packages/beta/infinityos-shell-extensions.patch', import.meta.url));
+    const beta = execFileSync('patch', ['-s', '--fuzz=0', '-o', '-', fileURLToPath(new URL(extension + 'castMenu.js', import.meta.url))],
+        {input: patch, encoding: 'utf8'}).replace(/^import .*;\n/gm, '').replace('export default class', 'class');
+    assert.doesNotMatch(source, /infinityos-share/);
+    const {menu, calls, sessionMode, errors} = fixture(true, beta);
+    const item = menu.item;
+    item.pressArrow();
+    const row = item.body.items[0];
+    assert.equal(row.text, 'Share');
+    assert.equal(row.icon, 'send-to-symbolic');
+    row.action();
+    row.action();
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].argv, ['/usr/bin/python3', '-IB', '/usr/libexec/infinityos-share.py']);
+    assert.equal(item.menu.isOpen, false);
+    item.pressArrow();
+    assert.deepEqual(item.body.items.map(r => r.text), ['Infinity Share', 'Stop Sharing']);
+    sessionMode.isLocked = true;
+    sessionMode.updated();
+    assert.equal(calls[0].signal, 15);
+    calls[0].complete(calls[0]);
+    row.action();
+    assert.equal(calls.length, 1);
+    sessionMode.isLocked = false;
+    sessionMode.updated();
+    row.action();
+    item.signals.clicked();
+    item.body.items.at(-1).action();
+    assert.equal(calls[1].signal, 15);
+    calls[1].complete(calls[1]);
+    assert.deepEqual(errors, []);
+    menu.destroy();
 });

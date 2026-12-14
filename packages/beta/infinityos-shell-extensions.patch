@@ -1,0 +1,96 @@
+--- a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/castMenu.js
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/castMenu.js
+@@ -6,6 +6,7 @@
+ import {QuickMenuToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+ 
+ const FLUXCAST = '/usr/bin/fluxcast';
++const SHARE = '/usr/libexec/infinityos-share.py';
+ const ICON = 'video-display-symbolic';
+ const PROTOCOLS = {wfd: 'Miracast', dlna: 'DLNA', cast: 'Chromecast'};
+ 
+@@ -53,12 +54,22 @@
+ 
+     _syncVisibility() {
+         this.item.visible = !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter;
++        if (!this.item.visible && this._session?.share && !this._stopping)
++            this._stop();
+     }
+ 
+     _showOptions() {
++        if (this._session?.share) {
++            this._showingDevices = true;
++            this.item.menu.setHeader(ICON, this._('Cast'));
++            this._renderDevices();
++            return;
++        }
+         this._showingDevices = false;
+         this.item.menu.setHeader(ICON, this._('Cast options'));
+         this._body.removeAll();
++        if (!this._session)
++            this._body.addAction(this._('Share'), () => this._startShare(), 'send-to-symbolic');
+         this._body.addAction(this._('Cast via Miracast'), () => this._showDevices('wfd'));
+         this._body.addAction(this._('Cast via DLNA/UPnP'), () => this._showDevices('dlna'));
+         this._body.addAction(this._('Cast via Chromecast'), () => this._showDevices('cast'));
+@@ -119,7 +130,7 @@
+         if (this._session) {
+             this._status(this._stopping ? this._('Stopping…') : this._session.name);
+             if (!this._stopping)
+-                this._body.addAction(this._('Stop casting'), () => this._stop());
++                this._body.addAction(this._session.share ? this._('Stop Sharing') : this._('Stop casting'), () => this._stop());
+             return;
+         }
+         const protocols = this._protocols();
+@@ -148,14 +159,21 @@
+         this._body.addMenuItem(new PopupMenu.PopupMenuItem(text, {reactive: false, can_focus: false}));
+     }
+ 
++    _startShare() {
++        this._launch(['/usr/bin/python3', '-IB', SHARE], this._('Infinity Share'), true);
++    }
++
+     _start(device) {
++        const target = device.protocol === 'wfd' ? `--wfd-peer=${device.id}` : `--device-id=${device.id}`;
++        this._launch([FLUXCAST, '--desktop', '--protocol', device.protocol, target], device.name);
++    }
++
++    _launch(argv, name, share = false) {
+         if (this._session || !this.item.visible)
+             return;
+-        const target = device.protocol === 'wfd' ? `--wfd-peer=${device.id}` : `--device-id=${device.id}`;
+         try {
+-            const process = Gio.Subprocess.new([FLUXCAST, '--desktop', '--protocol', device.protocol, target],
+-                Gio.SubprocessFlags.NONE);
+-            this._session = {process, name: device.name};
++            const process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
++            this._session = {process, name, share};
+             this._stopping = false;
+             this._renderDevices();
+             Main.panel.closeQuickSettings();
+@@ -164,18 +182,20 @@
+                     return;
+                 const success = source.wait_finish(result) && source.get_successful();
+                 if (!success && !this._stopping)
+-                    this._notifyFailure();
++                    this._notifyFailure(share);
+                 this._session = null;
+                 this._renderDevices();
+             });
+         } catch (error) {
+             console.warn(`FluxCast session: ${error}`);
+-            this._notifyFailure();
+-        }
+-    }
+-
+-    _notifyFailure() {
+-        Main.notifyError(this._('Cast'), this._('Could not cast to this display.'));
++            this._notifyFailure(share);
++        }
++    }
++
++    _notifyFailure(share) {
++        Main.notifyError(this._('Cast'), share
++            ? this._('Could not open Infinity Share.')
++            : this._('Could not cast to this display.'));
+     }
+ 
+     _openSettings() {
