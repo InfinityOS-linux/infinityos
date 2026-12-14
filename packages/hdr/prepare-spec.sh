@@ -22,6 +22,10 @@ case "$name" in
     sed -i -e 's/^%global wayland_protocols_version 1.48$/%global wayland_protocols_version 1.49/' \
       -e '/^%{_bindir}\/mutter$/a%{_bindir}/mutter-hdr-calibrate\n%{_bindir}/mutter-hdr-capture\n%{_libexecdir}/mutter-hdr-reader' "$spec"
     extra="Provides: infinityos-hdr-mutter = $run\nRequires: python3-gobject\nRequires: libportal\nRecommends: /usr/bin/ffmpeg" ;;
+  gnome-shell)
+    version=51.2
+    grep -q '^%autosetup -S git ' "$spec"
+    extra="BuildRequires: pkgconfig(libpng) >= 1.6.45\nRequires: infinityos-hdr-mutter = $run" ;;
   gnome-control-center)
     version=51.2.1
     grep -q '^%autosetup -p1 ' "$spec"

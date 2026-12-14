@@ -12,7 +12,8 @@ def main():
     import pending
     targets = beta.installed()
     if {s.rsplit('.', 1)[0] for s in targets} != {
-            'mutter', 'mutter-common', 'gnome-control-center', 'gnome-control-center-filesystem'}:
+            'mutter', 'mutter-common', 'gnome-control-center', 'gnome-control-center-filesystem',
+            'gnome-shell', 'gnome-shell-common'}:
         sys.exit(f'Incomplete HDR installation: {targets}')
     command = beta.restore_command(targets)
     subprocess.run(command, check=True)

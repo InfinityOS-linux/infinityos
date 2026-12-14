@@ -1,0 +1,602 @@
+diff --git a/js/ui/screenshot.js b/js/ui/screenshot.js
+index 02560b9..80b8c9d 100644
+--- a/js/ui/screenshot.js
++++ b/js/ui/screenshot.js
+@@ -22,6 +22,7 @@ Gio._promisify(Shell.Screenshot.prototype, 'screenshot_window');
+ Gio._promisify(Shell.Screenshot.prototype, 'screenshot_area');
+ Gio._promisify(Shell.Screenshot.prototype, 'screenshot_stage_to_content');
+ Gio._promisify(Shell.Screenshot, 'composite_to_stream');
++Gio._promisify(Shell.Screenshot, 'encode_hdr');
+ 
+ import {ScreencastErrors, ScreencastError} from '../misc/dbusErrors.js';
+ import {loadInterfaceXML} from '../misc/fileUtils.js';
+@@ -254,7 +255,7 @@ const CTRL_SELECTION_KEYBOARD_INCREMENT = 1;
+ const SELECTION_KEYBOARD_INCREMENT = 5;
+ 
+ const UIAreaSelector = GObject.registerClass({
+-    Signals: {'drag-started': {}, 'drag-ended': {}},
++    Signals: {'drag-started': {}, 'drag-ended': {}, 'geometry-changed': {}},
+ }, class UIAreaSelector extends St.Widget {
+     _init(params) {
+         super._init(params);
+@@ -537,6 +538,7 @@ const UIAreaSelector = GObject.registerClass({
+     _updateSelectionRect() {
+         const [x, y, w, h] = this.getGeometry();
+         this._areaIndicator.setSelectionRect(x, y, w, h);
++        this.emit('geometry-changed');
+ 
+         const offset = this._handleSize / 2;
+         this._topLeftHandle.set_position(x - offset, y - offset);
+@@ -1183,7 +1185,7 @@ class UIWindowSelector extends St.Widget {
+         this.add_child(this._container);
+     }
+ 
+-    capture() {
++    capture(hdrState = null) {
+         for (const actor of global.get_window_actors()) {
+             const window = actor.metaWindow;
+             const workspaceManager = global.workspace_manager;
+@@ -1203,6 +1205,17 @@ class UIWindowSelector extends St.Widget {
+                 }
+             );
+ 
++            // Freeze the selected window independently of overlapping windows.
++            if (hdrState) {
++                try {
++                    widget.hdrContent = actor.paint_to_content_full(null,
++                        Cogl.PixelFormat.RGBA_FP_16161616_PRE, hdrState);
++                    widget.connect('destroy', () => (widget.hdrContent = null));
++                } catch (e) {
++                    console.warn(`HDR window capture unavailable: ${e.message}`);
++                }
++            }
++
+             widget.connect('key-focus-in', win => {
+                 Main.screenshotUI.grab_key_focus();
+                 win.checked = true;
+@@ -1797,6 +1810,28 @@ export class ScreenshotUI extends St.Widget {
+             icon_name: 'screenshot-ui-show-pointer-symbolic',
+             toggle_mode: true,
+         });
++        this._hdrButton = new St.Button({
++            label: 'HDR',
++            accessible_name: _('Save HDR screenshot'),
++            style_class: 'screenshot-ui-shot-cast-button',
++            style: 'font-weight: bold; font-size: 0.9em; margin: 0 4px; border-radius: 99px;',
++            y_align: Clutter.ActorAlign.CENTER,
++            toggle_mode: true,
++            can_focus: true,
++            visible: false,
++        });
++        this._showPointerButtonContainer.add_child(this._hdrButton);
++        this.add_child(new Tooltip(this._hdrButton, {
++            text: _('Save HDR screenshot'),
++            style_class: 'screenshot-ui-tooltip',
++            visible: false,
++        }));
++        this._hdrMonitors = new Set();
++        for (const button of [this._shotButton, this._selectionButton,
++            this._screenButton, this._windowButton])
++            button.connect('notify::checked', () => this._syncHdrButton());
++        this._areaSelector.connect('geometry-changed', () => this._syncHdrButton());
++
+         this._showPointerButtonContainer.add_child(this._showPointerButton);
+ 
+         this.add_child(new Tooltip(this._showPointerButton, {
+@@ -1989,6 +2024,7 @@ export class ScreenshotUI extends St.Widget {
+                     otherSelector.toggle_mode = true;
+                     otherSelector.checked = false;
+                 }
++                this._syncHdrButton();
+             });
+         }
+ 
+@@ -1996,6 +2032,46 @@ export class ScreenshotUI extends St.Widget {
+             this._screenSelectors[Main.layoutManager.primaryIndex].checked = true;
+     }
+ 
++    _prepareHdr() {
++        this._hdrButton.checked = false;
++        this._hdrMonitors.clear();
++        const manager = global.backend.get_monitor_manager();
++        for (const monitor of manager.get_monitors()) {
++            if (!monitor.is_active() || monitor.get_color_mode_string() !== 'bt2100')
++                continue;
++            const index = manager.get_monitor_for_connector(monitor.get_connector());
++            if (index >= 0)
++                this._hdrMonitors.add(index);
++        }
++        if (!this._hdrMonitors.size)
++            return null;
++
++        return Clutter.ColorStateParams.new(global.stage.context,
++            Clutter.Colorspace.BT2020, Clutter.TransferFunction.PQ);
++    }
++
++    _syncHdrButton() {
++        let available = false;
++        if (this._shotButton.checked && this._hdrMonitors.size) {
++            if (this._windowButton.checked) {
++                available = this._windowSelectors.some(selector =>
++                    selector.windows().some(win => win.checked && win.hdrContent));
++            } else if (this._hdrStage && this._screenButton.checked) {
++                available = this._screenSelectors.some((screen, i) =>
++                    screen.checked && this._hdrMonitors.has(i));
++            } else if (this._hdrStage && this._selectionButton.checked) {
++                const [x, y, w, h] = this._areaSelector.getGeometry();
++                available = Main.layoutManager.monitors.some((m, i) =>
++                    this._hdrMonitors.has(i) &&
++                    x < m.x + m.width && y < m.y + m.height &&
++                    x + w > m.x && y + h > m.y);
++            }
++        }
++        this._hdrButton.visible = available;
++        if (!available)
++            this._hdrButton.checked = false;
++    }
++
+     async open(mode = UIMode.SCREENSHOT) {
+         if (this._openingCoroutineInProgress)
+             return;
+@@ -2013,8 +2089,9 @@ export class ScreenshotUI extends St.Widget {
+         if (!this.visible) {
+             // Screenshot UI is opening from completely closed state
+             // (rather than opening back from in process of closing).
+-            for (const selector of this._windowSelectors)
+-                selector.capture();
++            const hdrState = this._prepareHdr();
++            this._windowSelectors.forEach((selector, index) =>
++                selector.capture(this._hdrMonitors.has(index) ? hdrState : null));
+ 
+             const windows =
+                 this._windowSelectors.flatMap(selector => selector.windows());
+@@ -2032,6 +2109,7 @@ export class ScreenshotUI extends St.Widget {
+                         otherWindow.toggle_mode = true;
+                         otherWindow.checked = false;
+                     }
++                    this._syncHdrButton();
+                 });
+             }
+ 
+@@ -2045,6 +2123,19 @@ export class ScreenshotUI extends St.Widget {
+             try {
+                 const [content, scale, cursorContent, cursorPoint, cursorScale] =
+                     await this._shooter.screenshot_stage_to_content();
++                // Capture before the preview or the toolbar is shown. Never
++                // synthesize PQ from the already tone-mapped SDR snapshot.
++                if (hdrState) {
++                    const rect = new Mtk.Rectangle({
++                        x: 0, y: 0, width: global.stage.width, height: global.stage.height,
++                    });
++                    try {
++                        this._hdrStage = global.stage.paint_to_content(rect, scale,
++                            hdrState, Clutter.PaintFlag.NO_CURSORS);
++                    } catch (e) {
++                        console.warn(`HDR screen capture unavailable: ${e.message}`);
++                    }
++                }
+                 this._stageScreenshot.set_content(content);
+                 this._scale = scale;
+ 
+@@ -2072,6 +2163,8 @@ export class ScreenshotUI extends St.Widget {
+             this._openingCoroutineInProgress = false;
+         }
+ 
++        this._syncHdrButton();
++
+         // Get rid of any popup menus.
+         // We already have them captured on the screenshot anyway.
+         //
+@@ -2122,6 +2215,9 @@ export class ScreenshotUI extends St.Widget {
+             this._stageScreenshotContainer, 0);
+         this._stageScreenshotContainer.hide();
+ 
++        this._hdrStage = null;
++        this._hdrMonitors.clear();
++        this._syncHdrButton();
+         this._stageScreenshot.set_content(null);
+         this._cursor.set_content(null);
+ 
+@@ -2311,11 +2407,17 @@ export class ScreenshotUI extends St.Widget {
+     }
+ 
+     async _onCaptureButtonClicked() {
++        if (this._savingScreenshot)
++            return;
++
+         if (this._shotButton.checked) {
++            this._savingScreenshot = true;
+             try {
+                 await this._saveScreenshot();
+             } catch (e) {
+                 logError(e);
++            } finally {
++                this._savingScreenshot = false;
+             }
+             this.close();
+         } else {
+@@ -2347,7 +2449,8 @@ export class ScreenshotUI extends St.Widget {
+                         x: this._cursor.x * this._scale,
+                         y: this._cursor.y * this._scale,
+                         scale: this._cursorScale,
+-                    }
++                    },
++                    this._hdrButton.checked ? this._hdrStage.get_texture() : null
+                 );
+             } catch (e) {
+                 logError(e, 'Error capturing screenshot');
+@@ -2379,7 +2482,8 @@ export class ScreenshotUI extends St.Widget {
+                         x: window.cursorPoint.x * window.bufferScale,
+                         y: window.cursorPoint.y * window.bufferScale,
+                         scale: this._cursorScale,
+-                    }
++                    },
++                    this._hdrButton.checked ? window.hdrContent.get_texture() : null
+                 );
+             } catch (e) {
+                 logError(e, 'Error capturing screenshot');
+@@ -2798,9 +2902,10 @@ function _storeScreenshot(bytes, pixbuf) {
+  * @param {number} cursor.x - The cursor x coordinate.
+  * @param {number} cursor.y - The cursor y coordinate.
+  * @param {number} cursor.scale - The cursor texture scale.
++ * @param {Cogl.Texture} [hdrTexture] - Frozen full-precision PQ image.
+  */
+-export async function captureScreenshot(texture, geometry, scale, cursor) {
+-    const stream = Gio.MemoryOutputStream.new_resizable();
++export async function captureScreenshot(texture, geometry, scale, cursor, hdrTexture = null) {
++    const stream = hdrTexture ? null : Gio.MemoryOutputStream.new_resizable();
+     const [x, y, w, h] = geometry ?? [0, 0, -1, -1];
+     if (cursor === null)
+         cursor = {texture: null, x: 0, y: 0, scale: 1};
+@@ -2809,6 +2914,19 @@ export async function captureScreenshot(texture, geometry, scale, cursor) {
+         Gio.File.new_for_path(`${global.datadir}/sounds/screen-capture.oga`),
+         _('Screenshot taken'), null);
+ 
++    let hdrBytes = null;
++    if (hdrTexture) {
++        try {
++            hdrBytes = await Shell.Screenshot.encode_hdr(
++                hdrTexture, x, y, w, h, scale,
++                cursor.texture, cursor.x, cursor.y, cursor.scale);
++        } catch (e) {
++            Main.notifyError(_('Could not save HDR screenshot'), e.message);
++            throw e;
++        }
++    }
++
++    // Use the ordinary SDR pixbuf for the notification thumbnail.
+     const pixbuf = await Shell.Screenshot.composite_to_stream(
+         texture,
+         x, y, w, h,
+@@ -2817,8 +2935,8 @@ export async function captureScreenshot(texture, geometry, scale, cursor) {
+         stream
+     );
+ 
+-    stream.close(null);
+-    return _storeScreenshot(stream.steal_as_bytes(), pixbuf);
++    stream?.close(null);
++    return _storeScreenshot(hdrBytes ?? stream.steal_as_bytes(), pixbuf);
+ }
+ 
+ /**
+diff --git a/src/meson.build b/src/meson.build
+index 73817da..b60ba2b 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -62,6 +62,7 @@ gnome_shell_cflags = [
+ install_rpath = ':'.join([mutter_typelibdir, pkglibdir])
+ 
+ gnome_shell_deps = [
++  dependency('libpng', version: '>=1.6.45'),
+   gio_unix_dep,
+   libxml_dep,
+   atk_bridge_dep,
+@@ -173,6 +174,7 @@ libshell_sources = [
+   'shell-polkit-authentication-agent.c',
+   'shell-polkit-authentication-agent.h',
+   'shell-screenshot.c',
++  'shell-screenshot-hdr.c',
+   'shell-secure-text-buffer.c',
+   'shell-secure-text-buffer.h',
+   'shell-square-bin.c',
+diff --git a/src/shell-screenshot.c b/src/shell-screenshot.c
+index 4aa52b2..79749a7 100644
+--- a/src/shell-screenshot.c
++++ b/src/shell-screenshot.c
+@@ -1154,7 +1154,7 @@ composite_to_stream_on_png_saved (GObject      *pixbuf,
+  * @cursor_y: y coordinate to put the cursor texture at, relative to the full
+  * source texture
+  * @cursor_scale: scale of the cursor texture
+- * @stream: the stream to write the PNG image into
++ * @stream: (nullable): destination, or %NULL when only a preview is needed
+  * @callback: (scope async): function to call returning success or failure
+  * @user_data: the data to pass to callback function
+  *
+@@ -1247,6 +1247,12 @@ shell_screenshot_composite_to_stream (CoglTexture         *texture,
+                                      cairo_image_surface_get_height (surface));
+   cairo_surface_destroy (surface);
+ 
++  if (!stream)
++    {
++      g_task_return_pointer (task, g_steal_pointer (&pixbuf), g_object_unref);
++      return;
++    }
++
+   date_time = g_date_time_new_now_local ();
+   creation_time = g_date_time_format (date_time, "%FT%T%z");
+ 
+diff --git a/src/shell-screenshot.h b/src/shell-screenshot.h
+index c675879..748446d 100644
+--- a/src/shell-screenshot.h
++++ b/src/shell-screenshot.h
+@@ -88,3 +88,18 @@ void shell_screenshot_composite_to_stream (CoglTexture         *texture,
+                                            gpointer             user_data);
+ GdkPixbuf *shell_screenshot_composite_to_stream_finish (GAsyncResult  *result,
+                                                         GError       **error);
++
++void shell_screenshot_encode_hdr (CoglTexture         *texture,
++                                  int                  x,
++                                  int                  y,
++                                  int                  width,
++                                  int                  height,
++                                  float                scale,
++                                  CoglTexture         *cursor,
++                                  int                  cursor_x,
++                                  int                  cursor_y,
++                                  float                cursor_scale,
++                                  GAsyncReadyCallback  callback,
++                                  gpointer             user_data);
++GBytes *shell_screenshot_encode_hdr_finish (GAsyncResult  *result,
++                                            GError       **error);
+diff --git a/src/shell-screenshot-hdr.c b/src/shell-screenshot-hdr.c
+new file mode 100644
+index 0000000..371c327
+--- /dev/null
++++ b/src/shell-screenshot-hdr.c
+@@ -0,0 +1,246 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include <clutter/clutter.h>
++#include <gdk-pixbuf/gdk-pixbuf.h>
++#include <math.h>
++#include <png.h>
++
++#include "shell-screenshot.h"
++
++/* Cogl readback belongs on the compositor thread. Only the detached pixel
++ * data and PNG encoder cross into the worker. */
++typedef struct
++{
++  int width, height;
++  _Float16 *pixels;
++  uint8_t *cursor;
++  int cursor_width, cursor_height;
++  double cursor_x, cursor_y, cursor_scale;
++} HdrImage;
++
++static void
++hdr_image_free (HdrImage *image)
++{
++  g_free (image->pixels);
++  g_free (image->cursor);
++  g_free (image);
++}
++
++static void
++write_bytes (png_structp png, png_bytep bytes, png_size_t size)
++{
++  g_byte_array_append (png_get_io_ptr (png), bytes, size);
++}
++
++static double
++from_pq (double code)
++{
++  double v = pow (code, 32.0 / 2523);
++  return pow (MAX (v - 3424.0 / 4096, 0) /
++              (2413.0 / 128 - 2392.0 / 128 * v), 16384.0 / 2610);
++}
++
++static double
++to_pq (double light)
++{
++  double v = pow (light, 2610.0 / 16384);
++  return pow ((3424.0 / 4096 + 2413.0 / 128 * v) /
++              (1 + 2392.0 / 128 * v), 2523.0 / 32);
++}
++
++/* The frozen cursor is straight-alpha sRGB. Composite in linear BT.2020
++ * using the same 203 nit reference as Clutter's independent PQ capture. */
++static void
++blend_cursor (double *pixel, const uint8_t *cursor)
++{
++  const double matrix[3][3] = {
++    { 0.627404, 0.329283, 0.043313 },
++    { 0.069097, 0.919540, 0.011363 },
++    { 0.016391, 0.088013, 0.895596 },
++  };
++  double rgb[3];
++  double alpha = cursor[3] / 255.0;
++  double weight = (1 - alpha) * pixel[3];
++
++  if (alpha == 0)
++    return;
++
++  for (int c = 0; c < 3; c++)
++    {
++      double v = cursor[c] / 255.0;
++      rgb[c] = v <= 0.04045 ? v / 12.92 : pow ((v + 0.055) / 1.055, 2.4);
++    }
++
++  pixel[3] = alpha + weight;
++  for (int c = 0; c < 3; c++)
++    {
++      double foreground = 0;
++      for (int i = 0; i < 3; i++)
++        foreground += matrix[c][i] * rgb[i];
++      pixel[c] = to_pq ((foreground * 0.0203 * alpha +
++                         from_pq (pixel[c]) * weight) / pixel[3]);
++    }
++}
++
++static void
++encode_png (GTask        *task,
++            gpointer      source,
++            gpointer      data,
++            GCancellable *cancellable)
++{
++  HdrImage *image = data;
++  g_autoptr (GByteArray) bytes = g_byte_array_new ();
++  g_autofree uint16_t *row = g_new (uint16_t, image->width * 4);
++  png_structp png = png_create_write_struct (PNG_LIBPNG_VER_STRING,
++                                             NULL, NULL, NULL);
++  png_infop info = png ? png_create_info_struct (png) : NULL;
++
++  if (!info || setjmp (png_jmpbuf (png)))
++    {
++      png_destroy_write_struct (&png, &info);
++      g_task_return_new_error (task, G_IO_ERROR, G_IO_ERROR_FAILED,
++                               "Could not encode HDR screenshot");
++      return;
++    }
++
++  png_set_write_fn (png, bytes, write_bytes, NULL);
++  png_set_compression_level (png, 2);
++  png_set_IHDR (png, info, image->width, image->height, 16,
++                PNG_COLOR_TYPE_RGBA, PNG_INTERLACE_NONE,
++                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
++  png_set_cICP (png, info, 9, 16, 0, 1); /* BT.2020, PQ, RGB, full range */
++  png_write_info (png, info);
++
++  for (int y = 0; y < image->height; y++)
++    {
++      int cy = image->cursor ? floor ((y - image->cursor_y) / image->cursor_scale) : -1;
++      for (int x = 0; x < image->width; x++)
++        {
++          const _Float16 *src = image->pixels + (y * image->width + x) * 4;
++          double pixel[4];
++
++          for (int c = 0; c < 4; c++)
++            pixel[c] = isfinite ((float) src[c]) ? CLAMP ((double) src[c], 0, 1) : 0;
++
++          if (cy >= 0 && cy < image->cursor_height)
++            {
++              int cx = floor ((x - image->cursor_x) / image->cursor_scale);
++              if (cx >= 0 && cx < image->cursor_width)
++                blend_cursor (pixel, image->cursor + 4 * (cy * image->cursor_width + cx));
++            }
++          for (int c = 0; c < 4; c++)
++            row[4 * x + c] = GUINT16_TO_BE ((uint16_t) (pixel[c] * 65535 + 0.5));
++        }
++      png_write_row (png, (png_bytep) row);
++    }
++
++  png_write_end (png, NULL);
++  png_destroy_write_struct (&png, &info);
++  g_task_return_pointer (task, g_byte_array_free_to_bytes (g_steal_pointer (&bytes)),
++                         (GDestroyNotify) g_bytes_unref);
++}
++
++/**
++ * shell_screenshot_encode_hdr:
++ * @texture: a frozen BT.2020 PQ texture
++ * @x: left edge in texture pixels
++ * @y: top edge in texture pixels
++ * @width: width or -1 for the entire texture
++ * @height: height or -1 for the entire texture
++ * @scale: screenshot scale
++ * @cursor: (nullable): frozen sRGB pointer
++ * @cursor_x: pointer x in texture pixels
++ * @cursor_y: pointer y in texture pixels
++ * @cursor_scale: pointer scale
++ * @callback: (scope async): completion callback
++ * @user_data: callback data
++ */
++void
++shell_screenshot_encode_hdr (CoglTexture         *texture,
++                             int                  x,
++                             int                  y,
++                             int                  width,
++                             int                  height,
++                             float                scale,
++                             CoglTexture         *cursor,
++                             int                  cursor_x,
++                             int                  cursor_y,
++                             float                cursor_scale,
++                             GAsyncReadyCallback  callback,
++                             gpointer             user_data)
++{
++  g_autoptr (GTask) task = g_task_new (NULL, NULL, callback, user_data);
++  int tw = cogl_texture_get_width (texture);
++  int th = cogl_texture_get_height (texture);
++  HdrImage *image = g_new0 (HdrImage, 1);
++  CoglTexture *region;
++
++  g_task_set_source_tag (task, shell_screenshot_encode_hdr);
++  g_task_set_task_data (task, image, (GDestroyNotify) hdr_image_free);
++  if (width == -1 && height == -1)
++    {
++      x = y = 0;
++      width = tw;
++      height = th;
++    }
++  if (width <= 0 || height <= 0 || x < 0 || y < 0 ||
++      x > tw - width || y > th - height || width > G_MAXINT / 8 / height)
++    goto failed;
++
++  image->width = width;
++  image->height = height;
++  image->pixels = g_try_malloc_n (width * height, 8);
++  if (!image->pixels)
++    goto failed;
++
++  region = cogl_sub_texture_new (cogl_texture_get_context (texture),
++                                 texture, x, y, width, height);
++  if (!region)
++    goto failed;
++  int size = cogl_texture_get_data (region, COGL_PIXEL_FORMAT_RGBA_FP_16161616,
++                                    width * 8, (uint8_t *) image->pixels);
++  g_object_unref (region);
++  if (size != width * height * 8)
++    goto failed;
++
++  if (cursor)
++    {
++      int cw = cogl_texture_get_width (cursor);
++      int ch = cogl_texture_get_height (cursor);
++
++      if (cw <= 0 || ch <= 0 || cw > G_MAXINT / 4 / ch ||
++          !isfinite (cursor_scale * scale) || cursor_scale * scale <= 0)
++        goto failed;
++      image->cursor = g_try_malloc_n (cw * ch, 4);
++      if (!image->cursor ||
++          cogl_texture_get_data (cursor, COGL_PIXEL_FORMAT_RGBA_8888, cw * 4,
++                                 image->cursor) != cw * ch * 4)
++        goto failed;
++      image->cursor_width = cw;
++      image->cursor_height = ch;
++      image->cursor_x = (double) cursor_x - x;
++      image->cursor_y = (double) cursor_y - y;
++      image->cursor_scale = cursor_scale * scale;
++    }
++
++  g_task_run_in_thread (task, encode_png);
++  return;
++
++failed:
++  g_task_return_new_error (task, G_IO_ERROR, G_IO_ERROR_FAILED,
++                           "Could not read the HDR screenshot texture");
++}
++
++/**
++ * shell_screenshot_encode_hdr_finish:
++ * @result: asynchronous result
++ * @error: return location for an error
++ *
++ * Returns: (transfer full): the encoded 16-bit PNG
++ */
++GBytes *
++shell_screenshot_encode_hdr_finish (GAsyncResult  *result,
++                                    GError       **error)
++{
++  g_return_val_if_fail (g_async_result_is_tagged (result, shell_screenshot_encode_hdr), NULL);
++  return g_task_propagate_pointer (G_TASK (result), error);
++}

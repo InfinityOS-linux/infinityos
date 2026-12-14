@@ -34,7 +34,7 @@ def main():
         print(f'Checking {arch}', file=sys.stderr)
         names = ['nautilus', 'libinput', 'gnome-control-center']
         if (Path(__file__).resolve().parents[1] / 'packages/hdr/channel').read_text().strip() == 'stable':
-            names.append('mutter')
+            names.extend(['mutter', 'gnome-shell'])
         if arch == 'x86_64':
             names.append('gamescope')
         with tempfile.TemporaryDirectory() as state:

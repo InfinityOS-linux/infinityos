@@ -11,7 +11,7 @@ mkdir -p "$output"
     rpmkeys --import /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-primary
     arch=$(uname -m)
     shopt -s nullglob
-    for name in mutter gnome-control-center; do
+    for name in mutter gnome-control-center gnome-shell; do
       top="/build/$name"
       mkdir -p "$top/SOURCES"
       dnf -qy download --srpm --destdir="$top" "$name"

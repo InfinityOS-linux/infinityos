@@ -35,7 +35,7 @@ for source_rpm in "$beta"/*.src.rpm; do
   cp "$source_rpm" "$release_dir/beta/source/"
 done
 if [[ $(<"$repo/packages/hdr/channel") == stable ]]; then
-  cp "$rpms"/mutter-*.src.rpm "$source_dir/"
+  cp "$rpms"/{mutter,gnome-shell}-*.src.rpm "$source_dir/"
 fi
 for source_rpm in "$source_dir"/*.src.rpm "$release_dir/beta/source"/*.src.rpm; do
   [[ -f $source_rpm ]] || continue

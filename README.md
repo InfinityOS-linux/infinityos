@@ -195,13 +195,18 @@ To bypass automatic HDR for a particular game, set its Steam launch options to
 `INFINITYOS_STEAM_HDR=0 %command%`. To bypass it for the whole client, exit
 Steam and run `INFINITYOS_STEAM_HDR=0 steam`.
 
-For a full-monitor HDR screenshot, run `mutter-hdr-capture screenshot.png`
+Press **Print Screen** and turn on **HDR** next to the pointer button to
+save and copy a 16-bit BT.2020/PQ PNG. The toggle appears for an HDR screen,
+a window on that screen, or a selection overlapping it. It starts off for
+each screenshot. Leave it off for a standard SDR PNG. The toggle is hidden
+during recording.
+
+For a full-monitor HDR screenshot from the terminal, run `mutter-hdr-capture screenshot.png`
 and select an HDR display in GNOME's screen picker. For lossless video, run
 `mutter-hdr-capture --seconds 10 --fps 15 recording.mkv`. Use a new filename.
 Both commands require FFmpeg, preserve PQ and BT.2020, and exclude audio
 and the pointer. The PNG has 16-bit channels from a 10-bit source. Video uses
 10-bit FFV1 and can consume considerable disk space. Use an HDR-aware viewer.
-The normal screenshot shortcut still saves SDR images.
 
 Run `mutter-hdr-calibrate list` to compare display-reported brightness, saved
 overrides and effective values. On built-in SDR-only panels with a measured

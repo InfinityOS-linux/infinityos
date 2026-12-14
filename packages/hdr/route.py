@@ -6,9 +6,9 @@ import subprocess
 import sys
 
 ARCHES = ('aarch64', 'x86_64')
-NATIVE = ('mutter', 'mutter-devkit', 'mutter-devel', 'mutter-tests', 'gnome-control-center')
-COMMON = ('mutter-common', 'gnome-control-center-filesystem')
-SOURCES = ('mutter', 'gnome-control-center')
+NATIVE = ('mutter', 'mutter-devkit', 'mutter-devel', 'mutter-tests', 'gnome-control-center', 'gnome-shell')
+COMMON = ('mutter-common', 'gnome-control-center-filesystem', 'gnome-shell-common')
+SOURCES = ('mutter', 'gnome-control-center', 'gnome-shell')
 EXPECTED = ({(name, arch) for name in NATIVE for arch in ARCHES} |
             {(name, 'noarch') for name in COMMON} | {(name, 'src') for name in SOURCES})
 BETA = re.compile(r'\.infinityos\.(\d+)\.beta\.\d+$')
