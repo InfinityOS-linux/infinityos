@@ -130,7 +130,7 @@ get('full').onclick = () => video.requestFullscreen ? video.requestFullscreen() 
 get('leave').onclick = () => end();
 addEventListener('pagehide', () => end());
 if (!/^[a-f0-9]{64}$/.test(ticket)) {
-    show('Open an invitation link', 'Ask the host to open Cast → Share in InfinityOS and send you a new link.');
+    show('Open an invitation link', 'Ask the host to open Sharecast → Share online in InfinityOS and send you a new link.');
 } else if (!window.RTCPeerConnection) {
     show('Browser unsupported', 'Open your invitation in a browser with WebRTC support.');
 } else {

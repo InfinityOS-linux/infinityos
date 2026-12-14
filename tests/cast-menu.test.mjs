@@ -33,7 +33,7 @@ function fixture(installed = true, implementation = source) {
             toggle = this;
             this.signals = {};
             this.menu = {
-                setHeader() {},
+                setHeader(_icon, title) { this.title = title; },
                 addMenuItem: body => { this.body = body; },
                 connect: (_signal, handler) => { this.stateChanged = handler; },
                 isOpen: false,
@@ -202,7 +202,12 @@ test('beta Share uses a single host process, stops on lock and keeps stable unch
     const item = menu.item;
     item.pressArrow();
     const row = item.body.items[0];
-    assert.equal(row.text, 'Share');
+    assert.equal(item.title, 'Sharecast');
+    assert.equal(item.menu.title, 'Sharecast');
+    assert.equal(item.menuButtonAccessibleName, 'Sharecast options');
+    assert.equal(row.text, 'Share online');
+    assert.deepEqual(item.body.items.slice(1).map(r => r.text),
+        ['Cast via Miracast', 'Cast via DLNA/UPnP', 'Cast via Chromecast', 'Rescan Devices', 'Settings']);
     assert.equal(row.icon, 'send-to-symbolic');
     row.action();
     row.action();

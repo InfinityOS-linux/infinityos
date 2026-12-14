@@ -1,6 +1,6 @@
 # Infinity Share beta
 
-Open **Quick Settings → Cast → Share**. Choose a video source, resolution and frame rate before generating the link. Copy the same private link to up to four trusted viewers. Keep the Share window open.
+Open **Quick Settings → Sharecast → Share online**. Choose a video source, resolution and frame rate before generating the link. Copy the same private link to up to four trusted viewers. Keep the Share window open.
 
 - **Screen or window** opens GNOME’s picker after the first approval. One selection applies to all viewers.
 - **Webcam** lets you select a local Video4Linux camera. Camera capture starts when the first viewer connects. Microphones and desktop audio stay off.

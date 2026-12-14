@@ -8,6 +8,18 @@
  const ICON = 'video-display-symbolic';
  const PROTOCOLS = {wfd: 'Miracast', dlna: 'DLNA', cast: 'Chromecast'};
  
+@@ -28,9 +29,9 @@
+         this._showingDevices = false;
+         this._protocol = null;
+         this.item = new QuickMenuToggle({
+-            title: this._('Cast'),
++            title: this._('Sharecast'),
+             iconName: ICON,
+-            menuButtonAccessibleName: this._('Cast options'),
++            menuButtonAccessibleName: this._('Sharecast options'),
+         });
+         this.item.add_style_class_name('infinity-cast-toggle');
+         this._body = new CastMenuSection();
 @@ -53,12 +54,22 @@
  
      _syncVisibility() {
@@ -19,18 +31,28 @@
      _showOptions() {
 +        if (this._session?.share) {
 +            this._showingDevices = true;
-+            this.item.menu.setHeader(ICON, this._('Cast'));
++            this.item.menu.setHeader(ICON, this._('Sharecast'));
 +            this._renderDevices();
 +            return;
 +        }
          this._showingDevices = false;
-         this.item.menu.setHeader(ICON, this._('Cast options'));
+-        this.item.menu.setHeader(ICON, this._('Cast options'));
++        this.item.menu.setHeader(ICON, this._('Sharecast'));
          this._body.removeAll();
 +        if (!this._session)
-+            this._body.addAction(this._('Share'), () => this._startShare(), 'send-to-symbolic');
++            this._body.addAction(this._('Share online'), () => this._startShare(), 'send-to-symbolic');
          this._body.addAction(this._('Cast via Miracast'), () => this._showDevices('wfd'));
          this._body.addAction(this._('Cast via DLNA/UPnP'), () => this._showDevices('dlna'));
          this._body.addAction(this._('Cast via Chromecast'), () => this._showDevices('cast'));
+@@ -69,7 +80,7 @@
+     _showDevices(protocol = null) {
+         this._showingDevices = true;
+         this._protocol = protocol;
+-        this.item.menu.setHeader(ICON, this._('Cast'), protocol ? PROTOCOLS[protocol] : '');
++        this.item.menu.setHeader(ICON, this._('Sharecast'), protocol ? PROTOCOLS[protocol] : '');
+         if (!this._session)
+             this._scan();
+         this._renderDevices();
 @@ -119,7 +130,7 @@
          if (this._session) {
              this._status(this._stopping ? this._('Stopping…') : this._session.name);
@@ -88,9 +110,14 @@
 +    }
 +
 +    _notifyFailure(share) {
-+        Main.notifyError(this._('Cast'), share
++        Main.notifyError(this._('Sharecast'), share
 +            ? this._('Could not open Infinity Share.')
 +            : this._('Could not cast to this display.'));
      }
  
      _openSettings() {
+@@ -206,3 +226,3 @@
+         console.warn(`FluxCast settings: ${error}`);
+-        Main.notifyError(this._('Cast'), this._('Could not open Cast settings.'));
++        Main.notifyError(this._('Sharecast'), this._('Could not open Sharecast settings.'));
+     }
