@@ -3,8 +3,8 @@
     "id": "2026-12-14-hdr-screenshots",
     "date": "2026-12-14",
     "title": "HDR screenshots, clearer notifications and gapless window snapping",
-    "summary": "Press Print Screen to save an HDR screenshot straight from GNOME. Stable build 702 also improves HDR in Steam games. Install the regular updates in InfinityUpdater and restart. You can leave Beta Updates off.",
-    "buildSha": "5fe05a5704be35f69eb6acf0c39bdba4cc2a8cdf",
+    "summary": "The December 14 images for x86_64 and ARM64 include HDR screenshots in GNOME, Steam HDR fixes and desktop improvements. Already using InfinityOS? Install the regular updates in InfinityUpdater and restart. Beta Updates can stay off.",
+    "buildSha": "03c2b1195de95fd1cefa2e5cff638d3848b9621b",
     "changes": [
       {
         "title": "Choose HDR for each screenshot",
