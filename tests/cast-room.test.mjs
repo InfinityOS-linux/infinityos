@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 
-const source = readFileSync(new URL('../packages/beta/share/worker.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../packages/sharecast/worker.mjs', import.meta.url), 'utf8');
 class Socket {
     readyState = 1;
     messages = [];

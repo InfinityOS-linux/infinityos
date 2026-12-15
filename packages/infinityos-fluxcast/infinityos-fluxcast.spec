@@ -1,5 +1,5 @@
 Name:           infinityos-fluxcast
-Version:        0.3.1
+Version:        0.3.2
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Wireless display casting for Infinity OS
 License:        GPL-3.0-or-later AND MIT AND LGPL-3.0-or-later
@@ -45,7 +45,7 @@ Requires:       xrandr
 
 %description
 FluxCast mirrors the desktop over Miracast, DLNA or Google Cast. The Infinity
-OS Cast submenu uses the GNOME ScreenCast portal to let the user choose the
+OS Sharecast submenu uses the GNOME ScreenCast portal to let the user choose the
 display to share.
 
 %prep

@@ -1,5 +1,3 @@
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -12,9 +10,10 @@ const layout = readFileSync(new URL(extension + 'trayLayout.js', import.meta.url
     .replace(/^export /gm, '');
 const caffeine = readFileSync(new URL('../vendor/gnome-shell/fedora-45/usr/share/gnome-shell/extensions/caffeine@patapon.info/extension.js', import.meta.url), 'utf8');
 
-function fixture(installed = true, implementation = source) {
+function fixture(installed = true) {
     const calls = [];
     const errors = [];
+    const notices = [];
     let quickSettingsClosed = 0;
     let added;
     let toggle;
@@ -71,6 +70,7 @@ function fixture(installed = true, implementation = source) {
                 closeQuickSettings: () => { quickSettingsClosed++; toggle.menu.close(); },
             },
             sessionMode,
+            notify: (...args) => notices.push(args),
             notifyError: (...args) => errors.push(args),
         },
         QuickMenuToggle: Toggle,
@@ -82,7 +82,7 @@ function fixture(installed = true, implementation = source) {
                 const process = {
                     argv: [...argv],
                     communicate_utf8_async(_input, _cancel, cb) { this.complete = cb; },
-                    communicate_utf8_finish(result) { return [true, JSON.stringify(result), '']; },
+                    communicate_utf8_finish(result) { return [true, typeof result === 'string' ? result : JSON.stringify(result), '']; },
                     get_successful() { return this.success ?? true; },
                     wait_async(_cancel, cb) { this.complete = cb; },
                     wait_finish() { return true; },
@@ -95,13 +95,13 @@ function fixture(installed = true, implementation = source) {
             },
         }},
     };
-    const menu = vm.runInNewContext(implementation + '\nnew CastMenu({gettext: string => string})', context);
-    return {menu, calls, errors, added, sessionMode, closed: () => quickSettingsClosed};
+    const menu = vm.runInNewContext(source + '\nnew CastMenu({gettext: string => string})', context);
+    return {menu, calls, errors, notices, added, sessionMode, closed: () => quickSettingsClosed};
 }
 
 test('Cast uses one column and opens only on demand', () => {
     const {menu, calls, added} = fixture();
-    assert.equal(menu.item.title, 'Cast');
+    assert.equal(menu.item.title, 'Sharecast');
     assert.equal(added[0], menu.item);
     assert.equal(added[1], 1);
     assert.equal(calls.length, 0);
@@ -117,7 +117,7 @@ test('The arrow lists protocol options, rescans all devices and launches setting
     for (const [label, protocol] of Object.entries(protocols)) {
         const {menu: {item}, calls} = fixture();
         item.pressArrow();
-        assert.deepEqual(item.body.items.map(row => row.text), [...Object.keys(protocols), 'Rescan Devices', 'Settings']);
+        assert.deepEqual(item.body.items.map(row => row.text), ['Share online', ...Object.keys(protocols), 'Rescan Devices', 'Settings']);
         assert.equal(calls.length, 0);
         item.body.items.find(row => row.text === label).action();
         assert.equal(item.menu.isOpen, true);
@@ -133,7 +133,7 @@ test('The arrow lists protocol options, rescans all devices and launches setting
     item.menu.close();
     item.pressArrow();
     calls[0].complete(calls[0], [{id: 'device', name: 'TV'}]);
-    assert.deepEqual(item.body.items.map(row => row.text), [...Object.keys(protocols), 'Rescan Devices', 'Settings']);
+    assert.deepEqual(item.body.items.map(row => row.text), ['Share online', ...Object.keys(protocols), 'Rescan Devices', 'Settings']);
     item.body.items.find(row => row.text === 'Settings').action();
     assert.deepEqual(calls[3].argv, ['/usr/bin/fluxcast', '--settings']);
     assert.equal(item.menu.isOpen, false);
@@ -193,12 +193,8 @@ test('Cast selects the exact receiver with desktop defaults and stops the runnin
     assert.equal(item.destroyed, true);
 });
 
-test('beta Share uses a single host process, stops on lock and keeps stable unchanged', () => {
-    const patch = readFileSync(new URL('../packages/beta/infinityos-shell-extensions.patch', import.meta.url));
-    const beta = execFileSync('patch', ['-s', '--fuzz=0', '-o', '-', fileURLToPath(new URL(extension + 'castMenu.js', import.meta.url))],
-        {input: patch, encoding: 'utf8'}).replace(/^import .*;\n/gm, '').replace('export default class', 'class');
-    assert.doesNotMatch(source, /infinityos-share/);
-    const {menu, calls, sessionMode, errors} = fixture(true, beta);
+test('Share online uses a single host process and stops on lock', () => {
+    const {menu, calls, sessionMode, errors} = fixture();
     const item = menu.item;
     item.pressArrow();
     const row = item.body.items[0];
@@ -229,6 +225,20 @@ test('beta Share uses a single host process, stops on lock and keeps stable unch
     item.body.items.at(-1).action();
     assert.equal(calls[1].signal, 15);
     calls[1].complete(calls[1]);
+    assert.equal(item.body.items[0].text, 'Share online');
     assert.deepEqual(errors, []);
     menu.destroy();
+});
+
+test('A finished share restores the open menu and reports why it ended', () => {
+    const {menu: {item}, calls, notices, errors} = fixture();
+    item.pressArrow();
+    item.body.items[0].action();
+    item.pressArrow();
+    calls[0].complete(calls[0], 'Sharecast ended: The video source ended.\n');
+    assert.deepEqual(notices, [['Sharecast', 'The video source ended.']]);
+    assert.deepEqual(errors, []);
+    assert.equal(item.body.items[0].text, 'Share online');
+    item.body.items[0].action();
+    assert.equal(calls.length, 2);
 });

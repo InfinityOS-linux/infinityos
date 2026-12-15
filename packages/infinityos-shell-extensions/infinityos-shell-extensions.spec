@@ -17,7 +17,11 @@ Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
 Requires:       gnome-rounded-blur
-Requires:       infinityos-fluxcast >= 0.3.1
+Requires:       infinityos-fluxcast >= 0.3.2
+Requires:       libnice-gstreamer1
+Requires:       libsoup3
+Requires:       libadwaita
+Requires:       gtk4
 Requires:       infinityos-fluxcast-desktop = 1
 
 # Adopt the six Fedora extension directories so that only an Infinity OS RPM
@@ -79,6 +83,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+/usr/libexec/infinityos-share.py
 /usr/libexec/infinityos-enable-desktop-additions
 /usr/libexec/infinityos-theme-sync
 /usr/libexec/infinityos-automount

@@ -17,8 +17,8 @@ fetch() {
     printf '%s  %s\n' "$checksum" "$output" | sha256sum --check
 }
 
-fetch 'https://codeload.github.com/IlyaP358/fluxcast/tar.gz/4475c7671086ec989bd871ca296c7956abf5527a' \
-    38ea8796b16b53c03c26b7e299ca3784a3ecb7f36ec1fffd67b0537bc87f0fec "$work/fluxcast.tar.gz"
+fetch 'https://codeload.github.com/IlyaP358/fluxcast/tar.gz/518a2c68747129aa4016aaf69a3f6180526b8afc' \
+    b644ea69b7fa198c077690dee3f26fd9991e6fdc8752f2945a418c4baf9fac60 "$work/fluxcast.tar.gz"
 tar -xzf "$work/fluxcast.tar.gz" --strip-components=1 -C "$upstream"
 patch --directory "$upstream" --strip=1 --fuzz=0 < "$package_dir/desktop-integration.patch"
 cp -a "$upstream/src/." "$app/"

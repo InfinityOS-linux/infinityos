@@ -6,6 +6,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const FLUXCAST = '/usr/bin/fluxcast';
+const SHARE = '/usr/libexec/infinityos-share.py';
 const ICON = 'video-display-symbolic';
 const PROTOCOLS = {wfd: 'Miracast', dlna: 'DLNA', cast: 'Chromecast'};
 
@@ -28,9 +29,9 @@ export default class CastMenu {
         this._showingDevices = false;
         this._protocol = null;
         this.item = new QuickMenuToggle({
-            title: this._('Cast'),
+            title: this._('Sharecast'),
             iconName: ICON,
-            menuButtonAccessibleName: this._('Cast options'),
+            menuButtonAccessibleName: this._('Sharecast options'),
         });
         this.item.add_style_class_name('infinity-cast-toggle');
         this._body = new CastMenuSection();
@@ -53,12 +54,22 @@ export default class CastMenu {
 
     _syncVisibility() {
         this.item.visible = !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter;
+        if (!this.item.visible && this._session?.share && !this._stopping)
+            this._stop();
     }
 
     _showOptions() {
+        if (this._session?.share) {
+            this._showingDevices = true;
+            this.item.menu.setHeader(ICON, this._('Sharecast'));
+            this._renderDevices();
+            return;
+        }
         this._showingDevices = false;
-        this.item.menu.setHeader(ICON, this._('Cast options'));
+        this.item.menu.setHeader(ICON, this._('Sharecast'));
         this._body.removeAll();
+        if (!this._session)
+            this._body.addAction(this._('Share online'), () => this._startShare(), 'send-to-symbolic');
         this._body.addAction(this._('Cast via Miracast'), () => this._showDevices('wfd'));
         this._body.addAction(this._('Cast via DLNA/UPnP'), () => this._showDevices('dlna'));
         this._body.addAction(this._('Cast via Chromecast'), () => this._showDevices('cast'));
@@ -69,7 +80,7 @@ export default class CastMenu {
     _showDevices(protocol = null) {
         this._showingDevices = true;
         this._protocol = protocol;
-        this.item.menu.setHeader(ICON, this._('Cast'), protocol ? PROTOCOLS[protocol] : '');
+        this.item.menu.setHeader(ICON, this._('Sharecast'), protocol ? PROTOCOLS[protocol] : '');
         if (!this._session)
             this._scan();
         this._renderDevices();
@@ -119,7 +130,7 @@ export default class CastMenu {
         if (this._session) {
             this._status(this._stopping ? this._('Stopping…') : this._session.name);
             if (!this._stopping)
-                this._body.addAction(this._('Stop casting'), () => this._stop());
+                this._body.addAction(this._session.share ? this._('Stop Sharing') : this._('Stop casting'), () => this._stop());
             return;
         }
         const protocols = this._protocols();
@@ -148,34 +159,65 @@ export default class CastMenu {
         this._body.addMenuItem(new PopupMenu.PopupMenuItem(text, {reactive: false, can_focus: false}));
     }
 
+    _startShare() {
+        this._launch(['/usr/bin/python3', '-IB', SHARE], this._('Infinity Share'), true);
+    }
+
     _start(device) {
+        const target = device.protocol === 'wfd' ? `--wfd-peer=${device.id}` : `--device-id=${device.id}`;
+        this._launch([FLUXCAST, '--desktop', '--protocol', device.protocol, target], device.name);
+    }
+
+    _launch(argv, name, share = false) {
         if (this._session || !this.item.visible)
             return;
-        const target = device.protocol === 'wfd' ? `--wfd-peer=${device.id}` : `--device-id=${device.id}`;
         try {
-            const process = Gio.Subprocess.new([FLUXCAST, '--desktop', '--protocol', device.protocol, target],
-                Gio.SubprocessFlags.NONE);
-            this._session = {process, name: device.name};
+            const process = Gio.Subprocess.new(argv, share ? Gio.SubprocessFlags.STDOUT_PIPE : Gio.SubprocessFlags.NONE);
+            this._session = {process, name, share};
             this._stopping = false;
             this._renderDevices();
             Main.panel.closeQuickSettings();
-            process.wait_async(null, (source, result) => {
+            const finished = (source, result) => {
                 if (this._session?.process !== source)
                     return;
-                const success = source.wait_finish(result) && source.get_successful();
-                if (!success && !this._stopping)
-                    this._notifyFailure();
                 this._session = null;
-                this._renderDevices();
-            });
+                if (share && this.item.menu.isOpen)
+                    this._showOptions();
+                else
+                    this._renderDevices();
+                if (this._stopping)
+                    return;
+                let output;
+                try {
+                    if (share)
+                        [, output] = source.communicate_utf8_finish(result);
+                    else
+                        source.wait_finish(result);
+                    if (!source.get_successful())
+                        this._notifyFailure(share);
+                    else if (output) {
+                        const reason = output.match(/^Sharecast ended: (.+)$/m)?.[1];
+                        if (reason)
+                            Main.notify(this._('Sharecast'), reason);
+                    }
+                } catch (error) {
+                    this._notifyFailure(share);
+                }
+            };
+            if (share)
+                process.communicate_utf8_async(null, null, finished);
+            else
+                process.wait_async(null, finished);
         } catch (error) {
             console.warn(`FluxCast session: ${error}`);
-            this._notifyFailure();
+            this._notifyFailure(share);
         }
     }
 
-    _notifyFailure() {
-        Main.notifyError(this._('Cast'), this._('Could not cast to this display.'));
+    _notifyFailure(share) {
+        Main.notifyError(this._('Sharecast'), share
+            ? this._('Could not open Infinity Share.')
+            : this._('Could not cast to this display.'));
     }
 
     _openSettings() {
@@ -204,10 +246,12 @@ export default class CastMenu {
 
     _notifySettingsFailure(error) {
         console.warn(`FluxCast settings: ${error}`);
-        Main.notifyError(this._('Cast'), this._('Could not open Cast settings.'));
+        Main.notifyError(this._('Sharecast'), this._('Could not open Sharecast settings.'));
     }
 
     _stop() {
+        if (!this._session || this._stopping)
+            return;
         this._stopping = true;
         this._session.process.send_signal(15);
         this._renderDevices();

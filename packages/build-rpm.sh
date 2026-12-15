@@ -7,7 +7,7 @@ case "$package" in
   infinity-setup) version=1.1.0 ;;
   infinity-terminal) version=1.3.1 ;;
   infinity-updater) version=1.1.1 ;;
-  infinityos-fluxcast) version=0.3.1 ;;
+  infinityos-fluxcast) version=0.3.2 ;;
   infinityos-repos) version=1.0.0 ;;
   infinityos-wallpapers) version=1.1.0 ;;
   infinityos-ramdrive) version=1.1.0 ;;
@@ -125,6 +125,7 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -m 0755 "$repo/root/usr/bin/infinityos-shell-recover" \
     "$source_root/usr/bin/infinityos-shell-recover"
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
+  install -m 0644 "$repo/packages/sharecast/share.py" "$source_root/usr/libexec/infinityos-share.py"
   install -m 0755 "$repo/root/usr/libexec/infinityos-theme-sync" "$source_root/usr/libexec/"
   install -m 0755 "$repo/root/usr/libexec/infinityos-automount" "$source_root/usr/libexec/"
   install -m 0755 "$repo/root/usr/libexec/infinityos-configure-automount" "$source_root/usr/libexec/"

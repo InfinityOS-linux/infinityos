@@ -11,9 +11,9 @@ import gi
 
 for name, version in (('Gtk', '4.0'), ('Adw', '1'), ('Soup', '3.0'),
                       ('Gst', '1.0'), ('GstWebRTC', '1.0'), ('GstSdp', '1.0'),
-                      ('GstPbutils', '1.0')):
+                      ('GstPbutils', '1.0'), ('GstVideo', '1.0')):
     gi.require_version(name, version)
-from gi.repository import Adw, GLib, Gst, GstPbutils, GstSdp, GstWebRTC, Gtk, Soup
+from gi.repository import Adw, GLib, GLibUnix, Gst, GstPbutils, GstSdp, GstVideo, GstWebRTC, Gtk, Soup
 
 sys.path.insert(0, '/usr/share/fluxcast')
 from capture.portal_capture import start_portal_capture, close_portal_capture
@@ -70,6 +70,11 @@ class Source:
     def start(self):
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             raise RuntimeError('Source unavailable')
+
+    def request_keyframe(self):
+        # A newly connected peer has no reference frames for VP8 delta buffers.
+        pad = self.pipeline.get_by_name('video').get_static_pad('sink')
+        pad.push_event(GstVideo.video_event_new_upstream_force_key_unit(Gst.CLOCK_TIME_NONE, True, 0))
 
     def distribute(self, sink, kind):
         sample = sink.emit('pull-sample')
@@ -264,7 +269,7 @@ class Share:
         self.window.set_content(view)
         self.kind.connect('notify::selected', self.configure)
         self.configure()
-        GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, self.quit)
+        GLibUnix.signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, self.quit)
 
     def configure(self, *_):
         kind = self.kind.get_selected()
@@ -310,7 +315,7 @@ class Share:
             GLib.idle_add(self.file_ready, None, False)
 
     def file_ready(self, path, audio):
-        if self.done:
+        if self.done or not self.options.get_visible():
             return
         self.file.set_sensitive(True)
         self.path, self.has_audio = path, audio
@@ -330,7 +335,7 @@ class Share:
         self.loop.run()
 
     def activate(self, *_):
-        if self.done:
+        if self.done or not self.action.get_visible() or not self.action.get_sensitive():
             return
         if self.link:
             self.window.get_clipboard().set(self.link)
@@ -508,7 +513,7 @@ class Share:
             source = 'filesrc name=input ! decodebin name=decoder'
         else:
             source = (f'pipewiresrc fd={self.capture.pw_fd} path={self.capture.pw_node_id} '
-                      'do-timestamp=true always-copy=true')
+                      'do-timestamp=true always-copy=true keepalive-time=500')
         return Source(source, self.resolution, self.fps, self.with_audio, self.stop, path)
 
     def connected(self, key):
@@ -524,6 +529,8 @@ class Share:
             self.outputs()
             if first:
                 self.source.start()
+            else:
+                self.source.request_keyframe()
         except (GLib.Error, RuntimeError, TypeError, AttributeError):
             self.stop('Could not open this video source. Try another source or resolution.')
             return
@@ -569,12 +576,9 @@ class Share:
         if self.capture:
             close_portal_capture(self.capture)
         if reason:
-            self.title.set_text('Session ended')
-            self.detail.set_text(reason)
-            self.cancel.set_label('Close')
-            self.cancel.remove_css_class('destructive-action')
-            for widget in (self.action, self.options, self.people, self.notice, self.audio_group):
-                widget.set_visible(False)
+            # Let Shell show the reason and immediately release the menu for another session.
+            print('Sharecast ended: ' + reason, flush=True)
+            self.loop.quit()
 
     def quit(self, *_):
         self.stop()

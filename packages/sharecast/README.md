@@ -1,4 +1,4 @@
-# Infinity Share beta
+# Sharecast
 
 Open **Quick Settings → Sharecast → Share online**. Choose a video source, resolution and frame rate before generating the link. Copy the same private link to up to four trusted viewers. Keep the Share window open.
 
@@ -16,7 +16,7 @@ The encrypted stream travels directly between peers, so they may learn each othe
 
 ## Packaging and service
 
-Only the beta shell overlay includes the sender and its extra dependencies. The sender uses the packaged FluxCast portal helper and GStreamer. Stable Cast and display discovery remain independent.
+The stable infinityos-shell-extensions package installs the sender and requires the packaged FluxCast portal helper and GStreamer. Wireless display discovery works independently of the online service.
 
 Deploy both .mjs modules together at https://infinity-share-beta.infinityos.workers.dev/ with worker.mjs as the entry point, compatibility date 2026-06-01, logs off, previews off. Keep the existing ROOMS binding to the SQLite Durable Object class Room (first migration v1). Bind LIMIT to a rate limiter with namespace 7291 and a limit of 20 upgrades per 60 seconds per IP per location. Stay on Workers Free. If the free quotas are exhausted, new connections can fail.
 
