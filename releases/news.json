@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-15-sharecast",
+    "date": "2026-12-15",
+    "title": "Sharecast brings screen sharing to the stable channel",
+    "summary": "Share a screen, a window, your webcam or a local video with up to four people in their browsers. Install the regular updates in InfinityUpdater on x86_64 or ARM64 and restart. Beta Updates can stay off.",
+    "buildSha": "5b45f4cec302d909c7f3a6136291019188de2bea",
+    "changes": [
+      {
+        "title": "Send one link to the group",
+        "text": "Open Quick Settings → Sharecast → Share online, choose your source and select Generate Link. Copy the same link to everyone you want to invite. Viewers open it in a browser and select Request access. They don’t need an account or an app."
+      },
+      {
+        "title": "Choose who can watch",
+        "text": "Check each viewer’s six-digit code with them before you approve their request. You can remove one viewer while the others keep watching. The link closes to new requests after ten minutes. Locking your desktop or closing the sharing window ends the session."
+      },
+      {
+        "title": "Adjust picture quality and sound",
+        "text": "Choose 480p, 720p, 1080p or 1440p and a frame rate of 15, 24, 30 or 60 fps. Local videos start when the first viewer connects. You can mute the soundtrack for everyone. Viewers start muted and can unmute in their browser. Microphone and desktop audio stay off."
+      },
+      {
+        "title": "What to expect on your connection",
+        "text": "Video travels directly from your computer to each viewer. Share only with people you trust, since a direct connection can reveal your IP address. Each viewer uses more of your upload bandwidth. Try a lower resolution if playback stutters. Some networks block direct connections."
+      },
+      {
+        "title": "Fixes for online sharing and wireless displays",
+        "text": "People joining a still screen now get a fresh frame, and the menu resets when sharing ends. Miracast, DLNA and Chromecast remain in Sharecast. FluxCast 0.3.2 improves Miracast compatibility with receivers and FFmpeg 9."
+      }
+    ]
+  },
+  {
     "id": "2026-12-14-hdr-screenshots",
     "date": "2026-12-14",
     "title": "HDR screenshots, clearer notifications and gapless window snapping",
