@@ -336,6 +336,11 @@ export default class Smoke extends Extension {
                         const fill = actor => actor.get_theme_node().get_background_color().to_string();
                         check(clock.dnd.state && state.count.text === '3' && rows().length === 1 &&
                             state.badge.mapped && Number(clock.total.text) >= 3, 'collapsed notification group is not one card');
+                        const panelColor = clockIndicator.menu.box.get_theme_node().get_background_color();
+                        const cardColor = clockIndicator._calendar.get_theme_node().get_background_color();
+                        check(panelColor.alpha > 0 && panelColor.alpha < (variant === 'Dark' ? 150 : 200) &&
+                            cardColor.alpha > 0 && cardColor.alpha < 200 && cardColor.red < (variant === 'Dark' ? 51 : 215),
+                            `${variant} clock menu lost its translucent panel or darkened card tint`);
                         check(fill(rows()[0].child) === fill(clockIndicator._calendar) && fill(clockIndicator._calendar) === fill(clockIndicator._eventsItem),
                             `${variant} clock cards have different backgrounds`);
                         state.badge.emit('clicked', 1);

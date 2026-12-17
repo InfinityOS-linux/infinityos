@@ -267,8 +267,14 @@
     border-color: transparent;
 }
 
-/* The calendar and the notification list share one surface palette. Keep
- * the opaque cards independent of the wallpaper under the blurred menu. */
+/* Let the entire clock menu sample one native blur. Without popup blur,
+ * keep the shell theme's high-opacity background behind the cards. */
+.bms-popup-surface-dark .popup-menu .popup-menu-content.infinity-clock {
+  background-color: rgba(7, 6, 12, 0.44);
+}
+.bms-popup-surface-light .popup-menu .popup-menu-content.infinity-clock-light {
+  background-color: rgba(226, 222, 233, 0.72);
+}
 .popup-menu .infinity-clock #calendarArea {
   padding: 16px 18px !important;
   spacing: 20px;
@@ -377,8 +383,8 @@
 .infinity-clock #calendarArea .message-view .message,
 .infinity-clock #calendarArea .message-notification-group .message,
 .infinity-clock .infinity-expanded .message-group-header {
-  background-color: #332f42 !important;
-  border: 1px solid #403c4e;
+  background-color: rgba(41, 36, 55, 0.64) !important;
+  border: 1px solid rgba(220, 207, 255, 0.13);
   border-radius: 17px;
   color: #f6f4ff;
   box-shadow: none;
@@ -391,8 +397,8 @@
 .infinity-clock-light #calendarArea .message-view .message,
 .infinity-clock-light #calendarArea .message-notification-group .message,
 .infinity-clock-light .infinity-expanded .message-group-header {
-  background-color: #fdfcff !important;
-  border-color: #e8e5ee;
+  background-color: rgba(161, 149, 186, 0.38) !important;
+  border-color: rgba(68, 46, 103, 0.14);
   color: #251e34;
 }
 .infinity-clock #calendarArea .message-view .message,
@@ -411,7 +417,9 @@
   padding: 0;
   color: #d7d0e7;
 }
-.infinity-clock-light .message .message-header { color: #524664; }
+.infinity-clock-light .message .message-header { color: #392e4e; }
+.infinity-clock .message .message-header .message-header-content .event-time { color: #c9c1da; }
+.infinity-clock-light .message .message-header .message-header-content .event-time { color: #443957; }
 .infinity-clock .message .message-header .message-source-icon {
   icon-size: 20px;
   -st-icon-style: requested;
@@ -421,7 +429,7 @@
 .infinity-clock .message .message-box .message-content { spacing: 2px; }
 .infinity-clock .message .message-box .message-content .message-title { font-size: 15px; }
 .infinity-clock .message .message-body { font-size: 14px; color: #d1ccdf; }
-.infinity-clock-light .message .message-body { color: #4c435f; }
+.infinity-clock-light .message .message-body { color: #372d49; }
 .infinity-clock .infinity-expanded .message-group-header {
   border-radius: 17px 17px 0 0;
   border-bottom-width: 0;
@@ -450,9 +458,9 @@
 .infinity-clock .calendar .calendar-day-heading,
 .infinity-clock .calendar .calendar-day.calendar-weekend { color: #ccc7dc !important; }
 .infinity-clock-light .calendar .calendar-day-heading,
-.infinity-clock-light .calendar .calendar-day.calendar-weekend { color: #675e78 !important; }
+.infinity-clock-light .calendar .calendar-day.calendar-weekend { color: #443955 !important; }
 .infinity-clock .calendar .calendar-day.calendar-other-month { color: #a39db6 !important; }
-.infinity-clock-light .calendar .calendar-day.calendar-other-month { color: #797388 !important; }
+.infinity-clock-light .calendar .calendar-day.calendar-other-month { color: #615571 !important; }
 .infinity-clock .calendar .calendar-day.calendar-today {
   background-color: rgba(202,177,255,0.2) !important;
   color: #dfcaff !important;
@@ -498,7 +506,7 @@
   font-size: 13px;
 }
 .infinity-clock-light .datemenu-displays-box StLabel,
-.infinity-clock-light .message-list-placeholder StLabel { color: #544a67; }
+.infinity-clock-light .message-list-placeholder StLabel { color: #392f4b; }
 .infinity-clock .datemenu-displays-box .event-summary {
   font-size: 14px;
   font-weight: bold;
