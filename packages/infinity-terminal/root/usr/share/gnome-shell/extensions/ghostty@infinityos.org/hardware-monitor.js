@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
@@ -659,6 +660,7 @@ export class HardwareMonitor {
         this._dragMonitor = null;
         this._marker?.destroy();
         this._marker = null;
+        if (this._dragging) Shell.util_set_hidden_from_pick(Main.messageTray, false);
         this._dragging = false;
     }
 
@@ -677,6 +679,9 @@ export class HardwareMonitor {
         };
         const drag = DND.makeDraggable(cell.actor, {restoreOnSuccess: false, dragActorOpacity: 200});
         drag.connect('drag-begin', () => {
+            // Match GNOME overview drags. A visible banner's transparent tray
+            // covers the monitor and otherwise wins PickMode.ALL during drops.
+            Shell.util_set_hidden_from_pick(Main.messageTray, true);
             this._dragging = true;
             this._menu.close();
             this._marker = new St.Widget({style_class: 'infinity-drop-marker', visible: false,

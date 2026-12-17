@@ -22,6 +22,7 @@ import UserTray from './userTray.js';
 import CastMenu from './castMenu.js';
 import PanelIndicators from './panelIndicators.js';
 import {BannerEntrance} from './bannerEntrance.js';
+import {CaptureShortcuts} from './captureShortcuts.js';
 import {ClockMenu} from './clockMenu.js';
 import RamdriveRestart from './ramdriveRestart.js';
 import { createWarpButton } from './warpButton.js';
@@ -87,6 +88,7 @@ this._settings.connectObject(
         this._ramdriveRestart = new RamdriveRestart();
         this._banners = new BannerEntrance();
         this._clockMenu = new ClockMenu();
+        this._captureShortcuts = new CaptureShortcuts(this._settings);
         this._qsPowerManager.sync();
 
         this._initWorkspacesAppGrid();
@@ -122,6 +124,8 @@ this._settings.connectObject(
     }
 
     disable() {
+        this._captureShortcuts?.destroy();
+        this._captureShortcuts = null;
         this._clockMenu?.destroy();
         this._clockMenu = null;
         this._banners?.destroy();

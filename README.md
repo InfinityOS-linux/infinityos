@@ -44,6 +44,20 @@ Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start t
 | Gaming | GameMode, MangoHud, Gamescope, gamepad support; Steam and Lutris available through InfinityApps |
 | Hardware | Fedora Intel and AMD graphics support; NVIDIA driver branch selected from the GPU's PCI ID during `x86_64` live installation |
 
+## Screenshots and screen recording
+
+Use **Super** (the Windows key or ⌘ on a Mac keyboard) with these shortcuts.
+
+| Shortcut | Action |
+| --- | --- |
+| **Super+Shift+3** | Capture the full desktop and copy it to the clipboard. |
+| **Super+Shift+4** | Drag a rectangle and release to capture it. Press **Esc** to cancel. |
+| **Super+Shift+4**, then **Space** | Click a window to capture it. |
+| **Super+Shift+5** | Open the recording toolbar. Choose a screen or region and click Record. Press the shortcut again during recording to stop. |
+| **Ctrl+Super+Esc** | Stop an active screen recording. |
+
+GNOME saves screenshots under **Pictures → Screenshots** and recordings under **Videos → Screencasts** by default. **Print Screen** still opens the screenshot toolbar, **Shift+Print Screen** captures the desktop, **Alt+Print Screen** captures the active window, and **Ctrl+Alt+Shift+R** opens the recording toolbar.
+
 ## Performance defaults
 
 Infinity OS uses compressed zram swap sized to half of RAM, capped at 16 GiB, with zstd compression. This follows Bazzite's desktop configuration and works with the writable Fedora image and normal DNF updates. The image also raises inotify limits for large game libraries and development projects and enables TCP path-MTU probing when a connection encounters a black hole. Nobara-inspired udev rules select `none` for NVMe, `mq-deadline` for SATA SSDs and eMMC, and `bfq` for rotating SATA disks. These rules apply only to whole disks; unsupported device types keep the kernel's choice.

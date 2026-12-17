@@ -2,6 +2,15 @@
 <schemalist>
   <schema path="/org/gnome/shell/extensions/wack-shell/" id="org.gnome.shell.extensions.wack-shell">
 
+    <key type="as" name="infinity-capture-area">
+      <default>['&lt;Super&gt;&lt;Shift&gt;4']</default>
+      <summary>Drag to capture a region or press Space to pick a window</summary>
+    </key>
+    <key type="as" name="infinity-stop-recording">
+      <default>['&lt;Super&gt;&lt;Control&gt;Escape']</default>
+      <summary>Stop an active GNOME screen recording</summary>
+    </key>
+
     <key type="i" name="panel-height">
       <default>0</default>
       <range min="0" max="40"/>

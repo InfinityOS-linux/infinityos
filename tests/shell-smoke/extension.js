@@ -590,8 +590,34 @@ export default class Smoke extends Extension {
                     `pointer drag failed from ${from.id} to ${to.id} (${settings.get_strv('monitor-metrics')})`);
             };
             const originalIndex = monitor._cells.indexOf(clock);
-            await drag(clock, first);
-            await drag(clock, monitor._cells[originalIndex]);
+            // Reproduce a system banner arriving above the widget strip. The
+            // transparent, monitor-sized tray must not intercept either drop.
+            const tray = Main.messageTray;
+            const trayIndex = Main.uiGroup.get_children().indexOf(tray);
+            const alert = new MessageTray.Source({title: 'Widget drag test'});
+            const trayPicked = () => {
+                const [x, y] = clock.actor.get_transformed_position();
+                return global.stage.get_actor_at_pos(Clutter.PickMode.ALL,
+                    x + clock.actor.width / 2, y + clock.actor.height / 2) === tray;
+            };
+            try {
+                // Place the row below the visible notification itself.
+                monitor.sync({x: 0, y: 380, width: 1280}, true);
+                Main.uiGroup.set_child_above_sibling(tray, monitor.actor);
+                tray.add(alert);
+                alert.addNotification(new MessageTray.Notification({source: alert,
+                    title: 'Drag test', urgency: MessageTray.Urgency.CRITICAL}));
+                await wait();
+                check(trayPicked(), 'notification tray missing before widget drag');
+                await drag(clock, first);
+                await drag(clock, monitor._cells[originalIndex]);
+                check(trayPicked(), 'notification tray still excluded after widget drag');
+            } finally {
+                alert.destroy();
+                Main.uiGroup.set_child_at_index(tray, trayIndex);
+                monitor.sync({x: 0, y: 150, width: 1280}, true);
+                await wait();
+            }
             check(settings.get_strv('monitor-metrics')[0] === first.id, 'right drag failed');
             const pomo = monitor._cells.find(cell => cell.id === 'widget:pomodoro');
             await motion(pomo.buttons[0]);
