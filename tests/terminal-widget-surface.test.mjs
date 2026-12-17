@@ -129,7 +129,8 @@ test('HardwareMonitor builds dock capsules, appends bottom-anchored divider Draw
             this.visible = properties.visible ?? true;
             Object.assign(this, properties);
         }
-        add_child(child) { (this.children ??= []).push(child); }
+        add_child(child) { child.parent = this; (this.children ??= []).push(child); }
+        get_parent() { return this.parent; }
         set_child(child) { this.child = child; }
         connect() { return 1; }
         destroy() { this.destroyed = true; }
@@ -173,6 +174,7 @@ test('HardwareMonitor builds dock capsules, appends bottom-anchored divider Draw
     monitor._widgets = {
         select() {},
         refreshNetwork() {},
+        controls: () => [['toggle', 'Start', 'media-playback-start-symbolic'], ['lap', 'Lap', 'bookmark-new-symbolic', false]],
         read: () => ({id: 'widget:stopwatch', label: 'Stopwatch', icon: 'preferences-system-time-symbolic',
             text: '00:12:34', detail: 'Running', scale: {mode: 'bar', ratio: 0.57, tone: 'amber', active: true}}),
     };
@@ -191,6 +193,11 @@ test('HardwareMonitor builds dock capsules, appends bottom-anchored divider Draw
     assert.equal(monitor._divider.y_expand, true, 'full-size DrawingArea avoids Clutter.BinLayout vertical centering');
     assert.ok(monitor._cells[0].shell && monitor._cells[0].canvas);
     assert.ok(monitor._cells[1].shell && monitor._cells[1].canvas);
+    const watch = monitor._cells[1];
+    assert.equal(watch.buttons.length, 2);
+    assert.equal(watch.buttons[0].child.icon_name, 'media-playback-start-symbolic');
+    assert.equal(watch.buttons[1].reactive, false);
+    assert.notEqual(watch.buttons[0].parent, watch.actor);
     assert.ok(monitor._cells[1].pip.classes.has('tone-amber'));
 
     monitor._syncTheme();

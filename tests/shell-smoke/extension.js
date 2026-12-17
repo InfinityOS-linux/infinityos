@@ -470,6 +470,8 @@ export default class Smoke extends Extension {
         check(dashboard._previews.has(preview), 'rounded preview shader failed to attach');
         await wait();
         check(iconLoaded, 'native dock icon measurement failed');
+        // This opaque top-chrome fixture covers the first two widget targets.
+        preview.hide();
         check(monitor._cells.length === 8, 'sensor/widget construction');
         for (const cell of monitor._cells.filter(cell => cell.actor.visible)) {
             check(cell.label.height > 0, `caption clipped: ${cell.id}`);
@@ -500,6 +502,66 @@ export default class Smoke extends Extension {
         const [lastX] = last.get_transformed_position();
         const [lastWidth] = last.get_transformed_size();
         check(Math.abs((left + lastX + lastWidth) / 2 - 640) < 2, 'monitor row is not centered');
+        // Exercise Shell's PickMode.ALL path. Calling acceptDrop on a tile directly
+        // missed a full-width decorative layer intercepting every real drop.
+        const dragSeat = global.stage.get_context().get_backend().get_default_seat();
+        dragSeat.inhibit_unfocus();
+        const dragPointer = dragSeat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        try {
+            const inputFrame = () => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
+                resolve(); return GLib.SOURCE_REMOVE;
+            }));
+            const motion = async actor => {
+                const [x, y] = actor.get_transformed_position();
+                dragPointer.notify_absolute_motion(GLib.get_monotonic_time(), x + actor.width / 2, y + actor.height / 2);
+                await inputFrame();
+            };
+            const press = state => dragPointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+            const first = monitor._cells[0];
+            const clock = monitor._cells.find(cell => cell.id === 'widget:clock');
+            settings.set_boolean('monitor-clock-12h', true);
+            await inputFrame();
+            check(!clock.value.clutter_text.get_layout().is_ellipsized(), '12-hour clock is clipped');
+            settings.set_boolean('monitor-clock-12h', false);
+            const drag = async (from, to) => {
+                await motion(from.actor);
+                await motion(from.actor);
+                const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...global.get_pointer().slice(0, 2));
+                check(from.actor.contains(picked), `pointer missed ${from.id} on ${picked} at ${global.get_pointer()}`);
+                const targetIndex = monitor._cells.indexOf(to);
+                press(Clutter.ButtonState.PRESSED);
+                await inputFrame();
+                const step = Math.sign(targetIndex - monitor._cells.indexOf(from));
+                for (let i = monitor._cells.indexOf(from) + step; i !== targetIndex; i += step)
+                    await motion(monitor._cells[i].actor);
+                await motion(to.actor);
+                const target = global.stage.get_actor_at_pos(Clutter.PickMode.ALL, ...global.get_pointer().slice(0, 2));
+                check(monitor._dragging && monitor.actor.contains(target), `drag missed strip over ${target}`);
+                press(Clutter.ButtonState.RELEASED);
+                await wait();
+                check(settings.get_strv('monitor-metrics')[targetIndex] === from.id && !monitor.menuOpen,
+                    `pointer drag failed from ${from.id} to ${to.id} (${settings.get_strv('monitor-metrics')})`);
+            };
+            const originalIndex = monitor._cells.indexOf(clock);
+            await drag(clock, first);
+            await drag(clock, monitor._cells[originalIndex]);
+            check(settings.get_strv('monitor-metrics')[0] === first.id, 'right drag failed');
+            const pomo = monitor._cells.find(cell => cell.id === 'widget:pomodoro');
+            await motion(pomo.buttons[0]);
+            press(Clutter.ButtonState.PRESSED);
+            await inputFrame();
+            press(Clutter.ButtonState.RELEASED);
+            await wait();
+            check(monitor._widgets.timers[pomo.id].running && !monitor.menuOpen, 'Pomodoro button opened a menu');
+            monitor._widgets.command(pomo.id, 'reset');
+        } finally {
+            dragPointer.run_dispose();
+            dragSeat.uninhibit_unfocus();
+        }
+        // Native drag on an empty desktop can reveal the overview. The next
+        // check models an open terminal outside the overview.
+        Main.overview.hide();
+        await wait();
         monitor._openMenu(-1); check(monitor.menuOpen, 'monitor menu failed');
         const shield = Main.layoutManager.screenShieldGroup;
         const chrome = Main.uiGroup.get_children();
@@ -532,7 +594,7 @@ export default class Smoke extends Extension {
             windowActor.destroy();
             monitor.sync(rect, true);
         }
-        monitor._widgets.stopwatch.toggle(); monitor._widgets.toggleTimer('widget:timer');
+        monitor._widgets.stopwatch.toggle(); monitor._widgets.command('widget:timer', 'toggle');
         const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         Main.overview.hide();
         await wait();
@@ -817,9 +879,6 @@ export default class Smoke extends Extension {
         iface.set_string('color-scheme', 'prefer-dark'); await wait();
         check(!monitor.actor.has_style_class_name('light'), 'dark mode failed');
         check(!pull.light, 'pull handle did not switch to dark mode');
-        const target = monitor._cells[0].actor._delegate;
-        target.acceptDrop({monitor, id: 'widget:clock'}, null, 0);
-        await wait(); check(settings.get_strv('monitor-metrics')[0] === 'widget:clock', 'drag reorder failed');
         monitor.hide(); check(!monitor._widgetTimer && !monitor._timer, 'hidden strip still polling');
 
         const raccoon = new Raccoon(metadata('raccoonlauncher@shimafallah.github.io'));

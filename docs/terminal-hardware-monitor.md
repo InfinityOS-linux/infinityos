@@ -1,8 +1,15 @@
-# Infinity Terminal hardware strip
+# InfinityTerminal widgets and hardware readings
 
-The GNOME Shell controller reserves space above the Ghostty window for a dark hardware strip. The strip follows the terminal slide, respects the selected monitor and full-height resizing, and disappears in overview or when the terminal closes. The client keeps its full input region; the strip does not cover terminal text.
+The GNOME Shell controller reserves space above the Ghostty window for a widget strip. The strip follows the terminal slide, respects the selected monitor and full-height resizing, and disappears in overview or when the terminal closes. The client keeps its full input region; the strip does not cover terminal text.
 
-Right-click any tile to change its sensor/device, move it left or right, remove it, or add another. Device headings distinguish multiple GPUs, including identical models. The same menu controls refresh intervals (1/2/5/10 seconds), history (30/60/120/300 seconds), graphs and Celsius/Fahrenheit. Left-click and keyboard activation also open the menu. Horizontal scrolling accommodates many tiles without displaying a scrollbar. Drag tiles left or right to reorder; the context menu also provides keyboard-accessible move actions. Selecting an already selected sensor in Add monitor removes it, including an automatic alias for that device. All selections and ordering persist in GSettings. Light/dark mode follows the desktop preference, including graph contrast and the context menu. Preferences can disable the strip and set the CPU's nominal TDP manually.
+## Using the strip
+
+- Click a tile or activate it with the keyboard to open its own menu. Hardware tiles show the device and let you change sensors. Choosing a sensor already on the strip swaps the two positions.
+- Drag the body of a tile left or right. A line marks where it will land. Hold it near either end to scroll when the row is wider than the terminal. The mouse wheel scrolls the row too.
+- Right-click a tile or press the Menu key or Shift+F10 to manage the layout. Choose **Add widget**, **Add monitor**, **Move**, **Settings**, or **Remove**. Move skips hidden sensors. Selecting a checked source removes it, including an automatic alias for that device.
+- Under **Settings**, toggle graphs, hide unavailable sensors, change sensor temperature units, or restore the default layout. Open **Widget preferences** and select **Widgets** to change the refresh interval (1–10 seconds), graph history (10–300 seconds), CPU TDP or custom time zone. You can also disable the strip there.
+
+GSettings saves the layout and display preferences. Moving a tile keeps its existing history and running timers. The strip and menus follow the desktop light or dark theme.
 
 ## Readings and limits
 
@@ -28,17 +35,25 @@ Run `node --test tests/terminal-*.test.mjs`, `python3 -m unittest discover -s te
 
 Tests cover two GPUs, stable identity after enumeration changes, NVIDIA unsupported values, unit conversions, RAM, escaped mount paths, history gaps, TDP semantics, ordering, and reserved strip space while resizing. Existing terminal startup/gesture/lifecycle tests also run.
 
-Before release, smoke-test under GNOME 51: open/close animations, right-click source selection with two GPUs, setting persistence after logout, overview, pinning, full-height resizing, fractional/HiDPI scaling, secondary monitor, sensor removal, and missing NVIDIA driver. This implementation was developed on macOS; live GNOME rendering and physical sensor readings have not been validated here.
+Run `bash tests/run_shell_smoke.sh` for the headless GNOME Shell integration checks, including virtual pointer drags in both directions and the Pomodoro button. Physical multi-GPU and multi-monitor setups, fractional scaling and persistence across logout still need release testing.
 
 ## Optional widgets
 
-Add widget offers Stopwatch, Weather, Timer, Pomodoro, Network, Battery and World clock, with symbolic icons. Stopwatch uses monotonic time, keeps running while the terminal is hidden, and provides start/pause/reset in its menu. Its elapsed time lasts for the current Shell session; removing the tile does not reset it. Weather reuses GNOME Shell 51's existing WeatherClient from DateMenu, sharing GNOME Weather location, permissions, units and provider data. No extra WeatherClient or location request is created. When the app, location or network data is unavailable, the tile explains the missing state. The menu opens Weather for location settings. Widget drawing updates only while the strip is visible; weather refresh requests are limited to one per ten minutes. Extension disable removes timers and disconnects its client signal without destroying Shell's client.
+| Widget | On the tile | In the widget menu |
+| --- | --- | --- |
+| Stopwatch | Start, pause, resume, record a lap | Review the last five lap times and reset |
+| Timer | Start, pause, resume, reset | Choose a duration or add one or five minutes |
+| Pomodoro | Start, pause, resume, skip to the next phase | Set the focus duration, see completed rounds, restart the phase or reset the session |
+| Network | Download and upload rates | Inspect live rates and choose a network interface |
+| Battery | Charge level and estimated time | Check status and open power settings |
+| World clock | Time and city | See the date, choose a time zone, toggle seconds or 12-hour time |
+| Weather | Conditions icon, temperature and location | Check conditions and apparent temperature when available, or open Weather to set a location |
 
-Timer durations are selectable in the tile menu. Pomodoro alternates 25-minute focus and 5-minute breaks, with a 15-minute break after four focus rounds. Both support pause/reset and notify when their deadline expires even with the terminal hidden; removing the widget cancels it. Timer state lasts for the Shell session.
+Timer and Pomodoro notify even while the strip is hidden. Removing either tile cancels its alarm. Pomodoro defaults to 25 minutes of focus with five-minute breaks and a 15-minute break after every fourth completed round. Skipping focus does not count as a completed round. The stopwatch continues across hiding or removing the tile. Timing state lasts for the Shell session.
 
-Network shows aggregate receive/transmit bytes per second across non-loopback interfaces from /proc/net/dev (virtual interfaces can count forwarded traffic too). Battery reads UPower's DisplayDevice and uses its time-to-empty/time-to-full estimate, showing an unavailable state rather than guessing on desktops. World clock has a quick time-zone menu and a validated custom IANA zone field in preferences. Clock units and dates use GLib local conventions.
+Weather uses GNOME Shell's existing WeatherClient, sharing its location, permissions, units and provider data. Requests are limited to one every ten minutes. Hardware sampling stops after initial discovery if only widgets are selected. Battery uses UPower's DisplayDevice and shows when an estimate is unavailable.
 
-Network baselines reset when the terminal is hidden, so reopening never averages traffic across the hidden interval. Hardware sampling stops after initial discovery if only widgets are selected. Weather-only strips refresh their display at most once per minute; data requests remain limited to ten minutes.
+Network defaults to all non-loopback interfaces from `/proc/net/dev`. Virtual interfaces may count forwarded traffic too. If a selected interface disappears, rates stay unavailable until it returns or another interface is selected. Hiding the terminal discards the baseline so reopening never averages in the hidden interval.
 
 Application-grid and search activation of the running terminal is routed through
 the extension's drawer controller, rather than letting Shell.App restore its

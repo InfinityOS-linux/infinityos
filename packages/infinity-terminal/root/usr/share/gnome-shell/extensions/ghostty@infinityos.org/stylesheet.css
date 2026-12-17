@@ -9,7 +9,7 @@
 }
 
 .infinity-monitor-row {
-  spacing: 8px;
+  spacing: 6px;
 }
 
 .infinity-monitor-capsule {
@@ -194,4 +194,63 @@
 .infinity-monitor-menu.light .popup-separator-menu-item StLabel,
 .infinity-monitor-menu.light .popup-menu-item:insensitive StLabel {
   color: #625370;
+}
+
+.infinity-monitor-cell.timed {
+  padding: 5px 2px 5px 12px;
+}
+.infinity-monitor-cell.timed .infinity-widget-top {
+  spacing: 4px;
+}
+.infinity-monitor-cell.timed .infinity-monitor-graph {
+  height: 9px;
+}
+.infinity-widget-controls {
+  spacing: 3px;
+  padding-right: 10px;
+}
+.infinity-widget-button {
+  width: 25px;
+  height: 25px;
+  border-radius: 99px;
+  color: #e6def9;
+  background-color: rgba(209, 195, 247, 0.12);
+}
+.infinity-widget-button StIcon {
+  icon-size: 13px;
+}
+.infinity-widget-button.primary {
+  background-color: #cbb0ff;
+  color: #241639;
+}
+.infinity-monitor.light .infinity-widget-button {
+  background-color: rgba(94, 52, 150, 0.12);
+  color: #482b72;
+}
+.infinity-monitor.light .infinity-widget-button.primary {
+  background-color: #643da4;
+  color: white;
+}
+.infinity-monitor .infinity-widget-button:hover,
+.infinity-monitor .infinity-widget-button:focus {
+  background-color: #9766e7;
+  color: white;
+  box-shadow: inset 0 0 0 1px #e1ccff;
+}
+.infinity-monitor .infinity-widget-button:active {
+  background-color: #7544bf;
+}
+.infinity-drop-marker {
+  width: 3px;
+  height: 43px;
+  border-radius: 2px;
+  background-color: #d3b4ff;
+  box-shadow: 0 0 5px rgba(170, 120, 236, 0.7);
+}
+.infinity-monitor.light .infinity-drop-marker {
+  background-color: #643da4;
+}
+.infinity-monitor-menu .infinity-widget-heading StLabel {
+  font-weight: bold;
+  font-feature-settings: "tnum";
 }

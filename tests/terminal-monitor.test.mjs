@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {appendSample, defaultMetrics, formatMetric, moveMetric, resolveMetric, uniqueMetrics, toggleMetric, dropMetric, Stopwatch, Countdown, networkCounters, networkRate} from
+import {appendSample, defaultMetrics, formatMetric, dropPosition, resolveMetric, uniqueMetrics, toggleMetric, dropMetric, Stopwatch, Countdown, networkCounters, networkRate} from
     '../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/monitor-model.mjs';
 
 test('selected GPU identity is preserved across enumeration and disconnection', () => {
@@ -26,12 +26,16 @@ test('history is bounded and missing readings create gaps', () => {
     assert.deepEqual(appendSample([1, null], 0, 3), [1, null, 0]);
 });
 
-test('reordering preserves sensor selections and handles first/last boundaries', () => {
-    const ids = ['a', 'b', 'c'];
-    assert.deepEqual(moveMetric(ids, 1, -1), ['b', 'a', 'c']);
-    assert.deepEqual(moveMetric(ids, 0, -1), ids);
-    assert.deepEqual(moveMetric(ids, 2, 1), ids);
-    assert.deepEqual(ids, ['a', 'b', 'c']);
+test('drag targets include adjacent tiles, both edges and gaps in a scrolled row', () => {
+    const cells = [{id: 'a', left: -20, right: 80}, {id: 'b', left: 88, right: 268}, {id: 'c', left: 276, right: 420}];
+    assert.deepEqual(dropPosition(cells, 'a', 100), {id: 'b', after: true, edge: 268});
+    assert.deepEqual(dropPosition(cells, 'c', 255), {id: 'b', after: false, edge: 88});
+    assert.deepEqual(dropPosition(cells, 'c', 82), {id: 'b', after: false, edge: 88});
+    assert.deepEqual(dropPosition(cells, 'b', -23), {id: 'a', after: false, edge: -20});
+    assert.deepEqual(dropPosition(cells, 'b', 500), {id: 'c', after: true, edge: 420});
+    assert.equal(dropPosition(cells, 'a', 81), null);
+    assert.equal(dropPosition(cells, 'b', 165), null);
+    assert.equal(dropPosition(cells, 'missing', 80), null);
     assert.ok(defaultMetrics.includes('memory:used'));
 });
 
@@ -128,8 +132,8 @@ test('sensor menu follows click coordinates and marks displayed, hidden and unse
     const shield = {};
     const stack = [shield];
     class Item {
-        constructor(label) { this.label = label; this.menu = {addMenuItem() {}}; items.push(this); }
-        connect() {} setOrnament(value) { this.ornament = value; }
+        constructor(label) { this.label = label; this.menu = {addMenuItem() {}, addAction: (text, run) => Object.assign(new Item(text), {run})}; items.push(this); }
+        connect() {} add_style_class_name() {} setOrnament(value) { this.ornament = value; }
     }
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
         GLib: {get_language_names: () => ['en']}, global: {get_pointer: () => [900, 120, 0]},
@@ -139,7 +143,7 @@ test('sensor menu follows click coordinates and marks displayed, hidden and unse
         }}},
         PopupMenu: {PopupMenuItem: Item, PopupSubMenuMenuItem: Item, PopupSeparatorMenuItem: Item,
             PopupSwitchMenuItem: Item, Ornament: {CHECK: 'check', DOT: 'dot', NONE: 'none'}},
-        resolveMetric, formatMetric, uniqueMetrics, toggleMetric, widgetChoices: [],
+        resolveMetric, formatMetric, uniqueMetrics, toggleMetric, dropMetric, widgetChoices: [], addAppAction() {},
     });
     const monitor = Object.create(prototype);
     const ram = {id: 'memory:used', label: 'RAM', group: 'System', value: 2, unit: 'GiB'};
@@ -165,6 +169,25 @@ test('sensor menu follows click coordinates and marks displayed, hidden and unse
     assert.equal(stack[1], shield);
     monitor._openMenu(-1);
     assert.deepEqual(monitor._menuAnchor.position, [900, 120]);
+
+    monitor._cells.push({id: disk.id, metric: disk, actor: {visible: true}});
+    const top = [];
+    let saved;
+    monitor._settings.get_strv = () => monitor._cells.map(cell => cell.id);
+    monitor._settings.set_strv = (_key, ids) => { saved = ids; };
+    monitor._menu.addMenuItem = item => top.push(item.label);
+    monitor._menu.addAction = label => top.push(label);
+    monitor._openMenu(0, [180, 90]);
+    assert.deepEqual(top.filter(Boolean), ['Add widget', 'Add monitor', 'Move', 'Settings', 'Remove · RAM']);
+    items.find(item => item.label === 'Move right').run();
+    assert.deepEqual(Array.from(saved), ['auto:gpu-temp', disk.id, ram.id], 'move skips hidden sensors');
+
+    items.length = 0;
+    monitor._anchor = () => [180, 90];
+    monitor._cells[0].value = {text: '2 GiB'};
+    monitor._openTile(monitor._cells[0]);
+    items.find(item => item.label?.startsWith('GPU Temp (')).run();
+    assert.deepEqual(Array.from(saved), ['auto:gpu-temp', ram.id, disk.id], 'changing to a selected sensor preserves both tiles');
 });
 
 test('selection toggles off aliases and legacy duplicates without losing other devices', () => {
@@ -210,7 +233,7 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
     const Widgets = vm.runInNewContext(`${source}\nMonitorWidgets`, {Stopwatch, Countdown, networkCounters, networkRate,
         Gio: {Cancellable: class { cancel() {} }},
         GLib: {get_language_names: () => ['en'], get_monotonic_time: () => now * 1000000,
-            timeout_add_seconds(_priority, _seconds, callback) { alarms.set(++nextAlarm, callback); return nextAlarm; },
+            timeout_add(_priority, _ms, callback) { alarms.set(++nextAlarm, callback); return nextAlarm; },
             Source: {remove(id) { alarms.delete(id); }}},
         Main: {notify: (...args) => notices.push(args), panel: {statusArea: {dateMenu: {_weatherItem: {_weatherClient: client}}}}}});
     const widgets = new Widgets(() => {});
@@ -230,9 +253,16 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
     client.available = false;
     assert.match(widgets.read('widget:weather').detail, /not installed/);
     widgets.refreshWeather(); assert.equal(requests, 2);
-    widgets.select(['widget:timer']); widgets.toggleTimer('widget:timer');
+    widgets.select(['widget:timer']); widgets.command('widget:timer', 'toggle');
     assert.equal(alarms.size, 1);
-    now += 300; alarms.get(nextAlarm)();
+    widgets.command('widget:timer', 'extend', 1);
+    assert.equal(alarms.size, 1, 'extending a running timer replaces its alarm');
+    widgets.select([]);
+    assert.equal(alarms.size, 0, 'removing the tile cancels its alarm');
+    widgets.select(['widget:timer']); widgets.command('widget:timer', 'toggle');
+    const onTimeout = alarms.get(nextAlarm);
+    alarms.delete(nextAlarm);
+    now += 300; onTimeout();
     assert.equal(notices.length, 1); assert.equal(widgets.timers['widget:timer'].running, false);
     assert.equal(widgets.read('widget:timer').detail, 'Finished');
     widgets._battery = {get_cached_property: name => ({deepUnpack: () => ({IsPresent: true, Percentage: 65,
@@ -337,23 +367,24 @@ test('drag commits only after DND releases actors, ignores foreign sources', asy
     const vm = await import('node:vm');
     const source = readFileSync(new URL('../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/hardware-monitor.js', import.meta.url), 'utf8')
         .replace(/^import .*;\n/gm, '').replace('export class', 'class');
-    let idle, saved, selected = ['a', 'b']; const signals = {};
+    let idle, saved, selected = ['a', 'b'];
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
         GLib: {get_language_names: () => ['en'], idle_add(_priority, callback) { idle = callback; return 1; }},
-        DND: {makeDraggable(_actor, options) { assert.equal(options.restoreOnSuccess, false); return {connect(name, cb) { signals[name] = cb; }}; }},
-        dropMetric, uniqueMetrics,
+        dropMetric, dropPosition,
     });
-    const monitor = Object.assign(Object.create(prototype), {_alive: true, _metrics: [],
-        _settings: {get_strv: () => selected, set_strv(_key, value) { saved = value; }}, _menu: {close() {}}});
-    const cell = {id: 'a', actor: {width: 100}};
-    monitor._enableDrag(cell);
-    assert.equal(cell.actor._delegate.acceptDrop({monitor: {}}, null, 0), false);
-    signals['drag-begin'](); assert.equal(monitor._dragging, true);
-    assert.equal(cell.actor._delegate.acceptDrop({monitor, id: 'b'}, null, 0), true);
+    const monitor = Object.assign(Object.create(prototype), {_alive: true,
+        actor: {visible: true, get_transformed_position: () => [180, 90]},
+        _cells: selected.map((id, i) => ({id, shell: {visible: true, get_transformed_size: () => [100, 60],
+            get_transformed_position: () => [180 + 108 * i, 90]}})),
+        _settings: {get_strv: () => selected, set_strv(_key, value) { saved = value; }}});
+    assert.equal(monitor._acceptDrop({monitor: {}}, 0), false);
+    assert.equal(monitor._acceptDrop({monitor, id: 'b'}, 22), true);
     assert.equal(saved, undefined);
-    selected = ['a', 'b', 'c'];
-    signals['drag-end'](); idle();
-    assert.deepEqual(saved, ['b', 'a', 'c']); assert.equal(monitor._dragging, false);
+    selected = ['a', 'hidden', 'b', 'c'];
+    idle();
+    assert.deepEqual(saved, ['b', 'a', 'hidden', 'c']);
+    monitor.actor.visible = false;
+    assert.equal(monitor._acceptDrop({monitor, id: 'b'}, 22), false);
 });
 
 test('network resume discards stale in-flight samples and starts a fresh baseline', async () => {
@@ -367,7 +398,8 @@ test('network resume discards stale in-flight samples and starts a fresh baselin
     const Widgets = vm.runInNewContext(`${source}\nMonitorWidgets`, {Stopwatch, Countdown, networkCounters, networkRate, TextDecoder,
         GLib: {get_language_names: () => ['en'], get_monotonic_time: () => now * 1000000},
         Gio: {Cancellable: class {}, File: {new_for_path: () => file}}, Main: {panel: {statusArea: {}}}});
-    const widgets = new Widgets(() => refreshes++, {});
+    let selected = 'eth0';
+    const widgets = new Widgets(() => refreshes++, {get_string: () => selected});
     widgets.select(['widget:network']); widgets.refreshNetwork();
     widgets.pauseNetwork(); now = 3600; callback(file, {});
     assert.equal(refreshes, 0); assert.equal(widgets._rate, null);
@@ -379,6 +411,16 @@ test('network resume discards stale in-flight samples and starts a fresh baselin
     assert.equal(refreshes, 2);
     widgets.refreshNetwork();
     assert.equal(requests, 3, 'a failed read cannot trigger an immediate retry');
+    readable = true;
+    selected = 'wlan0';
+    widgets.pauseNetwork();
+    widgets.refreshNetwork(); callback(file, {});
+    assert.equal(widgets._rate, null, 'an absent selected interface must not show aggregate traffic');
+    assert.ok(widgets._networkCounters.has('eth0'), 'other interfaces remain selectable');
+    selected = 'eth0';
+    widgets.pauseNetwork();
+    widgets.refreshNetwork(); callback(file, {});
+    assert.equal(widgets._rate.rx, 0, 'switching interfaces starts a new baseline');
 });
 
 test('automatic temperature selection skips broken sensors and converts limits', () => {
@@ -387,4 +429,59 @@ test('automatic temperature selection skips broken sensors and converts limits',
     assert.equal(resolveMetric('auto:gpu-temp', [broken, working]), working);
     assert.equal(resolveMetric('gpu:a', [broken, working]), broken);
     assert.equal(formatMetric(working, true), '86 / 212 °F');
+});
+
+test('laps store the last five splits and exclude time paused', () => {
+    let now = 0;
+    const watch = new Stopwatch(() => now);
+    watch.lap();
+    assert.equal(watch.count, 0);
+    watch.toggle();
+    now = 10; watch.lap(); watch.toggle();
+    now = 80; watch.toggle();
+    for (let i = 1; i <= 5; i++) { now += i; watch.lap(); }
+    assert.equal(watch.laps.length, 5);
+    assert.deepEqual(watch.laps[0], {number: 6, split: '00:00:05'});
+    assert.deepEqual(watch.laps[4], {number: 2, split: '00:00:01'});
+    watch.reset();
+    assert.equal(watch.count, 0);
+    assert.deepEqual(watch.laps, []);
+});
+
+test('extending a timer preserves its running state and its original preset', () => {
+    let now = 0;
+    const timer = new Countdown(() => now);
+    timer.extend(1);
+    assert.equal(timer.running, false);
+    timer.toggle(); now = 120; timer.extend(5);
+    assert.equal(timer.seconds, 540);
+    assert.equal(timer.duration, 660);
+    now = 360;
+    assert.equal(timer.finish(), null);
+    timer.reset();
+    assert.equal(timer.text, '5:00');
+});
+
+test('Pomodoro skips preserve pause and completed rounds, including a custom focus duration', () => {
+    let now = 0;
+    const t = new Countdown(() => now, true);
+    t.reset(45);
+    t.skip();
+    assert.equal(t.text, '5:00');
+    assert.equal(t.running, false);
+    t.skip(); t.toggle();
+    for (let i = 1; i <= 4; i++) {
+        assert.equal(t.text, '45:00');
+        now += 45 * 60;
+        t.finish();
+        assert.equal(t.rounds, i);
+        assert.equal(t.longBreak, i === 4);
+        now += 13; t.restartPhase();
+        assert.equal(t.running, true);
+        assert.equal(t.text, i === 4 ? '15:00' : '5:00');
+        t.skip();
+    }
+    t.skip();
+    assert.equal(t.text, '5:00');
+    assert.equal(t.rounds, 4);
 });

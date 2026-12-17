@@ -4,9 +4,9 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
-import {MonitorWidgets, widgetChoices} from './monitor-widgets.js';
+import {addAppAction, MonitorWidgets, widgetChoices} from './monitor-widgets.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {appendSample, defaultMetrics, formatMetric, moveMetric, resolveMetric, uniqueMetrics, toggleMetric, dropMetric} from './monitor-model.mjs';
+import {appendSample, defaultMetrics, formatMetric, dropPosition, resolveMetric, toggleMetric, dropMetric} from './monitor-model.mjs';
 import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintSectionDivider, paintWidgetCapsule} from './widget-surface.mjs';
 
 const pl = GLib.get_language_names()[0].startsWith('pl');
@@ -24,6 +24,12 @@ export class HardwareMonitor {
         this._widgets = new MonitorWidgets(() => { if (this._alive) this._updateWidgets(); }, this._settings);
         this.actor = new St.Widget({layout_manager: new Clutter.BinLayout(), reactive: true, visible: false,
             style_class: 'infinity-monitor', accessible_name: tr('Hardware monitors', 'Wskaźniki sprzętowe')});
+        // Shell uses PickMode.ALL during DND, including our full-size decorative divider.
+        // Resolve drops once on the parent, including gaps and the buttons inside tiles.
+        this.actor._delegate = {
+            handleDragOver: source => source?.monitor === this ? DND.DragMotionResult.MOVE_DROP : DND.DragMotionResult.CONTINUE,
+            acceptDrop: (source, _clone, x) => this._acceptDrop(source, x),
+        };
         this._colorSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._colorId = this._colorSettings.connect('changed::color-scheme', () => this._syncTheme());
         this._syncTheme();
@@ -45,6 +51,8 @@ export class HardwareMonitor {
                 changed();
                 return;
             }
+            if (key === 'monitor-metrics' && this._reorder()) return;
+            if (key === 'monitor-interface') this._widgets.pauseNetwork();
             if (key === 'monitor-interval' || key === 'monitor-history' || key === 'monitor-metrics')
                 this._history.clear();
             if (key === 'monitor-metrics') this._rebuild();
@@ -56,7 +64,7 @@ export class HardwareMonitor {
         contextClick.connect('recognize', gesture => {
             const source = global.stage.get_event_actor(gesture.get_point_event(0));
             const index = this._cells.findIndex(cell =>
-                cell.actor === source || cell.actor.contains(source) || cell.shell === source);
+                cell.shell === source || cell.shell.contains(source));
             this._openMenu(index, gesture.get_point_event(0).get_coords());
         });
         this.actor.add_action_full('hardware-context-menu', Clutter.EventPhase.CAPTURE, contextClick);
@@ -86,6 +94,7 @@ export class HardwareMonitor {
     contains(actor) { return actor && (this.actor.contains(actor) || this._menu.actor.contains(actor)); }
 
     sync(rect, visible, windowActor = null, closing = false) {
+        if (closing || !visible) this._clearDrag();
         if (closing && !this._closing) this._menu.close({animate: false});
         this._closing = closing;
         if (this._windowActor !== windowActor) {
@@ -198,7 +207,7 @@ export class HardwareMonitor {
         process?.force_exit();
     }
 
-    _createCapsule(width, row) {
+    _createCapsule(width, row, timed = false) {
         const shell = St.Widget && Clutter.BinLayout
             ? new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'infinity-monitor-capsule', x_expand: false, y_expand: true})
             : new St.BoxLayout({style_class: 'infinity-monitor-capsule', x_expand: false, y_expand: true});
@@ -209,7 +218,15 @@ export class HardwareMonitor {
         actor.connect('style-changed', () => canvas.queue_repaint());
         actor.connect('notify::visible', () => { shell.visible = actor.visible; });
         shell.add_child(canvas);
-        shell.add_child(actor);
+        if (timed) {
+            // Sibling buttons keep playback clicks out of the draggable main button.
+            const content = new St.BoxLayout({y_expand: true});
+            actor.add_style_class_name('timed');
+            content.add_child(actor);
+            shell.add_child(content);
+        } else {
+            shell.add_child(actor);
+        }
         row.add_child(shell);
         return {shell, canvas, actor};
     }
@@ -240,22 +257,50 @@ export class HardwareMonitor {
         } finally { cr.$dispose(); }
     }
 
+    _reorder() {
+        const ids = this._settings.get_strv('monitor-metrics');
+        const byId = new Map(this._cells.map(cell => [cell.id, cell]));
+        if (ids.length !== byId.size || new Set(ids).size !== ids.length || !ids.every(id => byId.has(id)))
+            return false;
+        // Keep the scroll offset, current readings and active timers when only the order changed.
+        this._cells = ids.map(id => byId.get(id));
+        this._cells.forEach((cell, index) => this._row.set_child_at_index(cell.shell, index));
+        this._update(false);
+        return true;
+    }
+
     _rebuild() {
+        this._clearDrag();
+        this._menuCell = null;
+        this._refreshDetails = null;
         this._widgets?.select(this._settings.get_strv('monitor-metrics'));
         this._scroll?.destroy();
         this._divider?.destroy();
         this._cells = [];
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const widths = {'widget:stopwatch': 168, 'widget:pomodoro': 168, 'widget:timer': 152,
+            'widget:network': 166, 'widget:battery': 134, 'widget:clock': 136};
         const scroll = new St.ScrollView({style_class: 'infinity-monitor-content', x_expand: true, y_expand: true,
             hscrollbar_policy: St.PolicyType.EXTERNAL, vscrollbar_policy: St.PolicyType.NEVER});
         const row = new St.BoxLayout({style_class: 'infinity-monitor-row', x_expand: false, x_align: Clutter.ActorAlign.CENTER});
+        this._row = row;
         scroll.set_child(row);
+        scroll.connect('scroll-event', (_scroll, event) => {
+            const adjustment = scroll.hadjustment;
+            if (adjustment.upper <= adjustment.page_size) return Clutter.EVENT_PROPAGATE;
+            const direction = event.get_scroll_direction();
+            if (direction === Clutter.ScrollDirection.UP || direction === Clutter.ScrollDirection.DOWN) {
+                adjustment.value += (direction === Clutter.ScrollDirection.UP ? -1 : 1) * 90 * scale;
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
         this._scroll = scroll;
         this.actor.add_child(scroll);
         for (const id of new Set(this._settings.get_strv('monitor-metrics'))) {
             if (id.startsWith('widget:')) {
                 if (!widgetChoices.some(choice => choice.id === id)) continue;
-                this._addWidget(id, (id === 'widget:network' ? 178 : 144) * scale, row);
+                this._addWidget(id, (widths[id] ?? 144) * scale, row);
                 continue;
             }
             const {shell, canvas, actor} = this._createCapsule(144 * scale, row);
@@ -271,13 +316,13 @@ export class HardwareMonitor {
             actor.set_child(box);
             const cell = {id, shell, canvas, actor, value, pip, graph, label};
             graph.connect('repaint', () => this._paint(cell));
-            actor.connect('clicked', () => this._openMenu(this._cells.indexOf(cell)));
+            actor.connect('clicked', () => this._openTile(cell));
             this._cells.push(cell);
             this._enableDrag(cell);
         }
         {
             const button = new St.Button({style_class: 'infinity-monitor-empty',
-                label: tr('Add monitors…', 'Dodaj wskaźniki…'), y_align: Clutter.ActorAlign.CENTER, can_focus: true});
+                label: tr('Add widgets…', 'Dodaj widgety…'), y_align: Clutter.ActorAlign.CENTER, can_focus: true});
             button.connect('clicked', () => this._openMenu(-1));
             row.add_child(button);
             this._emptyButton = button;
@@ -345,78 +390,89 @@ export class HardwareMonitor {
         } finally { cr.$dispose(); }
     }
 
-    _openMenu(index, coordinates = null) {
-        if (this._closing) return;
-        this._menu.close();
-        const [x, y] = coordinates ?? global.get_pointer();
-        this._menuAnchor.set_position(x, y);
+    _anchor(cell) {
+        const [x, y] = cell.shell.get_transformed_position();
+        const [width, height] = cell.shell.get_transformed_size();
+        return [x + width / 2, y + height];
+    }
+
+    _prepareMenu([x, y]) {
+        this._menu.close({animate: false});
+        this._menuAnchor.set_position(Math.round(x), Math.round(y));
         this._menu.removeAll();
-        const selectedId = this._cells[index]?.id;
+        this._menuCell = null;
+        this._refreshDetails = null;
+    }
+
+    _showMenu() {
+        this._menu.open();
+        // PopupMenu.open() raises its actor even when it was already below the shield.
+        Main.uiGroup.set_child_below_sibling(this._menu.actor, Main.layoutManager.screenShieldGroup);
+    }
+
+    _sources(title, select) {
         const ids = this._settings.get_strv('monitor-metrics');
-        index = selectedId === undefined ? -1 : ids.indexOf(selectedId);
-        const save = next => this._settings.set_strv('monitor-metrics', uniqueMetrics(next, this._metrics));
-        const action = (menu, label, callback) => {
-            const item = new PopupMenu.PopupMenuItem(label);
-            item.connect('activate', callback); menu.addMenuItem(item);
-            return item;
-        };
         const fahrenheit = this._settings.get_boolean('monitor-fahrenheit');
-        const sources = (title, select) => {
-            const parent = new PopupMenu.PopupSubMenuMenuItem(title);
-            this._menu.addMenuItem(parent);
-            const groups = new Map();
-            const available = [...new Map([...this._metrics, ...ids.filter(id => !id.startsWith('widget:')).map(id => resolveMetric(id, this._metrics)), resolveMetric('cpu:tdp', [], this._settings.get_int('monitor-cpu-tdp'))].map(metric => [metric.id, metric])).values()];
-            for (const metric of available) {
-                if (!groups.has(metric.group)) {
-                    parent.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(metric.group));
-                    groups.set(metric.group, parent.menu);
-                }
-                const selected = this._cells.filter(cell => cell.metric?.id === metric.id);
-                const displayed = selected.some(cell => cell.actor.visible);
-                const hidden = selected.length && !displayed ? tr(' · hidden', ' · ukryty') : '';
-                const item = action(groups.get(metric.group), `${metric.label} (${formatMetric(metric, fahrenheit)})${hidden}`, () => select(metric.id));
-                item.setOrnament(displayed ? PopupMenu.Ornament.CHECK
-                    : selected.length ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+        const parent = new PopupMenu.PopupSubMenuMenuItem(title);
+        this._menu.addMenuItem(parent);
+        const groups = new Set();
+        const selectedMetrics = ids.filter(id => !id.startsWith('widget:')).map(id => resolveMetric(id, this._metrics));
+        const tdp = resolveMetric('cpu:tdp', [], this._settings.get_int('monitor-cpu-tdp'));
+        const available = new Map([...this._metrics, ...selectedMetrics, tdp].map(metric => [metric.id, metric]));
+        for (const metric of available.values()) {
+            if (!groups.has(metric.group)) {
+                parent.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(metric.group));
+                groups.add(metric.group);
             }
-        };
-        if (index >= 0) {
-            const metric = this._cells.find(cell => cell.id === selectedId).metric;
-            if (ids[index] === 'widget:stopwatch') {
-                action(this._menu, this._widgets.stopwatch.running ? tr('Pause', 'Pauza') : tr('Start', 'Start'), () => {
-                    this._widgets.stopwatch.toggle(); this._updateWidgets();
-                });
-                action(this._menu, tr('Reset stopwatch', 'Wyzeruj stoper'), () => {
-                    this._widgets.stopwatch.reset(); this._updateWidgets();
-                });
-            }
-            if (this._widgets?.timers[ids[index]]) {
-                const timer = this._widgets.timers[ids[index]];
-                action(this._menu, timer.running ? tr('Pause', 'Pauza') : tr('Start', 'Start'), () => this._widgets.toggleTimer(ids[index]));
-                action(this._menu, tr('Reset', 'Wyzeruj'), () => this._widgets.resetTimer(ids[index]));
-                if (ids[index] === 'widget:timer') {
-                    const duration = new PopupMenu.PopupSubMenuMenuItem(tr('Duration', 'Czas'));
-                    this._menu.addMenuItem(duration);
-                    for (const minutes of [1, 5, 10, 15, 25, 50, 60])
-                        action(duration.menu, `${minutes} min`, () => this._widgets.resetTimer(ids[index], minutes));
-                }
-            }
-            if (ids[index] === 'widget:clock') {
-                const zones = new PopupMenu.PopupSubMenuMenuItem(tr('Time zone', 'Strefa czasowa'));
-                this._menu.addMenuItem(zones);
-                for (const zone of ['UTC', 'Europe/Warsaw', 'Europe/London', 'America/New_York', 'Asia/Tokyo'])
-                    action(zones.menu, zone, () => this._settings.set_string('monitor-timezone', zone));
-            }
-            if (ids[index] === 'widget:weather' && this._widgets.weather?.available)
-                action(this._menu, tr('Open Weather / location settings', 'Otwórz Pogodę / ustawienia lokalizacji'), () => this._widgets.weather.activateApp());
-            const heading = new PopupMenu.PopupMenuItem(`${metric.group ?? ''} · ${metric.label}`, {reactive: false});
-            this._menu.addMenuItem(heading);
-            if (!ids[index].startsWith('widget:')) sources(tr('Change sensor / device', 'Zmień czujnik / urządzenie'), id => { ids[index] = id; save(ids); });
-            action(this._menu, tr('Move left', 'Przesuń w lewo'), () => save(moveMetric(ids, index, -1)));
-            action(this._menu, tr('Move right', 'Przesuń w prawo'), () => save(moveMetric(ids, index, 1)));
-            action(this._menu, tr('Remove monitor', 'Usuń wskaźnik'), () => save(ids.filter((_id, i) => i !== index)));
-            this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            const selected = this._cells.filter(cell => cell.metric?.id === metric.id);
+            const displayed = selected.some(cell => cell.actor.visible);
+            const hidden = selected.length && !displayed ? tr(' · hidden', ' · ukryty') : '';
+            const item = parent.menu.addAction(`${metric.label} (${formatMetric(metric, fahrenheit)})${hidden}`, () => select(metric.id));
+            item.setOrnament(displayed ? PopupMenu.Ornament.CHECK
+                : selected.length ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
         }
-        sources(tr('Add monitor', 'Dodaj wskaźnik'), id => save(toggleMetric(ids, id, this._metrics)));
+    }
+
+    _openTile(cell) {
+        if (this._closing || this._dragging) return;
+        this._prepareMenu(this._anchor(cell));
+        const metric = cell.metric;
+        this._menuCell = cell;
+        this._heading = new PopupMenu.PopupMenuItem(`${metric.label}  ·  ${cell.value.text}`, {reactive: false, can_focus: false});
+        this._heading.add_style_class_name('infinity-widget-heading');
+        this._menu.addMenuItem(this._heading);
+        if (cell.id.startsWith('widget:')) {
+            this._refreshDetails = this._widgets.populateMenu(this._menu, cell.id);
+            this._refreshDetails?.(metric);
+            if (cell.id === 'widget:clock')
+                this._menu.addAction(tr('Custom time zone…', 'Własna strefa czasowa…'), () => this._extension.openPreferences());
+        } else {
+            if (metric.group)
+                this._menu.addMenuItem(new PopupMenu.PopupMenuItem(metric.group, {reactive: false, can_focus: false}));
+            this._sources(tr('Change sensor / device', 'Zmień czujnik / urządzenie'), id => {
+                const ids = this._settings.get_strv('monitor-metrics');
+                const index = ids.indexOf(cell.id);
+                if (index < 0) return;
+                // Choosing an existing source swaps the two positions, including automatic aliases.
+                const other = ids.findIndex(candidate => resolveMetric(candidate, this._metrics).id === id);
+                if (other === index) return;
+                if (other >= 0) [ids[index], ids[other]] = [ids[other], ids[index]];
+                else ids[index] = id;
+                this._settings.set_strv('monitor-metrics', ids);
+            });
+            if (cell.id === 'cpu:tdp')
+                this._menu.addAction(tr('Set CPU TDP…', 'Ustaw TDP CPU…'), () => this._extension.openPreferences());
+            addAppAction(this._menu, tr('Open System Monitor', 'Otwórz Monitor systemu'), 'org.gnome.SystemMonitor.desktop');
+        }
+        this._showMenu();
+    }
+
+    _openMenu(index, coordinates = null) {
+        if (this._closing || this._dragging) return;
+        const cell = this._cells[index];
+        this._prepareMenu(coordinates ?? (cell ? this._anchor(cell) : global.get_pointer()));
+        const ids = this._settings.get_strv('monitor-metrics');
+        const save = next => this._settings.set_strv('monitor-metrics', next);
         const widgets = new PopupMenu.PopupSubMenuMenuItem(tr('Add widget', 'Dodaj widget'));
         this._menu.addMenuItem(widgets);
         for (const choice of widgetChoices) {
@@ -425,28 +481,34 @@ export class HardwareMonitor {
             item.connect('activate', () => save(toggleMetric(ids, choice.id, this._metrics)));
             widgets.menu.addMenuItem(item);
         }
-        if (this._cells.some(cell => !cell.id.startsWith('widget:') && !Number.isFinite(cell.metric?.value)))
-            this._menu.addMenuItem(new PopupMenu.PopupMenuItem(
-                tr('Some sensors are not exposed by this system or VM', 'Niektóre czujniki nie są udostępniane przez system lub VM'),
-                {reactive: false}));
-        for (const [title, key, options] of [
-            [tr('Refresh interval', 'Odświeżanie'), 'monitor-interval', [1, 2, 5, 10]],
-            [tr('History length', 'Długość historii'), 'monitor-history', [30, 60, 120, 300]],
-        ]) {
-            const submenu = new PopupMenu.PopupSubMenuMenuItem(title); this._menu.addMenuItem(submenu);
-            for (const seconds of options)
-                action(submenu.menu, `${seconds === this._settings.get_int(key) ? '✓ ' : ''}${seconds} s`, () => this._settings.set_int(key, seconds));
+        this._sources(tr('Add monitor', 'Dodaj wskaźnik'), id => save(toggleMetric(ids, id, this._metrics)));
+        const visible = this._cells.filter(c => c.actor.visible);
+        if (cell && visible.length > 1) {
+            const move = new PopupMenu.PopupSubMenuMenuItem(tr('Move', 'Przenieś'));
+            this._menu.addMenuItem(move);
+            const i = visible.indexOf(cell);
+            for (const [label, target, after] of [
+                [tr('Move left', 'Przesuń w lewo'), visible[i - 1], false],
+                [tr('Move right', 'Przesuń w prawo'), visible[i + 1], true],
+            ]) {
+                if (target) move.menu.addAction(label, () => save(dropMetric(ids, cell.id, target.id, after)));
+            }
         }
-        for (const [label, key] of [[tr('Hide unavailable sensors', 'Ukryj niedostępne czujniki'), 'monitor-hide-unavailable'], [tr('Show graphs', 'Pokaż wykresy'), 'monitor-graphs'], ['Fahrenheit (°F)', 'monitor-fahrenheit']]) {
+        const settings = new PopupMenu.PopupSubMenuMenuItem(tr('Settings', 'Ustawienia'));
+        this._menu.addMenuItem(settings);
+        for (const [label, key] of [[tr('Hide unavailable sensors', 'Ukryj niedostępne czujniki'), 'monitor-hide-unavailable'],
+            [tr('Show graphs', 'Pokaż wykresy'), 'monitor-graphs'], ['Fahrenheit (°F)', 'monitor-fahrenheit']]) {
             const item = new PopupMenu.PopupSwitchMenuItem(label, this._settings.get_boolean(key));
             item.connect('toggled', (_item, state) => this._settings.set_boolean(key, state));
-            this._menu.addMenuItem(item);
+            settings.menu.addMenuItem(item);
         }
-        action(this._menu, tr('Settings / manual CPU TDP…', 'Ustawienia / ręczne TDP CPU…'), () => this._extension.openPreferences());
-        action(this._menu, tr('Restore default monitors', 'Przywróć domyślne wskaźniki'), () => save(defaultMetrics));
-        this._menu.open();
-        // PopupMenu.open() raises its actor even when it was already below the shield.
-        Main.uiGroup.set_child_below_sibling(this._menu.actor, Main.layoutManager.screenShieldGroup);
+        settings.menu.addAction(tr('Widget preferences…', 'Preferencje widgetów…'), () => this._extension.openPreferences());
+        settings.menu.addAction(tr('Restore default layout', 'Przywróć domyślny układ'), () => save(defaultMetrics));
+        if (cell) {
+            this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            this._menu.addAction(tr('Remove', 'Usuń') + ' · ' + cell.metric.label, () => save(ids.filter(id => id !== cell.id)));
+        }
+        this._showMenu();
     }
 
     _menuStyle() {
@@ -454,7 +516,9 @@ export class HardwareMonitor {
     }
 
     _addWidget(id, width, row) {
-        const {shell, canvas, actor} = this._createCapsule(width, row);
+        const timed = ['widget:stopwatch', 'widget:timer', 'widget:pomodoro'].includes(id);
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const {shell, canvas, actor} = this._createCapsule(timed ? width - 63 * scale : width, row, timed);
         const box = new St.BoxLayout({style_class: 'infinity-monitor-body', orientation: Clutter.Orientation.VERTICAL,
             y_align: Clutter.ActorAlign.CENTER, x_expand: true, x_align: Clutter.ActorAlign.FILL});
         const top = new St.BoxLayout({style_class: 'infinity-widget-top', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -463,17 +527,28 @@ export class HardwareMonitor {
         const pip = new St.BoxLayout({style_class: 'infinity-monitor-pip tone-muted', x_expand: false, y_expand: false, y_align: Clutter.ActorAlign.CENTER});
         const graph = new St.DrawingArea({style_class: 'infinity-monitor-graph', x_expand: true, y_expand: false});
         const label = new St.Label({style_class: 'infinity-monitor-label', y_expand: false});
-        if (id === 'widget:weather') {
-            actor.add_style_class_name('weather');
-            pip.visible = false;
-        }
+        if (id === 'widget:weather') actor.add_style_class_name('weather');
+        // Reserve room for AM/PM alongside seconds in 12-hour mode.
+        if (id === 'widget:weather' || id === 'widget:clock') pip.visible = false;
         top.add_child(icon); top.add_child(value); top.add_child(pip);
         box.add_child(top); box.add_child(graph); box.add_child(label);
         actor.set_child(box);
         const cell = {id, shell, canvas, actor, value, pip, graph, label, icon};
+        if (timed) {
+            pip.visible = false;
+            const controls = new St.BoxLayout({style_class: 'infinity-widget-controls', y_align: Clutter.ActorAlign.CENTER});
+            actor.get_parent().add_child(controls);
+            cell.buttons = this._widgets.controls(id).map(([command], index) => {
+                const button = new St.Button({can_focus: true, track_hover: true, child: new St.Icon(),
+                    style_class: 'infinity-widget-button' + (index === 0 ? ' primary' : '')});
+                button.connect('clicked', () => this._widgets.command(id, command));
+                controls.add_child(button);
+                return button;
+            });
+        }
         graph.connect('repaint', () => this._paint(cell));
         this._cells.push(cell);
-        actor.connect('clicked', () => this._openMenu(this._cells.indexOf(cell)));
+        actor.connect('clicked', () => this._openTile(cell));
         this._enableDrag(cell);
     }
 
@@ -487,8 +562,21 @@ export class HardwareMonitor {
             cell.metric = {...widget, group: tr('Widgets', 'Widgety')};
             cell.scale = widget.scale;
             cell.value.text = widget.text;
-            cell.label.text = cell.id === 'widget:weather' || cell.id === 'widget:clock' ? widget.detail
-                : `${widget.label.toUpperCase()} · ${widget.detail}`;
+            if (cell.buttons) {
+                cell.label.text = widget.detail;
+                this._widgets.controls(cell.id).forEach(([, label, icon, enabled = true], index) => {
+                    const button = cell.buttons[index];
+                    if (button.child.icon_name !== icon) button.child.icon_name = icon;
+                    button.accessible_name = `${widget.label} · ${label}`;
+                    button.reactive = button.can_focus = enabled;
+                    button.opacity = enabled ? 255 : 95;
+                });
+            } else if (cell.id === 'widget:network') {
+                const name = this._settings.get_string('monitor-interface');
+                cell.label.text = `${name || widget.label} · ${widget.detail}`;
+            } else {
+                cell.label.text = widget.caption ?? widget.detail;
+            }
             if (cell.id === 'widget:weather') {
                 if (widget.hasTemperature) cell.value.add_style_class_name('temperature');
                 else cell.value.remove_style_class_name('temperature');
@@ -502,39 +590,110 @@ export class HardwareMonitor {
             }
             if (cell.id === 'widget:weather' && this.actor.visible) this._widgets.refreshWeather();
         }
+        if (this._menuCell && this._menu.isOpen) {
+            this._heading.label.text = `${this._menuCell.metric.label}  ·  ${this._menuCell.value.text}`;
+            this._refreshDetails?.(this._menuCell.metric);
+        }
+    }
+
+    _position(source, x) {
+        const [origin] = this.actor.get_transformed_position();
+        const cells = this._cells.filter(c => c.shell.visible).map(c => {
+            const left = c.shell.get_transformed_position()[0] - origin;
+            return {id: c.id, left, right: left + c.shell.get_transformed_size()[0]};
+        });
+        return dropPosition(cells, source.id, x);
+    }
+
+    _acceptDrop(source, x) {
+        if (source?.monitor !== this || this._closing || !this.actor.visible) return false;
+        const position = this._position(source, x);
+        if (!position) return true;
+        // DND must finish with the old actors before changing their order.
+        if (this._dropIdle) GLib.Source.remove(this._dropIdle);
+        this._dropIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._dropIdle = 0;
+            if (!this._alive) return GLib.SOURCE_REMOVE;
+            const ids = this._settings.get_strv('monitor-metrics');
+            const next = dropMetric(ids, source.id, position.id, position.after);
+            if (next !== ids) this._settings.set_strv('monitor-metrics', next);
+            return GLib.SOURCE_REMOVE;
+        });
+        return true;
+    }
+
+    _preview(source, stageX, stageY) {
+        const [left, top] = this.actor.get_transformed_position();
+        const x = stageX - left;
+        const inside = x >= 0 && x < this.actor.width && stageY >= top && stageY < top + this.actor.height;
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const mark = () => {
+            const position = inside ? this._position(source, x) : null;
+            this._marker.visible = Boolean(position);
+            if (position) {
+                const edge = position.edge + (position.after ? 2 : -5) * scale;
+                this._marker.translation_x = Math.max(0, Math.min(this.actor.width - 3 * scale, edge));
+            }
+        };
+        mark();
+        const step = !inside ? 0 : x < 36 * scale ? -1 : x > this.actor.width - 36 * scale ? 1 : 0;
+        if (this._edgeScroll) GLib.Source.remove(this._edgeScroll);
+        this._edgeScroll = 0;
+        const adjustment = this._scroll.hadjustment;
+        if (step && adjustment.upper > adjustment.page_size) {
+            this._edgeScroll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 35, () => {
+                const before = adjustment.value;
+                adjustment.value += step * 12 * scale;
+                mark();
+                if (before !== adjustment.value) return GLib.SOURCE_CONTINUE;
+                this._edgeScroll = 0;
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _clearDrag() {
+        if (this._edgeScroll) GLib.Source.remove(this._edgeScroll);
+        this._edgeScroll = 0;
+        if (this._dragMonitor) DND.removeDragMonitor(this._dragMonitor);
+        this._dragMonitor = null;
+        this._marker?.destroy();
+        this._marker = null;
+        this._dragging = false;
     }
 
     _enableDrag(cell) {
+        cell.actor.connect('key-press-event', (_actor, event) => {
+            const key = event.get_key_symbol();
+            if (key !== Clutter.KEY_Menu && !(key === Clutter.KEY_F10 && (event.get_state() & Clutter.ModifierType.SHIFT_MASK)))
+                return Clutter.EVENT_PROPAGATE;
+            this._openMenu(this._cells.indexOf(cell));
+            return Clutter.EVENT_STOP;
+        });
         cell.actor._delegate = {
             monitor: this, id: cell.id,
-            getDragActor: () => new Clutter.Clone({source: cell.shell ?? cell.actor, width: cell.actor.width, height: cell.actor.height}),
-            getDragActorSource: () => cell.shell ?? cell.actor,
-            handleDragOver: source => source?.monitor === this ? DND.DragMotionResult.MOVE_DROP : DND.DragMotionResult.CONTINUE,
-            acceptDrop: (source, _actor, x) => {
-                if (source?.monitor !== this) return false;
-                const sourceId = source.id;
-                const after = x > cell.actor.width / 2;
-                // DND must finish with the old actors before rebuilding the strip.
-                if (this._dropIdle) GLib.Source.remove(this._dropIdle);
-                this._dropIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    this._dropIdle = 0;
-                    if (!this._alive) return GLib.SOURCE_REMOVE;
-                    const ids = this._settings.get_strv('monitor-metrics');
-                    const next = dropMetric(ids, sourceId, cell.id, after);
-                    if (next !== ids)
-                        this._settings.set_strv('monitor-metrics', uniqueMetrics(next, this._metrics));
-                    return GLib.SOURCE_REMOVE;
-                });
-                return true;
-            },
+            getDragActor: () => new Clutter.Clone({source: cell.shell, width: cell.shell.width, height: cell.shell.height}),
+            getDragActorSource: () => cell.shell,
         };
-        const drag = DND.makeDraggable(cell.actor, {restoreOnSuccess: false, dragActorOpacity: 215});
-        drag.connect('drag-begin', () => { this._dragging = true; this._menu.close(); });
-        drag.connect('drag-end', () => { this._dragging = false; });
+        const drag = DND.makeDraggable(cell.actor, {restoreOnSuccess: false, dragActorOpacity: 200});
+        drag.connect('drag-begin', () => {
+            this._dragging = true;
+            this._menu.close();
+            this._marker = new St.Widget({style_class: 'infinity-drop-marker', visible: false,
+                x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
+            this.actor.add_child(this._marker);
+            this._dragMonitor = {dragMotion: event => {
+                this._preview(event.source, event.x, event.y);
+                return DND.DragMotionResult.CONTINUE;
+            }};
+            DND.addDragMonitor(this._dragMonitor);
+        });
+        drag.connect('drag-end', () => this._clearDrag());
     }
 
     destroy() {
         this._alive = false;
+        this._clearDrag();
         this._widgets.destroy();
         if (this._widgetTimer) GLib.Source.remove(this._widgetTimer);
         if (this._dropIdle) GLib.Source.remove(this._dropIdle);

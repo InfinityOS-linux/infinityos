@@ -79,13 +79,30 @@ export default class TerminalPreferences extends ExtensionPreferences {
         behavior.add(monitor);
         behavior.add(new Adw.ActionRow({title: tr('Show or hide terminal', 'Pokaż lub ukryj terminal'),
             subtitle: settings.get_strv('infinity-terminal-toggle').join(', ')}));
-        const hardware = new Adw.PreferencesGroup({title: tr('Hardware monitors', 'Wskaźniki sprzętowe'),
-            description: tr('Right-click the strip to choose sensors, GPUs, disks and their order. Missing readings show N/A.',
-                'Kliknij pasek prawym przyciskiem, aby wybrać czujniki, GPU, dyski i kolejność. Brak odczytu: N/A.')});
-        page.add(hardware);
-        const enabled = new Adw.SwitchRow({title: tr('Show hardware strip', 'Pokaż pasek parametrów')});
-        settings.bind('monitor-enabled', enabled, 'active', Gio.SettingsBindFlags.DEFAULT);
-        hardware.add(enabled);
+        const widgets = new Adw.PreferencesPage({title: tr('Widgets', 'Widgety'), icon_name: 'view-grid-symbolic'});
+        window.add(widgets);
+        const hardware = new Adw.PreferencesGroup({title: tr('Widget strip', 'Pasek widgetów'),
+            description: tr('Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip.',
+                'Kliknij widget, aby wyświetlić opcje. Przeciągnij, aby go przenieść. Kliknij prawym przyciskiem lub użyj Shift+F10, aby zarządzać paskiem.')});
+        widgets.add(hardware);
+        for (const [key, title] of [
+            ['monitor-enabled', tr('Show widget strip', 'Pokaż pasek widgetów')],
+            ['monitor-hide-unavailable', tr('Hide unavailable sensors', 'Ukryj niedostępne czujniki')],
+            ['monitor-graphs', tr('Show graphs and progress bars', 'Pokaż wykresy i paski postępu')],
+            ['monitor-fahrenheit', tr('Sensor temperatures in Fahrenheit', 'Temperatury czujników w stopniach Fahrenheita')],
+        ]) {
+            const row = new Adw.SwitchRow({title});
+            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            hardware.add(row);
+        }
+        for (const [key, title, lower, upper] of [
+            ['monitor-interval', tr('Sensor refresh interval (seconds)', 'Odświeżanie czujników (sekundy)'), 1, 10],
+            ['monitor-history', tr('Graph history (seconds)', 'Historia wykresu (sekundy)'), 10, 300],
+        ]) {
+            const row = new Adw.SpinRow({title, adjustment: new Gtk.Adjustment({lower, upper, step_increment: 1, page_increment: 5})});
+            settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+            hardware.add(row);
+        }
         const tdp = new Adw.SpinRow({title: tr('CPU TDP (W), manual', 'TDP CPU (W), ręcznie'),
             subtitle: tr('From the CPU specification. 0 = unknown. Not live power consumption or a power limit.',
                 'Ze specyfikacji CPU. 0 = nieznane. To nie jest bieżący pobór ani limit mocy.'),
