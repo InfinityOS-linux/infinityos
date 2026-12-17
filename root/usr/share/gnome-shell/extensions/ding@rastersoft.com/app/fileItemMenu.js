@@ -27,6 +27,7 @@ import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as Prefs from './preferences.js';
 import * as ShowErrorPopup from './showErrorPopup.js';
 import * as SignalManager from './signalManager.js';
+import {placeIconMenu} from './pointerMenu.js';
 import * as MenuHelper from './menuHelper.js';
 
 const Gettext = imports.gettext.domain('ding');
@@ -196,27 +197,33 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
     }
 
     refreshedIcons() {
+        // The menu now belongs to the grid, so removing its file no longer
+        // unparents it automatically.
+        if (!this._currentFileItem?.container?.get_parent())
+            this._lastMenu?.popdown();
     }
 
     onToggleStackUnstackThisTypeClicked(menuItem, variantPath) {
         this._desktopManager.onToggleStackUnstackThisTypeClicked(variantPath.get_string()[0]);
     }
 
-    showMenu(fileItem) {
+    showMenu(fileItem, x, y) {
+        this._lastMenu?.popdown();
         this._currentFileItem = fileItem;
-        if (this._lastMenu !== null) {
-            this._lastMenu.menuPopover.popdown();
-            this._lastMenu.menuPopover.unparent();
-            this._lastMenu = null;
-        }
-
         const menu = this._createMenu(fileItem);
-        const menuPopover = Gtk.PopoverMenu.new_from_model_full(menu, Gtk.PopoverMenuFlags.NESTED);
-        menuPopover.add_css_class('fileitemmenu');
-        menuPopover.set_parent(fileItem.container);
-        menuPopover.show();
-        menuPopover.popup();
-        this._lastMenu = {menuPopover, fileItem};
+        const popover = Gtk.PopoverMenu.new_from_model_full(menu, Gtk.PopoverMenuFlags.NESTED);
+        popover.add_css_class('fileitemmenu');
+        popover.add_css_class('desktopmenu');
+        if (!placeIconMenu(popover, fileItem, x, y))
+            return;
+
+        this._lastMenu = popover;
+        popover.connect('closed', () => {
+            if (this._lastMenu === popover)
+                this._lastMenu = null;
+            popover.get_parent()?.remove(popover);
+        });
+        popover.popup();
     }
 
     _createMenu(fileItem) {

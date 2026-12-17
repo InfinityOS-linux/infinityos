@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
+const pointerMenu = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/pointerMenu.js', import.meta.url), 'utf8')
+  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopMenu.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '')
   .replace('export var DesktopMenu = class', 'var DesktopMenu = class');
@@ -73,6 +75,7 @@ test('desktop menu closes immediately and reopens cleanly', async () => {
     imports: { gettext: { domain: () => ({ gettext: text => text }) } },
     console,
   };
+  vm.runInNewContext(pointerMenu, context);
   vm.runInNewContext(source, context);
   vm.runInNewContext(`DesktopMenu.prototype._addActions = function () {
     this._pasteAction = { enabled: false };
@@ -167,4 +170,31 @@ test('rubberband does not redraw when pointer stays within the same pixels', () 
   Manager.prototype.onMotion.call(manager, 10.8, 11.9);
   assert.equal(redraws, 1);
   assert.equal(intersectionChecks, 1);
+});
+
+test('file menu translates local clicks including zero and centers the keyboard anchor', () => {
+  const context = {
+    Gdk: {Rectangle: class {}},
+    Gtk: {Align: {START: 'start', END: 'end'}, PositionType: {TOP: 'top', BOTTOM: 'bottom'}},
+  };
+  vm.runInNewContext(pointerMenu, context);
+  const grid = {get_width: () => 1200, get_height: () => 800, put() {}};
+  const item = {grid: {_container: grid}, container: {
+    get_width: () => 96, get_height: () => 80,
+    translate_coordinates(parent, x, y) {
+      assert.equal(parent, grid);
+      return [true, x + 980, y + 570];
+    },
+  }};
+  const popup = {
+    connect() {}, set_has_arrow() {},
+    set_halign(value) { this.align = value; },
+    set_position(value) { this.position = value; },
+    set_pointing_to(rect) { this.rect = rect; },
+  };
+  assert.ok(context.placeIconMenu(popup, item, 0, 7));
+  assert.deepEqual([popup.rect.x, popup.rect.y, popup.align, popup.position], [980, 577, 'end', 'top']);
+  assert.ok(context.placeIconMenu(popup, item));
+  assert.deepEqual([popup.rect.x, popup.rect.y], [1028, 610]);
+  assert.equal(context.placeIconMenu(popup, {grid: null}), false);
 });

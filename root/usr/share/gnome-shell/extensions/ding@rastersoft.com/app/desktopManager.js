@@ -870,7 +870,7 @@ export var DesktopManager = class {
             return true;
         } else if ((keyval === Gdk.KEY_Menu) || ((keyval === Gdk.KEY_F10) && isShift)) {
             if (selection)
-                this._fileItemMenu.showMenu(selection[0], null, true);
+                this._fileItemMenu.showMenu(selection[0]);
             else
                 this._desktopMenu.showDesktopMenu(0, 0, this._desktops[0]._container);
 

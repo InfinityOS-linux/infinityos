@@ -176,8 +176,10 @@ test('Bin feedback matches the original path and runs once for a batch', () => {
 
 test('dropping on a folder clears its highlight and cursor without a drag-leave signal', async () => {
     const {context} = setup();
-    let finishRead;
+    let finishRead, arrived, rejected;
     const transfers = [];
+    const motion = [];
+    const uri = 'file:///dest';
     context.imports = {
         gettext: {domain: () => ({gettext: text => text})},
         signals: {addSignalMethods() {}},
@@ -187,14 +189,23 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
         Gio: {DesktopAppInfo: {new_from_filename: () => null}},
         desktopIconItem: loadSource('desktopIconItem', {...context}),
         dndClipboardUtils: {manageIconDrop: () => new Promise(resolve => { finishRead = resolve; })},
-        transferToFolder: (info, file) => transfers.push([info, file]),
+        transferToFolder(info, file, onArrival, onRejected) {
+            transfers.push([info, file]);
+            arrived = onArrival;
+            rejected = onRejected;
+        },
+        holdFolder: (id, ms) => motion.push([id, ms]),
+        showFolderDrop: (...args) => motion.push(args),
     });
     const handlers = {};
     const classes = new Set();
     const folder = Object.assign(Object.create(FileItem.prototype), {
         _isDirectory: true,
-        _file: {},
-        _dropIconBounds: () => null,
+        _file: {get_uri: () => uri},
+        _icon: {setDragHover: open => motion.push(open)},
+        _dropIconBounds: () => ({grid: {}, x: 90, y: 120, size: 64}),
+        _getDefaultLaunchContext: () => ({}),
+        _doOpenContext: () => motion.push('launch'),
         connectSignal: (_target, signal, handler) => { handlers[signal] = handler; },
         container: {
             add_controller() {},
@@ -204,8 +215,13 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
             set_cursor(cursor) { this.cursor = cursor; },
         },
     });
+    folder.doOpen(42);
+    assert.deepEqual(motion.splice(0), [[uri, 285], 'launch']);
     folder._setDropDestination(folder.container);
     const drop = {get_drag: () => null, get_actions: () => DragAction.MOVE, status() {}};
+    handlers['drag-enter'](null, drop);
+    handlers['drag-leave']();
+    assert.deepEqual(motion.splice(0), [true, false]);
     assert.equal(handlers['drag-motion'](null, drop, 10, 20), DragAction.MOVE);
     assert.equal(classes.has('file-item-drop-target'), true);
     assert.equal(folder.container.cursor, 'dnd-move');
@@ -219,6 +235,21 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
     finishRead(info);
     await Promise.resolve();
     assert.deepEqual(transfers, [[info, folder.file]]);
+    assert.deepEqual(motion.splice(0), [true, false, [uri, 1500]]);
+    // DING can rebuild the grid before the file operation finishes.
+    folder._icon = null;
+    arrived('text-x-generic');
+    assert.deepEqual(motion.splice(0), [[uri, 460], [90, 120, 64, 'text-x-generic']]);
+    folder._icon = {setDragHover: open => motion.push(open)};
+    handlers.drop(null, drop);
+    finishRead(info);
+    await Promise.resolve();
+    rejected();
+    assert.deepEqual(motion.splice(0), [false, [uri, 1500], [uri, 0]]);
+    handlers.drop(null, drop);
+    finishRead(null);
+    await Promise.resolve();
+    assert.deepEqual(motion, [false, [uri, 1500], [uri, 0]]);
 });
 
 test('folder drop feedback waits for both arrival and acknowledgement and plays once', () => {

@@ -25,6 +25,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as desktopIconItem from './desktopIconItem.js';
+import {FolderPicture, holdFolder} from './folderPicture.js';
 import {transferToFolder, showFolderDrop} from './folderDrop.js';
 import {addBinTarget, animateDesktopBin, showPoof} from './binDrop.js';
 import * as MonitorLayouts from './monitorLayouts.js';
@@ -55,7 +56,11 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         this._readSavedPositions(fileInfo);
         this._dropCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-drop-position');
 
-        this._createIconActor(Gtk.AccessibleRole.LABEL);
+        const folder = fileExtra === Enums.FileType.USER_DIRECTORY_HOME ||
+            (fileExtra === Enums.FileType.NONE && fileInfo.get_file_type() === Gio.FileType.DIRECTORY);
+        this._createIconActor(Gtk.AccessibleRole.LABEL, folder ? FolderPicture : Gtk.Picture);
+        if (folder)
+            this._icon.trackFolder(this.uri, fileInfo.get_attribute_as_string('metadata::custom-icon'));
 
         /* Set the metadata and update relevant UI */
         this._updateMetadataFromFileInfo(fileInfo);
@@ -632,6 +637,7 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
                 (actions & Gdk.DragAction.COPY ? Gdk.DragAction.COPY :
                     (actions & Gdk.DragAction.MOVE ? Gdk.DragAction.MOVE : 0));
             drop.status(actions, preferred);
+            this._icon?.setDragHover?.(Boolean(preferred));
             if (preferred)
                 dropDestination.set_cursor_from_name(preferred === Gdk.DragAction.MOVE ? 'dnd-move' : 'dnd-copy');
             return preferred;
@@ -648,6 +654,7 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         });
 
         const clearDropHighlight = () => {
+            this._icon?.setDragHover?.(false);
             dropDestination.set_cursor(null);
             this.unHighLightDropTarget();
         };
@@ -660,18 +667,36 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             // reports back. Anchor feedback to the folder the user released on.
             const position = this._dropIconBounds();
             const folder = this.file;
+            const uri = this._icon?.setDragHover ? this.uri : null;
+            // Keep the cover open during the read, with a bounded wait if
+            // Nautilus is prompting for a conflict or the transfer is slow.
+            if (uri)
+                holdFolder(uri, 1500);
             dndClipboardUtils.manageIconDrop(this, drop).then(info => {
-                if (!info)
+                if (!info?.filelist?.length) {
+                    if (uri)
+                        holdFolder(uri, 0);
                     return;
+                }
                 if (this.trustedDesktopFile) {
                     this.doOpen(null, info.filelist);
                     return;
                 }
                 transferToFolder(info, folder, icon => {
-                    if (position && !position.grid._destroying)
+                    if (position && !position.grid._destroying) {
+                        if (uri)
+                            holdFolder(uri, 460);
                         showFolderDrop(position.x, position.y, position.size, icon);
+                    }
+                }, () => {
+                    if (uri)
+                        holdFolder(uri, 0);
                 });
-            }).catch(console.error);
+            }).catch(error => {
+                if (uri)
+                    holdFolder(uri, 0);
+                console.error(error);
+            });
             return true;
         });
 
@@ -762,7 +787,10 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         if (!fileList)
             fileList = [];
 
-        this._showOpenFeedback();
+        if (this._icon?.setDragHover)
+            holdFolder(this.uri, 285);
+        else
+            this._showOpenFeedback();
         this._doOpenContext(this._getDefaultLaunchContext(timestamp), fileList, timestamp);
     }
 

@@ -49,7 +49,7 @@ export function watchFolderArrival(folder, files, onArrival) {
     return stop;
 }
 
-export function transferToFolder(dropInfo, folder, onArrival) {
+export function transferToFolder(dropInfo, folder, onArrival, onRejected = null) {
     const uris = dropInfo.filelist;
     if (!uris.length)
         return;
@@ -73,6 +73,7 @@ export function transferToFolder(dropInfo, folder, onArrival) {
     function acknowledged(_, error) {
         if (error) {
             stop?.();
+            onRejected?.();
             return;
         }
         accepted = true;

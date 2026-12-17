@@ -115,7 +115,7 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
      * Creators *
      ***********************/
 
-    _createIconActor(role) {
+    _createIconActor(role, Picture = Gtk.Picture) {
         this.container = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             halign: Gtk.Align.CENTER,
@@ -128,7 +128,7 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         });
         this._setCursor();
 
-        this._icon = new Gtk.Picture({
+        this._icon = new Picture({
             can_shrink: false,
             keep_aspect_ratio: true,
             halign: Gtk.Align.CENTER,
