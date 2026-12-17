@@ -2119,8 +2119,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   margin: 12px;
   padding: 10px 14px 14px;
   border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  border-top-color: white;
+  border: 1px solid #ffffff;
   box-shadow: 0 6px 18px rgba(32, 18, 60, 0.16);
   background-color: #f8f6fc;
   color: #332c44;

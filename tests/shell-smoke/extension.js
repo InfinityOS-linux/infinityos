@@ -8,6 +8,7 @@ import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import {ClockMenu} from '../wack-shell@rinzler69-wastaken.github.com/clockMenu.js';
 import {BannerEntrance} from '../wack-shell@rinzler69-wastaken.github.com/bannerEntrance.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -226,6 +227,11 @@ export default class Smoke extends Extension {
                         const tintAlpha = banner.get_theme_node().get_background_color().alpha;
                         check(surface?.blur_actor?.mapped && tintAlpha > 100 && tintAlpha < 200,
                             `${variant} notification has no translucent backdrop`);
+                        const node = banner.get_theme_node();
+                        const sides = [St.Side.TOP, St.Side.RIGHT, St.Side.BOTTOM, St.Side.LEFT];
+                        check(sides.every(side => node.get_border_width(side) === 1 &&
+                            node.get_border_color(side).to_string() === node.get_border_color(St.Side.TOP).to_string()),
+                            `${variant} banner has inconsistent corner strokes`);
                         const height = banner.height;
                         banner.expand(false);
                         await wait();
@@ -310,7 +316,48 @@ export default class Smoke extends Extension {
                         menu.close();
                         await wait();
                     };
-                    for (const indicator of [Main.panel.statusArea.dateMenu, Main.panel.statusArea.quickSettings, ...globalMenus._buttons]) {
+                    const clockIndicator = Main.panel.statusArea.dateMenu;
+                    const clock = new ClockMenu(clockIndicator);
+                    const source = new MessageTray.Source({title: 'Clock test', iconName: 'mail-unread-symbolic'});
+                    const bannersEnabled = clock.notifications.get_boolean('show-banners');
+                    try {
+                        clock.dnd.toggle();
+                        check(clock.notifications.get_boolean('show-banners') !== bannersEnabled,
+                            'Do Not Disturb did not update system settings');
+                        clock.notifications.set_boolean('show-banners', false);
+                        Main.messageTray.add(source);
+                        for (const title of ['First', 'Second', 'Third'])
+                            source.addNotification(new MessageTray.Notification({source, title, body: 'Test', acknowledged: true}));
+                        clockIndicator.menu.open();
+                        await wait();
+                        const group = clock.view._notificationSourceToGroup.get(source);
+                        const state = clock.groups.get(group);
+                        const rows = () => group.get_children().filter(item => item.child?._header && item.mapped);
+                        const fill = actor => actor.get_theme_node().get_background_color().to_string();
+                        check(clock.dnd.state && state.count.text === '3' && rows().length === 1 &&
+                            state.badge.mapped && Number(clock.total.text) >= 3, 'collapsed notification group is not one card');
+                        check(fill(rows()[0].child) === fill(clockIndicator._calendar) && fill(clockIndicator._calendar) === fill(clockIndicator._eventsItem),
+                            `${variant} clock cards have different backgrounds`);
+                        state.badge.emit('clicked', 1);
+                        await wait();
+                        check(group.expanded && rows().length === 3 && !state.badge.mapped &&
+                            fill(group._headerBox) === fill(clockIndicator._calendar), 'expanded notification group lost its header or messages');
+                        rows()[0].child.close();
+                        await wait();
+                        check(state.count.text === '2' && rows().length === 2, 'individual dismissal cleared a group');
+                        clock.view.collapse();
+                        await checkOpenMenu(clockIndicator.menu);
+                        check(state.count.text === '2' && group.get_children().filter(i => i.child?._header && i.visible).length === 1,
+                            'two-message stack did not collapse');
+                    } finally {
+                        clockIndicator.menu.close();
+                        clock.notifications.set_boolean('show-banners', bannersEnabled);
+                        clock.destroy();
+                        source.destroy();
+                    }
+                    check(!clockIndicator.menu.box.has_style_class_name('infinity-clock') &&
+                        clockIndicator._messageList._clearButton.get_parent() === clock.controls, 'clock teardown left custom controls');
+                    for (const indicator of [Main.panel.statusArea.quickSettings, ...globalMenus._buttons]) {
                         indicator.menu.open();
                         await checkOpenMenu(indicator.menu);
                     }

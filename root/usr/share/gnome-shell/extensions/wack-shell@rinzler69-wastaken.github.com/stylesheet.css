@@ -266,3 +266,261 @@
     box-shadow: none;
     border-color: transparent;
 }
+
+/* The calendar and the notification list share one surface palette. Keep
+ * the opaque cards independent of the wallpaper under the blurred menu. */
+.popup-menu .infinity-clock #calendarArea {
+  padding: 16px 18px !important;
+  spacing: 20px;
+}
+.infinity-clock .message-list:ltr, .infinity-clock .message-list:rtl {
+  width: 380px;
+  margin: 0;
+  padding: 0;
+}
+.infinity-clock .message-list:ltr {
+  padding-right: 20px;
+  border-right: 1px solid rgba(255,255,255,0.12);
+}
+.infinity-clock .message-list:rtl {
+  padding-left: 20px;
+  border-left: 1px solid rgba(255,255,255,0.12);
+}
+.infinity-clock-light .message-list:ltr, .infinity-clock-light .message-list:rtl {
+  border-color: rgba(57,36,93,0.15);
+}
+.infinity-clock .message-view:ltr, .infinity-clock .message-view:rtl {
+  margin: 0;
+  padding: 0;
+  -st-vfade-offset: 20px;
+}
+.infinity-clock .datemenu-calendar-column:ltr, .infinity-clock .datemenu-calendar-column:rtl {
+  spacing: 10px;
+  margin: 0 !important;
+}
+.infinity-clock .datemenu-calendar-column .datemenu-displays-box {
+  spacing: 10px;
+}
+.infinity-clock .datemenu-today-button,
+.infinity-clock .datemenu-today-button:hover,
+.infinity-clock .datemenu-today-button:focus {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background-color: transparent;
+}
+.infinity-clock .infinity-clock-heading {
+  spacing: 9px;
+  min-height: 32px;
+  margin: 0 2px 4px;
+}
+.infinity-clock .message-list .infinity-clock-heading { margin-bottom: 14px; }
+.infinity-clock .infinity-clock-title {
+  color: #f6f4ff;
+  font-size: 19px;
+  font-weight: bold;
+}
+.infinity-clock-light .infinity-clock-title { color: #251e34; }
+.infinity-clock .infinity-clock-total, .infinity-clock .infinity-clock-today,
+.infinity-clock .message-header .infinity-group-count {
+  background-color: rgba(202,177,255,0.16);
+  color: #d7beff;
+  border-radius: 30px;
+  font-weight: bold;
+  font-size: 12px;
+  padding: 3px 8px;
+}
+.infinity-clock-light .infinity-clock-total, .infinity-clock-light .infinity-clock-today,
+.infinity-clock-light .message-header .infinity-group-count {
+  background-color: rgba(113,66,189,0.12);
+  color: #6435a8;
+}
+.infinity-clock .infinity-clock-today { padding: 6px 12px; }
+.infinity-clock .message-header .infinity-group-count StIcon { icon-size: 14px; }
+.infinity-clock .message-header .infinity-group-count:hover,
+.infinity-clock .message-header .infinity-group-count:focus,
+.infinity-clock .datemenu-today-button:hover .infinity-clock-today,
+.infinity-clock .datemenu-today-button:focus .infinity-clock-today {
+  background-color: #7048ac;
+  color: white;
+}
+.infinity-clock .infinity-clock-heading .message-list-clear-button {
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 6px 13px;
+  min-height: 0;
+  border: none;
+  background-color: rgba(171,151,204,0.15);
+}
+.infinity-clock .infinity-clock-heading .message-list-clear-button:hover,
+.infinity-clock .infinity-clock-heading .message-list-clear-button:focus {
+  background-color: rgba(171,151,204,0.3);
+}
+.infinity-clock .message-list-controls {
+  padding: 9px 0 0;
+  margin: 0;
+  border-top: 1px solid rgba(159,145,185,0.25);
+}
+.infinity-clock .message-list-controls .infinity-clock-dnd {
+  padding: 4px;
+  margin: 0;
+  border-radius: 12px;
+  spacing: 9px;
+  font-size: 14px;
+}
+.infinity-clock .infinity-clock-dnd > StIcon { icon-size: 18px; }
+.infinity-clock .calendar,
+.infinity-clock .world-clocks-button,
+.infinity-clock .weather-button,
+.infinity-clock .events-button,
+.infinity-clock #calendarArea .message-view .message,
+.infinity-clock #calendarArea .message-notification-group .message,
+.infinity-clock .infinity-expanded .message-group-header {
+  background-color: #332f42 !important;
+  border: 1px solid #403c4e;
+  border-radius: 17px;
+  color: #f6f4ff;
+  box-shadow: none;
+  padding: 10px 14px !important;
+}
+.infinity-clock-light .calendar,
+.infinity-clock-light .world-clocks-button,
+.infinity-clock-light .weather-button,
+.infinity-clock-light .events-button,
+.infinity-clock-light #calendarArea .message-view .message,
+.infinity-clock-light #calendarArea .message-notification-group .message,
+.infinity-clock-light .infinity-expanded .message-group-header {
+  background-color: #fdfcff !important;
+  border-color: #e8e5ee;
+  color: #251e34;
+}
+.infinity-clock #calendarArea .message-view .message,
+.infinity-clock #calendarArea .message-notification-group .message {
+  margin: 0 0 10px !important;
+}
+.infinity-clock #calendarArea .message-view .message:hover,
+.infinity-clock #calendarArea .message-view .message:focus,
+.infinity-clock .weather-button:hover, .infinity-clock .world-clocks-button:hover,
+.infinity-clock .events-button:hover {
+  border-color: #b49bd8;
+}
+.infinity-clock #calendarArea .message-view .message:focus { border-color: #9460de; }
+.infinity-clock .message .message-header {
+  spacing: 7px;
+  padding: 0;
+  color: #d7d0e7;
+}
+.infinity-clock-light .message .message-header { color: #524664; }
+.infinity-clock .message .message-header .message-source-icon {
+  icon-size: 20px;
+  -st-icon-style: requested;
+}
+.infinity-clock .message .message-header .message-header-content { padding: 0; }
+.infinity-clock .message .message-box { padding: 0; margin: 6px 0 0; }
+.infinity-clock .message .message-box .message-content { spacing: 2px; }
+.infinity-clock .message .message-box .message-content .message-title { font-size: 15px; }
+.infinity-clock .message .message-body { font-size: 14px; color: #d1ccdf; }
+.infinity-clock-light .message .message-body { color: #4c435f; }
+.infinity-clock .infinity-expanded .message-group-header {
+  border-radius: 17px 17px 0 0;
+  border-bottom-width: 0;
+  padding: 5px 14px !important;
+}
+.infinity-clock #calendarArea .message-notification-group.infinity-expanded .message {
+  border-radius: 0;
+  border-bottom-width: 0;
+  margin: 0 !important;
+}
+.infinity-clock #calendarArea .message-notification-group.infinity-expanded .message.infinity-last {
+  border-radius: 0 0 17px 17px;
+  border-bottom-width: 1px;
+}
+.infinity-clock .calendar {
+  min-width: 278px;
+  padding: 10px 12px !important;
+}
+.infinity-clock .calendar .calendar-month-label {
+  font-size: 15px;
+  color: #f6f4ff !important;
+}
+.infinity-clock-light .calendar .calendar-month-label { color: #251e34 !important; }
+.infinity-clock .calendar .calendar-day { font-size: 13px; color: #f6f4ff !important; }
+.infinity-clock-light .calendar .calendar-day { color: #251e34 !important; }
+.infinity-clock .calendar .calendar-day-heading,
+.infinity-clock .calendar .calendar-day.calendar-weekend { color: #ccc7dc !important; }
+.infinity-clock-light .calendar .calendar-day-heading,
+.infinity-clock-light .calendar .calendar-day.calendar-weekend { color: #675e78 !important; }
+.infinity-clock .calendar .calendar-day.calendar-other-month { color: #a39db6 !important; }
+.infinity-clock-light .calendar .calendar-day.calendar-other-month { color: #797388 !important; }
+.infinity-clock .calendar .calendar-day.calendar-today {
+  background-color: rgba(202,177,255,0.2) !important;
+  color: #dfcaff !important;
+}
+.infinity-clock-light .calendar .calendar-day.calendar-today {
+  background-color: rgba(113,66,189,0.13) !important;
+  color: #6435a8 !important;
+}
+.infinity-clock #calendarArea .calendar .calendar-day:selected {
+  background-color: #c8a9ff !important;
+  color: #28163f !important;
+  font-weight: bold;
+}
+.infinity-clock-light #calendarArea .calendar .calendar-day:selected {
+  background-color: #6b40ad !important;
+  color: white !important;
+}
+.infinity-clock .datemenu-displays-box .events-button,
+.infinity-clock .datemenu-displays-box .weather-button,
+.infinity-clock .datemenu-displays-box .world-clocks-button {
+  margin: 0;
+  min-height: 28px;
+}
+.infinity-clock .event-box {
+  border-left: 3px solid #bd9cf3;
+  padding-left: 8px;
+}
+.infinity-clock-light .event-box { border-color: #7048ac; }
+.infinity-clock .infinity-clock-scroll { max-height: 450px; }
+.infinity-clock .infinity-expanded .message-group-header .message-collapse-button {
+  background-color: rgba(165,122,222,0.2);
+  color: #d7beff;
+}
+.infinity-clock-light .infinity-expanded .message-group-header .message-collapse-button {
+  color: #6435a8;
+}
+.infinity-clock .infinity-expanded .message-group-header { spacing: 9px; }
+.infinity-clock .infinity-message-title { font-weight: bold; color: #f6f4ff; font-size: 14px; }
+.infinity-clock-light .infinity-message-title { color: #251e34; }
+.infinity-clock .datemenu-displays-box StLabel,
+.infinity-clock .message-list-placeholder StLabel {
+  color: #d1ccdf;
+  font-size: 13px;
+}
+.infinity-clock-light .datemenu-displays-box StLabel,
+.infinity-clock-light .message-list-placeholder StLabel { color: #544a67; }
+.infinity-clock .datemenu-displays-box .event-summary {
+  font-size: 14px;
+  font-weight: bold;
+}
+.infinity-clock #calendarArea .message-list-clear-button { color: #f6f4ff; }
+.infinity-clock-light #calendarArea .message-list-clear-button { color: #3a2f50; }
+.infinity-clock .infinity-clock-dnd .toggle-switch {
+  width: 42px;
+  height: 24px;
+  border-radius: 20px;
+  background-image: none;
+  background-color: rgba(136,128,154,0.6);
+}
+.infinity-clock .infinity-clock-dnd .toggle-switch:checked {
+  background-image: none;
+  background-color: #7951b9;
+}
+.infinity-clock .infinity-clock-dnd .toggle-switch .handle {
+  width: 18px;
+  height: 18px;
+  border-radius: 16px;
+  background-color: white;
+  margin: 3px;
+  transition-duration: 120ms;
+}

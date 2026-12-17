@@ -22,6 +22,7 @@ import UserTray from './userTray.js';
 import CastMenu from './castMenu.js';
 import PanelIndicators from './panelIndicators.js';
 import {BannerEntrance} from './bannerEntrance.js';
+import {ClockMenu} from './clockMenu.js';
 import RamdriveRestart from './ramdriveRestart.js';
 import { createWarpButton } from './warpButton.js';
 import { APP_GRID_WORKSPACE_RATIO, APP_GRID_WORKSPACE_FADE_RANGE, APP_GRID_WORKSPACE_FADE_SNAP } from './constants.js';
@@ -85,6 +86,7 @@ this._settings.connectObject(
         this._panelIndicators = new PanelIndicators();
         this._ramdriveRestart = new RamdriveRestart();
         this._banners = new BannerEntrance();
+        this._clockMenu = new ClockMenu();
         this._qsPowerManager.sync();
 
         this._initWorkspacesAppGrid();
@@ -120,6 +122,8 @@ this._settings.connectObject(
     }
 
     disable() {
+        this._clockMenu?.destroy();
+        this._clockMenu = null;
         this._banners?.destroy();
         this._banners = null;
         this._ramdriveRestart?.destroy();
