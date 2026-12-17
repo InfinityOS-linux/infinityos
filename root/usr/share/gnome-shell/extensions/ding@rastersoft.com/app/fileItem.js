@@ -670,12 +670,10 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             const uri = this._icon?.setDragHover ? this.uri : null;
             // Keep the cover open during the read, with a bounded wait if
             // Nautilus is prompting for a conflict or the transfer is slow.
-            if (uri)
-                holdFolder(uri, 1500);
+            const cancelHold = uri ? holdFolder(uri, 1500) : null;
             dndClipboardUtils.manageIconDrop(this, drop).then(info => {
                 if (!info?.filelist?.length) {
-                    if (uri)
-                        holdFolder(uri, 0);
+                    cancelHold?.();
                     return;
                 }
                 if (this.trustedDesktopFile) {
@@ -688,13 +686,9 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
                             holdFolder(uri, 460);
                         showFolderDrop(position.x, position.y, position.size, icon);
                     }
-                }, () => {
-                    if (uri)
-                        holdFolder(uri, 0);
-                });
+                }, cancelHold);
             }).catch(error => {
-                if (uri)
-                    holdFolder(uri, 0);
+                cancelHold?.();
                 console.error(error);
             });
             return true;

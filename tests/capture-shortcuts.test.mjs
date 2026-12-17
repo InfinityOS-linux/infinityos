@@ -40,6 +40,7 @@ function fixture() {
         _shotButton: {checked: true},
         _windowSelectors: [{windows: () => [window]}],
         async open() { this.visible = true; },
+        close() { this.visible = false; this.emit('closed'); },
         async _onCaptureButtonClicked() { images.push('window'); },
         recording(active) {
             this.screencast_in_progress = active;
@@ -62,7 +63,10 @@ function fixture() {
         _startX = -1;
         _rubberband = {visible: true};
         _grabHelper = {isActorGrabbed: () => true, ungrab: () => this.finish(null)};
-        connect(_signal, fn) { this.space = () => fn(this, {get_key_symbol: () => 32}); }
+        add_action_full(_name, phase, keys) {
+            assert.equal(phase, 'capture');
+            this.press = key => { keys.key = key; keys.handle(); };
+        }
         selectAsync() { return new Promise(resolve => { this.finish = resolve; }); }
         hide() {}
     }
@@ -73,7 +77,14 @@ function fixture() {
         },
     };
     const Capture = vm.runInNewContext(source + '\nCaptureShortcuts', {
-        Main, Shell, SelectArea, Clutter: {KEY_space: 32}, Meta: {KeyBindingFlags: {}},
+        Main, Shell, SelectArea, Meta: {KeyBindingFlags: {}},
+        Clutter: {
+            KEY_space: 32, KEY_Escape: 27, EventPhase: {CAPTURE: 'capture'},
+            KeyController: class {
+                connect(_name, handler) { this.handle = handler; }
+                get_key() { return [0, this.key]; }
+            },
+        },
         captureScreenshot: (_texture, geometry) => images.push([...geometry]),
         logError(error) { throw error; },
     });
@@ -111,7 +122,7 @@ test('one-click capture ends after one window, changing modes or closing the pic
     for (const action of ['click', 'mode', 'close']) {
         const {controller, bindings, ui, window, images} = fixture();
         const pending = bindings.get(area)();
-        controller._request.selector.space();
+        controller._request.selector.press(32);
         await pending;
         assert.ok(ui._windowButton.checked);
         if (action === 'mode') ui._windowButton.emit('notify::checked');
@@ -135,5 +146,28 @@ test('stop only binds during a recording and disabling releases all grabs', asyn
     await pending;
     ui.recording(true);
     assert.equal(bindings.size, 0);
+    assert.equal(controller._request, null);
+});
+
+test('Escape during the selection fade cancels even with a completed rectangle', async () => {
+    const {controller, bindings, images} = fixture();
+    const pending = bindings.get(area)();
+    const selector = controller._request.selector;
+    selector._startX = 12;
+    selector.press(27);
+    selector.finish({x: 12, y: 8, width: 80, height: 45});
+    await pending;
+    assert.deepEqual(images, []);
+    assert.equal(controller._request, null);
+});
+
+test('Space with no capturable windows closes the picker without switching tools', async () => {
+    const {controller, bindings, images, ui} = fixture();
+    ui._windowButton.reactive = false;
+    const pending = bindings.get(area)();
+    controller._request.selector.press(32);
+    await pending;
+    assert.equal(ui.visible, false);
+    assert.deepEqual(images, []);
     assert.equal(controller._request, null);
 });

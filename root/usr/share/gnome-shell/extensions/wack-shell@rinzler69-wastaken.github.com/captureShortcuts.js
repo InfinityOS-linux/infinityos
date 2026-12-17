@@ -46,16 +46,24 @@ export class CaptureShortcuts {
         try {
             const selector = new SelectArea();
             request.selector = selector;
-            selector.connect('key-press-event', (_actor, event) => {
-                if (event.get_key_symbol() !== Clutter.KEY_space || selector._startX >= 0)
+            // GrabHelper handles Escape in the capture phase. SelectArea
+            // already has a rectangle while it fades, so remember cancellation
+            // even if selectAsync() returns that rectangle after ungrabbing.
+            const keys = new Clutter.KeyController();
+            keys.connect('key-press', () => {
+                const [, key] = keys.get_key();
+                if (key === Clutter.KEY_Escape)
+                    request.cancelled = true;
+                if (key !== Clutter.KEY_space || selector._startX >= 0)
                     return Clutter.EVENT_PROPAGATE;
                 request.window = true;
                 selector._grabHelper.ungrab();
                 return Clutter.EVENT_STOP;
             });
+            selector.add_action_full('infinity-capture-keys', Clutter.EventPhase.CAPTURE, keys);
             const rect = await selector.selectAsync();
             request.selector = null;
-            if (request !== this._request) return;
+            if (request !== this._request || request.cancelled) return;
             selector.hide();
             if (request.window) {
                 await this._pickWindow(request);
@@ -77,7 +85,11 @@ export class CaptureShortcuts {
     async _pickWindow(request) {
         const ui = this._ui;
         await ui.open();
-        if (request !== this._request || !ui.visible || !ui._windowButton.reactive) return;
+        if (!ui.visible) return;
+        if (request !== this._request || !ui._windowButton.reactive) {
+            ui.close(true);
+            return;
+        }
 
         ui._windowButton.checked = true;
         // Limit one-click capture to this invocation of the native window picker.

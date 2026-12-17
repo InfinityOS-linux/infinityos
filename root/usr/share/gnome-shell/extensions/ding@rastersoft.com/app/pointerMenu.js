@@ -38,7 +38,10 @@ export function placeIconMenu(popover, item, x, y) {
     // Prefer the quadrant with room. GTK can still flip or slide a tall or
     // translated menu to keep it inside this monitor's work area.
     popover.set_has_arrow(false);
-    popover.set_halign(left > grid.get_width() / 2 ? Gtk.Align.END : Gtk.Align.START);
+    // GTK mirrors START and END in RTL, but pointer coordinates stay physical.
+    const openLeft = left > grid.get_width() / 2;
+    const rtl = popover.get_direction() === Gtk.TextDirection.RTL;
+    popover.set_halign(openLeft !== rtl ? Gtk.Align.END : Gtk.Align.START);
     popover.set_position(top > grid.get_height() / 2 ? Gtk.PositionType.TOP : Gtk.PositionType.BOTTOM);
     trackMenuOrigin(popover, grid);
     grid.put(popover, left, top);

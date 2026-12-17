@@ -194,7 +194,10 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
             arrived = onArrival;
             rejected = onRejected;
         },
-        holdFolder: (id, ms) => motion.push([id, ms]),
+        holdFolder(id, ms) {
+            motion.push([id, ms]);
+            return () => motion.push([id, 0]);
+        },
         showFolderDrop: (...args) => motion.push(args),
     });
     const handlers = {};

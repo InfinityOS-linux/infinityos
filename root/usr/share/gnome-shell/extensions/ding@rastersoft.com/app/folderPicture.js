@@ -72,15 +72,21 @@ export function holdFolder(uri, milliseconds) {
         return;
     if (holds.has(uri))
         GLib.source_remove(holds.get(uri));
-    holds.delete(uri);
-    if (milliseconds > 0) {
-        holds.set(uri, GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
-            holds.delete(uri);
-            visible.get(uri)?._sync();
-            return GLib.SOURCE_REMOVE;
-        }));
-    }
+    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
+        holds.delete(uri);
+        visible.get(uri)?._sync();
+        return GLib.SOURCE_REMOVE;
+    });
+    holds.set(uri, timer);
     visible.get(uri)?._sync();
+    // A delayed rejection must not close a newer drop on the same folder.
+    return () => {
+        if (holds.get(uri) !== timer)
+            return;
+        GLib.source_remove(timer);
+        holds.delete(uri);
+        visible.get(uri)?._sync();
+    };
 }
 
 export const FolderPicture = GObject.registerClass(

@@ -175,7 +175,7 @@ test('rubberband does not redraw when pointer stays within the same pixels', () 
 test('file menu translates local clicks including zero and centers the keyboard anchor', () => {
   const context = {
     Gdk: {Rectangle: class {}},
-    Gtk: {Align: {START: 'start', END: 'end'}, PositionType: {TOP: 'top', BOTTOM: 'bottom'}},
+    Gtk: {TextDirection: {RTL: 'rtl'}, Align: {START: 'start', END: 'end'}, PositionType: {TOP: 'top', BOTTOM: 'bottom'}},
   };
   vm.runInNewContext(pointerMenu, context);
   const grid = {get_width: () => 1200, get_height: () => 800, put() {}};
@@ -187,6 +187,7 @@ test('file menu translates local clicks including zero and centers the keyboard 
     },
   }};
   const popup = {
+    direction: 'ltr', get_direction() { return this.direction; },
     connect() {}, set_has_arrow() {},
     set_halign(value) { this.align = value; },
     set_position(value) { this.position = value; },
@@ -196,5 +197,8 @@ test('file menu translates local clicks including zero and centers the keyboard 
   assert.deepEqual([popup.rect.x, popup.rect.y, popup.align, popup.position], [980, 577, 'end', 'top']);
   assert.ok(context.placeIconMenu(popup, item));
   assert.deepEqual([popup.rect.x, popup.rect.y], [1028, 610]);
+  popup.direction = 'rtl';
+  assert.ok(context.placeIconMenu(popup, item, 0, 7));
+  assert.deepEqual([popup.rect.x, popup.rect.y, popup.align, popup.position], [980, 577, 'start', 'top']);
   assert.equal(context.placeIconMenu(popup, {grid: null}), false);
 });
