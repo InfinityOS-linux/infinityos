@@ -594,29 +594,33 @@ export default class Smoke extends Extension {
             // transparent, monitor-sized tray must not intercept either drop.
             const tray = Main.messageTray;
             const trayIndex = Main.uiGroup.get_children().indexOf(tray);
-            const alert = new MessageTray.Source({title: 'Widget drag test'});
-            const trayPicked = () => {
+            // The runner may already have a startup notification. Its timeout
+            // and the overview can change visibility and stacking mid-test.
+            // Recreate the same tray geometry for each pick without touching
+            // Shell's hidden-from-pick flag, which the drag must restore.
+            const checkTray = async phase => {
+                Main.uiGroup.set_child_above_sibling(tray, null);
+                tray.show();
+                await inputFrame();
                 const [x, y] = clock.actor.get_transformed_position();
-                return global.stage.get_actor_at_pos(Clutter.PickMode.ALL,
-                    x + clock.actor.width / 2, y + clock.actor.height / 2) === tray;
+                const picked = global.stage.get_actor_at_pos(Clutter.PickMode.ALL,
+                    x + clock.actor.width / 2, y + clock.actor.height / 2);
+                check(picked === tray || tray.contains(picked),
+                    `tray unavailable ${phase} widget drag: picked ${picked}, mapped=${tray.mapped}`);
             };
             try {
                 // Place the row below the visible notification itself.
                 monitor.sync({x: 0, y: 380, width: 1280}, true);
-                Main.uiGroup.set_child_above_sibling(tray, monitor.actor);
-                tray.add(alert);
-                alert.addNotification(new MessageTray.Notification({source: alert,
-                    title: 'Drag test', urgency: MessageTray.Urgency.CRITICAL}));
-                await wait();
-                check(trayPicked(), 'notification tray missing before widget drag');
+                await checkTray('before');
                 await drag(clock, first);
+                await checkTray('between');
                 await drag(clock, monitor._cells[originalIndex]);
-                check(trayPicked(), 'notification tray still excluded after widget drag');
+                await checkTray('after');
             } finally {
-                alert.destroy();
                 Main.uiGroup.set_child_at_index(tray, trayIndex);
+                tray._updateState();
                 monitor.sync({x: 0, y: 150, width: 1280}, true);
-                await wait();
+                await inputFrame();
             }
             check(settings.get_strv('monitor-metrics')[0] === first.id, 'right drag failed');
             const pomo = monitor._cells.find(cell => cell.id === 'widget:pomodoro');
