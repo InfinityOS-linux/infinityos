@@ -28,7 +28,7 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
      nautilus_query_set_location (query, editor->location);
 
      nautilus_query_editor_set_query (editor, query);
-@@ -552,12 +558,89 @@
+@@ -552,12 +558,104 @@
  }
 
  static void
@@ -43,7 +43,22 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
 +        return;
 +    }
 +
-+    gtk_label_set_text (GTK_LABEL (editor->scope_label), global ? "GLOBAL" : "FOLDER");
++    /* Prefer a compact label. For locales without one, reuse the translated
++     * search placeholders before falling back to the English badge. */
++    const char *id = global ? N_("Global Search") : N_("Folder Search");
++    const char *label = _(id);
++    if (g_str_equal (label, id))
++    {
++        const char *placeholder = global ? N_("Search everywhere") : N_("Search current folder");
++        const char *translated = _(placeholder);
++        if (!g_str_equal (translated, placeholder))
++        {
++            label = translated;
++        }
++    }
++
++    g_autofree char *uppercase = g_utf8_strup (label, -1);
++    gtk_label_set_text (GTK_LABEL (editor->scope_label), uppercase);
 +    const char *target = global ? _("Search current folder") : _("Search everywhere");
 +    gtk_widget_set_tooltip_text (editor->scope_button, target);
 +    gtk_accessible_update_property (GTK_ACCESSIBLE (editor->scope_button),
@@ -118,8 +133,13 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
 
      g_clear_handle_id (&editor->search_changed_idle_id, g_source_remove);
 
-@@ -677,6 +760,28 @@
+@@ -675,8 +773,35 @@
+     gtk_widget_set_parent (editor->prefix_icon, GTK_WIDGET (editor));
+
      editor->text = gtk_text_new ();
++    /* Keep the preferred width small on narrow toolbars. The entry still
++     * expands into all remaining space, regardless of the query length. */
++    gtk_editable_set_max_width_chars (GTK_EDITABLE (editor->text), 5);
      gtk_widget_set_hexpand (editor->text, TRUE);
      gtk_widget_set_parent (editor->text, GTK_WIDGET (editor));
 +
@@ -129,11 +149,13 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
 +    gtk_widget_add_css_class (editor->scope_button, "flat");
 +    gtk_widget_add_css_class (editor->scope_button, "search-scope");
 +    GtkWidget *scope = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 5);
-+    GtkWidget *key = gtk_label_new ("⇥");
++    GtkWidget *key = gtk_label_new ("tab");
++    gtk_widget_set_valign (key, GTK_ALIGN_CENTER);
 +    gtk_widget_add_css_class (key, "scope-key");
 +    gtk_box_append (GTK_BOX (scope), key);
 +    editor->scope_label = gtk_label_new ("");
-+    gtk_widget_add_css_class (editor->scope_label, "caption-heading");
++    gtk_widget_add_css_class (editor->scope_label, "scope-name");
++    gtk_label_set_ellipsize (GTK_LABEL (editor->scope_label), PANGO_ELLIPSIZE_MIDDLE);
 +    gtk_box_append (GTK_BOX (scope), editor->scope_label);
 +    gtk_button_set_child (GTK_BUTTON (editor->scope_button), scope);
 +    gtk_widget_set_parent (editor->scope_button, GTK_WIDGET (editor));
@@ -147,7 +169,7 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
 
      editor->clear_icon = gtk_image_new_from_icon_name (rtl ? "edit-clear-rtl-symbolic" :
                                                               "edit-clear-symbolic");
-@@ -794,6 +899,7 @@
+@@ -794,6 +919,7 @@
 
      update_fts_sensitivity (editor);
      update_search_information (editor);
@@ -155,7 +177,7 @@ diff --git a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
 
      gtk_image_set_from_icon_name (GTK_IMAGE (editor->prefix_icon),
                                    (editor->location != NULL ?
-@@ -823,6 +929,11 @@
+@@ -823,6 +949,11 @@
      if (query != NULL)
      {
          text = nautilus_query_get_text (query);
@@ -345,15 +367,15 @@ diff --git a/src/nautilus-window-slot.c b/src/nautilus-window-slot.c
 diff --git a/src/resources/style.css b/src/resources/style.css
 --- a/src/resources/style.css
 +++ b/src/resources/style.css
-@@ -93,6 +93,25 @@
+@@ -93,6 +93,29 @@
  }
 
  /* Search bar */
 +
 +.nautilus-query-editor > button.search-scope {
 +  margin: 0 5px;
-+  padding: 2px 6px;
-+  min-height: 18px;
++  padding: 0 5px;
++  min-height: 22px;
 +  border-radius: 6px;
 +  color: var(--accent-color);
 +  background: color-mix(in srgb, currentColor 9%, transparent);
@@ -365,8 +387,12 @@ diff --git a/src/resources/style.css b/src/resources/style.css
 +  padding: 0 3px;
 +  border: 1px solid color-mix(in srgb, currentColor 56%, transparent);
 +  border-radius: 4px;
-+  font-size: 13px;
-+  font-weight: bold;
++  font-size: 0.72rem;
++  font-weight: 600;
++}
++.search-scope .scope-name {
++  font-size: 0.75rem;
++  font-weight: 600;
 +}
 
  .nautilus-query-editor > menubutton > button {
@@ -411,3 +437,21 @@ diff --git a/test/displayless/test-nautilus-search-engine-simple.c b/test/displa
      test_clear_tmp_dir ();
 
      return 0;
+diff --git a/po/pl.po b/po/pl.po
+--- a/po/pl.po
++++ b/po/pl.po
+@@ -4241,6 +4241,14 @@
+ msgid "Search Information"
+ msgstr "Informacje o wyszukiwaniu"
+
++#: src/nautilus-query-editor.c
++msgid "Folder Search"
++msgstr "Wyszukiwanie w folderze"
++
++#: src/nautilus-query-editor.c
++msgid "Global Search"
++msgstr "Wyszukiwanie globalne"
++
+ #: src/nautilus-query-editor.c:800
+ msgid "Search current folder"
+ msgstr "Wyszukaj w bieżącym katalogu"
