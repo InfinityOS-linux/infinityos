@@ -124,11 +124,15 @@ class NotificationGroup {
 export class ClockMenu {
     constructor(dateMenu = Main.panel.statusArea.dateMenu) {
         const list = dateMenu?._messageList;
-        if (!list?._messageView?.messages || !list._clearButton || !dateMenu._date?._dateLabel)
+        if (!list?._scrollView || !list._messageView?.messages || !list._clearButton || !dateMenu._date?._dateLabel)
             return;
         this.dateMenu = dateMenu;
         this.view = list._messageView;
-        list._scrollView.add_style_class_name('infinity-clock-scroll');
+        this.scrollView = list._scrollView;
+        this.scrollPolicy = this.scrollView.vscrollbar_policy;
+        // Keep the notification viewport scrollable without drawing over cards.
+        this.scrollView.vscrollbar_policy = St.PolicyType.EXTERNAL;
+        this.scrollView.add_style_class_name('infinity-clock-scroll');
         this.groups = new Map();
         this.box = dateMenu.menu.box;
         this.interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -239,7 +243,8 @@ export class ClockMenu {
             state.destroy();
         }
         this.groups.clear();
-        this.dateMenu._messageList._scrollView.remove_style_class_name('infinity-clock-scroll');
+        this.scrollView.remove_style_class_name('infinity-clock-scroll');
+        this.scrollView.vscrollbar_policy = this.scrollPolicy;
         this.dateRow.destroy();
         this.dateMenu._calendar._headerFormatWithoutYear = this.monthFormat;
         this.dateMenu._calendar._update();

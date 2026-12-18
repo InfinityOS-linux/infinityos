@@ -204,6 +204,7 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
     const classes = new Set();
     const folder = Object.assign(Object.create(FileItem.prototype), {
         _isDirectory: true,
+        _desktopManager: {onDragLeave() {}},
         _file: {get_uri: () => uri},
         _icon: {setDragHover: open => motion.push(open)},
         _dropIconBounds: () => ({grid: {}, x: 90, y: 120, size: 64}),
@@ -317,4 +318,44 @@ test('folder drop feedback waits for both arrival and acknowledgement and plays 
     report(null, entry('a'), null, 1);
     assert.deepEqual(played, ['b', 'a']);
     assert.equal(cancelled, 3);
+});
+
+test('Wayland release stops dock picking even when selection ownership persists', () => {
+    const signals = {}, timers = new Map(), picks = [], actions = [];
+    let id = 0;
+    const signalSource = {
+        connect(name, cb) { signals[name] = cb; return name; },
+        disconnect(name) { delete signals[name]; },
+    };
+    const dock = {_trashIcon: {}, get_parent: () => true};
+    const context = loadSource('../dockBin', {
+        Gio: {DBus: {}, DBusActionGroup: {get: () => ({
+            list_actions() {}, activate_action: name => actions.push(name),
+        })}},
+        GLib: {
+            Variant: class {},
+            timeout_add(_, ms, cb) { timers.set(++id, {ms, cb}); return id; },
+            source_remove(key) { timers.delete(key); },
+        },
+        watchEmpty: () => () => {},
+        global: {backend: {get_dnd: () => signalSource}, display: {get_selection: () => signalSource}},
+        Shell: {util_set_hidden_from_pick: (_, value) => picks.push(value)},
+        Meta: {SelectionType: {SELECTION_DND: 1}},
+        Main: {overview: {d2dl: {docks: [dock]}}},
+    });
+    const targets = vm.runInContext('new DockFileTargets()', context);
+    const begin = () => signals['owner-changed'](null, 1, {get_mimetypes: () => ['text/uri-list']});
+    begin();
+    targets.chrome = [dock];
+    targets.target = {};
+    signals['dnd-leave']();
+    assert.deepEqual(picks, [false]);
+    assert.deepEqual([...timers.values()].map(t => t.ms), [350]);
+    assert.equal(actions.length, 0);
+    begin();
+    assert.deepEqual(actions, ['dock-file-target']);
+    assert.deepEqual([...timers.values()].map(t => t.ms), [16]);
+    targets.destroy();
+    assert.equal(timers.size, 0);
+    assert.deepEqual(signals, {});
 });

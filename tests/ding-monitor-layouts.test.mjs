@@ -99,7 +99,8 @@ test('a selected folder yields the drop so the group can move one row and retain
     const grid = top._grid;
     top._isSelected = bottom._isSelected = true;
     bottom._isDirectory = neighbor._isDirectory = true;
-    manager.onDragBegin(top);
+    const drag = {};
+    manager.onDragBegin(top, drag, manager.prepareDrag(top));
 
     function handlers(item, method) {
         const signals = {};
@@ -108,7 +109,7 @@ test('a selected folder yields the drop so the group can move one row and retain
         return signals;
     }
     const local = {
-        get_drag: () => ({}),
+        get_drag: () => drag,
         get_actions: () => context.Gdk.DragAction.MOVE,
         get_formats: () => ({match: () => true,
             contain_mime_type: type => type === Enums.DndTargetInfo.DING_ICON_LIST}),
@@ -237,4 +238,50 @@ test('changing only the primary monitor updates the new-file target without rebu
     manager._createGridWindows = () => assert.fail('unchanged geometry should not recreate windows');
     manager.updateGridWindows([{...laptop, primaryMonitor: 1}, {...external, primaryMonitor: 1}]);
     assert.equal(manager._primaryScreen.x, external.x);
+});
+
+test('repeat drags ignore stale keyboard focus and preserve the original selection until drop', () => {
+    const [a, b, target] = placeMany([laptop], [
+        {legacy: '102,102'}, {legacy: '202,102'}, {legacy: '302,102'},
+    ]);
+    const manager = a._desktopManager;
+    const first = {}, second = {};
+    a._isSelected = true;
+    b._isKeyboardSelected = true;
+    assert.deepEqual(Array.from(manager.prepareDrag(a)), [a]);
+    manager.onDragBegin(a, first, manager.prepareDrag(a));
+    manager.onDragMotion(110, 211);
+    assert.equal(manager._dragList.length, 1);
+    // A keyboard event during a drag must never swap the file being moved.
+    b._isSelected = true;
+    a._isSelected = false;
+    manager.doMoveWithDragAndDrop(...a.actual, 102, 202);
+    assert.deepEqual([a.actual, b.actual], [[102, 202], [202, 102]]);
+    manager.onDragEnd(first);
+    assert.equal(manager._dragList, null);
+    assert.equal(a._grid._paintContainer.selectedList, null);
+    a._isSelected = true;
+    manager.onDragBegin(b, second, manager.prepareDrag(b));
+    manager.onDragEnd(first);
+    assert.equal(manager.dragItem, b);
+    assert.deepEqual(Array.from(manager._dragItems), [b, a]);
+    assert.ok(!manager._dragItems.includes(target));
+    manager.onDragEnd(second);
+    assert.equal(manager.dragItem, null);
+    assert.equal(manager._dragItems, null);
+    assert.equal(manager.prepareDrag({}), null);
+});
+
+test('private desktop drags cannot move Home into a folder or use a stale drop', () => {
+    const [home, folder] = placeMany([laptop], [{legacy: '102,102'}, {legacy: '202,102'}]);
+    const manager = home._desktopManager;
+    home._isSpecial = true;
+    home._isSelected = true;
+    const drag = {};
+    manager.onDragBegin(home, drag, manager.prepareDrag(home));
+    assert.equal(manager.isCurrentDrag(drag), true);
+    assert.equal(manager.canDropOnItem(drag, folder), false);
+    assert.equal(manager.canDropOnItem({}, folder), false);
+    manager.onDragEnd(drag);
+    assert.equal(manager.isCurrentDrag(drag), false);
 });

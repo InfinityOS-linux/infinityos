@@ -81,7 +81,6 @@ export var DesktopManager = class {
                 Prefs.desktopSettings.set_boolean('check-x11wayland', true);
             }
         }
-        this._selectedFiles = null;
         this._clickCaptured = false;
         this._popupCounter = 0;
 
@@ -103,6 +102,8 @@ export var DesktopManager = class {
         this._clickY = 0;
         this._dragList = null;
         this.dragItem = null;
+        this._activeDrag = null;
+        this._dragItems = null;
         this.thumbnailLoader = new Thumbnails.ThumbnailLoader(this, codePath);
         this._codePath = codePath;
         this._asDesktop = asDesktop;
@@ -454,29 +455,17 @@ export var DesktopManager = class {
         }
         const deltaX = xDestination - xOrigin;
         const deltaY = yDestination - yOrigin;
-        let fileItems = [];
-        for (const item of this._fileList) {
-            if (item.isSelected) {
-                if (keepArranged) {
-                    if (item.isSpecial) {
-                        fileItems.push(item);
-                        item.removeFromGrid(false);
-                        const [x, y] = item.getCoordinates();
-                        item.savedCoordinates = [x + deltaX, y + deltaY];
-                    } else {
-                        continue;
-                    }
-                } else {
-                    fileItems.push(item);
-                    item.removeFromGrid(false);
-                    const [x, y] = item.getCoordinates();
-                    item.savedCoordinates = [x + deltaX, y + deltaY];
-                }
-            }
+        const fileItems = [];
+        for (const item of this._dragItems) {
+            if (keepArranged && !item.isSpecial)
+                continue;
+            const [x, y] = item.getCoordinates();
+            fileItems.push(item);
+            item.removeFromGrid(false);
+            item.savedCoordinates = [x + deltaX, y + deltaY];
         }
         // force to store the new coordinates
         this._addFilesToDesktop(fileItems, Enums.StoredCoordinates.OVERWRITE);
-        fileItems = undefined;
         if (this.keepArranged) {
             this._updateDesktop().catch(e => {
                 print(`Exception while doing move with drag and drop and keeping arranged: ${e.message}\n${e.stack}`);
@@ -484,8 +473,37 @@ export var DesktopManager = class {
         }
     }
 
-    onDragBegin(item) {
+    clearKeyboardFocus() {
+        for (const item of this._fileList) {
+            if (item.isKeyboardSelected)
+                item.isKeyboardSelected = false;
+        }
+    }
+
+    prepareDrag(source) {
+        if (!this._fileList.includes(source))
+            return null;
+        if (!source.isSelected)
+            this.selected(source, Enums.Selection.ALONE);
+        // Only explicit selections travel with the grabbed item. Keyboard
+        // focus alone is not consent to move another file.
+        return [source, ...this._fileList.filter(item => item !== source && item.isSelected)];
+    }
+
+    onDragBegin(item, drag, selection) {
+        this._dragList = null;
+        this._activeDrag = drag;
+        this._dragItems = selection;
         this.dragItem = item;
+    }
+
+    isCurrentDrag(drag) {
+        return Boolean(drag && drag === this._activeDrag);
+    }
+
+    canDropOnItem(drag, target) {
+        return this.isCurrentDrag(drag) &&
+            !this._dragItems.some(item => item === target || item.isSpecial);
     }
 
     onDragMotion(x, y) {
@@ -496,7 +514,7 @@ export var DesktopManager = class {
             return;
         }
         if (this._dragList === null) {
-            const itemList = this.getCurrentSelection(false);
+            const itemList = this._dragItems;
             if (!itemList)
                 return;
 
@@ -519,8 +537,14 @@ export var DesktopManager = class {
             desktop.refreshDrag(null, 0, 0);
     }
 
-    onDragEnd() {
+    onDragEnd(drag) {
+        if (drag && drag !== this._activeDrag)
+            return;
+        this.onDragLeave();
+        this._activeDrag = null;
+        this._dragItems = null;
         this.dragItem = null;
+        this._clickCaptured = false;
     }
 
     onDragDataReceived(dropInfo, xDestination, yDestination) {
@@ -1193,6 +1217,8 @@ export var DesktopManager = class {
     }
 
     _removeAllFilesFromGrids() {
+        if (this.dragItem)
+            this.onDragEnd();
         for (const fileItem of this._fileList)
             fileItem.removeFromGrid(true);
 
@@ -1384,15 +1410,15 @@ export var DesktopManager = class {
         // Clear stacking data that references items about to be destroyed
         this._allFileList = null;
         this.stackInitialCoordinates = null;
-        this._selectedFiles = this.getCurrentSelection(true);
+        const selected = new Set(this._fileList.filter(item => item.isSelected).map(item => item.uri));
+        const focused = this._getCurrentKeyboardIcon()?.uri;
         this._removeAllFilesFromGrids();
         this._fileList = fileList;
-        // Select the files that were selected before the repaint
-        if (this._selectedFiles) {
-            for (const fileItem of fileList) {
-                if (this._selectedFiles.includes(fileItem.uri))
-                    fileItem.setSelected();
-            }
+        for (const item of fileList) {
+            if (selected.has(item.uri))
+                item.setSelected();
+            if (focused && item.uri === focused)
+                item.isKeyboardSelected = true;
         }
         this._placeAllFilesOnGrids();
         if (this._renameWindow)
@@ -1408,7 +1434,6 @@ export var DesktopManager = class {
             });
         }
         this._fileItemMenu.refreshedIcons();
-        this._selectedFiles = null;
     }
 
     _placeAllFilesOnGrids(redisplay = false) {

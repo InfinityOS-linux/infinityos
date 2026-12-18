@@ -317,6 +317,8 @@ export default class Smoke extends Extension {
                         await wait();
                     };
                     const clockIndicator = Main.panel.statusArea.dateMenu;
+                    const scroll = clockIndicator._messageList._scrollView;
+                    const originalPolicy = scroll.vscrollbar_policy;
                     const clock = new ClockMenu(clockIndicator);
                     const source = new MessageTray.Source({title: 'Clock test', iconName: 'mail-unread-symbolic'});
                     const bannersEnabled = clock.notifications.get_boolean('show-banners');
@@ -330,6 +332,9 @@ export default class Smoke extends Extension {
                             source.addNotification(new MessageTray.Notification({source, title, body: 'Test', acknowledged: true}));
                         clockIndicator.menu.open();
                         await wait();
+                        check(scroll.vscrollbar_policy === St.PolicyType.EXTERNAL && !scroll.vscrollbar_visible &&
+                            scroll.enable_mouse_scrolling && scroll.enable_touch_scrolling,
+                            'clock notifications must scroll without covering the cards');
                         const group = clock.view._notificationSourceToGroup.get(source);
                         const state = clock.groups.get(group);
                         const rows = () => group.get_children().filter(item => item.child?._header && item.mapped);
@@ -360,6 +365,7 @@ export default class Smoke extends Extension {
                         clock.destroy();
                         source.destroy();
                     }
+                    check(scroll.vscrollbar_policy === originalPolicy, 'clock teardown changed scrolling policy');
                     check(!clockIndicator.menu.box.has_style_class_name('infinity-clock') &&
                         clockIndicator._messageList._clearButton.get_parent() === clock.controls, 'clock teardown left custom controls');
                     for (const indicator of [Main.panel.statusArea.quickSettings, ...globalMenus._buttons]) {

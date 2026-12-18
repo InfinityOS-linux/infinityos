@@ -664,6 +664,8 @@ export const Services = class {
 
     // todo move dots and badges here?
 
+    // The DING file target owns this temporary drawing during a drag or empty.
+    item._binMotion?.sync();
     // the trash
     if (this.extension.trash_icon && icon.icon_name.startsWith('user-trash')) {
       let new_icon = this.trashFull ? 'user-trash-full' : 'user-trash';

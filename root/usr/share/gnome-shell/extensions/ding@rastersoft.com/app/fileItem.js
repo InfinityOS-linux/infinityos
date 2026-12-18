@@ -27,7 +27,8 @@ import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as desktopIconItem from './desktopIconItem.js';
 import {FolderPicture, holdFolder} from './folderPicture.js';
 import {transferToFolder, showFolderDrop} from './folderDrop.js';
-import {addBinTarget, animateDesktopBin, showPoof} from './binDrop.js';
+import {BinPicture, droppedInBin} from './binPicture.js';
+import {addBinTarget, showPoof} from './binDrop.js';
 import * as MonitorLayouts from './monitorLayouts.js';
 import * as ShowErrorPopup from './showErrorPopup.js';
 
@@ -57,7 +58,9 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
         const folder = fileExtra === Enums.FileType.USER_DIRECTORY_HOME ||
             (fileExtra === Enums.FileType.NONE && fileInfo.get_file_type() === Gio.FileType.DIRECTORY);
-        this._createIconActor(Gtk.AccessibleRole.LABEL, folder ? FolderPicture : Gtk.Picture);
+        this._createIconActor(Gtk.AccessibleRole.LABEL, folder ? FolderPicture : this.isTrash ? BinPicture : Gtk.Picture);
+        if (this.isTrash)
+            this._icon.trackBin();
         if (folder)
             this._icon.trackFolder(this.uri, fileInfo.get_attribute_as_string('metadata::custom-icon'));
 
@@ -595,19 +598,22 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             return;
 
         if (this._fileExtra === Enums.FileType.USER_DIRECTORY_TRASH) {
-            this._icon.add_css_class('infinity-bin-artwork');
             addBinTarget(dropDestination, () => {
                 const position = this._dropIconBounds();
                 if (!position)
                     return null;
-                const {grid, bounds, size, x, y} = position;
-                const before = this._icon.get_paintable();
+                const {grid, size, x, y} = position;
+                const full = this._icon.full;
                 return sourceIcon => {
                     if (!grid._destroying) {
-                        animateDesktopBin(grid._container, bounds, before);
+                        droppedInBin(full);
                         showPoof(x, y, size, sourceIcon, false);
                     }
                 };
+            }, active => {
+                if (active)
+                    this._desktopManager.onDragLeave();
+                this._icon?.setDragHover(active);
             });
             return;
         }
@@ -628,6 +634,7 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         };
 
         this.connectSignal(dropTarget, 'drag-enter', (widget, drop) => {
+            this._desktopManager.onDragLeave();
             return setDropAction(drop);
         });
 
@@ -680,10 +687,10 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
         this.connectSignal(dropTarget, 'accept', (widget, drop) => {
             const formats = drop.get_formats();
-            // A selected folder is part of the moving group, even under the pointer.
-            if (this.isSelected && this._desktopManager.dragItem && drop.get_drag() &&
-                formats.contain_mime_type(Enums.DndTargetInfo.DING_ICON_LIST))
-                return false;
+            // A moving folder cannot receive itself. Home, Trash and mounts
+            // offer only DING's private format for repositioning on the grid.
+            if (drop.get_drag() && formats.contain_mime_type(Enums.DndTargetInfo.DING_ICON_LIST))
+                return this._desktopManager.canDropOnItem(drop.get_drag(), this);
             return formats.match(validFormats);
         });
 
@@ -702,13 +709,15 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         if (!this._file.query_exists(null))
             return false;
 
-        this._queryTrashInfoCancellable = new Gio.Cancellable();
+        const query = this._queryTrashInfoCancellable = new Gio.Cancellable();
 
         this._file.query_info_async(Enums.DEFAULT_ATTRIBUTES,
             Gio.FileQueryInfoFlags.NONE,
             GLib.PRIORITY_DEFAULT,
             this._queryTrashInfoCancellable,
             (source, result) => {
+                if (query !== this._queryTrashInfoCancellable || this._destroyed)
+                    return;
                 try {
                     this._queryTrashInfoCancellable = null;
                     this._fileInfo = source.query_info_finish(result);

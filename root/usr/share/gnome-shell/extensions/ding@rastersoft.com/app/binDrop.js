@@ -3,6 +3,7 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
+import {watchDesktopBin} from './binPicture.js';
 import * as Enums from './enums.js';
 import {manageIconDrop} from './dndClipboardUtils.js';
 import {transferToFolder, showFolderDrop} from './folderDrop.js';
@@ -48,9 +49,17 @@ export function watchTrashDrop(files, confirmed) {
     return stop;
 }
 
-export function addBinTarget(widget, getFeedback) {
+export function addBinTarget(widget, getFeedback, hover = null) {
     const target = Gtk.DropTarget.new(Gdk.FileList.$gtype, Gdk.DragAction.MOVE);
+    if (hover) {
+        target.connect('enter', () => {
+            hover(true);
+            return Gdk.DragAction.MOVE;
+        });
+        target.connect('leave', () => hover(false));
+    }
     target.connect('drop', (_, value) => {
+        hover?.(false);
         const files = value.get_files();
         if (!files.length || files.some(file => !file.get_path() || !file.get_parent()))
             return false;
@@ -76,42 +85,6 @@ export function addBinTarget(widget, getFeedback) {
     widget.add_controller(target);
 }
 
-// The desktop rebuilds its file widgets after a move. Keep the impact on
-// the grid for its short lifetime so that refresh cannot interrupt the bounce.
-export function animateDesktopBin(grid, bounds, before) {
-    grid._finishBinImpact?.();
-    const width = Math.round(bounds.get_width());
-    const height = Math.round(bounds.get_height());
-    const picture = new Gtk.Picture({paintable: before, can_target: false, can_shrink: true,
-        width_request: width, height_request: height});
-    grid.add_css_class('infinity-bin-animating');
-    picture.add_css_class('infinity-bin-impact');
-    grid.put(picture, bounds.get_x(), bounds.get_y());
-    let impact = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 140, () => {
-        impact = 0;
-        const theme = Gtk.IconTheme.get_for_display(picture.get_display());
-        picture.paintable = theme.lookup_icon('user-trash-full', null, Math.min(width, height),
-            picture.get_scale_factor(), picture.get_direction(), 0);
-        return GLib.SOURCE_REMOVE;
-    });
-    const end = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 705, () => {
-        finish();
-        return GLib.SOURCE_REMOVE;
-    });
-    function finish() {
-        grid._finishBinImpact = null;
-        grid.remove_css_class('infinity-bin-animating');
-        if (picture.get_parent() === grid)
-            grid.remove(picture);
-    }
-    grid._finishBinImpact = () => {
-        if (impact)
-            GLib.source_remove(impact);
-        GLib.source_remove(end);
-        finish();
-    };
-}
-
 export function showPoof(x, y, size, icon, dock) {
     DBusUtils.extensionControl.activate_action('binPoof',
         new GLib.Variant('(iiisb)', [Math.round(x), Math.round(y), Math.round(size), icon, dock]));
@@ -120,6 +93,7 @@ export function showPoof(x, y, size, icon, dock) {
 // Shell cannot receive native file lists. A transparent GTK surface at the
 // dock icon gives Wayland a real drop target during a file drag.
 export function registerDockFileTarget(app) {
+    watchDesktopBin(app);
     let window = null;
     const action = Gio.SimpleAction.new('dock-file-target', new GLib.VariantType('(iiis)'));
     action.connect('activate', (_, param) => {

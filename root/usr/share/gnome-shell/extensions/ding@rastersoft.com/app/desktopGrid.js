@@ -220,7 +220,6 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
 
     destroy() {
         this._destroying = true;
-        this._container._finishBinImpact?.();
         this.disconnectAllSignals();
         this._window.destroy();
     }
@@ -263,7 +262,8 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
             [x, y] = this.coordinatesLocalToGlobal(x, y);
             if (drop.get_formats().contain_mime_type(Enums.DndTargetInfo.DING_ICON_LIST)) {
                 const source = this._desktopManager.dragItem;
-                if (!source || !drop.get_drag() || !(drop.get_actions() & Gdk.DragAction.MOVE))
+                if (!source || !this._desktopManager.isCurrentDrag(drop.get_drag()) ||
+                    !(drop.get_actions() & Gdk.DragAction.MOVE))
                     return false;
                 // Finish after repositioning. Drag-end clears the source.
                 const [originX, originY] = source.getCoordinates();

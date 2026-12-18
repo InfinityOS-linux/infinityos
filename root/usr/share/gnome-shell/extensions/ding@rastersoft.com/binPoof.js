@@ -67,8 +67,10 @@ function paintBurst(cr, seconds) {
 // The caller supplies the current Bin geometry so dock magnification can move
 // while the animation is running. Nothing here participates in drag picking.
 export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = false) {
-    if (!St.Settings.get().enable_animations || Main.sessionMode.isLocked)
+    const settings = St.Settings.get();
+    if (!settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE || Main.sessionMode.isLocked)
         return null;
+    const animatedBin = !folder && settings.gtk_icon_theme === 'kora';
     const group = new Clutter.Actor({reactive: false});
     const paper = new St.Icon({gicon: Gio.Icon.new_for_string(sourceIcon), reactive: false});
     const smoke = new St.DrawingArea({reactive: false});
@@ -93,7 +95,7 @@ export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = f
                     cr.setSourceRGBA(.84, .71, 1, .84 * Math.sin(Math.PI * p));
                     cr.stroke();
                 }
-            } else {
+            } else if (!animatedBin) {
                 paintBurst(cr, t - .14);
             }
         } finally {
@@ -101,7 +103,7 @@ export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = f
         }
     });
     paper.set_pivot_point(.5, .5);
-    const timeline = new Clutter.Timeline({duration: folder ? 440 : 705, actor: group});
+    const timeline = new Clutter.Timeline({duration: folder ? 440 : animatedBin ? 180 : 705, actor: group});
     function frame(ms) {
         const bounds = geometry();
         if (!bounds || Main.sessionMode.isLocked) {
@@ -112,18 +114,21 @@ export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = f
         t = ms / 1000;
         group.set_position(cx - size * .6, cy - size * .8);
         smoke.set_size(size * 1.2, size * 1.5);
-        const impact = folder ? .19 : .14;
+        const impact = folder ? .19 : animatedBin ? .18 : .14;
         const f = Math.min(t / impact, 1);
-        const width = Math.max(1, Math.round(size * (folder ? .68 : .5696)));
+        const width = Math.max(1, Math.round(size * (folder ? .68 : animatedBin ? .38 : .5696)));
         paper.icon_size = width;
         paper.set_size(width, width);
-        paper.set_position(size * .57 - width / 2, size * (folder ? .42 + .39 * smooth(f) : .58 + .12 * f * f) - width / 2);
+        const y = folder ? .42 + .39 * smooth(f) : animatedBin ? .24 + .38 * f * f : .58 + .12 * f * f;
+        paper.set_position(size * (animatedBin ? .6 : .57) - width / 2, size * y - width / 2);
         paper.set_scale(1 - f ** 1.35, 1 - f ** 1.35);
         paper.rotation_angle_z = -.17 * f * 180 / Math.PI;
         paper.visible = f < 1;
         const v = Math.max(0, t - impact);
-        onFrame?.(.095 * Math.sin(v * 34) * Math.exp(-v * 10));
-        smoke.queue_repaint();
+        if (!animatedBin) {
+            onFrame?.(.095 * Math.sin(v * 34) * Math.exp(-v * 10));
+            smoke.queue_repaint();
+        }
     }
     group.connect('destroy', () => { timeline.stop(); onDone(); });
     timeline.connect('new-frame', (_, ms) => frame(ms));

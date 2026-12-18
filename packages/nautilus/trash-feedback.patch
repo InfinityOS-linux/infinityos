@@ -1,0 +1,90 @@
+--- a/src/nautilus-file-operations.c
++++ b/src/nautilus-file-operations.c
+@@ -146,6 +146,7 @@
+     CommonJob common;
+     char *mount_root_path;
+     gboolean should_confirm;
++    gboolean emptied;
+     NautilusOpCallback done_callback;
+     gpointer done_callback_data;
+ } EmptyTrashJob;
+@@ -7408,12 +7409,15 @@
+
+
+
+-static void
++static gboolean
+ delete_main_trash_contents (CommonJob *job)
+ {
+     g_autoptr (GFile) trash = g_file_new_for_uri (SCHEME_TRASH ":");
+     g_autoptr (GFileEnumerator) enumerator = NULL;
+     GFileInfo *info;
++    g_autoptr (GError) error = NULL;
++    gboolean removed = FALSE;
++    gboolean failed = FALSE;
+
+     enumerator = g_file_enumerate_children (trash,
+                                             G_FILE_ATTRIBUTE_STANDARD_NAME,
+@@ -7422,7 +7426,7 @@
+                                             NULL);
+     if (enumerator == NULL)
+     {
+-        return;
++        return FALSE;
+     }
+
+     /* The g_file_delete operation works differently for locations provided
+@@ -7431,15 +7435,23 @@
+      * items only.
+      */
+     while (!job_aborted (job) &&
+-           (info = g_file_enumerator_next_file (enumerator, job->cancellable, NULL)) != NULL)
++           (info = g_file_enumerator_next_file (enumerator, job->cancellable, &error)) != NULL)
+     {
+         g_autoptr (GFile) child = g_file_get_child (trash, g_file_info_get_name (info));
+
+-        g_file_delete (child, job->cancellable, NULL);
++        if (g_file_delete (child, job->cancellable, NULL))
++        {
++            removed = TRUE;
++        }
++        else
++        {
++            failed = TRUE;
++        }
+         g_object_unref (info);
+     }
+
+     g_file_enumerator_close (enumerator, job->cancellable, NULL);
++    return removed && !failed && error == NULL && !job_aborted (job);
+ }
+
+ static void
+@@ -7450,6 +7462,20 @@
+     EmptyTrashJob *job;
+
+     job = user_data;
++
++    /* FileOperations2 replies before confirmation. Notify the two Bin icons
++     * only after a nonempty main Trash was successfully cleared. */
++    if (job->emptied && !job_aborted ((CommonJob *) job))
++    {
++        GApplication *app = g_application_get_default ();
++        GDBusConnection *bus = app ? g_application_get_dbus_connection (app) : NULL;
++
++        if (bus != NULL)
++        {
++            g_dbus_connection_emit_signal (bus, NULL, "/org/gnome/Nautilus",
++                                           "org.infinityos.Trash", "Emptied", NULL, NULL);
++        }
++    }
+
+     g_free (job->mount_root_path);
+
+@@ -7500,5 +7526,5 @@
+     else
+     {
+-        delete_main_trash_contents (common);
++        job->emptied = delete_main_trash_contents (common);
+     }
+ }

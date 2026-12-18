@@ -316,8 +316,8 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         if (nPress !== 1)
             return;
 
-        if (!this._isSelected)
-            this._desktopManager.selected(this, Enums.Selection.RIGHT_BUTTON);
+        this._desktopManager.clearKeyboardFocus();
+        this._desktopManager.selected(this, Enums.Selection.RIGHT_BUTTON);
 
         this._desktopManager.showFileMenu(this, x, y);
     }
@@ -326,6 +326,7 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         this._buttonPressInitialX = x;
         this._buttonPressInitialY = y;
         const state = DesktopIconsUtil.getControllerStatus(controller);
+        this._desktopManager.clearKeyboardFocus();
         if (!this._isSelected && !state.shift && !state.control)
             this._desktopManager.selected(this, Enums.Selection.ALONE);
 
@@ -416,7 +417,7 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
 
         if (grabFocus) {
             this.setAccessibleName(this._getVisibleName());
-            this._accessibleBox.grabFocus();
+            this._accessibleBox.grab_focus();
         }
     }
 
@@ -424,18 +425,33 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         const dragController = new Gtk.DragSource();
         dragController.set_actions(Gdk.DragAction.MOVE | Gdk.DragAction.COPY | Gdk.DragAction.ASK);
         widget.add_controller(dragController);
+        let selection;
         this.connectSignal(dragController, 'prepare', () => {
-            if (!this.isSelected)
-                this.setSelected();
-
-            const selection = this._desktopManager.getCurrentSelection(false);
-            return dndClipboardUtils.loadDragData({fileList: selection, specialFilesSelected: this._desktopManager.checkIfSpecialFilesAreSelected()});
+            selection = this._desktopManager.prepareDrag(this);
+            if (!selection)
+                return null;
+            return dndClipboardUtils.loadDragData({fileList: selection,
+                specialFilesSelected: selection.some(item => item.isSpecial)});
         });
-        this.connectSignal(dragController, 'drag-begin', () => {
-            this._desktopManager.onDragBegin(this);
+        this.connectSignal(dragController, 'drag-begin', (_, drag) => {
+            this._desktopManager.onDragBegin(this, drag, selection);
+            // Show the actual grabbed item just above the target. GTK's
+            // generic attachment icon cannot distinguish two folders.
+            const preview = new Gtk.Box({spacing: 5});
+            preview.add_css_class('infinity-drag-preview');
+            const image = new Gtk.Image({paintable: this._icon.get_paintable(), pixel_size: 28});
+            const name = this._getVisibleName();
+            preview.append(image);
+            preview.append(new Gtk.Label({label: name, max_width_chars: 19,
+                ellipsize: Pango.EllipsizeMode.MIDDLE}));
+            if (selection.length > 1)
+                preview.append(new Gtk.Label({label: '+' + (selection.length - 1)}));
+            Gtk.DragIcon.get_for_drag(drag).set_child(preview);
+            drag.set_hotspot(18, 62);
+            selection = null;
         });
-        this.connectSignal(dragController, 'drag-end', () => {
-            this._desktopManager.onDragEnd();
+        this.connectSignal(dragController, 'drag-end', (_, drag) => {
+            this._desktopManager.onDragEnd(drag);
         });
     }
 
@@ -480,6 +496,7 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
 
 
         if (this._fileExtra === Enums.FileType.USER_DIRECTORY_TRASH) {
+            this._icon.full = this._fileInfo.get_icon()?.get_names?.().includes('user-trash-full') ?? false;
             const iconPaintable = this._createEmblemedIcon(this._fileInfo.get_icon(), null);
             this._icon.set_paintable(iconPaintable);
             return;

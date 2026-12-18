@@ -4,6 +4,9 @@ import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
+import {watchEmpty} from './binMotion.js';
+import {DockBinMotion} from './dockBinMotion.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 function targetAt(x, y, margin = 0, kind = null) {
@@ -35,24 +38,26 @@ export class DockFileTargets {
     constructor() {
         this.app = Gio.DBusActionGroup.get(Gio.DBus.session, 'com.rastersoft.ding', '/com/rastersoft/ding');
         this.app.list_actions();
+        this.motions = new Map();
+        this.stopWatching = watchEmpty(() => {
+            for (const dock of Main.overview.d2dl?.docks ?? [])
+                this._animateBin(dock, 'burn');
+        });
+        // On Wayland the selection owner can outlive a completed drag,
+        // sometimes until the next drag. Stop picking on the actual release.
+        this.dnd = global.backend.get_dnd();
+        this.leaveId = this.dnd.connect('dnd-leave', () => this._endDrag());
         this.selection = global.display.get_selection();
         this.ownerChanged = this.selection.connect('owner-changed', (_, type, owner) => {
             if (type !== Meta.SelectionType.SELECTION_DND)
                 return;
+            if (!owner) {
+                this._endDrag();
+                return;
+            }
             if (this.timer)
                 GLib.source_remove(this.timer);
             this.timer = 0;
-            if (!owner) {
-                // GTK may still be reading the dropped file list from its source.
-                if (this.target) {
-                    this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
-                        this.timer = 0;
-                        this._close();
-                        return GLib.SOURCE_REMOVE;
-                    });
-                }
-                return;
-            }
             this._close();
             if (!owner.get_mimetypes().includes('text/uri-list') ||
                 !Main.overview.d2dl?.docks.some(dock => dock._trashIcon || dock._downloadsIcon))
@@ -62,6 +67,59 @@ export class DockFileTargets {
                 return GLib.SOURCE_CONTINUE;
             });
         });
+    }
+
+    _endDrag() {
+        if (this.timer)
+            GLib.source_remove(this.timer);
+        this.timer = 0;
+        this._hover(null);
+        this._restorePicking();
+        // GTK may still be reading the file list. Return input to the dock
+        // immediately, but allow that read to finish before unmapping GTK.
+        if (this.target && !this.closeTimer) {
+            this.closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+                this.closeTimer = 0;
+                this._close();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _animateBin(dock, mode) {
+        const item = dock._trashIcon;
+        const actor = item?._renderer;
+        let motion = this.motions.get(dock);
+        const settings = St.Settings.get();
+        if (!settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE ||
+            Main.sessionMode.isLocked || !actor?.is_mapped() || !actor.visible || settings.gtk_icon_theme !== 'kora') {
+            motion?.destroy();
+            return;
+        }
+        if (motion && motion.item !== item) {
+            motion.destroy();
+            motion = null;
+        }
+        if (mode === 'leave' && motion?.mode !== 'enter')
+            return;
+        if (!motion) {
+            motion = new DockBinMotion(item, actor, () => this.motions.delete(dock));
+            this.motions.set(dock, motion);
+        }
+        // The monitor may already report 'full' by the time the drop arrives.
+        const full = mode === 'drop' ? motion.full ?? dock.extension.services.trashFull :
+            dock.extension.services.trashFull;
+        motion.play(mode, full);
+    }
+
+    _hover(dock) {
+        if (this.hoverDock === dock)
+            return;
+        if (this.hoverDock)
+            this._animateBin(this.hoverDock, 'leave');
+        this.hoverDock = dock;
+        if (dock)
+            this._animateBin(dock, 'enter');
     }
 
     _track() {
@@ -87,6 +145,7 @@ export class DockFileTargets {
         const inside = rect && rect.x === target.left && rect.y === target.top &&
             x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height &&
             targetAt(x, y)?.actor === targetIcon.actor;
+        this._hover(inside && targetIcon.key === '_trashIcon' ? targetIcon.dock : null);
         if (inside && !this.chrome) {
             this.chrome = [targetIcon.dock, targetIcon.dock.struts, targetIcon.dock.dwell].filter(Boolean);
             for (const actor of this.chrome)
@@ -104,6 +163,10 @@ export class DockFileTargets {
     }
 
     _close() {
+        if (this.closeTimer)
+            GLib.source_remove(this.closeTimer);
+        this.closeTimer = 0;
+        this._hover(null);
         if (!this.target)
             return;
         this._restorePicking();
@@ -116,6 +179,8 @@ export class DockFileTargets {
         if (!target)
             return null;
         const {actor, dock} = target;
+        if (key === '_trashIcon')
+            this._animateBin(dock, 'drop');
         function geometry() {
             if (dock[key]?._renderer !== actor || !actor.is_mapped())
                 return null;
@@ -135,9 +200,13 @@ export class DockFileTargets {
     }
 
     destroy() {
+        this.dnd.disconnect(this.leaveId);
+        this.stopWatching();
         this.selection.disconnect(this.ownerChanged);
         if (this.timer)
             GLib.source_remove(this.timer);
         this._close();
+        for (const motion of this.motions.values())
+            motion.destroy();
     }
 }
