@@ -2,13 +2,21 @@
   {
     "id": "2026-12-18-desktop",
     "date": "2026-12-18",
-    "title": "Animated folders, capture shortcuts and desktop menu fixes",
-    "summary": "Folders now show where a drop will land, and you can empty Trash from the desktop or dock again. This stable update also brings new InfinityTerminal controls and a clearer clock menu. Install the updates in InfinityUpdater on x86_64 or ARM64 and restart. Beta Updates can stay off.",
-    "buildSha": "93efa27d15fa8755dc73421dd56e8625d946c420",
+    "title": "Animated Trash, more reliable desktop dragging and cleaner phone controls",
+    "summary": "Trash opens as you drag files over it. Desktop drags keep the right files selected, and inactive GSConnect players disappear from the clock menu. This stable update also includes animated folders in GNOME Files, capture shortcuts and new InfinityTerminal controls. Install the updates in InfinityUpdater on x86_64 or ARM64 and restart.",
+    "buildSha": "f1a3d7d0b24fb531fcf1f95829f6e0883a2ba015",
     "changes": [
       {
-        "title": "Empty Trash from the desktop or dock",
-        "text": "Right-click Trash and choose Empty Trash. GNOME Files asks you to confirm before anything is deleted. Choose Cancel to keep everything in Trash."
+        "title": "See when Trash is ready for a drop",
+        "text": "Drag files over Trash on the desktop or dock. The opening widens whether the bin is empty or full, then closes when you move away. Right-click Trash and choose Empty Trash. GNOME Files asks you to confirm before deleting anything. A short burn animation plays only after Trash has been emptied."
+      },
+      {
+        "title": "Drag the folder you picked",
+        "text": "After you move a folder on the desktop, you can drag it again into another folder without accidentally taking a previously focused item with it. You can still select several items to move them together. Canceling a drag clears the drop highlight."
+      },
+      {
+        "title": "Dismiss inactive phone players",
+        "text": "The clock menu skips GSConnect players that are already stopped when your phone connects. When playback pauses or stops, the controls stay available for 30 seconds. Select × to dismiss them sooner. Resume playback and the controls return. Local media players are unchanged."
       },
       {
         "title": "Use desktop menus right where you click",
@@ -28,7 +36,7 @@
       },
       {
         "title": "Read grouped notifications at a glance",
-        "text": "Click the clock to see the calendar and notifications on darker, translucent cards over a blurred background in both light and dark mode. Grouped notifications have clearer spacing, and banner borders stay even around the lower corners."
+        "text": "The calendar and notifications sit on darker, translucent cards over a blurred background in light and dark mode. You can scroll through notifications without a scrollbar covering the text. Grouped cards have clearer spacing, and banner borders stay even around the lower corners."
       }
     ]
   },
