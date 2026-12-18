@@ -1677,6 +1677,13 @@ export default class Smoke extends Extension {
             for (let attempt = 0; attempt < 8 && !media._manager.activePlayer; attempt++)
                 await wait();
             check(!indicator.container.visible, 'stopped startup player left the media panel visible');
+            const view = Main.panel.statusArea.dateMenu._messageList._messageView;
+            const phone = () => view._mediaSource.players.find(player =>
+                player._busName === 'org.mpris.MediaPlayer2.GSConnect.infinitySmoke');
+            const card = () => view._playerToMessage.get(phone());
+            for (let attempt = 0; attempt < 8 && !phone(); attempt++)
+                await wait();
+            check(phone() && !card(), 'stopped phone session left a stale card under the clock');
             playback = 'Playing';
             service.emit_property_changed('PlaybackStatus', new GLib.Variant('s', playback));
             for (let attempt = 0; attempt < 8 && !indicator.container.visible; attempt++)
@@ -1740,14 +1747,39 @@ export default class Smoke extends Extension {
 
             quick.menu.close();
             await this._checkLockPlayer(wait);
+            check(card() && !card()._header.closeButton.visible, 'missing active phone controls');
+            const changeStatus = async status => {
+                playback = status;
+                service.emit_property_changed('PlaybackStatus', new GLib.Variant('s', status));
+                for (let i = 0; i < 6 && phone()?.status !== status; i++)
+                    await wait();
+                check(phone()?.status === status, 'phone playback change did not reach the clock');
+            };
+            await changeStatus('Stopped');
+            check(card()?._header.closeButton.visible, 'stopped phone card cannot be dismissed');
+            card()._header.closeButton.emit('clicked', 1);
+            check(!card(), 'dismiss left the phone player in the clock');
+            await changeStatus('Playing');
+            check(card() && !card()._header.closeButton.visible, 'resume did not restore phone controls');
+            settings.set_boolean('hide-shell-media-controls', true);
+            await wait();
+            check(!card(), 'hidden media controls still appear under the clock');
+            settings.set_boolean('hide-shell-media-controls', false);
+            await wait();
+            check(card(), 'unhiding media controls lost the active phone');
+            await changeStatus('Stopped');
             Gio.bus_unown_name(nameId);
             nameId = 0;
             for (let attempt = 0; attempt < 8 && indicator.container.visible; attempt++)
                 await wait();
-            check(!indicator.container.visible, 'closed player left stale media controls');
+            for (let i = 0; i < 6 && phone(); i++)
+                await wait();
+            check(!indicator.container.visible && !phone() && !view._playerToMessage.size,
+                'closed player left stale media controls');
         } finally {
             quick.menu.close();
             settings?.reset('panel-position');
+            settings?.reset('hide-shell-media-controls');
             if (nameId)
                 Gio.bus_unown_name(nameId);
             if (exported)

@@ -71,8 +71,8 @@ dbus-run-session -- bash -euo pipefail -c '
     gnome-shell --headless --virtual-monitor 1280x800 >"$SMOKE_LOG" 2>&1 &
     shell_pid=$!
     trap '\''kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" 2>/dev/null || true'\'' EXIT
-    # Allow two lock-screen idle/wake cycles in addition to the desktop checks.
-    for attempt in $(seq 1 175); do
+    # Allow two lock-screen cycles and the desktop and phone playback checks.
+    for attempt in $(seq 1 210); do
         if grep -q INFINITY_SMOKE_PASS "$SMOKE_LOG"; then
             if grep -q "JS ERROR" "$SMOKE_LOG"; then cat "$SMOKE_LOG"; exit 1; fi
             WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
