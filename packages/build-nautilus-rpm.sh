@@ -22,11 +22,11 @@ docker run --rm \
     [[ "$release" =~ ^[[:alnum:].]+$ && "$INFINITY_PACKAGE_RELEASE" =~ ^[0-9]+$ ]]
     rpm -i --define "_topdir /build/rpmbuild" "${sources[0]}"
     spec=/build/rpmbuild/SPECS/nautilus.spec
-    cp /source/{sidebar-automount,folder-zoom,folder-motion,trash-feedback}.patch /build/rpmbuild/SOURCES/
+    cp /source/{sidebar-automount,folder-zoom,folder-motion,trash-feedback,search-scope}.patch /build/rpmbuild/SOURCES/
     grep -Eq "^%autosetup([[:space:]]|$)" "$spec"
     sed -i -e "/^Vendor:/d" \
-      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nSource900: sidebar-automount.patch\nSource901: folder-zoom.patch\nSource902: folder-motion.patch\nSource903: trash-feedback.patch" \
-      -e "/^%autosetup/a patch --fuzz=0 -p1 < %{SOURCE900}\npatch --fuzz=0 -p1 < %{SOURCE901}\npatch --fuzz=0 -p1 < %{SOURCE902}\npatch --fuzz=0 -p1 < %{SOURCE903}" "$spec"
+      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nSource900: sidebar-automount.patch\nSource901: folder-zoom.patch\nSource902: folder-motion.patch\nSource903: trash-feedback.patch\nSource904: search-scope.patch" \
+      -e "/^%autosetup/a patch --fuzz=0 -p1 < %{SOURCE900}\npatch --fuzz=0 -p1 < %{SOURCE901}\npatch --fuzz=0 -p1 < %{SOURCE902}\npatch --fuzz=0 -p1 < %{SOURCE903}\npatch --fuzz=0 -p1 < %{SOURCE904}" "$spec"
     dnf -qy builddep "$spec"
     rpmbuild -bb --define "_topdir /build/rpmbuild" "$spec"
     arch=$(uname -m)
