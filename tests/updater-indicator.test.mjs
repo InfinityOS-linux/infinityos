@@ -260,6 +260,53 @@ for (const reason of ['reopen', 'unmanaged']) {
     });
 }
 
+for (const [label, result, posted, pending, remove] of [
+    ['completed offline install', {status: 'success'}, 100, false, true],
+    ['same-second completion', {status: 'success'}, 200, false, true],
+    ['new download after old success', {status: 'success'}, 201, false, false],
+    ['another transaction staged', {status: 'success'}, 100, true, false],
+    ['failed install', {status: 'failed'}, 100, false, false],
+    ['unfinished install', {status: 'running'}, 100, false, false],
+    ['no result', null, 100, false, false],
+    ['unreadable result', '{', 100, false, false],
+    ['unknown notification age', {status: 'success'}, undefined, false, false],
+]) {
+    test(`restored restart reminder: ${label}`, () => {
+        const removed = [];
+        const reminder = {
+            id: 'updates-downloaded',
+            serialize: () => ({lookup_value(key) {
+                assert.equal(key, 'timestamp');
+                return posted && {unpack: () => posted};
+            }}),
+        };
+        const sources = ['org.example.Other', 'org.infinityos.Updater'].map(appId => ({
+            _appId: appId, notifications: [{id: 'restart-failed'}, reminder],
+            removeNotification(id) { removed.push([appId, id]); },
+        }));
+        const extension = vm.runInNewContext(`${source}\nnew InfinityUpdater()`, {
+            Extension: class {}, TextDecoder,
+            InjectionManager: class { overrideMethod() {} },
+            NotificationDaemon: {GtkNotificationDaemonAppSource: class {}},
+            Main: {messageTray: {getSources: () => sources}},
+            GLib: {
+                FileTest: {IS_SYMLINK: 1},
+                file_test: path => path === '/system-update' && pending,
+                file_get_contents(path) {
+                    if (!result || path !== '/var/lib/infinityos/offline-update-result.json')
+                        throw Error('missing');
+                    return [true, Buffer.from(typeof result === 'string' ? result : JSON.stringify(result))];
+                },
+            },
+            Gio: {FileQueryInfoFlags: {NONE: 0}, File: {new_for_path: () => ({
+                query_info: () => ({get_attribute_uint64: () => 200, get_attribute_uint32: () => 10}),
+            })}},
+        });
+        extension._configureUpdateNotifications();
+        assert.deepEqual(removed, remove ? [['org.infinityos.Updater', 'updates-downloaded']] : []);
+    });
+}
+
 for (const [appId, id, action, target, expected] of [
     ['org.gnome.Software', 'offline-updates', 'app.set-mode', 'updated', true],
     ['org.gnome.Software', 'updates-installed', 'app.set-mode', 'updated', true],

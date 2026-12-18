@@ -155,6 +155,36 @@ export default class InfinityUpdater extends Extension {
         return true;
     }
 
+    _offlineResult() {
+        const path = '/var/lib/infinityos/offline-update-result.json';
+        try {
+            const [ok, bytes] = GLib.file_get_contents(path);
+            const result = ok ? JSON.parse(new TextDecoder().decode(bytes)) : {};
+            if (result.status !== 'success')
+                return result;
+            const info = Gio.File.new_for_path(path).query_info(
+                'time::modified,time::modified-usec', Gio.FileQueryInfoFlags.NONE, null);
+            const installedAt = info.get_attribute_uint64('time::modified') * 1000 +
+                info.get_attribute_uint32('time::modified-usec') / 1000;
+            return {...result, installedAt};
+        } catch (_error) {
+            // Missing or unreadable results are not evidence of installation.
+            return {};
+        }
+    }
+
+    _clearInstalledReminder(source) {
+        const reminder = source.notifications.find(n => n.id === 'updates-downloaded');
+        if (!reminder || GLib.file_test('/system-update', GLib.FileTest.IS_SYMLINK))
+            return;
+
+        const result = this._offlineResult();
+        // Shell may update the display time when restoring a notification.
+        const posted = reminder.serialize().lookup_value('timestamp', null)?.unpack();
+        if (result.status === 'success' && posted > 0 && posted * 1000 <= result.installedAt)
+            source.removeNotification(reminder.id);
+    }
+
     _configureUpdateNotifications() {
         this._notificationOverrides = new InjectionManager();
         this._simplifiedNotifications = new WeakSet();
@@ -166,7 +196,12 @@ export default class InfinityUpdater extends Extension {
                 return original.call(this, notification);
             });
         for (const source of Main.messageTray.getSources()) {
-            if (source._appId === 'org.gnome.Software') {
+            // Shell restores GTK notifications before extensions start, even
+            // when the user restarted outside the updater. Remove the saved
+            // reminder independently of this boot's first update check.
+            if (source._appId === 'org.infinityos.Updater') {
+                this._clearInstalledReminder(source);
+            } else if (source._appId === 'org.gnome.Software') {
                 for (const notification of source.notifications)
                     this._simplifyInstalledNotification(notification);
             }
@@ -434,9 +469,7 @@ export default class InfinityUpdater extends Extension {
                 release = state.release?.version ?? null;
                 // Boot-time updates cannot rewrite every user's cached results.
                 try {
-                    const resultPath = '/var/lib/infinityos/offline-update-result.json';
-                    const [resultOk, resultBytes] = GLib.file_get_contents(resultPath);
-                    const result = resultOk ? JSON.parse(new TextDecoder().decode(resultBytes)) : {};
+                    const result = this._offlineResult();
                     const held = [...(result.held_packages ?? [])];
                     if (result.status === 'running' && !result.release)
                         held.push(...(result.attempted_packages ?? []));
@@ -444,18 +477,12 @@ export default class InfinityUpdater extends Extension {
                         (!update.arch || update.arch === pkg.arch) &&
                         update.version?.replace(/^0:/, '') === pkg.version);
                     available = available.filter(update => update.kind !== 'RPM' || !isHeld(update));
-                    if (result.status === 'success') {
-                        const info = Gio.File.new_for_path(resultPath).query_info(
-                            'time::modified,time::modified-usec', Gio.FileQueryInfoFlags.NONE, null);
-                        const modified = info.get_attribute_uint64('time::modified') * 1000 +
-                            info.get_attribute_uint32('time::modified-usec') / 1000;
-                        if (Date.parse(state.checked_at) < modified) {
-                            available = available.filter(update => update.kind !== 'RPM');
-                            release = null;
-                        }
+                    if (result.status === 'success' && Date.parse(state.checked_at) < result.installedAt) {
+                        available = available.filter(update => update.kind !== 'RPM');
+                        release = null;
                     }
                 } catch (_error) {
-                    // A missing or unreadable result does not invalidate the cache.
+                    // Malformed package records do not invalidate the cache.
                 }
                 count = available.length;
             }
