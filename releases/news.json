@@ -1,5 +1,38 @@
 [
   {
+    "id": "2026-12-18-desktop",
+    "date": "2026-12-18",
+    "title": "Animated folders, capture shortcuts and desktop menu fixes",
+    "summary": "Folders now show where a drop will land, and you can empty Trash from the desktop or dock again. This stable update also brings new InfinityTerminal controls and a clearer clock menu. Install the updates in InfinityUpdater on x86_64 or ARM64 and restart. Beta Updates can stay off.",
+    "buildSha": "93efa27d15fa8755dc73421dd56e8625d946c420",
+    "changes": [
+      {
+        "title": "Empty Trash from the desktop or dock",
+        "text": "Right-click Trash and choose Empty Trash. GNOME Files asks you to confirm before anything is deleted. Choose Cancel to keep everything in Trash."
+      },
+      {
+        "title": "Use desktop menus right where you click",
+        "text": "Icon menus open at the pointer and adjust near screen edges. Properties, Undo and Redo work again, and Extract To uses the folder you choose. If another file appears while you’re renaming an item, the name you’re typing stays in place."
+      },
+      {
+        "title": "See which folder will receive your files",
+        "text": "On the desktop and in the GNOME Files icon grid, folders open as you drag files over them. Move away and the cover closes. Drop the files and a short animation shows them going in. Opening a folder in Files pairs the same motion with the navigation zoom."
+      },
+      {
+        "title": "Capture a screen, region or window",
+        "text": "Press Super+Shift+3 for the whole desktop or Super+Shift+4 to select an area. For one window, press Super+Shift+4, then Space and click the window. Super+Shift+5 opens the recording toolbar. Press it again to stop recording. Super is the Windows key or ⌘ on a Mac keyboard."
+      },
+      {
+        "title": "Arrange InfinityTerminal widgets",
+        "text": "Drag widgets left or right, even when notifications are visible. A line marks the new position. Start, pause or skip a Pomodoro directly on the tile, or open its menu to set the focus duration. Right-click a widget and choose Settings for layout and display options."
+      },
+      {
+        "title": "Read grouped notifications at a glance",
+        "text": "Click the clock to see the calendar and notifications on darker, translucent cards over a blurred background in both light and dark mode. Grouped notifications have clearer spacing, and banner borders stay even around the lower corners."
+      }
+    ]
+  },
+  {
     "id": "2026-12-15-sharecast",
     "date": "2026-12-15",
     "title": "Sharecast brings screen sharing to the stable channel",
