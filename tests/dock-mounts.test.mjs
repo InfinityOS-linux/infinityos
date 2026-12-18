@@ -10,6 +10,7 @@ function fixture() {
   const files = new Map();
   const prototype = vm.runInNewContext(`${source}\nServices.prototype`, {
     tempPath: name => `/tmp/${name}`,
+    GioUnix: {DesktopAppInfo: {new_from_filename: () => null}},
     Gio: {FileCreateFlags: {REPLACE_DESTINATION: 0}, File: {new_for_path: path => ({
       replace_contents: content => files.set(path, content), delete: () => files.delete(path),
     })}},
@@ -55,4 +56,16 @@ test('mount actions use GIO and quote URI escapes; fixed mounts have no unmount 
   assert.match(removable, /Exec=gio mount -u "file:\/\/\/media\/PRO%%20STORAGE"/);
   assert.doesNotMatch(removable, /Exec=umount/);
   assert.doesNotMatch(fixed, /Actions=|Name=Unmount/);
+});
+
+test('dock Empty Trash uses the Files confirmation instead of deleting a local directory', () => {
+  const {service, files} = fixture();
+  service.extension.path = '/test/dock';
+  service.setupTrashIcon();
+  const entry = files.get('/tmp/trash-dash2dock-lite.desktop');
+  assert.match(entry, /Actions=trash;\n/);
+  assert.match(entry, /Exec=\/usr\/bin\/sh "\/test\/dock\/apps\/empty-trash.sh"/);
+  const helper = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/apps/empty-trash.sh', import.meta.url), 'utf8');
+  assert.match(helper, /org\.gnome\.Nautilus\.FileOperations2\.EmptyTrash true '\{\}'/);
+  assert.doesNotMatch(entry + helper, /\brm\s|\.local\/share\/Trash/);
 });

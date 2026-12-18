@@ -6,6 +6,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import {FolderPicture, drawFolder, holdFolder} from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/folderPicture.js';
+import {AskRenamePopup} from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/askRenamePopup.js';
+import {FileItemMenu} from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/fileItemMenu.js';
 import {placeIconMenu} from '../root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/pointerMenu.js';
 
 Gtk.init();
@@ -95,5 +97,61 @@ for (const x of [40, width - 40]) {
         grid.remove(menu);
     }
 }
+// GTK closes a menu before activating its item. Exercise the real GTK button
+// with a local action group so this test can never empty a user's Trash.
+const actions = new Gio.SimpleActionGroup();
+const empty = new Gio.SimpleAction({name: 'empty-trash'});
+let activations = 0;
+empty.connect('activate', () => activations++);
+actions.add_action(empty);
+grid.insert_action_group('app', actions);
+const menuOwner = Object.create(FileItemMenu.prototype);
+menuOwner._createMenu = () => {
+    const menu = new Gio.Menu();
+    menu.append('Empty Trash', 'app.empty-trash');
+    return menu;
+};
+function findButton(widget) {
+    if (widget.get_css_name() === 'modelbutton')
+        return widget;
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        const button = findButton(child);
+        if (button)
+            return button;
+    }
+    return null;
+}
+for (const activate of [false, true, true]) {
+    const before = activations;
+    menuOwner.showMenu({container: icon, grid: {_container: grid}}, 24, 28);
+    const menu = menuOwner._lastMenu;
+    await wait(100);
+    if (activate)
+        check(findButton(menu)?.activate(), 'could not activate the Trash menu item');
+    else
+        menu.popdown();
+    await wait(300);
+    check(activations === before + Number(activate), 'desktop menu lost or repeated the selected action');
+    check(!menuOwner._lastMenu && !menu.get_parent(), 'closed icon menu leaked into the grid');
+}
+// A directory event may rebuild the file widgets while the user is typing.
+const desktop = {_container: grid, coordinatesGlobalToLocal: (x, y) => [x, y]};
+const item = {
+    fileName: 'Example.txt', displayName: 'Example.txt', container: icon,
+    relativeX: 0.1, width: 64, height: 64, grid: desktop, getCoordinates: () => [40, 40],
+};
+let closed = 0;
+const editor = new AskRenamePopup({showPopup() {}, hidePopup() {}}, item, false, () => closed++);
+editor._textArea.text = 'Draft.txt';
+grid.remove(icon);
+const replacement = {...item, container: picture()};
+editor.updateFileItem(replacement);
+await wait(100);
+check(editor._popover.get_mapped() && editor._fileItem === replacement &&
+    editor._textArea.text === 'Draft.txt', 'desktop refresh lost an in-progress rename');
+editor.updateFileItem(null);
+await wait(100);
+check(closed === 1 && !editor._popover.get_parent(), 'removed file left its rename popup behind');
+
 window.destroy();
-print(`Verified ${count} folder variants, hover, drop, reduced motion and four menu corners`);
+print(`Verified ${count} folder variants, hover, drop, reduced motion, four menu corners, action dispatch and rename refresh`);

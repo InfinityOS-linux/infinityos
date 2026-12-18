@@ -450,6 +450,10 @@ class DbusOperationsManager {
         this.gnomeArchiveManager = gnomeArchiveManager;
     }
 
+    get isAvailable() {
+        return this.fileOperationsManager.isAvailable;
+    }
+
     _sendNoProxyError(callback) {
         if (callback) {
             GLib.idle_add(GLib.PRIORITY_LOW, () => {
@@ -586,12 +590,8 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
         this.getWaylandParentHandle = this.fileOperationsManager.getWaylandParentHandle = topLevel => {
             return new Promise(resolve => {
                 try {
-                    topLevel.export_handle((actor, handle) => {
-                        if (handle)
-                            resolve(handle);
-                        else
-                            resolve(false);
-                    });
+                    if (!topLevel.export_handle((_actor, handle) => resolve(handle || false)))
+                        resolve(false);
                 } catch (e) {
                     console.log(`Failed with "${e.message}" while getting wayland parent handle, WaylandHandle`);
                     resolve(false);
@@ -637,146 +637,67 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
     }
 
 
-    MoveURIsRemote(fileList, uri, callback) {
-        return this._transferFiles('MoveURIsRemote', fileList, uri, callback);
-    }
-
-    CopyURIsRemote(fileList, uri, callback) {
-        return this._transferFiles('CopyURIsRemote', fileList, uri, callback);
-    }
-
-    async _transferFiles(method, files, destination, callback) {
+    // FileOperations2 expects a resolved a{sv} after the operation arguments.
+    // Release the exported Wayland handle on both dispatch and reply errors.
+    async _callFileOperation(method, args, callback) {
         const proxy = this.fileOperationsManager.proxy;
         if (!proxy) {
             this._sendNoProxyError(callback);
             return;
         }
+
         let platform;
+        let result = null;
+        let error = null;
         try {
             platform = await this.platformData();
-            proxy[method](files, destination, platform.data, (result, error) => {
-                platform.freePlatformData();
-                if (error)
-                    console.error(error);
-                callback?.(result, error);
+            result = await new Promise((resolve, reject) => {
+                proxy[method](...args, platform.data, (reply, failure) => {
+                    if (failure)
+                        reject(failure);
+                    else
+                        resolve(reply);
+                });
             });
-        } catch (error) {
+        } catch (e) {
+            error = e;
+            console.error(e, `Nautilus ${method} failed`);
+        } finally {
             platform?.freePlatformData();
-            callback?.(null, error);
-            console.error(error);
         }
+        callback?.(result, error);
     }
 
-    async RenameURIRemote(fileList, uri, callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        const platformData = await this.platformData().data;
-        this.fileOperationsManager.proxy.RenameURIRemote(
-            fileList,
-            uri,
-            platformData,
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
-                if (error)
-                    console.log(`Error copying files: ${error.message}`);
-            }
-        );
+    MoveURIsRemote(files, destination, callback) {
+        return this._callFileOperation('MoveURIsRemote', [files, destination], callback);
     }
 
-    async TrashURIsRemote(fileList, callback) {
-        const proxy = this.fileOperationsManager.proxy;
-        if (!proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        let platform;
-        try {
-            platform = await this.platformData();
-            proxy.TrashURIsRemote(fileList, platform.data, (result, error) => {
-                platform.freePlatformData();
-                callback?.(result, error);
-                if (error)
-                    console.error(error);
-            });
-        } catch (error) {
-            platform?.freePlatformData();
-            callback?.(null, error);
-            console.error(error);
-        }
+    CopyURIsRemote(files, destination, callback) {
+        return this._callFileOperation('CopyURIsRemote', [files, destination], callback);
     }
 
-    DeleteURIsRemote(fileList, callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.DeleteURIsRemote(
-            fileList,
-            this.platformData(),
-            (source, error) => {
-                if (callback)
-                    callback(source, error);
-
-                if (error)
-                    console.log(`Error deleting files on the desktop: ${error.message}`);
-            }
-        );
+    RenameURIRemote(uri, newName, callback) {
+        return this._callFileOperation('RenameURIRemote', [uri, newName], callback);
     }
 
-    EmptyTrashRemote(askConfirmation, callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.EmptyTrashRemote(
-            askConfirmation,
-            this.platformData(),
-            (source, error) => {
-                if (callback)
-                    callback(source, error);
+    TrashURIsRemote(files, callback) {
+        return this._callFileOperation('TrashURIsRemote', [files], callback);
+    }
 
-                if (error)
-                    console.log(`Error trashing files on the desktop: ${error.message}`);
-            }
-        );
+    DeleteURIsRemote(files, callback) {
+        return this._callFileOperation('DeleteURIsRemote', [files], callback);
+    }
+
+    EmptyTrashRemote(askConfirmation = true, callback) {
+        return this._callFileOperation('EmptyTrashRemote', [askConfirmation], callback);
     }
 
     UndoRemote(callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.UndoRemote(
-            this.platformData(),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
-                if (error)
-                    console.log(`Error performing undo: ${error.message}`);
-            }
-        );
+        return this._callFileOperation('UndoRemote', [], callback);
     }
 
     RedoRemote(callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.RedoRemote(
-            this.platformData(),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
-                if (error)
-                    console.log(`Error performing redo: ${error.message}`);
-            }
-        );
+        return this._callFileOperation('RedoRemote', [], callback);
     }
 
     UndoStatus() {
@@ -862,25 +783,15 @@ class LegacyRemoteFileOperationsManager extends DbusOperationsManager {
         );
     }
 
-    DeleteURIsRemote(fileList, callback) {
-        if (!this.fileOperationsManager.proxy) {
-            this._sendNoProxyError(callback);
-            return;
-        }
-        this.fileOperationsManager.proxy.TrashFilesRemote(
-            fileList,
-            (source, error) => {
-                this.EmptyTrashRemote();
-                if (callback)
-                    callback(source, error);
-
-                if (error)
-                    console.log(`Error deleting files on the desktop: ${error.message}`);
-            }
-        );
+    DeleteURIsRemote(_files, callback) {
+        // The legacy interface cannot delete just the selection permanently.
+        // Never emulate that by emptying the user's entire Trash.
+        const message = _('This version of Files does not support permanent deletion from the desktop.');
+        dbusManagerObject.doNotify(_('Delete permanently'), message);
+        callback?.(null, new Error(message));
     }
 
-    EmptyTrashRemote(callback) {
+    EmptyTrashRemote(_askConfirmation, callback) {
         if (!this.fileOperationsManager.proxy) {
             this._sendNoProxyError(callback);
             return;

@@ -40,7 +40,7 @@ const Signals = imports.signals;
 const Gettext = imports.gettext.domain('ding');
 
 const _ = Gettext.gettext;
-const binName = Gio.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? _('Trash');
+const binName = GioUnix.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? _('Trash');
 
 export var FileItem = class extends desktopIconItem.desktopIconItem {
     constructor(desktopManager, file, fileInfo, fileExtra, custom) {
@@ -51,7 +51,6 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         this._file = file;
         this.isStackTop = false;
         this.stackUnique = false;
-        this._realizeId = 0;
 
         this._readSavedPositions(fileInfo);
         this._dropCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-drop-position');
@@ -230,17 +229,6 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         this._accessibleBox.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION], [visibleNameAndRole, '']);
     }
 
-    setRenamePopup(renameWindow) {
-        if (this._realizeId)
-            this.container.disconnect(this._realizeId);
-
-        this._realizeId = this.container.connect_after('realize', () => {
-            renameWindow.updateFileItem(this);
-            this.container.disconnect(this._realizeId);
-            this._realizeId = 0;
-        });
-    }
-
     /** *********************
      * Destroyers *
      ***********************/
@@ -258,10 +246,6 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         if (this._setMetadataTrustedCancellable) {
             this._setMetadataTrustedCancellable.cancel();
             this._setMetadataTrustedCancellable = null;
-        }
-        if (this._realizeId && this.container) {
-            this.container.disconnect(this._realizeId);
-            this._realizeId = 0;
         }
         // call super() after disconnecting everything, because it destroys
         // the top widget, and that will destroy also all the other widgets.

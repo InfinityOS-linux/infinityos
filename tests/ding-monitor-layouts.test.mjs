@@ -12,7 +12,8 @@ const context = {
     DesktopIconsUtil: {clamp: (value, low, high) => Math.min(high, Math.max(low, value)),
         distanceBetweenPoints: (x1, y1, x2, y2) => (x1 - x2) ** 2 + (y1 - y2) ** 2},
     imports: {gettext: {domain: () => ({gettext: text => text})}, signals: {addSignalMethods() {}}},
-    Gio: {DesktopAppInfo: {new_from_filename: () => null},
+    GioUnix: {DesktopAppInfo: {new_from_filename: () => null}},
+    Gio: {
         FileQueryInfoFlags: {NONE: 0},
         FileInfo: class {
             attributes = {};

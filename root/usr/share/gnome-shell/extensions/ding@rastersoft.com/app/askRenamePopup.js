@@ -19,6 +19,7 @@
 'use strict';
 import Gtk from 'gi://Gtk?version=4.0';
 import Gio from 'gi://Gio';
+import Gdk from 'gi://Gdk?version=4.0';
 import GLib from 'gi://GLib';
 import * as DBusUtils from './dbusUtils.js';
 import * as DesktopIconsUtil from './desktopIconsUtil.js';
@@ -39,8 +40,9 @@ export var AskRenamePopup = class extends SignalManager.SignalManager {
         this._desktopPath = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP);
         this._fileItem = fileItem;
         this._popover = new Gtk.Popover();
-        this._popover.set_parent(fileItem.container);
-        this._popover.set_position(fileItem.relativeX > 0.5 ? Gtk.PositionType.LEFT : Gtk.PositionType.RIGHT);
+        // The grid survives directory refreshes, while the icon widgets do not.
+        fileItem.grid._container.put(this._popover, 0, 0);
+        this.updateFileItem(fileItem);
         const contentBox = new Gtk.Box({
             margin_start: 18,
             margin_end: 18,
@@ -89,19 +91,23 @@ export var AskRenamePopup = class extends SignalManager.SignalManager {
         this.disconnectAllSignals();
         this._extensionManager.hidePopup();
         this._closeCB();
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._popover.get_parent()?.remove(this._popover);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     updateFileItem(fileItem) {
-        this._fileItem = fileItem;
-        if (fileItem) {
-            this._popover.set_relative_to(this._fileItem._iconContainer);
-            this._popover.modal = true;
-            this._textArea.set_position(this._cursorPosition);
-        } else {
-            this._cursorPosition = this._textArea.get_position();
-            this._popover.modal = false;
-            this._popover.set_relative_to(null);
+        if (!fileItem?.grid || fileItem.grid._container !== this._popover.get_parent()) {
+            this.closeWindow();
+            return;
         }
+
+        this._fileItem = fileItem;
+        const [left, top] = fileItem.getCoordinates();
+        const [x, y] = fileItem.grid.coordinatesGlobalToLocal(left, top);
+        this._popover.set_position(fileItem.relativeX > 0.5 ? Gtk.PositionType.LEFT : Gtk.PositionType.RIGHT);
+        this._popover.set_pointing_to(new Gdk.Rectangle({x, y, width: fileItem.width, height: fileItem.height}));
     }
 
     _validate() {

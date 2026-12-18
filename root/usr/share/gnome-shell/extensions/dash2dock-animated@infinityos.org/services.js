@@ -5,6 +5,7 @@ import { tempPath, trySpawnCommandLine } from './utils.js';
 // import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
 import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 
@@ -217,14 +218,9 @@ export const Services = class {
     let fn = Gio.File.new_for_path(app_id);
     let open_app = 'nautilus --select';
 
-    let trash_action = `${extension_path}/apps/empty-trash.sh`;
-    {
-      let fn = Gio.File.new_for_path('.local/share/Trash');
-      trash_action = `rm -rf "${fn.get_path()}"`;
-    }
-
-    const binName = Gio.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? 'Bin';
-    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${binName}\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-dash2dock-lite\nActions=trash\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\nTerminal=true\n`;
+    const trash_action = `/usr/bin/sh "${extension_path}/apps/empty-trash.sh"`;
+    const binName = GioUnix.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? 'Bin';
+    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${binName}\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-dash2dock-lite\nActions=trash;\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\n`;
     const [, etag] = fn.replace_contents(
       content,
       null,

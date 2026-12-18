@@ -186,7 +186,7 @@ test('dropping on a folder clears its highlight and cursor without a drag-leave 
     };
     const {FileItem} = loadSource('fileItem', {
         ...context,
-        Gio: {DesktopAppInfo: {new_from_filename: () => null}},
+        GioUnix: {DesktopAppInfo: {new_from_filename: () => null}},
         desktopIconItem: loadSource('desktopIconItem', {...context}),
         dndClipboardUtils: {manageIconDrop: () => new Promise(resolve => { finishRead = resolve; })},
         transferToFolder(info, file, onArrival, onRejected) {

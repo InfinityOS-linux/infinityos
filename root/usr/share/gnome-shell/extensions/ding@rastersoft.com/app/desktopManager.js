@@ -1385,11 +1385,6 @@ export var DesktopManager = class {
         this._allFileList = null;
         this.stackInitialCoordinates = null;
         this._selectedFiles = this.getCurrentSelection(true);
-        if (this._renameWindow) {
-            // disconnect the popup from the fileItem to avoid it being
-            // destroyed when the fileItem is removed from the desktop
-            this._renameWindow.updateFileItem(null);
-        }
         this._removeAllFilesFromGrids();
         this._fileList = fileList;
         // Select the files that were selected before the repaint
@@ -1399,15 +1394,9 @@ export var DesktopManager = class {
                     fileItem.setSelected();
             }
         }
-        if (this._renameWindow) {
-            // assign the popover to the new fileItem
-            const file = fileList.filter(f => f.fileName === this._renamingFile)[0];
-            if (file)
-                file.setRenamePopup(this._renameWindow);
-            else
-                this._renameWindow.closeWindow();
-        }
         this._placeAllFilesOnGrids();
+        if (this._renameWindow)
+            this._renameWindow.updateFileItem(this.getFileItemFromURI(this._renamingFile));
         if (this._entrancePending && this._fileList.length && !this._entranceTimeoutId) {
             // Let GTK paint the icons at their final grid coordinates before revealing them.
             this._entranceTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
@@ -1682,7 +1671,7 @@ export var DesktopManager = class {
 
         this.unselectAll();
         if (!this._renameWindow) {
-            this._renamingFile = fileItem.fileName;
+            this._renamingFile = fileItem.uri;
             this._renameWindow = new AskRenamePopup.AskRenamePopup(this, fileItem, allowReturnOnSameName, () => {
                 this._renameWindow = null;
                 this.newFolderDoRename = null;

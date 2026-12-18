@@ -76,7 +76,7 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
 
         this._addNewAction('run-as-a-program', null, (action, parameter) => {
             const execLine = parameter.get_string()[0];
-            DesktopIconsUtil.spawnCommandLine(`"${execLine}"`);
+            DesktopIconsUtil.trySpawn(null, [execLine]);
         }, 's');
 
         this._actionCut = this._addNewAction('cut-file', ['<Control>x'], this._desktopManager.doCut.bind(this._desktopManager));
@@ -221,7 +221,12 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
         popover.connect('closed', () => {
             if (this._lastMenu === popover)
                 this._lastMenu = null;
-            popover.get_parent()?.remove(popover);
+            // GtkPopoverMenu closes before dispatching the selected action.
+            // Keep its route to the application's action group until then.
+            GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                popover.get_parent()?.remove(popover);
+                return GLib.SOURCE_REMOVE;
+            });
         });
         popover.popup();
     }
@@ -292,7 +297,7 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
                 this._newMenuElement(_('Run as a program'),
                     'run-as-a-program',
                     section,
-                    GLib.Variant.new('s', `"${execLine}"`)
+                    GLib.Variant.new('s', execLine)
                 );
                 section = this._newSection(menu);
             }
@@ -558,7 +563,7 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
             if (targetURI)
                 DBusUtils.RemoteFileOperations.ExtractRemote(extractFileItemURI, targetURI, true);
             else
-                this._desktopManager.DBusManager.doNotify(header, text);
+                this._desktopManager.dbusManager.doNotify(header, text);
 
             return;
         }
@@ -580,11 +585,11 @@ export var FileItemMenu = class extends MenuHelper.MenuHelper {
         });
         dialog.connect('response', (actor, response) => {
             if (response === Gtk.ResponseType.ACCEPT) {
-                const folder = dialog.get_current_folder().get_uri();
+                const folder = dialog.get_file()?.get_uri();
                 if (folder)
                     DBusUtils.RemoteFileOperations.ExtractRemote(extractFileItemURI, folder, true);
                 else
-                    this._desktopManager.DBusManager.doNotify(header, text);
+                    this._desktopManager.dbusManager.doNotify(header, text);
             }
             dialog.destroy();
         });
