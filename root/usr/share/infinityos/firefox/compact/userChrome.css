@@ -1,0 +1,106 @@
+/* InfinityOS Compact. Keep browser UI separate from web content and respect
+ * Firefox's private windows, alternate themes and high contrast settings. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  @media (forced-colors: none) {
+    :root:not([privatebrowsingmode], [lwtheme]) {
+      --ios-strip: light-dark(#e6e3f0, #0e0d16);
+      --ios-bar: light-dark(#f3f2f9, #16151e);
+      --ios-field: light-dark(#e5e3ee, #25232f);
+      --ios-ink: light-dark(#211e2c, #f4f2fb);
+      --ios-soft: light-dark(#514b60, #c7c2d5);
+      --ios-selected: light-dark(#fff, #33303e);
+      --ios-edge: light-dark(#1d143018, #fffbff1c);
+      --ios-purple: light-dark(#7834a1, #d29af7);
+      --toolbox-background-color: var(--ios-strip) !important;
+      --toolbox-background-color-inactive: var(--ios-strip) !important;
+      --toolbar-bgcolor: var(--ios-bar) !important;
+      --toolbar-color: var(--ios-ink) !important;
+      --toolbar-field-background-color: var(--ios-field) !important;
+      --toolbar-field-color: var(--ios-ink) !important;
+      --toolbar-field-focus-background-color: var(--ios-bar) !important;
+      --toolbar-field-focus-color: var(--ios-ink) !important;
+      --toolbar-field-border-color: transparent !important;
+      --toolbar-field-border-color-focus: var(--ios-purple) !important;
+      --toolbarbutton-border-radius: 9px !important;
+      --tab-border-radius: 9px !important;
+      --tab-background-color-selected: var(--ios-selected) !important;
+      --tab-selected-textcolor: var(--ios-ink) !important;
+      --focus-outline-color: var(--ios-purple) !important;
+
+      #navigator-toolbox {
+        background: var(--ios-strip) !important;
+        border-bottom-color: var(--ios-edge) !important;
+      }
+      #TabsToolbar, #toolbar-menubar {
+        background-color: var(--ios-strip) !important;
+        color: var(--ios-soft) !important;
+      }
+      #nav-bar, #PersonalToolbar {
+        background-color: var(--ios-bar) !important;
+        color: var(--ios-ink) !important;
+        border-color: var(--ios-edge) !important;
+        box-shadow: none !important;
+      }
+      #nav-bar { padding-block: 4px !important; }
+      &[uidensity="compact"] #tabbrowser-tabs:not([orient="vertical"]) {
+        --tab-min-height: 32px !important;
+        --tab-margin-block: 5px !important;
+      }
+      .tabbrowser-tab .tab-background { border-radius: 9px !important; }
+      .tabbrowser-tab[selected] .tab-background {
+        background: var(--ios-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--ios-edge), 0 1px 3px #10071e15 !important;
+        outline-color: transparent !important;
+      }
+      #tabbrowser-tabs:not([orient="vertical"]) .tabbrowser-tab[selected] .tab-background {
+        background: linear-gradient(var(--ios-purple) 0 0) center bottom / 28px 2px no-repeat var(--ios-selected) !important;
+      }
+      .tabbrowser-tab[selected] .tab-label { color: var(--ios-ink) !important; font-weight: 550 !important; }
+      .tab-close-button { border-radius: 6px !important; }
+      #urlbar, .urlbarView {
+        --urlbar-background-color-focus: var(--ios-bar) !important;
+        --urlbar-background-border-radius: 15px !important;
+      }
+      #urlbar:not([open], [popover-open]) .urlbar-background {
+        background-color: var(--ios-field) !important;
+        border-radius: 99px !important;
+      }
+      #urlbar[focused]:not([popover-open]) .urlbar-background {
+        outline: 2px solid var(--ios-purple) !important;
+        outline-offset: -2px !important;
+      }
+      .urlbarView-row-inner { border-radius: 9px !important; }
+      .urlbarView-row[selected] .urlbarView-row-inner {
+        background-color: light-dark(#774399, #72469a) !important;
+        color: white !important;
+      }
+      #appMenu-popup panelview, #downloadsPanel panelview {
+        background-color: light-dark(#faf9ff, #16141e) !important;
+        color: var(--ios-ink) !important;
+      }
+      panel[type="arrow"], #appMenu-popup, #downloadsPanel {
+        --panel-background: light-dark(#faf9ff, #16141e) !important;
+        --panel-color: var(--ios-ink) !important;
+        --panel-border-radius: 15px !important;
+        --panel-border-color: var(--ios-edge) !important;
+      }
+
+      /* Keep the native GTK ordering, click targets and hover symbols. */
+      .titlebar-buttonbox-container { margin-inline: 5px !important; }
+      .titlebar-buttonbox {
+        --titlebar-button-size: 15px !important;
+        --titlebar-button-spacing: 4px !important;
+      }
+      .titlebar-button > .toolbarbutton-icon {
+        background-color: light-dark(#bcb9c7, #faf9ff) !important;
+        background-size: 11px !important;
+        stroke: #241e31 !important;
+        border-radius: 50% !important;
+      }
+      .titlebar-close > .toolbarbutton-icon { background-color: #ff6057 !important; }
+      .titlebar-buttonbox:not(:hover) .titlebar-button:not(:focus-visible) > .toolbarbutton-icon {
+        background-image: none !important;
+      }
+    }
+  }
+}

@@ -62,6 +62,12 @@ installed_policies = json.loads((root / 'usr/share/infinityos/firefox/installed-
 assert '/' + str(addon.relative_to(root)) in installed_policies['policies']['Extensions']['Install']
 assert policies['policies']['Preferences']['browser.uidensity'] == {'Value': 1, 'Status': 'default'}
 assert policies['policies']['Preferences']['browser.compactmode.show'] == {'Value': True, 'Status': 'default'}
+assert (root / 'usr/bin/infinityos-firefox-theme').stat().st_mode & 0o111
+unit = root / 'usr/lib/systemd/user/infinityos-firefox-theme.service'
+link = unit.parent / 'graphical-session-pre.target.wants' / unit.name
+assert link.is_symlink() and link.resolve() == unit.resolve()
+for sheet in ('userChrome.css', 'userContent.css'):
+    assert (root / 'usr/share/infinityos/firefox/compact' / sheet).is_file()
 print('Verified upstream release manifest and installed assets')
 warp_arch = 'aarch64' if arch == 'arm64' else 'x86_64'
 warp = root / f'var/lib/flatpak/app/app.drey.Warp/{warp_arch}/stable/active'

@@ -1,0 +1,166 @@
+#!/usr/bin/python3
+"""Install the InfinityOS Firefox styles at login, as the signed-in user."""
+import argparse
+import configparser
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+import tempfile
+
+THEME = Path('/usr/share/infinityos/firefox/compact')
+FIREFOX = Path('/usr/lib64/firefox')
+SHEETS = ('userChrome.css', 'userContent.css')
+PREF = 'toolkit.legacyUserProfileCustomizations.stylesheets'
+ENABLE = f'user_pref("{PREF}", true);'
+BOOTSTRAP = '// InfinityOS Compact. Removed at login after Firefox saves this preference.\n' + ENABLE + '\n'
+
+
+def create(path, text):
+    """Atomically publish a complete file without replacing a concurrent writer."""
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, encoding='utf-8') as f:
+        f.write(text)
+        f.flush()
+        os.link(f.name, path)
+
+
+def preferences(profile):
+    prefs = profile / 'prefs.js'
+    if not prefs.is_file() or prefs.is_symlink():
+        return {}
+    return dict(re.findall(r'^user_pref\("([^"]+)", (.*?)\);$', prefs.read_text(errors='replace'), re.M))
+
+
+def apply(profile, theme, local, disable=False):
+    chrome = profile / 'chrome'
+    user = profile / 'user.js'
+    if chrome.is_symlink() or (chrome.exists() and not chrome.is_dir()):
+        return
+    paths = [chrome / name for name in SHEETS]
+    managed = [p for p in paths if p.is_symlink() and p.readlink() in (theme / p.name, local / p.name)]
+    bootstrap = (not user.is_symlink() and user.is_file() and
+                 user.stat().st_size == len(BOOTSTRAP) and user.read_bytes() == BOOTSTRAP.encode())
+    if disable:
+        for path in managed:
+            path.unlink()
+        if bootstrap:
+            user.unlink()
+        return
+
+    prefs = preferences(profile)
+    if bootstrap and (not managed or prefs.get(PREF) == 'true'):
+        user.unlink()
+    if managed:
+        # A manually removed sheet or reset preference is a user choice.
+        for path in managed:
+            if path.readlink() == local / path.name and theme != local:
+                path.unlink()
+                path.symlink_to(theme / path.name)
+        return
+    if (bootstrap or os.path.lexists(user) or any(os.path.lexists(p) for p in paths)
+            or prefs.get('extensions.activeThemeID', '"default-theme@mozilla.org"') != '"default-theme@mozilla.org"'
+            or prefs.get(PREF) == 'false'):
+        return
+    chrome.mkdir(mode=0o700, exist_ok=True)
+    created = []
+    try:
+        for path in paths:
+            path.symlink_to(theme / path.name)
+            created.append(path)
+        # Never edit prefs.js in a running profile. Firefox reads user.js on
+        # startup and saves the setting itself. Existing user.js is off limits.
+        if prefs.get(PREF) != 'true':
+            create(user, BOOTSTRAP)
+    except OSError:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def seed(root, theme, local):
+    """Let Firefox claim a new, private profile using its own install ID."""
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if any(root.iterdir()):
+        return
+    profile = root / (secrets.token_hex(8) + '.default-release')
+    profile.mkdir(mode=0o700)
+    # Firefox creates a second profile unless it recognizes the platform that
+    # last used the default. Do not hard-code an installation hash or version.
+    create(profile / 'compatibility.ini',
+           f'[Compatibility]\nLastPlatformDir={FIREFOX}\nLastAppDir={FIREFOX}/browser\n')
+    create(profile / 'prefs.js', ENABLE + '\n'
+           'user_pref("browser.toolbars.bookmarks.visibility", "never");\n'
+           'user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);\n'
+           'user_pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false);\n'
+           'user_pref("browser.newtabpage.activity-stream.widgets.privacy.enabled", false);\n')
+    apply(profile, theme, local)
+    create(root / 'profiles.ini', '[General]\nStartWithLastProfile=1\n\n[Profile0]\n'
+           f'Name=default-release\nIsRelative=1\nPath={profile.name}\nDefault=1\n')
+
+
+def sync(home, config, data, theme=THEME, mode='sync'):
+    marker = config / 'infinityos/firefox-theme.disabled'
+    local = data / 'infinityos/firefox/compact'
+    if mode == 'disable':
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        if not marker.exists():
+            create(marker, '')
+    elif mode == 'enable':
+        marker.unlink(missing_ok=True)
+    elif marker.exists():
+        return
+    if mode != 'disable' and not all((theme / name).is_file() for name in SHEETS):
+        raise FileNotFoundError('Missing InfinityOS Compact stylesheets')
+
+    # Prefer the native XDG registry. An older installation may still use
+    # ~/.mozilla/firefox. Never shadow it with a new, empty profile.
+    xdg, old = config / 'mozilla/firefox', home / '.mozilla/firefox'
+    root = xdg if (xdg / 'profiles.ini').exists() or not old.exists() else old
+    registry = root / 'profiles.ini'
+    if registry.is_symlink():
+        return
+    if not registry.exists():
+        if mode != 'disable' and root == xdg:
+            seed(root, theme, local)
+        return
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read_string(registry.read_text())
+    for section in ini.sections():
+        entry = ini[section]
+        if not section.startswith('Profile') or entry.get('IsRelative') != '1':
+            continue
+        name = entry.get('Path', '')
+        if not name or Path(name).name != name or name == '..':
+            continue
+        profile = root / name
+        if not profile.is_dir() or profile.is_symlink() or (profile / 'prefs.js').is_symlink():
+            continue
+        compatibility = profile / 'compatibility.ini'
+        if mode != 'disable':
+            if compatibility.is_symlink() or not compatibility.is_file():
+                continue
+            info = configparser.ConfigParser(interpolation=None)
+            try:
+                info.read(compatibility)
+            except (configparser.Error, UnicodeError):
+                continue
+            if info.get('Compatibility', 'LastPlatformDir', fallback='') != str(FIREFOX):
+                continue
+        apply(profile, theme, local, mode == 'disable')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    flags = parser.add_mutually_exclusive_group()
+    flags.add_argument('--disable', dest='mode', action='store_const', const='disable')
+    flags.add_argument('--enable', dest='mode', action='store_const', const='enable')
+    args = parser.parse_args()
+    if os.getuid() == 0:
+        sys.exit('Run as your desktop user.')
+    home = Path.home()
+    try:
+        sync(home, Path(os.getenv('XDG_CONFIG_HOME') or home / '.config'),
+             Path(os.getenv('XDG_DATA_HOME') or home / '.local/share'), mode=args.mode or 'sync')
+    except (OSError, configparser.Error, UnicodeError) as error:
+        sys.exit(f'Firefox theme setup: {error}')

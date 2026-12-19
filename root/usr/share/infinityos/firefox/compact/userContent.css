@@ -1,0 +1,60 @@
+/* InfinityOS Compact. Firefox still owns search, shortcuts and customization. */
+@-moz-document url("about:newtab"), url("about:home") {
+  @media (forced-colors: none) {
+    :root:not(.lightWallpaper, .darkWallpaper) body {
+      background: #f8f6fc url("file:///usr/share/backgrounds/infinityos/infinityos-mist.png") center / cover fixed no-repeat !important;
+      @media (prefers-color-scheme: dark) {
+        background: #100d18 url("file:///usr/share/backgrounds/infinityos/infinityos-nocturne.png") center top / 100% 115% fixed no-repeat !important;
+      }
+      /* The native logo and shortcut editor stay interactive at all widths. */
+      .search-wrapper .logo-and-wordmark { margin-block-end: 26px !important; }
+      .search-wrapper { margin-block-end: 22px !important; }
+      @media (min-width: 610px) {
+        .logo-and-wordmark .wordmark {
+          width: 134px !important;
+          background-size: contain !important;
+          margin-inline-start: 12px !important;
+        }
+      }
+      .top-site-outer .tile {
+        background: light-dark(#fffffff0, #292436eb) !important;
+        border: 1px solid light-dark(#45375510, #fffbff1c) !important;
+        box-shadow: 0 4px 12px #15072919 !important;
+        border-radius: 15px !important;
+        height: 52px !important;
+        width: 52px !important;
+      }
+      .top-site-outer .tile .icon-wrapper { height: 32px !important; width: 32px !important; }
+      /* Use local artwork only in place of a placeholder letter. */
+      .top-site-button[href^="https://infinityos.eu/"] .icon-wrapper.letter-fallback {
+        background: url("file:///usr/share/icons/hicolor/scalable/apps/infinityos-panel-mark-v2.svg") center / contain,
+                    linear-gradient(145deg, #b084fd, #633caa 70%) !important;
+        border-radius: 9px !important;
+      }
+      .top-site-button[href^="https://infinityos.eu/"] .icon-wrapper.letter-fallback::before,
+      .top-site-button[href^="https://infinityos.eu/"] .icon-wrapper.letter-fallback::after {
+        content: none !important;
+      }
+      .top-site-outer .title {
+        font-size: 12px !important;
+        font-weight: 550 !important;
+        color: light-dark(#201b35, #fff) !important;
+        text-shadow: 0 1px 4px light-dark(#fff9, #000c);
+      }
+
+      .search-wrapper content-search-handoff-ui {
+        --content-search-handoff-ui-background-color: light-dark(#ffffffde, #282430e6) !important;
+      }
+      .search-wrapper .search-inner-wrapper {
+        max-width: 520px !important;
+        border-radius: 32px;
+        box-shadow: 0 5px 21px #190e3615, 0 1px 3px #190e360d;
+      }
+      .search-wrapper moz-urlbar:not([open], [popover-open]) .urlbar-background {
+        background: light-dark(#ffffffde, #282430e6) !important;
+        border: 1px solid light-dark(#48366a18, #f7edff26) !important;
+        border-radius: 30px !important;
+      }
+    }
+  }
+}

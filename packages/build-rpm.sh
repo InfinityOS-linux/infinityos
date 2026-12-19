@@ -127,6 +127,14 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
   install -m 0644 "$repo/packages/sharecast/share.py" "$source_root/usr/libexec/infinityos-share.py"
   install -m 0755 "$repo/root/usr/libexec/infinityos-theme-sync" "$source_root/usr/libexec/"
+  install -Dm 0755 "$repo/root/usr/bin/infinityos-firefox-theme" "$source_root/usr/bin/infinityos-firefox-theme"
+  install -Dm 0644 "$repo/root/usr/lib/systemd/user/infinityos-firefox-theme.service" \
+    "$source_root/usr/lib/systemd/user/infinityos-firefox-theme.service"
+  install -d "$source_root/usr/lib/systemd/user/graphical-session-pre.target.wants"
+  ln -s ../infinityos-firefox-theme.service \
+    "$source_root/usr/lib/systemd/user/graphical-session-pre.target.wants/infinityos-firefox-theme.service"
+  install -Dm 0644 -t "$source_root/usr/share/infinityos/firefox/compact" \
+    "$repo/root/usr/share/infinityos/firefox/compact/"{userChrome,userContent}.css
   install -m 0755 "$repo/root/usr/libexec/infinityos-automount" "$source_root/usr/libexec/"
   install -m 0755 "$repo/root/usr/libexec/infinityos-configure-automount" "$source_root/usr/libexec/"
   install -D -m 0644 "$repo/root/usr/share/polkit-1/actions/org.infinityos.automount.policy" \

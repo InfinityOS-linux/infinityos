@@ -1,0 +1,14 @@
+[Unit]
+Description=Apply InfinityOS Compact to standard Firefox profiles
+Before=graphical-session-pre.target
+After=gnome-initial-setup-copy-worker.service
+ConditionUser=!@system
+ConditionPathExists=/usr/lib64/firefox/firefox
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/run/initramfs/live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/infinityos-firefox-theme
+UMask=0077
+NoNewPrivileges=yes

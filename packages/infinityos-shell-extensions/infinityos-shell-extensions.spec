@@ -86,6 +86,10 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-share.py
 /usr/libexec/infinityos-enable-desktop-additions
 /usr/libexec/infinityos-theme-sync
+/usr/bin/infinityos-firefox-theme
+/usr/lib/systemd/user/infinityos-firefox-theme.service
+/usr/lib/systemd/user/graphical-session-pre.target.wants/infinityos-firefox-theme.service
+/usr/share/infinityos/firefox/compact/
 /usr/libexec/infinityos-automount
 /usr/libexec/infinityos-configure-automount
 /usr/share/polkit-1/actions/org.infinityos.automount.policy
