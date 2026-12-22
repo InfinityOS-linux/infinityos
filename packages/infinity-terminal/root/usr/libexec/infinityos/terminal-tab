@@ -1,0 +1,126 @@
+#!/usr/bin/python3 -I
+"""Open a command or a local script in the Shell-managed InfinityTerminal."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+APP = "com.infinityos.GhosTTY"
+OBJECT = "/com/infinityos/GhosTTY"
+SCHEMAS = "/usr/share/gnome-shell/extensions/ghostty@infinityos.org/schemas"
+INTERPRETERS = {
+    ".sh": "bash", ".bash": "bash", ".dash": "dash", ".zsh": "zsh",
+    ".ksh": "ksh", ".csh": "csh", ".fish": "fish", ".nu": "nu",
+    ".py": "python3", ".py3": "python3", ".py2": "python2",
+    ".pl": "perl", ".perl": "perl", ".rb": "ruby", ".php": "php",
+    ".lua": "lua", ".tcl": "tclsh", ".ps1": "pwsh -File", ".awk": "awk -f",
+    ".js": "node", ".mjs": "node", ".cjs": "node",
+}
+
+
+def script_command(path, executable):
+    if not path.is_file():
+        raise ValueError(f"Expected a local script file: {str(path)!r}")
+    with path.open("rb") as stream:
+        sample = stream.read(4096)
+    if b"\0" in sample:
+        raise ValueError("This file contains binary data.")
+    if sample.startswith(b"#!"):
+        if executable:
+            return [str(path)]  # Let the kernel interpret the shebang.
+        # Linux passes the optional shebang argument as one string (e.g. env -S).
+        parts = os.fsdecode(sample[2:].split(b"\n", 1)[0]).strip().split(None, 1)
+        if not parts or not os.path.isabs(parts[0]):
+            raise ValueError("Missing or invalid interpreter on the first line.")
+        return [*parts, str(path)]
+    interpreter = INTERPRETERS.get(path.suffix.lower())
+    if not interpreter:
+        raise ValueError("Add a #! interpreter line to run this script.")
+    return [*interpreter.split(), str(path)]
+
+
+def run_script(path):
+    try:
+        executable = os.access(path, os.X_OK)
+        command = script_command(path, executable)
+        os.chdir(path.parent)
+        print(f"Script {str(path)!r}", flush=True)
+        if not executable:
+            if input("No execute permission. Run once? [y/N] ").strip().lower() not in ("y", "yes"):
+                return 0
+        status = subprocess.run(command).returncode
+        print(f"\nProcess exited with status {status}.")
+    except (OSError, ValueError) as error:
+        print(f"Cannot run script: {error}", file=sys.stderr)
+        status = 1
+    except KeyboardInterrupt:
+        print("\nInterrupted.")
+        status = 130
+    input("Press Enter to close this tab.")
+    return status
+
+
+def tab_arguments(args):
+    if not args:
+        raise ValueError("Expected a script or command.")
+    if args[0] == "--open-script":
+        if len(args) != 2:
+            raise ValueError("Expected one script path.")
+        path = Path(args[1]).absolute()
+        if not path.is_file():
+            raise ValueError(f"Expected a local script file: {str(path)!r}")
+        title = "".join(c for c in path.name if c.isprintable())
+        return [f"--working-directory={path.parent}", f"--title={title}",
+                "-e", __file__, "--run-script", str(path)]
+    if "-e" in args and args.index("-e") == len(args) - 1:
+        raise ValueError("Expected a command after -e.")
+    if args[0] == "-e":
+        return [f"--working-directory={os.getcwd()}", *args]
+    return args
+
+
+def open_tab(args):
+    from gi.repository import Gio, GLib
+
+    # show-request is idempotent and starts ghostty.service on a cold launch.
+    subprocess.run(["gsettings", "--schemadir", SCHEMAS, "set", "org.infinityos.GhosTTY",
+                    "show-request", str(time.time_ns())], check=True)
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    flags = Gio.DBusCallFlags.NO_AUTO_START
+    # The application name is owned before the pinned tabs exist. The first
+    # window ignores command overrides, so wait for its exported GTK object.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            xml, = bus.call_sync(APP, OBJECT + "/window", "org.freedesktop.DBus.Introspectable",
+                                 "Introspect", None, None, flags, 1000, None).unpack()
+            if Gio.DBusNodeInfo.new_for_xml(xml).nodes:
+                break
+        except GLib.Error as error:
+            if not (error.matches(Gio.dbus_error_quark(), Gio.DBusError.NAME_HAS_NO_OWNER)
+                    or error.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN)
+                    or error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT)):
+                raise
+        time.sleep(0.05)
+    else:
+        raise TimeoutError("InfinityTerminal did not open a window in time.")
+
+    # The Infinity single-window patch maps this action to a new selected tab.
+    # Send argv once. Retrying an ambiguous reply could execute a script twice.
+    params = GLib.Variant("(sava{sv})", ("new-window-command", [GLib.Variant("as", args)], {}))
+    bus.call_sync(APP, OBJECT, "org.gtk.Actions", "Activate", params, None, flags, 5000, None)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--run-script":
+        try:
+            sys.exit(run_script(Path(sys.argv[2]).absolute()))
+        except (KeyboardInterrupt, EOFError):
+            sys.exit(130)
+    from gi.repository import GLib
+    try:
+        open_tab(tab_arguments(sys.argv[1:]))
+    except (GLib.Error, OSError, ValueError, subprocess.CalledProcessError) as error:
+        subprocess.run(["notify-send", "InfinityTerminal", str(error)])
+        sys.exit(str(error))

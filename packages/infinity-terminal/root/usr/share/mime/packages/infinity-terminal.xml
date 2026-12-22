@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-shellscript">
+    <glob pattern="*.bash"/>
+    <glob pattern="*.zsh"/>
+    <glob pattern="*.ksh"/>
+    <glob pattern="*.dash"/>
+  </mime-type>
+  <mime-type type="text/x-infinity-script">
+    <comment>Script with an interpreter</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-script"/>
+    <!-- Prefer the system's language-specific matches. -->
+    <magic priority="10">
+      <match type="string" value="#!" offset="0"/>
+    </magic>
+  </mime-type>
+</mime-info>

@@ -5,7 +5,11 @@ if [ "${1:-}" != '--service' ]; then
 	if [ "$#" -eq 0 ] || [ "${1:-}" = '--toggle' ]; then
 		exec gsettings set org.infinityos.GhosTTY toggle-request "$(date +%s%N)"
 	fi
-	# Command launches still reach Ghostty, but request the Shell panel first.
+	# Ghostty's native -e forces a separate process, which competes for the drawer.
+	case "$1" in
+		-e|--working-directory=*|--title=*|--command=*|--open-script)
+			exec /usr/libexec/infinityos/terminal-tab "$@" ;;
+	esac
 	gsettings set org.infinityos.GhosTTY show-request "$(date +%s%N)" || exit 1
 else
 	shift

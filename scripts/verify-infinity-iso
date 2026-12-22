@@ -444,6 +444,9 @@ for package in gnome-builder ptyxis gnome-terminal gnome-console showtime totem;
         exit 1
     fi
 done
+test -x "$rootpoint/usr/libexec/infinityos/terminal-tab"
+test -f "$rootpoint/usr/share/applications/com.infinityos.GhosTTY.Script.desktop"
+grep -Fxq 'text/x-shellscript=com.infinityos.GhosTTY.Script.desktop' "$rootpoint/etc/xdg/mimeapps.list"
 grep -qx 'video/mp4=mpv.desktop' "$rootpoint/etc/xdg/mimeapps.list"
 grep -qx "exec='infinity-terminal'" "$defaults"
 for unit in infinityos-drm-browser.timer infinityos-bazaar-install.timer; do

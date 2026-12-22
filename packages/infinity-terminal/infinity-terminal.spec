@@ -9,6 +9,8 @@ URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-terminal-%{version}.tar.gz
 ExclusiveArch:  aarch64 x86_64
 Requires:       python3
+Requires:       python3-gobject
+Requires:       libnotify
 Requires:       zsh
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
@@ -35,9 +37,12 @@ glib-compile-schemas /usr/share/gnome-shell/extensions/ghostty@infinityos.org/sc
 /usr/bin/infinity-terminal
 /usr/bin/ghostty
 /usr/libexec/infinityos/codex-launch
+/usr/libexec/infinityos/terminal-tab
 /usr/libexec/infinityos/ghostty
 /usr/lib/systemd/user/ghostty.service
 /usr/share/applications/com.infinityos.GhosTTY.desktop
+/usr/share/applications/com.infinityos.GhosTTY.Script.desktop
+/usr/share/mime/packages/infinity-terminal.xml
 /usr/share/gnome-shell/extensions/ghostty@infinityos.org/
 /usr/share/icons/hicolor/512x512/apps/com.infinityos.GhosTTY.png
 /usr/share/icons/hicolor/scalable/apps/infinity-ai.svg
