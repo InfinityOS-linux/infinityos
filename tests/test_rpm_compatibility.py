@@ -36,6 +36,7 @@ class CompatibilityTests(unittest.TestCase):
         with patch.object(rpm_policy, 'exclusions', return_value=policy), \
              patch.object(checker, '_run', side_effect=results) as run, \
              patch.object(checker, 'classify_updates', side_effect=lambda rows, _: rows) as solve, \
+             patch.object(checker, 'check_tools', return_value=([], [])), \
              patch.object(checker, 'check_github_updates', return_value=([], [])), \
              patch.object(checker, 'installed_version', return_value=('2.0', 45)), \
              patch.object(checker, 'load_manifest', return_value={'version': '2.0', 'fedora_release': 45}):
@@ -82,6 +83,7 @@ class CompatibilityTests(unittest.TestCase):
                    SimpleNamespace(returncode=0, stdout='{"Devices": []}', stderr='')]
         with patch.object(checker, '_run', side_effect=outputs), \
              patch.object(checker, 'classify_updates', side_effect=RuntimeError('metadata unavailable')), \
+             patch.object(checker, 'check_tools', return_value=([], [])), \
              patch.object(checker, 'check_github_updates', return_value=([], [])), \
              patch.object(checker, 'installed_version', return_value=('1.0', 45)), \
              patch.object(checker, 'load_manifest', return_value={'version': '1.0', 'fedora_release': 45}):

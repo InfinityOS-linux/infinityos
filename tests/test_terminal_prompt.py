@@ -27,7 +27,7 @@ class PromptTest(unittest.TestCase):
             shutil.copy(ZSH / '.zshenv', home)
             shutil.copy(ZSH / 'ghostty-integration', integration)
             if 'p10k_marks' not in integration.read_text():
-                patch = (ROOT / 'ghostty/ghostty-1.3.1-infinity.patch').read_text()
+                patch = (ROOT / 'ghostty/ghostty-1.4.0-infinity.patch').read_text()
                 section = patch.split('--- a/src/shell-integration/zsh/ghostty-integration\n')[1]
                 subprocess.run(['patch', '--batch', str(integration)], check=True,
                                input=section[section.index('@@'):].split('diff --git')[0], text=True)

@@ -8,3 +8,9 @@ Exec=/usr/bin/infinity-welcome --fullscreen
 Icon=org.infinityos.Welcome
 Terminal=false
 Categories=Settings;
+Actions=Preview;
+
+[Desktop Action Preview]
+Name=Preview without installing software
+Name[pl]=Podgląd bez instalowania oprogramowania
+Exec=/usr/bin/infinity-welcome --preview

@@ -1,7 +1,7 @@
 Name:           infinity-terminal
 %global debug_package %{nil}
 %global _build_id_links none
-Version:        1.3.1
+Version:        1.4.0
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS drop-down terminal based on Ghostty
 License:        MIT AND GPL-3.0-or-later
@@ -56,5 +56,8 @@ glib-compile-schemas /usr/share/gnome-shell/extensions/ghostty@infinityos.org/sc
 /usr/share/terminfo/
 
 %changelog
+* Wed Dec 23 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.4.0-1
+- Port the Infinity OS window, tab and shell integration to Ghostty 1.4.0
+
 * Mon Oct 12 2026 Infinity OS Contributors <noreply@gitlab.com> - 1.3.1-1
 - Initial package

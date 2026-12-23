@@ -15,6 +15,7 @@ import beta
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from launcher_backend import privileged_transaction, progress_reporting, run_privileged
 from github_update import install_github_update
+import managed_tools
 
 
 EXTENSION_RPMS = {'infinityos-shell-extensions', 'infinity-terminal', 'infinity-updater'}
@@ -249,10 +250,16 @@ def install_commands(updates):
     commands = []
     if 'RPM' in kinds:
         commands.append(('System packages', ['pkexec', '/usr/libexec/infinityos-upgrade-system']))
+    if 'InfinityApps Viewer' in kinds:
+        commands.append(('Proview', ['pkexec', managed_tools.PROVIEW, '--update']))
     if 'InfinityApps Android' in kinds:
         commands.append(('Droidloom', ['pkexec', '/usr/bin/python3',
                                        '/usr/share/infinityos/launcher_android.py', '--update']))
     for item in updates:
+        if item['kind'] == 'InfinityApps CLI' and item['source'] in managed_tools.CLI:
+            commands.append((managed_tools.CLI[item['source']][1], [
+                '/usr/bin/python3', '/usr/share/infinityos/updater/managed_tools.py',
+                item['source'], item['version']]))
         if item['kind'] in ('InfinityApps RPM', 'InfinityApps AppImage'):
             commands.append((item['name'], ['python3',
                 '/usr/share/infinityos/updater/github_update.py', item['source']]))

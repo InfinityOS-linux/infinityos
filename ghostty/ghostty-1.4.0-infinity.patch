@@ -1,0 +1,696 @@
+--- a/src/apprt/gtk/class/application.zig
++++ b/src/apprt/gtk/class/application.zig
+@@ -49,6 +49,24 @@
+ const Overrides = @import("Overrides.zig");
+
+ const log = std.log.scoped(.gtk_ghostty_application);
++
++fn infinityPath(path: []const u8, name: []const u8, mode: c_uint) bool {
++    const home = std.c.getenv("HOME") orelse return false;
++    var buffer: [4096]u8 = undefined;
++    const target = std.fmt.bufPrintSentinel(&buffer, "{s}/{s}/{s}", .{ std.mem.span(home), path, name }, 0) catch return false;
++    return std.c.access(target, mode) == 0;
++}
++
++pub fn infinityCliInstalled(name: []const u8) bool {
++    if (infinityPath(".local/bin", name, 1)) return true;
++    var buffer: [512]u8 = undefined;
++    const system = std.fmt.bufPrintSentinel(&buffer, "/usr/bin/{s}", .{name}, 0) catch return false;
++    return std.c.access(system, 1) == 0;
++}
++
++pub fn infinityLocalAiAvailable() bool {
++    return infinityCliInstalled("infinity-local-ai") and infinityPath(".config/infinityos", "local-ai-model", 0);
++}
+
+ extern "c" fn setenv(name: ?[*]const u8, value: ?[*]const u8, overwrite: c_int) c_int;
+
+@@ -580,6 +598,21 @@
+
+                 // If the quit timer has expired, quit.
+                 if (priv.quit_timer == .expired) {
++                    // On cold startup a short command can finish before GTK
++                    // realizes the pinned shell. Zero live surfaces is then
++                    // temporary. Keep the drawer until its tabs are gone.
++                    if (std.mem.eql(u8, std.mem.span(self.as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY")) {
++                        var node: ?*glib.List = @as(?*glib.List, self.as(gtk.Application).getWindows());
++                        while (node) |entry| : (node = entry.f_next) {
++                            const data = entry.f_data orelse continue;
++                            const gtk_window: *gtk.Window = @ptrCast(@alignCast(data));
++                            const window = gobject.ext.cast(Window, gtk_window) orelse continue;
++                            if (window.getTabView().getNPinnedPages() > 0) {
++                                self.stopQuitTimer();
++                                break :q false;
++                            }
++                        }
++                    }
+                     log.debug("must_quit due to quit timer expired", .{});
+                     break :q true;
+                 }
+@@ -1456,6 +1489,7 @@
+
+         const actions = [_]ext.actions.Action(Self){
+             .init("new-window", actionNewWindow, null),
++            .init("refresh-cli-tabs", actionRefreshCliTabs, null),
+             .init("new-window-command", actionNewWindow, as_variant_type),
+             .init("new-tab", actionNewTab, tas_variant_type),
+             .init("open-config", actionOpenConfig, s_variant_type),
+@@ -1750,6 +1784,21 @@
+             .title = std.mem.span(i18n._("Global keybind unavailable")),
+             .body = body,
+         });
++    }
++
++    /// Add newly installed CLI tabs without closing existing terminal sessions.
++    pub fn actionRefreshCliTabs(
++        _: *gio.SimpleAction,
++        _: ?*glib.Variant,
++        self: *Self,
++    ) callconv(.c) void {
++        var node: ?*glib.List = @as(?*glib.List, self.as(gtk.Application).getWindows());
++        while (node) |entry| : (node = entry.f_next) {
++            const data = entry.f_data orelse continue;
++            const gtk_window: *gtk.Window = @ptrCast(@alignCast(data));
++            const window = gobject.ext.cast(Window, gtk_window) orelse continue;
++            window.ensureInfinityCliTabs();
++        }
+     }
+
+     fn actionReloadConfig(
+@@ -2559,6 +2608,24 @@
+         // was a delay in the event loop before we created a Window.
+         self.private().requested_window = true;
+
++        // InfinityTerminal has one Shell-managed drop-down. New-window actions
++        // from shortcuts and external commands become tabs in that window.
++        if (std.mem.eql(u8, std.mem.span(self.as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY")) {
++            var node: ?*glib.List = @as(?*glib.List, self.as(gtk.Application).getWindows());
++            while (node) |entry| : (node = entry.f_next) {
++                const data = entry.f_data orelse continue;
++                const gtk_window: *gtk.Window = @ptrCast(@alignCast(data));
++                const window = gobject.ext.cast(Window, gtk_window) orelse continue;
++                window.newTabForWindow(parent, .{
++                    .command = overrides.command,
++                    .shell_integration = overrides.shell_integration,
++                    .working_directory = overrides.working_directory,
++                    .title = overrides.title,
++                });
++                return;
++            }
++        }
++
+         const win = Window.new(self, .{
+             .title = overrides.title,
+         });
+@@ -2592,13 +2659,51 @@
+             .{},
+         );
+
+-        // Create a new tab with window context (first tab in new window)
+-        win.newTabForWindow(parent, .{
+-            .command = overrides.command,
+-            .shell_integration = overrides.shell_integration,
+-            .working_directory = overrides.working_directory,
+-            .title = overrides.title,
+-        });
++        // Infinity's persistent CLI tabs use Ghostty's renderer and tab view.
++        if (std.mem.eql(u8, std.mem.span(self.as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY")) {
++            var first = true;
++            if (infinityLocalAiAvailable()) {
++                win.newTabForWindow(parent, .{
++                    .command = .{ .shell = "zsh -ic 'infinity-local-ai; exec zsh'" },
++                    .title = "Infinity AI",
++                    .pinned = true,
++                });
++                first = false;
++            }
++            if (infinityCliInstalled("codex")) {
++                win.newTabForWindow(parent, .{
++                    .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch; exec zsh'" },
++                    .title = "Codex CLI",
++                    .pinned = true,
++                });
++                first = false;
++            }
++            if (infinityCliInstalled("claude")) {
++                win.newTabForWindow(if (first) parent else null, .{
++                    .command = .{ .shell = "zsh -ic 'claude; exec zsh'" },
++                    .title = "Claude CLI",
++                    .pinned = true,
++                });
++                first = false;
++            }
++            if (infinityCliInstalled("agy")) {
++                win.newTabForWindow(if (first) parent else null, .{
++                    .command = .{ .shell = "zsh -ic 'export PATH=\"$HOME/.local/bin:$PATH\"; agy; exec zsh'" },
++                    .title = "Antigravity CLI",
++                    .pinned = true,
++                });
++                first = false;
++            }
++            // Keep one shell tab available even when CLI tabs are present.
++            win.newTabForWindow(if (first) parent else null, .{ .pinned = true });
++        } else {
++            win.newTabForWindow(parent, .{
++                .command = overrides.command,
++                .shell_integration = overrides.shell_integration,
++                .working_directory = overrides.working_directory,
++                .title = overrides.title,
++            });
++        }
+
+         // Estimate the initial window size before presenting so the window
+         // manager can position it correctly.
+@@ -2617,6 +2722,17 @@
+     }
+
+     pub fn openConfig(self: *Application, value: apprt.action.OpenConfig) bool {
++        if (std.mem.eql(u8, std.mem.span(self.as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY")) {
++            const result = std.process.run(self.allocator(), global.io(), .{
++                .argv = &.{ "gnome-extensions", "prefs", "ghostty@infinityos.org" },
++            }) catch |err| {
++                log.warn("could not open InfinityTerminal preferences: {t}", .{err});
++                return false;
++            };
++            defer self.allocator().free(result.stdout);
++            defer self.allocator().free(result.stderr);
++            return result.term.success();
++        }
+         const alloc = self.allocator();
+
+         // Get the config file path
+--- a/src/apprt/gtk/class/window.zig
++++ b/src/apprt/gtk/class/window.zig
+@@ -29,6 +29,8 @@
+ const CommandPalette = @import("command_palette.zig").CommandPalette;
+ const WeakRef = @import("../weak_ref.zig").WeakRef;
+ const TitleDialog = @import("title_dialog.zig").TitleDialog;
++const infinityCliInstalled = @import("application.zig").infinityCliInstalled;
++const infinityLocalAiAvailable = @import("application.zig").infinityLocalAiAvailable;
+ const Overrides = @import("Overrides.zig");
+
+ const log = std.log.scoped(.gtk_ghostty_window);
+@@ -289,6 +291,10 @@
+
+         /// Tab page that the context menu was opened for.
+         /// setup by `setup-menu`.
++        local_ai_page: ?*adw.TabPage = null,
++        codex_page: ?*adw.TabPage = null,
++        claude_page: ?*adw.TabPage = null,
++        antigravity_page: ?*adw.TabPage = null,
+         context_menu_page: ?*adw.TabPage = null,
+
+         /// The manually overridden title.
+@@ -394,6 +400,9 @@
+         const actions = [_]ext.actions.Action(Self){
+             .init("about", actionAbout, null),
+             .init("close", actionClose, null),
++            .init("close-context-tab", actionCloseContextTab, null),
++            .init("yolo-mode", actionYoloMode, null),
++            .init("local-ai-edit", actionLocalAiEdit, null),
+             .init("close-tab", actionCloseTab, s_variant_type),
+             .init("new-tab", actionNewTab, null),
+             .init("new-window", actionNewWindow, null),
+@@ -440,6 +449,7 @@
+             parent_,
+             .window,
+             .{
++                .pinned = overrides.pinned,
+                 .command = overrides.command,
+                 .shell_integration = overrides.shell_integration,
+                 .working_directory = overrides.working_directory,
+@@ -494,9 +504,47 @@
+         };
+
+         // Add the page and select it
+-        const page = tab_view.insert(tab.as(gtk.Widget), position);
++        const pin_position = if (overrides.title) |title|
++            if (std.mem.eql(u8, title, "Infinity AI")) 0 else if (std.mem.eql(u8, title, "Codex CLI")) @min(1, tab_view.getNPinnedPages()) else if (std.mem.eql(u8, title, "Claude CLI")) @min(2, tab_view.getNPinnedPages()) else if (std.mem.eql(u8, title, "Antigravity CLI"))
++                @min(tab_view.getNPinnedPages(), @as(c_int, @intFromBool(priv.local_ai_page != null)) +
++                    @as(c_int, @intFromBool(priv.codex_page != null)) + @as(c_int, @intFromBool(priv.claude_page != null)))
++            else
++                tab_view.getNPinnedPages()
++        else
++            tab_view.getNPinnedPages();
++        const page = if (overrides.pinned and self.isInfinity())
++            tab_view.insertPinned(tab.as(gtk.Widget), pin_position)
++        else
++            tab_view.insert(tab.as(gtk.Widget), @max(position, tab_view.getNPinnedPages()));
+         tab_view.setSelectedPage(page);
+
++        if (self.isInfinity()) {
++            const terminal_icon = gio.ThemedIcon.new("utilities-terminal-symbolic");
++            defer terminal_icon.unref();
++            page.setIcon(terminal_icon.as(gio.Icon));
++            if (overrides.title) |title| {
++                const icon_name: ?[:0]const u8 = if (std.mem.eql(u8, title, "Infinity AI")) icon: {
++                    if (overrides.pinned) priv.local_ai_page = page;
++                    break :icon "infinity-ai";
++                } else if (std.mem.eql(u8, title, "Infinity AI EDIT")) "infinity-ai" else if (std.mem.eql(u8, title, "Codex CLI")) icon: {
++                    if (overrides.pinned) priv.codex_page = page;
++                    break :icon "infinity-codex";
++                } else if (std.mem.eql(u8, title, "Claude CLI")) icon: {
++                    if (overrides.pinned) priv.claude_page = page;
++                    break :icon "infinity-claude";
++                } else if (std.mem.eql(u8, title, "Antigravity CLI")) icon: {
++                    if (overrides.pinned) priv.antigravity_page = page;
++                    break :icon "applications-development-symbolic";
++                } else if (std.mem.endsWith(u8, title, "YOLO")) "infinity-yolo-red" else null;
++                if (icon_name) |name| {
++                    tab.as(gtk.Widget).addCssClass("infinity-ai-tab");
++                    const icon = gio.ThemedIcon.new(name);
++                    defer icon.unref();
++                    page.setIcon(icon.as(gio.Icon));
++                }
++                if (std.mem.endsWith(u8, title, "YOLO") or std.mem.endsWith(u8, title, "EDIT")) page.setNeedsAttention(1);
++            }
++        }
+         // Create some property bindings
+         _ = tab.as(gobject.Object).bindProperty(
+             "title",
+@@ -620,6 +668,7 @@
+         ) orelse return false;
+         const page = tab_view.getPage(tab.as(gtk.Widget));
+
++        if (self.isInfinity() and page.getPinned() != 0) return false;
+         // Skip if this is the only tab in the existing window
+         if (tab_view.getNPages() <= 1) return false;
+
+@@ -633,6 +682,44 @@
+         );
+         window.as(gtk.Window).present();
+         return true;
++    }
++
++    fn isInfinity(self: *Self) bool {
++        _ = self;
++        return std.mem.eql(u8, std.mem.span(Application.default().as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY");
++    }
++
++    pub fn ensureInfinityCliTabs(self: *Self) void {
++        if (!self.isInfinity()) return;
++        const priv = self.private();
++        if (priv.local_ai_page == null and infinityLocalAiAvailable()) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic 'infinity-local-ai; exec zsh'" },
++                .title = "Infinity AI",
++                .pinned = true,
++            });
++        }
++        if (priv.codex_page == null and infinityCliInstalled("codex")) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch; exec zsh'" },
++                .title = "Codex CLI",
++                .pinned = true,
++            });
++        }
++        if (priv.claude_page == null and infinityCliInstalled("claude")) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic 'claude; exec zsh'" },
++                .title = "Claude CLI",
++                .pinned = true,
++            });
++        }
++        if (priv.antigravity_page == null and infinityCliInstalled("agy")) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic 'export PATH=\"$HOME/.local/bin:$PATH\"; agy; exec zsh'" },
++                .title = "Antigravity CLI",
++                .pinned = true,
++            });
++        }
+     }
+
+     pub fn toggleTabOverview(self: *Self) void {
+@@ -1543,6 +1630,31 @@
+         self.performBindingAction(.new_tab);
+     }
+
++    // Send terminal controls to the Shell controller without changing tab focus.
++    fn setInfinityControl(key: []const u8, value: []const u8) void {
++        const result = std.process.run(std.heap.page_allocator, @import("../../../global.zig").io(), .{
++            .argv = &.{ "gsettings", "--schemadir", "/usr/share/gnome-shell/extensions/ghostty@infinityos.org/schemas", "set", "org.infinityos.GhosTTY", key, value },
++        }) catch |err| {
++            log.warn("could not send InfinityTerminal control: {t}", .{err});
++            return;
++        };
++        defer std.heap.page_allocator.free(result.stdout);
++        defer std.heap.page_allocator.free(result.stderr);
++        if (!result.term.success()) log.warn("InfinityTerminal control failed", .{});
++    }
++
++    fn btnInfinityPinToggled(button: *gtk.ToggleButton, self: *Self) callconv(.c) void {
++        if (!self.isInfinity()) return;
++        setInfinityControl("pinned", if (button.getActive() != 0) "true" else "false");
++    }
++
++    fn btnInfinityHide(_: *gtk.Button, self: *Self) callconv(.c) void {
++        if (!self.isInfinity()) return;
++        var buffer: [32]u8 = undefined;
++        const request = std.fmt.bufPrint(&buffer, "{d}", .{glib.getRealTime()}) catch return;
++        setInfinityControl("hide-request", request);
++    }
++
+     fn tabOverviewCreateTab(
+         _: *adw.TabOverview,
+         self: *Self,
+@@ -1603,6 +1715,10 @@
+         _: *gtk.Window,
+         self: *Self,
+     ) callconv(.c) c_int {
++        if (self.isInfinity()) {
++            self.as(gtk.Window).minimize();
++            return @intFromBool(true);
++        }
+         if (self.getNeedsConfirmQuit()) {
+             // Show a confirmation dialog
+             const dialog: *CloseConfirmationDialog = .new(.window);
+@@ -1664,6 +1780,10 @@
+         self: *Self,
+     ) callconv(.c) c_int {
+         const priv = self.private();
++        if (self.isInfinity() and page.getPinned() != 0) {
++            priv.tab_view.closePageFinish(page, @intFromBool(false));
++            return @intFromBool(true);
++        }
+         const child = page.getChild();
+         const tab = gobject.ext.cast(Tab, child) orelse
+             return @intFromBool(false);
+@@ -1835,6 +1955,25 @@
+     ) callconv(.c) void {
+         const priv = self.private();
+         const page = priv.tab_view.getPage(tab.as(gtk.Widget));
++        if (self.isInfinity() and page.getPinned() != 0) {
++            // An empty pinned tab cannot be closed, so give it a new shell.
++            const title: ?[:0]const u8 = if (page == priv.local_ai_page)
++                "Infinity AI"
++            else if (page == priv.codex_page)
++                "Codex CLI"
++            else if (page == priv.claude_page)
++                "Claude CLI"
++            else if (page == priv.antigravity_page)
++                "Antigravity CLI"
++            else
++                null;
++            tab.getSplitTree().newSplit(.right, null, .{
++                .command = .{ .direct = &.{ "/usr/bin/zsh", "-i" } },
++                .title = title,
++            }) catch |err| log.err("unable to restore pinned terminal: {t}", .{err});
++            return;
++        }
++
+         // TODO: connect close page handler to tab to check for confirmation
+         priv.tab_view.closePage(page);
+     }
+@@ -1862,7 +2001,17 @@
+         page: ?*adw.TabPage,
+         self: *Self,
+     ) callconv(.c) void {
+-        self.private().context_menu_page = page;
++        const priv = self.private();
++        priv.context_menu_page = page;
++        const action_map = gobject.ext.cast(gio.ActionMap, self) orelse return;
++        const action = gobject.ext.cast(gio.SimpleAction, action_map.lookupAction("yolo-mode") orelse return) orelse return;
++        action.setEnabled(@intFromBool(page != null and
++            (page == priv.codex_page or page == priv.claude_page)));
++        const local_action = gobject.ext.cast(gio.SimpleAction, action_map.lookupAction("local-ai-edit") orelse return) orelse return;
++        local_action.setEnabled(@intFromBool(page != null and page == priv.local_ai_page));
++        const close_action = gobject.ext.cast(gio.SimpleAction, action_map.lookupAction("close-context-tab") orelse return) orelse return;
++        close_action.setEnabled(@intFromBool(page != null and page.?.getPinned() == 0 and
++            page.?.getChild().hasCssClass("infinity-ai-tab") == 0));
+     }
+
+     fn surfaceClipboardWrite(
+@@ -2091,6 +2240,49 @@
+         self.performBindingAction(.new_tab);
+     }
+
++    fn actionCloseContextTab(
++        _: *gio.SimpleAction,
++        _: ?*glib.Variant,
++        self: *Self,
++    ) callconv(.c) void {
++        const priv = self.private();
++        const page = priv.context_menu_page orelse return;
++        if (page.getPinned() != 0 or page.getChild().hasCssClass("infinity-ai-tab") != 0) return;
++        priv.tab_view.closePage(page);
++    }
++
++    fn actionYoloMode(
++        _: *gio.SimpleAction,
++        _: ?*glib.Variant,
++        self: *Self,
++    ) callconv(.c) void {
++        const priv = self.private();
++        const page = priv.context_menu_page orelse return;
++        if (page == priv.codex_page) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic '/usr/libexec/infinityos/codex-launch --yolo; exec zsh'" },
++                .title = "Codex YOLO",
++            });
++        } else if (page == priv.claude_page) {
++            self.newTabForWindow(null, .{
++                .command = .{ .shell = "zsh -ic 'claude --dangerously-skip-permissions; exec zsh'" },
++                .title = "Claude YOLO",
++            });
++        }
++    }
++
++    fn actionLocalAiEdit(
++        _: *gio.SimpleAction,
++        _: ?*glib.Variant,
++        self: *Self,
++    ) callconv(.c) void {
++        if (self.private().context_menu_page != self.private().local_ai_page) return;
++        self.newTabForWindow(null, .{
++            .command = .{ .shell = "zsh -ic 'infinity-local-ai --edit; exec zsh'" },
++            .title = "Infinity AI EDIT",
++        });
++    }
++
+     fn actionPromptContextTabTitle(
+         _: *gio.SimpleAction,
+         _: ?*glib.Variant,
+@@ -2341,6 +2533,9 @@
+             // Bindings
+             class.bindTemplateChildPrivate("tab_overview", .{});
+             class.bindTemplateChildPrivate("tab_bar", .{});
++            class.bindTemplateCallback("infinity_pin_toggled", &btnInfinityPinToggled);
++            class.bindTemplateCallback("infinity_hide", &btnInfinityHide);
++
+             class.bindTemplateChildPrivate("tab_view", .{});
+             class.bindTemplateChildPrivate("toolbar", .{});
+             class.bindTemplateChildPrivate("toast_overlay", .{});
+--- a/src/apprt/gtk/class/Overrides.zig
++++ b/src/apprt/gtk/class/Overrides.zig
+@@ -11,10 +11,11 @@
+ const Overrides = @This();
+ const ParseError = Allocator.Error || error{ValueRequired};
+
+-command: ?configpkg.Command,
+-shell_integration: ?configpkg.Config.ShellIntegration,
+-working_directory: ?[:0]const u8,
+-title: ?[:0]const u8,
++command: ?configpkg.Command = null,
++shell_integration: ?configpkg.Config.ShellIntegration = null,
++working_directory: ?[:0]const u8 = null,
++pinned: bool = false,
++title: ?[:0]const u8 = null,
+
+ pub const none: Overrides = .{
+     .command = null,
+--- a/src/apprt/gtk/class/surface.zig
++++ b/src/apprt/gtk/class/surface.zig
+@@ -1874,6 +1874,7 @@
+         const priv: *Private = self.private();
+
+         const actions = [_]ext.actions.Action(Self){
++            .init("close-pane", actionClosePane, null),
+             .init(
+                 "prompt-title",
+                 actionPromptTitle,
+@@ -2702,6 +2703,14 @@
+     //---------------------------------------------------------------
+     // Signal Handlers
+
++    pub fn actionClosePane(
++        _: *gio.SimpleAction,
++        _: ?*glib.Variant,
++        self: *Self,
++    ) callconv(.c) void {
++        // Keep the split tree's normal running-process confirmation.
++        self.close();
++    }
+     pub fn actionPromptTitle(
+         _: *gio.SimpleAction,
+         _: ?*glib.Variant,
+--- a/src/apprt/gtk/ui/1.4/window.blp
++++ b/src/apprt/gtk/ui/1.4/window.blp
+@@ -68,6 +68,7 @@
+         [end]
+         Gtk.Box {
+           Gtk.ToggleButton {
++            visible: false;
+             icon-name: "view-grid-symbolic";
+             tooltip-text: _("View Open Tabs");
+             active: bind tab_overview.open bidirectional;
+@@ -76,6 +77,7 @@
+           }
+
+           Gtk.MenuButton {
++            visible: false;
+             notify::active => $notify_menu_active();
+             icon-name: "open-menu-symbolic";
+             menu-model: main_menu;
+@@ -123,6 +125,7 @@
+           visible: bind $titlebar_style_is_tabs(template.titlebar-style) as <bool>;
+
+           Gtk.ToggleButton {
++            visible: false;
+             styles [
+               "flat",
+             ]
+@@ -134,7 +137,33 @@
+             focus-on-click: false;
+           }
+
++
++          Gtk.ToggleButton {
++            styles [
++              "flat",
++            ]
++
++            icon-name: "view-pin-symbolic";
++            tooltip-text: _("Keep InfinityTerminal open");
++            toggled => $infinity_pin_toggled();
++            can-focus: false;
++            focus-on-click: false;
++          }
++
++          Gtk.Button {
++            styles [
++              "flat",
++            ]
++
++            icon-name: "window-close-symbolic";
++            tooltip-text: _("Hide InfinityTerminal");
++            clicked => $infinity_hide();
++            can-focus: false;
++            focus-on-click: false;
++          }
++
+           Gtk.MenuButton {
++            visible: false;
+             styles [
+               "flat",
+             ]
+@@ -338,6 +367,22 @@
+
+ menu tab_context_menu {
+   item {
++    label: _("Enable disk editing in a new tab");
++    action: "win.local-ai-edit";
++  }
++
++  item {
++    label: _("Start YOLO mode in a red tab");
++    action: "win.yolo-mode";
++  }
++
++  item {
++    label: _("Close Tab");
++    action: "win.close-context-tab";
++    hidden-when: "action-disabled";
++  }
++
++  item {
+     label: _("Change Tab Title…");
+     action: "win.prompt-context-tab-title";
+   }
+--- a/src/apprt/gtk/ui/1.0/surface.blp
++++ b/src/apprt/gtk/ui/1.0/surface.blp
+@@ -336,6 +336,11 @@
+   }
+
+   section {
++    item {
++      label: _("Close Terminal Pane");
++      action: "surface.close-pane";
++    }
++
+     submenu {
+       label: _("Split");
+
+@@ -415,25 +420,14 @@
+   }
+
+   section {
+-    submenu {
+-      label: _("Config");
+-
+-      item {
+-        label: _("Open Configuration in OS Editor");
+-        action: "app.open-config";
+-        target: "os-open";
+-      }
+-
+-      item {
+-        label: _("Open Configuration in New Window");
+-        action: "app.open-config";
+-        target: "new-window";
+-      }
+-
+-      item {
+-        label: _("Reload Configuration");
+-        action: "app.reload-config";
+-      }
++    item {
++      label: _("Preferences…");
++      action: "app.open-config";
++      target: "os-open";
++    }
++    item {
++      label: _("Reload Configuration");
++      action: "app.reload-config";
+     }
+   }
+ }
+--- a/po/pl.po
++++ b/po/pl.po
+@@ -1132,3 +1132,9 @@
+ #: src/input/command.zig:709
+ msgid "Put a little Ghostty in your terminal."
+ msgstr "Wstaw małego Ghostty do terminala."
++
++msgid "Preferences…"
++msgstr "Preferencje…"
++
++msgid "Close Terminal Pane"
++msgstr "Zamknij podział terminala"
+--- a/src/shell-integration/zsh/ghostty-integration
++++ b/src/shell-integration/zsh/ghostty-integration
+@@ -230,6 +230,16 @@
+         (( _ghostty_state = 1 ))
+     }
+
++    # Powerlevel10k rebuilds PS1 after precmd. Let it emit OSC 133 on
++    # every redraw. A fallback initial mark at ZLE line-init would mark
++    # the last row as a new prompt and leave the first row behind on split.
++    builtin local -i p10k_marks=0
++    if (( $+functions[_p9k_precmd] )) && [[ ${POWERLEVEL9K_TERM_SHELL_INTEGRATION-true} == true ]]; then
++        builtin typeset -g POWERLEVEL9K_TERM_SHELL_INTEGRATION=true
++        p10k_marks=1
++        _ghostty_precmd _ghostty_preexec() { builtin true; }
++    fi
++
+     # Enable reporting current working dir to terminal. Ghostty supports
+     # the kitty-shell-cwd format.
+     #
+@@ -290,7 +300,7 @@
+     # emit 133;B to mark the input area, which is needed for click-to-move.
+     (( $+functions[_ghostty_zle_line_init] )) || _ghostty_zle_line_init() { builtin true; }
+     functions[_ghostty_zle_line_init]="
+-        if [[ \$PS1 != *$'%{\\e]133;A'* ]]; then
++        if (( ! $p10k_marks )) && [[ \$PS1 != *$'%{\\e]133;A'* ]]; then
+             builtin print -nu \$_ghostty_fd '\\e]133;P;k=i\\a\\e]133;B\\a'
+         fi
+     "${functions[_ghostty_zle_line_init]}

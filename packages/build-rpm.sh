@@ -4,9 +4,9 @@ set -euo pipefail
 package=${1:?Usage: packages/build-rpm.sh infinity-config|infinity-setup|infinity-terminal|infinity-updater|infinityos-fluxcast|infinityos-repos|infinityos-wallpapers|infinityos-ramdrive|infinityos-shell-extensions}
 case "$package" in
   infinity-config) version=1.0.0 ;;
-  infinity-setup) version=1.1.0 ;;
-  infinity-terminal) version=1.3.1 ;;
-  infinity-updater) version=1.1.1 ;;
+  infinity-setup) version=1.1.1 ;;
+  infinity-terminal) version=1.4.0 ;;
+  infinity-updater) version=1.1.2 ;;
   infinityos-fluxcast) version=0.3.2 ;;
   infinityos-repos) version=1.0.0 ;;
   infinityos-wallpapers) version=1.1.0 ;;
@@ -218,6 +218,8 @@ elif [[ "$package" == infinity-setup ]]; then
     "$work/source/$package-$version/usr/share/polkit-1/actions" \
     "$work/source/$package-$version/etc/xdg/autostart" \
     "$work/source/$package-$version/usr/share/licenses/infinity-setup"
+  install -m 0755 "$repo/root/usr/libexec/infinityos-install-proview" \
+    "$work/source/$package-$version/usr/libexec/infinityos-update-proview"
   # App catalog artwork stays private so a future RPM can own its real icon.
   # Launcher catalog icons stay private; InfinityTerminal owns its tab icons.
   install -m 0644 "$repo/packages/infinity-setup/root/usr/share/infinityos/launcher-icons/infinity-setup.png" \

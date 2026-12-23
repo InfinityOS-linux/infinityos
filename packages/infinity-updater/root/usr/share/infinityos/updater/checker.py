@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 from release import available_release, installed_version, load_manifest
 from github_update import check_github_updates
+from managed_tools import check_tools
 from pending import OFFLINE, failed_result, package_key, read_result
 from pending import packages as pending_packages
 from compatibility import classify_updates
@@ -123,6 +124,9 @@ def check_updates(report=None):
     github_updates, github_errors = check_github_updates()
     updates.extend(github_updates)
     errors.extend(github_errors)
+    tools, tool_errors = check_tools()
+    updates.extend(tools)
+    errors.extend(tool_errors)
 
     for scope in ('system', 'user'):
         report('System Flatpaks' if scope == 'system' else 'Your Flatpaks')

@@ -97,6 +97,8 @@ def allowed(command):
                 args[1] in ('esde', 'steam') and
                 (args[2:] == [uid] if args[0] == 'activate' else
                  all(re.fullmatch(r'[A-Za-z0-9_.+-]+', item) for item in args[2:])))
+    if program == '/usr/libexec/infinityos-update-proview':
+        return args == ['--update']
     if program == '/usr/libexec/infinityos-upgrade-system':
         return not args or (len(args) == 2 and args[0] == '--local-rpm' and
                             args[1].startswith('/tmp/infinity-updater-rpm-') and

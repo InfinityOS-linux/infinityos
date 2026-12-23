@@ -1,0 +1,26 @@
+name: Check InfinityApps catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/infinity-setup/root/usr/share/infinityos/launcher*.py'
+      - 'scripts/check-infinity-catalog'
+      - '.github/workflows/check-catalog.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: scripts/check-infinity-catalog
+        env:
+          GH_TOKEN: ${{ github.token }}

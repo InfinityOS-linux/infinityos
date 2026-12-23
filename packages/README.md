@@ -8,7 +8,7 @@ The image build refuses an RPM from a different commit, including an older
 published package with the same version number. Build a new image from the
 repository's `kiwi-build` wrapper, which uses a fresh source archive.
 
-Edit the app files under `packages/infinity-config/root/`, `packages/infinity-setup/root/`, `packages/infinity-terminal/root/`, or `packages/infinity-updater/root/`. Terminal engine changes belong in `ghostty/ghostty-1.3.1-infinity.patch`. `packages/build-rpm.sh` builds one package locally with Docker. For example:
+Edit the app files under `packages/infinity-config/root/`, `packages/infinity-setup/root/`, `packages/infinity-terminal/root/`, or `packages/infinity-updater/root/`. Terminal engine changes belong in `ghostty/ghostty-1.4.0-infinity.patch`. `packages/build-rpm.sh` builds one package locally with Docker. For example:
 
 ```sh
 packages/build-rpm.sh infinity-config
@@ -47,6 +47,14 @@ sudo dnf install infinityos-repos infinity-config infinity-setup infinity-termin
 sudo dnf upgrade
 ```
 
-InfinityApps downloads the latest GitHub release RPMs for Storytold apps and OpenGamepadUI when selected. These third-party RPMs are installed directly, so their future upgrades do not come from the Infinity OS repository. Docker CE is installed from Docker's official Fedora repository, which stays disabled until Docker is selected.
+InfinityApps downloads the latest GitHub release RPMs for Storytold apps and OpenGamepadUI when selected. InfinityUpdater checks these directly installed RPMs and supported GitHub AppImages against upstream releases. The streaming services share one launcher update while at least one service is installed. Updating the launcher preserves individual shortcuts. Docker CE is installed from Docker's official Fedora repository, which stays disabled until Docker is selected.
 
 See [Beta updates](beta/README.md) for staging packages, promoting changes and restoring stable versions.
+
+## Application maintenance
+
+Run `scripts/check-infinity-catalog` with a user Flathub remote for a live check of both supported architectures. It checks release metadata, the shared streaming launcher, Flatpak IDs and Droidloom feeds. The separate catalog workflow runs weekly, on relevant pushes to main or on request. Network failures are reported separately from the offline source tests.
+
+InfinityUpdater recognizes npm-managed Codex and Claude CLI links under the user's local prefix. It only offers stable newer versions, checks the selected version again before installation and leaves other CLI installations alone. The setup package provides the fixed Proview update helper. The helper accepts the known original 1.19 checksum on each architecture and verifies 1.21 before replacing the old executable. Future releases must refresh the old and new checksum pairs together. The original image manifest records build-time versions.
+
+InfinityTerminal 1.4.0 uses Zig 0.17.0. Apply the consolidated patch with zero fuzz and regenerate GTK resources. Verify the pinned shell and assistant tabs, command and script tabs, pane close confirmation, preferences, split prompt redraw and the Shell pin and hide controls before promotion on each architecture.

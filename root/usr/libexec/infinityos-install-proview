@@ -3,12 +3,14 @@ set -euo pipefail
 
 case "$(uname -m)" in
     aarch64)
-        asset=Proview-v1.19-linux-arm64.AppImage
-        checksum=f27f9fd94694fb121e37067114cf59d2660b592ce77288d6c84d8c499537562f
+        asset=Proview-v1.21-linux-arm64.AppImage
+        checksum=fd253e915ac3232b769a8814076bf99fea8f778f96be079ce809fe83fcaacce9
+        previous=f27f9fd94694fb121e37067114cf59d2660b592ce77288d6c84d8c499537562f
         ;;
     x86_64)
-        asset=Proview-v1.19-linux-amd64.AppImage
-        checksum=5d334286d02a743bdad93513047323c73affbd0b3ff1ad68801ad7c4cd83be2a
+        asset=Proview-v1.21-linux-amd64.AppImage
+        checksum=9a22ad2383c4cd19567cdb50e2f85446d252a719351f9bd07a76f0b39a047fed
+        previous=5d334286d02a743bdad93513047323c73affbd0b3ff1ad68801ad7c4cd83be2a
         ;;
     *)
         echo "Unsupported Proview architecture: $(uname -m)" >&2
@@ -16,13 +18,37 @@ case "$(uname -m)" in
         ;;
 esac
 
-install -d -m 0755 /opt/proview
-if [[ -f /opt/proview/Proview.AppImage ]] &&
-    printf '%s  %s\n' "$checksum" /opt/proview/Proview.AppImage | sha256sum --check --status; then
-    chmod 0755 /opt/proview/Proview.AppImage
+target=/opt/proview/Proview.AppImage
+matches() {
+    [[ -f $target && ! -L $target ]] &&
+        printf '%s  %s\n' "$1" "$target" | sha256sum --check --status
+}
+
+# On existing desktops only upgrade an unmodified, known previous release.
+# Image creation calls this installer with no arguments.
+if (( $# )); then
+    [[ $# == 1 && ( $1 == --check || $1 == --update ) ]] || exit 2
+    if ! matches "$previous"; then
+        [[ $1 == --check ]] && exit 0
+        matches "$checksum" && exit 0
+        echo 'Proview installation changed. Refresh the update list.' >&2
+        exit 1
+    fi
+    if [[ $1 == --check ]]; then
+        version=${asset#Proview-v}
+        echo "${version%%-linux-*}"
+        exit 0
+    fi
+elif matches "$checksum"; then
+    chmod 0755 "$target"
     exit 0
 fi
-curl --fail --location --retry 3 --output /opt/proview/Proview.AppImage \
-    "https://github.com/emanuelelongo/proview/releases/download/v1.19/$asset"
-printf '%s  %s\n' "$checksum" /opt/proview/Proview.AppImage | sha256sum --check --status
-chmod 0755 /opt/proview/Proview.AppImage
+
+install -d -m 0755 /opt/proview
+temporary=$(mktemp /opt/proview/.update-XXXXXXXX)
+trap 'rm -f -- "$temporary"' EXIT
+curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 180 --output "$temporary" \
+    "https://github.com/emanuelelongo/proview/releases/download/v1.21/$asset"
+printf '%s  %s\n' "$checksum" "$temporary" | sha256sum --check --status
+chmod 0755 "$temporary"
+mv -fT -- "$temporary" "$target"

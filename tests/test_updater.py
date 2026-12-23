@@ -61,6 +61,7 @@ class UpdaterTests(unittest.TestCase):
         self.addCleanup(latest.stop)
         github = patch.object(checker, 'check_github_updates', return_value=([], []))
         github.start()
+        self.enterContext(patch.object(checker, 'check_tools', return_value=([], [])))
         self.addCleanup(github.stop)
 
     def test_check_reports_source_before_running_it(self):
@@ -430,6 +431,71 @@ class UpdaterTests(unittest.TestCase):
             github_update.install_github_update('storytold/photocraft')
         self.assertEqual(run.call_args.args[0][:3],
                          ['pkexec', '/usr/libexec/infinityos-upgrade-system', '--local-rpm'])
+
+    def _streaming_fixture(self):
+        import launcher_media as media
+        self.enterContext(patch.object(github_update.os, 'uname',
+                                      return_value=SimpleNamespace(machine='x86_64')))
+        self.enterContext(patch.object(github_update, '_installed', return_value={}))
+        binary, first = media.paths('netflix', self.home)
+        _, second = media.paths('hulu', self.home)
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b'old')
+        binary.chmod(0o755)
+        first.parent.mkdir(parents=True)
+        first.write_text('custom Netflix shortcut')
+        second.write_text('custom Hulu shortcut')
+        return media.REPOSITORY, binary, first, second
+
+    def test_streaming_services_share_one_update_without_rewriting_shortcuts(self):
+        source, binary, first, second = self._streaming_fixture()
+        digest = 'sha256:' + hashlib.sha256(b'new').hexdigest()
+        def download(app, arch, directory):
+            self.assertEqual((app.source, arch), (source, 'x86_64'))
+            path = Path(directory) / 'new.AppImage'
+            path.write_bytes(b'new')
+            return path
+        with patch.object(github_update, 'latest_appimage_asset',
+                          return_value=({'tag_name': 'v1'}, {'digest': digest})) as fetch:
+            updates, errors = github_update.check_github_updates(self.home)
+            self.assertEqual(errors, [])
+            self.assertEqual(updates, [{'kind': 'InfinityApps AppImage', 'source': source,
+                                        'name': 'Streaming Service Launcher', 'version': 'v1'}])
+            self.assertEqual(len(updater.install_commands(updates)), 1)
+            with patch('launcher_backend._latest_appimage', side_effect=download):
+                github_update.install_github_update(source, self.home)
+            self.assertEqual(binary.read_bytes(), b'new')
+            self.assertTrue(os.access(binary, os.X_OK))
+            self.assertEqual(first.read_text(), 'custom Netflix shortcut')
+            self.assertEqual(second.read_text(), 'custom Hulu shortcut')
+            self.assertEqual(github_update.check_github_updates(self.home), ([], []))
+            fetch.assert_called_once()
+
+    def test_streaming_failure_and_last_service_removal_keep_previous_binary(self):
+        source, binary, first, second = self._streaming_fixture()
+        with patch('launcher_backend._latest_appimage', side_effect=RuntimeError('checksum')) as download:
+            with self.assertRaisesRegex(RuntimeError, 'checksum'):
+                github_update.install_github_update(source, self.home)
+            first.unlink()
+            second.unlink()
+            with patch.object(github_update, 'latest_appimage_asset') as fetch:
+                self.assertEqual(github_update.check_github_updates(self.home), ([], []))
+                fetch.assert_not_called()
+            with self.assertRaises(ValueError):
+                github_update.install_github_update(source, self.home)
+            download.assert_called_once()
+        self.assertEqual(binary.read_bytes(), b'old')
+        self.assertFalse(first.exists() or second.exists())
+
+    def test_streaming_does_not_offer_x64_launcher_on_arm(self):
+        source, binary, _, _ = self._streaming_fixture()
+        with patch.object(github_update.os, 'uname', return_value=SimpleNamespace(machine='aarch64')), \
+                patch.object(github_update, 'latest_appimage_asset') as fetch:
+            self.assertEqual(github_update.check_github_updates(self.home), ([], []))
+            fetch.assert_not_called()
+            with self.assertRaises(ValueError):
+                github_update.install_github_update(source, self.home)
+        self.assertEqual(binary.read_bytes(), b'old')
 
     def test_twindesk_appimage_update_is_found_and_installed_by_updater(self):
         app = next(app for app in github_update.APPS if app.name == 'TwinDesk')

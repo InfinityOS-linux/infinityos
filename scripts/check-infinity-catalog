@@ -1,0 +1,60 @@
+#!/usr/bin/python3 -B
+"""Check optional application sources without installing or launching anything."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
+                       'packages/infinity-setup/root/usr/share/infinityos'))
+import launcher_android
+import launcher_backend as catalog
+import launcher_media
+
+
+class ReleaseAuth(urllib.request.BaseHandler):
+    def https_request(self, request):
+        token = os.environ.get('GH_TOKEN')
+        if token and request.host == 'api.github.com':
+            request.add_unredirected_header('Authorization', 'Bearer ' + token)
+        return request
+
+
+def main():
+    urllib.request.install_opener(urllib.request.build_opener(ReleaseAuth()))
+    errors = []
+    for arch in ('x86_64', 'aarch64'):
+        ids = set(subprocess.check_output([
+            'flatpak', 'remote-ls', '--user', '--app', '--arch=' + arch,
+            '--columns=application', 'flathub'], text=True, timeout=120).splitlines())
+        apps = [app for app in catalog.APPS if catalog.available(app, arch)]
+        streaming = {app.source for app in apps if app.kind == 'streaming'}
+        if streaming:
+            if streaming != set(launcher_media.SERVICES):
+                errors.append('Streaming catalog does not match the launchers')
+            apps.append(catalog.App('Multimedia', 'Streaming Service Launcher',
+                                    'github-appimage', launcher_media.REPOSITORY, '', True))
+        for app in apps:
+            try:
+                if app.kind == 'flatpak':
+                    if app.source not in ids:
+                        raise ValueError(f'{app.source} missing from Flathub')
+                elif app.kind in ('github-rpm', 'winboat-rpm'):
+                    catalog.latest_rpm_asset(app, arch)
+                elif app.kind == 'github-appimage':
+                    catalog.latest_appimage_asset(app, arch)
+                elif app.kind == 'droidloom':
+                    launcher_android.resolve_packages(arch)
+                else:
+                    continue
+                print(f'{arch}  {app.name}')
+            except (OSError, ValueError, RuntimeError, KeyError) as error:
+                errors.append(f'{arch}  {app.name}  {error}')
+    for message in errors:
+        print(message, file=sys.stderr)
+    return int(bool(errors))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

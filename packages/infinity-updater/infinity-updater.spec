@@ -1,5 +1,5 @@
 Name:           infinity-updater
-Version:        1.1.1
+Version:        1.1.2
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS update indicator and package updater
 License:        GPL-3.0-or-later
@@ -23,6 +23,7 @@ Requires:       infinityos-shell-extensions >= 1.0.0
 Requires:       infinity-setup >= 1.0.1
 Requires:       infinityos-flatpak-ref-update
 Requires:       infinityos-droidloom-update
+Requires:       infinityos-proview-update
 Requires:       python3-rpm
 Requires:       python3-libdnf5
 Requires:       /usr/bin/notify-send
@@ -98,6 +99,9 @@ fi
 /usr/lib/systemd/user/graphical-session.target.wants/infinity-nvidia-notice.timer
 
 %changelog
+* Wed Dec 23 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.2-1
+- Check the shared streaming launcher, Proview and managed CLI tools for updates.
+
 * Sat Nov 14 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.1-1
 - Apply selected updates in one authorization session
 

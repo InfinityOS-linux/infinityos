@@ -13,11 +13,24 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import launcher_android as android
+import launcher_backend
+import launcher_media as media
 from launcher_backend import (APPS, _latest_rpm, appimage_paths, available, install,
                               installed, latest_appimage_asset, latest_rpm_asset, run_privileged)
 
 RELEASE_TTL = 3600
 STALE_RELEASE_TTL = 86400
+STREAMING = launcher_backend.App('Multimedia', 'Streaming Service Launcher', 'github-appimage',
+                                 media.REPOSITORY, '', x86_only=True)
+
+
+def _streaming_binary(home):
+    # Removing the last service deliberately leaves its shared binary behind.
+    if available(STREAMING):
+        for service in media.SERVICES:
+            if media.installed(service, home):
+                return media.paths(service, home)[0]
+    return None
 
 
 def _installed():
@@ -99,7 +112,7 @@ def check_github_updates(home=None):
     except (OSError, subprocess.SubprocessError) as error:
         installed_rpms = {}
         errors.append('InfinityApps RPM: ' + str(error))
-    for app in APPS:
+    for app in (*APPS, STREAMING):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             errors.append("InfinityApps: check timed out; some apps could not be checked")
@@ -107,8 +120,14 @@ def check_github_updates(home=None):
         appimage = app.kind == 'github-appimage'
         droidloom = app.kind == 'droidloom'
         if appimage or droidloom:
-            if not available(app) or not installed(app, home):
+            if app is STREAMING:
+                binary = _streaming_binary(home)
+                if binary is None:
+                    continue
+            elif not available(app) or not installed(app, home):
                 continue
+            elif appimage:
+                binary, _desktop = appimage_paths(app, home)
             if droidloom:
                 state = android.read_json(android.READY)
                 spec = android.read_json(android.CELL_SPEC)
@@ -164,7 +183,6 @@ def check_github_updates(home=None):
                     updates.append({'kind': 'InfinityApps Android', 'name': 'Droidloom',
                                     'version': version, 'source': app.source})
             elif appimage:
-                binary, _desktop = appimage_paths(app, home)
                 with binary.open('rb') as current:
                     digest = hashlib.file_digest(current, 'sha256').hexdigest()
                 if digest != cached['digest'][7:]:
@@ -181,6 +199,17 @@ def check_github_updates(home=None):
 
 
 def install_github_update(source, home=None):
+    if source == STREAMING.source:
+        binary = _streaming_binary(home)
+        if binary is None:
+            raise ValueError('No supported streaming service is installed.')
+        # Stage on the same filesystem so verification failures leave the working
+        # executable and every user-selected service shortcut untouched.
+        with tempfile.TemporaryDirectory(dir=binary.parent) as directory:
+            package = launcher_backend._latest_appimage(STREAMING, os.uname().machine, directory)
+            package.chmod(0o755)
+            package.replace(binary)
+        return
     app = next((app for app in APPS if app.source == source and
                 app.kind in ('github-rpm', 'winboat-rpm', 'github-appimage')), None)
     if app is None:

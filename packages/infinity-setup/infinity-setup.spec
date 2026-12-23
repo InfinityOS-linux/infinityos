@@ -1,5 +1,5 @@
 Name:           infinity-setup
-Version:        1.1.0
+Version:        1.1.1
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        InfinityOS Welcome and InfinityApps application chooser
 License:        GPL-3.0-or-later
@@ -9,6 +9,7 @@ BuildArch:      noarch
 Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
 Provides:       infinityos-droidloom-update
+Provides:       infinityos-proview-update
 Obsoletes:      infinity-launcher < 1.0.1
 Requires:       infinityos-phone-panel >= 3
 Requires:       infinityos-droidloom-presenter = 0.1.0-66.%{release}
@@ -129,6 +130,7 @@ fi
 /usr/libexec/infinityos-steam-hdr
 /usr/lib/systemd/user-environment-generators/80-infinityos-steam-hdr
 /usr/libexec/infinityos-install-session
+/usr/libexec/infinityos-update-proview
 /usr/libexec/infinityos-tv-enter
 /usr/libexec/infinityos-tv-run
 /usr/libexec/infinityos-tv-steam-splash
@@ -160,6 +162,9 @@ fi
 /etc/xdg/autostart/infinity-setup.desktop
 
 %changelog
+* Wed Dec 23 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.1-1
+- Add the packaged Welcome preview and Proview update helper, refresh the app catalog and xone driver.
+
 * Sat Dec 05 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.0-1
 - Ship the English and Polish first-login wizard with shared setup installers
 

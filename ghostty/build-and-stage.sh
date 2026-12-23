@@ -6,7 +6,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 revision=$("$repo/scripts/infinityos-source-revision" "$repo")
 work=${INFINITY_GHOSTTY_WORK_DIR:-"$repo/../build/ghostty"}
 mkdir -p "$work/source" "$work/install"
-builder=${INFINITY_GHOSTTY_BUILDER_IMAGE:-infinityos-ghostty-builder:f44}
+builder=${INFINITY_GHOSTTY_BUILDER_IMAGE:-infinityos-ghostty-builder:f45}
 platform_args=()
 if [[ -n ${INFINITY_TARGET_PLATFORM:-} ]]; then
 	platform_args=(--platform "$INFINITY_TARGET_PLATFORM")
@@ -23,32 +23,28 @@ if [[ -x "$cache/usr/bin/ghostty" && -d "$cache/usr/share/ghostty" ]]; then
     cp -a "$cache/usr" "$work/install/usr"
     printf 'Reusing verified renderer identity %s\n' "$cache_key"
 else
-archive="$work/ghostty-1.3.1.tar.gz"
+archive="$work/ghostty-1.4.0.tar.gz"
 if [[ ! -f "$archive" ]]; then
-	curl -fL --retry 3 'https://release.files.ghostty.org/1.3.1/ghostty-1.3.1.tar.gz' -o "$archive"
+	curl -fL --retry 3 'https://release.files.ghostty.org/1.4.0/ghostty-1.4.0.tar.gz' -o "$archive"
 fi
 python3 - "$archive" <<'PY'
 import hashlib, pathlib, sys
 actual = hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest()
-assert actual == '3349d25600ffbda281197a18314f7d18791969cffe9474f0ff16a45a9ebfccdb', actual
+assert actual == 'cb188ac6c3a8278d5fd7bfef15d8c017104c87f638b5560eb38024a71ae0f005', actual
 PY
 
-rm -rf "$work/source/ghostty-1.3.1" "$work/install/usr"
+rm -rf "$work/source/ghostty-1.4.0" "$work/install/usr"
 tar -xzf "$archive" -C "$work/source"
-patch -d "$work/source/ghostty-1.3.1" -p1 < "$repo/ghostty/ghostty-1.3.1-infinity.patch"
-patch -d "$work/source/ghostty-1.3.1" -p1 < "$repo/ghostty/ghostty-1.3.1-native-controls.patch"
-patch -d "$work/source/ghostty-1.3.1" -p1 < "$repo/ghostty/ghostty-1.3.1-single-window.patch"
-patch -d "$work/source/ghostty-1.3.1" -p1 < "$repo/ghostty/ghostty-1.3.1-preferences.patch"
-patch -d "$work/source/ghostty-1.3.1" -p1 < "$repo/ghostty/ghostty-1.3.1-pane-controls.patch"
-rm -f "$work/source/ghostty-1.3.1/src/apprt/gtk/ghostty_resources.c" \
-	"$work/source/ghostty-1.3.1/src/apprt/gtk/ghostty_resources.h"
+patch --batch --fuzz=0 -d "$work/source/ghostty-1.4.0" -p1 < "$repo/ghostty/ghostty-1.4.0-infinity.patch"
+rm -f "$work/source/ghostty-1.4.0/src/apprt/gtk/ghostty_resources.c" \
+	"$work/source/ghostty-1.4.0/src/apprt/gtk/ghostty_resources.h"
 
 docker run --rm ${platform_args[@]+"${platform_args[@]}"} \
-	-v "$work/source/ghostty-1.3.1:/src" \
+	-v "$work/source/ghostty-1.4.0:/src" \
 	-v "$work/install:/out" \
-	-v infinityos-zig-cache:/root/.cache/zig \
+	-v infinityos-zig-017-cache:/root/.cache/zig \
 	-w /src "$builder" \
-	bash -lc 'DESTDIR=/out zig build --prefix /usr -Doptimize=ReleaseFast -Dcpu=baseline'
+	bash -lc 'DESTDIR=/out zig build --prefix /usr -Doptimize=ReleaseFast -Dcpu=baseline -Dversion-string=1.4.0'
 
 mkdir -p "$(dirname "$cache")"
 cache_stage=$(mktemp -d "${cache}.XXXXXX")
@@ -71,4 +67,4 @@ if [[ -d "$work/install/usr/share/terminfo" ]]; then
 fi
 install -d "$work/install/usr/share/infinityos"
 printf '%s\n' "$revision" > "$work/install/usr/share/infinityos/ghostty-build-revision"
-printf 'Staged InfinityTerminal from Ghostty 1.3.1 for %s\n' "$(docker run --rm ${platform_args[@]+"${platform_args[@]}"} "$builder" uname -m)"
+printf 'Staged InfinityTerminal from Ghostty 1.4.0 for %s\n' "$(docker run --rm ${platform_args[@]+"${platform_args[@]}"} "$builder" uname -m)"

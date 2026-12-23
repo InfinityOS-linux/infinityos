@@ -64,7 +64,7 @@ _infinity_bracketed_paste() {
 }
 
 # Alt+C copies the selected command text to the system clipboard using OSC 52.
-# Ghostty 1.3.1 permits clipboard writes by default. Alt+W/Ctrl+Y remain the
+# Ghostty 1.4.0 permits clipboard writes by default. Alt+W/Ctrl+Y remain the
 # native Zsh copy/paste pair for the command line.
 _infinity_copy_region() {
     (( REGION_ACTIVE && MARK != CURSOR )) || return 0

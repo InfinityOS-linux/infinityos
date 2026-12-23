@@ -68,8 +68,8 @@ GITHUB_APPIMAGES = {
 
 
 DRIVERS = {
-    "xone": ("dlundqvist/xone", "f2aa9fe01103d7600553b505b298ff0bd47ff280",
-             "a41601d1c4eb974fe5f9edd8e5ed45ef738e73b8f478e5e605cc59cd9a9960fc", "xone", "0.5.8"),
+    "xone": ("dlundqvist/xone", "a8da16a3e1f90266c32b3fc35326a1ffb00ad6fe",
+             "126a52864b8e02f9566ec4fa984c5c52133efac2c6b2ad91df20de45d4db9cf5", "xone", "0.6.0"),
     "xpadneo": ("atar-axis/xpadneo", "e8f103a77f777c2c54536dd947969cf228699c13",
                 "3e37e6d774ad6bd0e0f49d0854e30b715851b845520155cbaa428ca90d4780ac", "hid-xpadneo", "v0.10.5"),
 }
@@ -136,7 +136,7 @@ APPS = (
     App("Gaming", "Epic Games Launcher", "epic-native", "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb", "Install the new native Epic Games Launcher Preview.", True, website="https://launcher.epicgames.com/", group="Game launchers", icon="epic-games-launcher"),
     App("Gaming", "Blizzard Battle.net", "lutris-installer", "battlenet-standard", "Install and play Blizzard games through Lutris.", True, website="https://download.battle.net/", group="Game launchers", icon="battle-net"),
     App("Gaming", "Nexus Launcher (Gamepass)", "github-appimage", "domsvoboda/nexus-launcher", "Play supported Game Pass and Microsoft Store games. Requires a purchase or subscription. ARM support is experimental.", website="https://github.com/domsvoboda/nexus-launcher", group="Game launchers", icon="nexus-launcher"),
-    App("Gaming", "Heroic Games Launcher", "flatpak", "com.heroicgameslauncher.hgl", "Install and play games from Epic, GOG and Amazon.", True, group="Game launchers", icon="applications-games-symbolic"),
+    App("Gaming", "Heroic Games Launcher", "flatpak", "com.heroicgameslauncher.hgl", "Install and play games from Epic, GOG and Amazon.", group="Game launchers", icon="applications-games-symbolic"),
     App("Gaming", "Lutris", "flatpak", "net.lutris.Lutris", "Install and manage games from many stores.", True, group="Game launchers", icon="applications-games-symbolic"),
     App("Gaming", "Faugus Launcher", "flatpak", "io.github.Faugus.faugus-launcher", "Run Windows games on Linux with Wine.", True, group="Game launchers", icon="applications-games-symbolic"),
     App("Gaming", "Prism Launcher", "flatpak", "org.prismlauncher.PrismLauncher", "Manage Minecraft versions and modpacks.", group="Game launchers", icon="applications-games-symbolic"),
