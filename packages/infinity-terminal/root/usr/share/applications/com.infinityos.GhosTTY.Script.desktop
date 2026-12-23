@@ -2,7 +2,7 @@
 Type=Application
 Name=Run in InfinityTerminal
 Exec=/usr/libexec/infinityos/terminal-tab --open-script %f
-Icon=com.infinityos.GhosTTY
+Icon=/usr/share/icons/hicolor/512x512/apps/com.infinityos.GhosTTY.png
 Terminal=false
 NoDisplay=true
 MimeType=text/x-shellscript;text/x-infinity-script;text/x-csh;application/x-fishscript;application/x-nuscript;application/x-powershell;text/x-python;text/x-python3;text/x-python2;application/x-perl;application/x-ruby;application/x-php;text/x-lua;text/tcl;text/x-awk;text/javascript;
