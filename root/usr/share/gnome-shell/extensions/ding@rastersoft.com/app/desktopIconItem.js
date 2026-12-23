@@ -220,7 +220,23 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
     }
 
     checkIntersects(rectangle) {
-        return this._containerRectangle.intersect(rectangle)[0];
+        if (this._containerRectangle.intersect(rectangle)[0])
+            return true;
+
+        // A two-line name can extend below its grid cell. Only count the
+        // painted label there, not the blank second line reserved by GTK.
+        if (!this._grid || rectangle.y < this._y1 + this.height ||
+            rectangle.y >= this._y1 + this.container.get_allocated_height() ||
+            rectangle.x >= this._x1 + this.width || rectangle.x + rectangle.width <= this._x1)
+            return false;
+
+        const [valid, bounds] = this._label.compute_bounds(this._grid._container);
+        if (!valid)
+            return false;
+
+        const [x, y] = this._grid.coordinatesLocalToGlobal(bounds.get_x(), bounds.get_y());
+        return rectangle.x < x + bounds.get_width() && rectangle.x + rectangle.width > x &&
+            rectangle.y < y + bounds.get_height() && rectangle.y + rectangle.height > y;
     }
 
     _calculateLabelRectangle() {

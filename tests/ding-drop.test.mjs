@@ -359,3 +359,47 @@ test('Wayland release stops dock picking even when selection ownership persists'
     assert.equal(timers.size, 0);
     assert.deepEqual(signals, {});
 });
+
+test('dragging over a wrapped filename and right-clicking keeps both trash targets', () => {
+    const {DesktopManager, context} = setup();
+    context.imports.signals = {addSignalMethods() {}};
+    context.Gtk.EventSequenceState = {CLAIMED: 1};
+    context.Gdk.Rectangle = class {
+        constructor(props) { Object.assign(this, props); }
+        intersect(r) {
+            return [r.x < this.x + this.width && r.x + r.width > this.x &&
+                r.y < this.y + this.height && r.y + r.height > this.y];
+        }
+    };
+    const {desktopIconItem: Icon} = loadSource('desktopIconItem', {...context});
+    const manager = Object.create(DesktopManager.prototype);
+    const calls = [];
+    context.DBusUtils = {RemoteFileOperations: {TrashURIsRemote: files => calls.push([...files])}};
+    manager._desktops = [];
+    manager._desktopMenu = {hideDesktopMenu() {}};
+    manager._fileItemMenu = {showMenu() { assert.equal(manager.getNumberOfSelectedItems(), 2); }};
+    const icon = (name, y, labelHeight) => Object.assign(new Icon(manager), {
+        file: {get_uri: () => 'file:///' + name},
+        _x1: 2, _y1: y, width: 112, height: 96,
+        _containerRectangle: new context.Gdk.Rectangle({x: 2, y, width: 112, height: 96}),
+        _grid: {coordinatesLocalToGlobal: (x, top) => [x, top + 100]},
+        container: {get_allocated_height: () => 110},
+        _setSelectedStatus() {},
+        _label: {compute_bounds: () => [true, {
+            get_x: () => 16, get_y: () => y - 100 + 70,
+            get_width: () => 88, get_height: () => labelHeight,
+        }]},
+    });
+    const first = icon('first', 402, 36);
+    const second = icon('second', 502, 36);
+    const short = icon('short', 402, 18);
+    manager._fileList = [first, second];
+    manager._startRubberband(230, 620);
+    manager.onMotion(43, 499);
+    assert.equal(short.checkIntersects(manager.selectionRectangle), false);
+    assert.equal(first.checkIntersects({x: 107, y: 499, width: 20, height: 50}), false);
+    manager.onReleaseMainButton();
+    second._doButtonThreePressed({set_state() {}}, 1, 50, 42);
+    manager.doTrash();
+    assert.deepEqual(calls, [['file:///first', 'file:///second']]);
+});
