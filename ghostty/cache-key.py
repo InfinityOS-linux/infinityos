@@ -10,7 +10,7 @@ def cache_key(root, image, platform):
     for value in (image, platform, 'ReleaseFast', 'baseline', 'ghostty-cache-v1'):
         digest.update(value.encode() + b'\0')
     for path in sorted(root.iterdir()):
-        if path.suffix == '.patch' or path.name in ('Dockerfile', 'build-and-stage.sh', 'cache-key.py'):
+        if path.suffix in ('.patch', '.xz') or path.name in ('Dockerfile', 'build-and-stage.sh', 'cache-key.py'):
             digest.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
     return digest.hexdigest()
 

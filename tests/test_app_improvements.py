@@ -35,6 +35,10 @@ class ImprovementsTests(unittest.TestCase):
             self.assertEqual(key, module.cache_key(root, 'sha256:one', 'linux/amd64'))
             self.assertNotEqual(key, module.cache_key(root, 'sha256:two', 'linux/amd64'))
             self.assertNotEqual(key, module.cache_key(root, 'sha256:one', 'linux/arm64'))
+            archive = root / 'aro-source.tar.xz'
+            archive.write_bytes(b'compiler dependency')
+            self.assertNotEqual(key, module.cache_key(root, 'sha256:one', 'linux/amd64'))
+            archive.unlink()
             (root / 'renderer.patch').write_text('two')
             self.assertNotEqual(key, module.cache_key(root, 'sha256:one', 'linux/amd64'))
 

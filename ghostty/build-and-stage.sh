@@ -39,6 +39,14 @@ patch --batch --fuzz=0 -d "$work/source/ghostty-1.4.0" -p1 < "$repo/ghostty/ghos
 rm -f "$work/source/ghostty-1.4.0/src/apprt/gtk/ghostty_resources.c" \
 	"$work/source/ghostty-1.4.0/src/apprt/gtk/ghostty_resources.h"
 
+# translate-c normally clones Aro from Codeberg. The hosted builders can
+# fail Git protocol negotiation there. Seed the exact Zig dependency from
+# the checked-in source archive, preserving the manifest's package ID.
+aro="$repo/ghostty/aro-d0c8c4d9.tar.xz"
+printf '%s  %s\n' 4602b792836cb87379c1e834ebf1fcfb2a1e9a1466661d0a8aa841703804fa0c "$aro" | sha256sum --check
+mkdir -p "$work/source/ghostty-1.4.0/zig-pkg"
+tar -xJf "$aro" -C "$work/source/ghostty-1.4.0/zig-pkg"
+
 docker run --rm ${platform_args[@]+"${platform_args[@]}"} \
 	-v "$work/source/ghostty-1.4.0:/src" \
 	-v "$work/install:/out" \
