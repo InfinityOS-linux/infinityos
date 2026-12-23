@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-24-terminal-updates",
+    "date": "2026-12-24",
+    "title": "InfinityTerminal 1.4, more app updates and a new audio preview",
+    "summary": "InfinityTerminal keeps your shell open when a command finishes right after launch. InfinityUpdater now checks more of the tools you install through InfinityApps. In Files, press Space on an audio track to see the new player.",
+    "buildSha": "7d53d8b0c8a666dc81c09cbca841c7017cf34d69",
+    "changes": [
+      {
+        "title": "Keep the terminal open after a quick command",
+        "text": "When a command opens InfinityTerminal and finishes before your pinned shell is ready, only the command tab closes. Your shell stays open for the next command. InfinityTerminal now uses Ghostty 1.4.0 and keeps its drop-down window, pinned tabs and split panes."
+      },
+      {
+        "title": "Update more apps in one place",
+        "text": "InfinityUpdater checks for Proview 1.21 on systems with the original 1.19 viewer. It also checks Codex CLI and Claude Code installed through InfinityApps with npm. If you use several streaming services, you’ll see one update for their shared launcher. Your shortcuts and profiles stay in place."
+      },
+      {
+        "title": "Preview a song without opening a music app",
+        "text": "Select an audio file in Files and press Space. The preview shows cover art against a blurred background, with playback controls along the bottom. Long titles and tracks over an hour now display correctly, and the player handles unreadable audio and switching tracks more reliably."
+      },
+      {
+        "title": "Select desktop files by their names",
+        "text": "Drag a selection box across the visible lines of a long filename to include the file. You can then right-click the selection to act on those files together."
+      },
+      {
+        "title": "Revisit Welcome and find more options in InfinityApps",
+        "text": "Right-click InfinityOS Welcome and choose “Preview without installing software” to revisit the setup screens. InfinityApps now offers Heroic Games Launcher on ARM64 and uses xone 0.6.0 for Xbox controllers connected by USB or a wireless dongle."
+      }
+    ]
+  },
+  {
     "id": "2026-12-23-script-tabs",
     "date": "2026-12-23",
     "title": "InfinityTerminal script tabs, folder search and a compact Firefox theme",
