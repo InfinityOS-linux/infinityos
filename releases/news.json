@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-12-23-script-tabs",
+    "date": "2026-12-23",
+    "title": "InfinityTerminal script tabs, folder search and a compact Firefox theme",
+    "summary": "Double-click a script to run it in its own tab. In Files, start typing to search the current folder and press Tab to search everywhere. This update also brings a slimmer Firefox toolbar and a fix for restart reminders that lingered after updates.",
+    "buildSha": "383779d5eff7edfdb388585b7c21682076e3e81b",
+    "changes": [
+      {
+        "title": "Run a script without disturbing your other tabs",
+        "text": "Double-click a shell, Python or other supported script in Files or on the desktop. InfinityTerminal opens a new tab in the script’s folder and keeps the output visible until you press Enter. Executable scripts start immediately. If the file lacks execute permission, type y and press Enter to run it once. To edit the file, right-click and choose Open With."
+      },
+      {
+        "title": "Switch between folder and global search",
+        "text": "Typing in a folder searches just that folder, leaving out its subfolders. Press Tab or click the Tab hint in the search bar to search everywhere. Press Tab again to return to the original folder with the same query. Each Files tab remembers its own search."
+      },
+      {
+        "title": "Give web pages more room in Firefox",
+        "text": "The InfinityOS Compact theme brings slimmer tabs and toolbars to Firefox and follows your light or dark desktop theme. It also updates menus and Firefox Home. Existing custom styles stay in place. If Firefox is already open, quit and reopen it after signing in to see the change."
+      },
+      {
+        "title": "Clear completed update reminders",
+        "text": "After an offline update installs successfully, InfinityUpdater clears the restart reminder at your next login, even if you restarted from the system menu. Notifications for pending updates and installation errors stay visible."
+      }
+    ]
+  },
+  {
     "id": "2026-12-18-desktop",
     "date": "2026-12-18",
     "title": "Animated Trash, more reliable desktop dragging and cleaner phone controls",
