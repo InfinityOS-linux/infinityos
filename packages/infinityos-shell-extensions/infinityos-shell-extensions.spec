@@ -109,6 +109,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/infinityos/gnome-defaults
 /usr/share/infinityos/settings-overlays/
 /usr/share/infinityos/gsconnect-overlays/
+/usr/share/infinityos/sushi-overlays/
 /etc/environment.d/91-infinityos-settings.conf
 /usr/share/infinityos/nvidia-preview.service
 /usr/share/infinityos/blur-defaults

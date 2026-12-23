@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="336" viewBox="136 108 168 168">
+<defs>
+<linearGradient id="sky" x2=".85" y2="1"><stop stop-color="#323696"/><stop offset=".45" stop-color="#9462ef"/><stop offset=".8" stop-color="#ed8bc9"/><stop offset="1" stop-color="#ffb193"/></linearGradient>
+<linearGradient id="wave" x1=".1" y1=".1" x2=".85" y2=".75"><stop stop-color="#81f3ff"/><stop offset=".4" stop-color="#7592ff"/><stop offset=".7" stop-color="#6e53de"/><stop offset="1" stop-color="#402087"/></linearGradient>
+<linearGradient id="silk" x1=".7" y1=".1" x2=".95" y2=".87"><stop stop-color="#f8c5ff"/><stop offset=".28" stop-color="#c690ff"/><stop offset=".65" stop-color="#8444db"/><stop offset="1" stop-color="#582488"/></linearGradient>
+</defs>
+<rect x="136" y="108" width="168" height="168" fill="url(#sky)"/>
+<path d="M128 130 C221 125 202 262 309 182V288H128Z" fill="url(#wave)"/>
+<path d="M128 153 C182 147 207 284 309 187V289H128Z" fill="url(#silk)"/>
+<path d="M122 171 C193 184 197 280 326 207V296H122Z" fill="url(#wave)"/>
+<path d="M132 274 C174 188 249 314 307 220V291H132Z" fill="url(#silk)"/>
+<path fill="white" d="M202 169Q202 166 206 165L244 157Q248 156 248 160V203C248 216 226 218 226 208C226 200 237 199 243 198V173L207 181V212C207 225 185 227 185 217C185 209 195 208 202 207Z"/>
+</svg>

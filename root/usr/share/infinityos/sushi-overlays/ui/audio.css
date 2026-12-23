@@ -1,0 +1,59 @@
+.infinity-audio {
+  background: #171325;
+  color: white;
+}
+.infinity-audio .audio-backdrop {
+  filter: blur(44px);
+  transform: scale(1.25);
+}
+.infinity-audio .audio-shade {
+  background: linear-gradient(180deg, rgba(17, 15, 36, .53), rgba(17, 15, 36, .53) 45%, rgba(12, 9, 26, .93));
+}
+.infinity-audio .audio-art {
+  border-radius: 24px;
+  box-shadow: 0 12px 24px rgba(9, 4, 33, .42);
+}
+.infinity-audio .audio-title {
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+.infinity-audio .audio-details {
+  color: rgba(255,255,255,.78);
+  font-size: 1rem;
+}
+.infinity-audio .audio-bar {
+  background: linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,.045)), rgba(16, 15, 32, .4);
+  border-top: 1px solid rgba(255,255,255,.15);
+  min-height: 75px;
+  padding: 0 18px;
+  color: white;
+}
+.infinity-audio .audio-bar button {
+  color: white;
+}
+.infinity-audio .audio-bar > box > button:first-child {
+  border-radius: 50%;
+  min-width: 38px;
+  margin-right: 8px;
+  min-height: 38px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: #f3edff;
+  color: #282036;
+}
+.infinity-audio .audio-bar scale trough { background: rgba(255,255,255,.28); }
+.infinity-audio .audio-bar scale highlight,
+.infinity-audio .audio-bar scale slider { background: #d2aaff; }
+
+.infinity-audio .audio-bar > box > button:first-child:hover { background: white; }
+.infinity-audio .audio-bar > box > button:first-child:active { background: #d2aaff; }
+.infinity-audio .audio-bar scale.horizontal slider {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -4px;
+}
+window.infinity-audio-window headerbar {
+  background: #221e37;
+  color: #f7f5ff;
+}

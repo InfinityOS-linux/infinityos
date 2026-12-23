@@ -171,6 +171,9 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
     "$repo/root/usr/share/infinityos/gtk4-menus.css" \
     "$source_root/usr/share/infinityos/"
   cp -a "$repo/root/usr/share/infinityos/gsconnect-overlays" "$repo/root/usr/share/infinityos/settings-overlays" "$source_root/usr/share/infinityos/"
+  cp -a "$repo/root/usr/share/infinityos/sushi-overlays" "$source_root/usr/share/infinityos/"
+  install -m 0644 "$repo/packages/infinityos-shell-extensions/Sushi-COPYING" \
+    "$source_root/usr/share/licenses/infinityos-shell-extensions/Sushi-COPYING"
   install -Dm 0644 "$repo/root/etc/environment.d/91-infinityos-settings.conf" \
     "$source_root/etc/environment.d/91-infinityos-settings.conf"
   for variant in Light Dark; do
