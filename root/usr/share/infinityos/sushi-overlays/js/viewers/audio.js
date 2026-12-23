@@ -82,7 +82,12 @@ const fetchCoverArt = (_tagList, _cancellable) => {
         const [ok, info] = buffer.map(Gst.MapFlags.READ);
         if (!ok)
             return Promise.reject(new Error('Failed to map GstBuffer'));
-        const bytes = GLib.Bytes.new(info.data);
+        let bytes;
+        try {
+            bytes = GLib.Bytes.new(info.data);
+        } finally {
+            buffer.unmap(info);
+        }
         const loader = Gly.Loader.new_for_bytes(bytes);
         return loader.load_async(cancellable)
             .then(image => image.next_frame_async(cancellable))
@@ -202,13 +207,26 @@ const fetchCoverArt = (_tagList, _cancellable) => {
 // and embedded artwork handling above and the native media controls.
 const resources = '/org/gnome/NautilusPreviewer/ui';
 let style;
+let fallbackArtwork;
+
+function formatDuration(microseconds) {
+    if (!(microseconds > 0))
+        return null;
+
+    const total = Math.max(1, Math.floor(microseconds / 1000000));
+    const minutes = Math.floor(total / 60);
+    const seconds = String(total % 60).padStart(2, '0');
+    if (minutes < 60)
+        return `${minutes}:${seconds}`;
+    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${seconds}`;
+}
 
 export const Klass = class AudioRenderer extends Adw.Bin {
     static {
         GObject.registerClass({
             Implements: [Renderer],
             Template: 'resource:///org/gnome/NautilusPreviewer/ui/audio.ui',
-            InternalChildren: ['cover', 'background', 'track', 'details', 'mediaControls'],
+            InternalChildren: ['cover', 'background', 'track', 'details', 'mediaControls', 'playbackError'],
         }, this);
     }
 
@@ -226,18 +244,22 @@ export const Klass = class AudioRenderer extends Adw.Bin {
                 Gtk.STYLE_PROVIDER_PRIORITY_USER);
         }
         this.connect('map', () => this.get_root().add_css_class('infinity-audio-window'));
-        this.connect('unmap', () => this.get_root()?.remove_css_class('infinity-audio-window'));
+        for (const label of [this._track, this._details])
+            label.bind_property('label', label, 'tooltip-text', GObject.BindingFlags.SYNC_CREATE);
 
         const name = _fileInfo?.get_display_name() || file.get_basename();
         this._name = name.replace(/(.+)\.[^.]+$/, '$1');
         this._format = name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase();
         this._track.label = this._name;
-        this._setArtwork(Gdk.Texture.new_from_resource(resources + '/music.svg'));
+        fallbackArtwork ??= Gdk.Texture.new_from_resource(resources + '/music.svg');
+        this._setArtwork(fallbackArtwork);
         this._stream = Gtk.MediaFile.new_for_file(file);
         this._stream.connect_object('notify::duration', () => this._updateDetails(), this, 0);
         this._updateDetails();
-        this._stream.play();
+        this._stream.connect_object('notify::error', () => this._syncPlaybackError(), this, 0);
         this._mediaControls.set_media_stream(this._stream);
+        this._stream.play();
+        this._syncPlaybackError();
 
         this._coverFetched = false;
 
@@ -256,6 +278,9 @@ export const Klass = class AudioRenderer extends Adw.Bin {
     }
 
     stop() {
+        // Sushi stops the old viewer before mapping its replacement, but
+        // unmaps it afterwards. A late unmap would reset the next track.
+        this.get_root()?.remove_css_class('infinity-audio-window');
         this._stream.clear();
     }
 
@@ -265,15 +290,23 @@ export const Klass = class AudioRenderer extends Adw.Bin {
     }
 
     _updateDetails() {
-        const seconds = Math.floor(this._stream.get_duration() / 1000000);
-        const duration = seconds > 0
-            ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-            : null;
+        const duration = formatDuration(this._stream.get_duration());
         this._details.label = [this._artist, this._album, this._format, duration]
             .filter(Boolean).join('  ·  ');
     }
 
+    _syncPlaybackError() {
+        if (this.cancellable.is_cancelled())
+            return;
+
+        const failed = Boolean(this._stream.error);
+        this._mediaControls.visible = !failed;
+        this._playbackError.visible = failed;
+    }
+
     #togglePlay() {
+        if (this._stream.error)
+            return;
         if (this._stream.get_playing())
             this._stream.pause();
         else

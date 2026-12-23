@@ -42,14 +42,17 @@
                   <object class="GtkLabel" id="track">
                     <property name="margin-top">20</property>
                     <property name="ellipsize">end</property>
-                    <property name="single-line-mode">true</property>
+                    <property name="wrap">true</property>
+                    <property name="wrap-mode">word-char</property>
+                    <property name="lines">2</property>
+                    <property name="justify">center</property>
                     <style><class name="audio-title"/></style>
                   </object>
                 </child>
                 <child>
                   <object class="GtkLabel" id="details">
                     <property name="margin-top">6</property>
-                    <property name="ellipsize">end</property>
+                    <property name="ellipsize">middle</property>
                     <property name="single-line-mode">true</property>
                     <style><class name="audio-details"/></style>
                   </object>
@@ -58,6 +61,16 @@
             </child>
             <child>
               <object class="GtkMediaControls" id="mediaControls">
+                <style><class name="audio-bar"/></style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="playbackError">
+                <property name="visible">false</property>
+                <property name="label" translatable="yes">This audio file couldn’t be played.</property>
+                <property name="wrap">true</property>
+                <property name="justify">center</property>
+                <property name="accessible-role">alert</property>
                 <style><class name="audio-bar"/></style>
               </object>
             </child>
