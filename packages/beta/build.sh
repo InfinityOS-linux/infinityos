@@ -10,6 +10,10 @@ mkdir -p "$top"/{SOURCES,SPECS}
 cp ".build/rpm/$name/rpmbuild/SOURCES/"*.tar.gz "$top/SOURCES/"
 cp "packages/$name/$name.spec" "$spec"
 cp "packages/beta/$name.patch" "$top/SOURCES/beta.patch"
+# Apply package-specific dependencies and file lists only to the beta spec.
+if [[ -f "packages/beta/$name.spec.patch" ]]; then
+  patch --batch --forward --fuzz=0 "$spec" < "packages/beta/$name.spec.patch"
+fi
 grep -Eq '^BuildArch: +noarch$' "$spec"
 grep -qx '%setup -q' "$spec"
 # Keep lockstep dependencies (e.g. the native presenter) on this run's stable EVR.
