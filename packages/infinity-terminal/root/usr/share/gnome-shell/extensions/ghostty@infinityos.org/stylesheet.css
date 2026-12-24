@@ -1,100 +1,83 @@
-/* InfinityTerminal Widget Strip — Braun Industrial Precision × InfinityOS Dock Style */
-
+/* Keep the tint above the native blurred backdrop and below the continuous row. */
 .infinity-monitor {
   color: #f6f3fc;
 }
 
 .infinity-monitor-content {
-  padding: 11px 12px;
+  padding: 10px 10px;
+  background-color: rgba(3, 3, 8, 0.53);
 }
 
 .infinity-monitor-row {
-  spacing: 6px;
+  spacing: 0;
+  padding: 2px;
+  border-radius: 15px;
+  background-color: rgba(24, 23, 35, 0.82);
+  border: 1px solid rgba(211, 199, 245, 0.31);
 }
 
-.infinity-monitor-capsule {
-  border-radius: 24px;
+.infinity-monitor-separator {
+  width: 1px;
+  height: 33px;
+  background-color: rgba(216, 205, 244, 0.27);
 }
 
 .infinity-monitor-cell {
-  padding: 6px 13px;
-  border-radius: 24px;
+  padding: 3px 12px;
+  border-radius: 12px;
   border: none;
   background-color: transparent;
   box-shadow: none;
 }
 
 .infinity-monitor-cell:hover,
-.infinity-monitor-cell:focus,
 .infinity-monitor-cell:active {
-  background-color: transparent;
-  box-shadow: none;
+  background-color: rgba(186, 153, 249, 0.12);
+}
+
+.infinity-monitor-cell:focus {
+  background-color: rgba(192, 154, 255, 0.23);
 }
 
 .infinity-monitor-body {
-  spacing: 2px;
+  spacing: 3px;
 }
 
-.infinity-monitor-header,
-.infinity-widget-top {
-  spacing: 6px;
+.infinity-monitor-header {
+  spacing: 9px;
 }
 
 .infinity-monitor-value {
-  color: #f6f3fc;
-  font-size: 13.5px;
+  color: #faf8ff;
+  font-size: 14px;
   font-weight: 700;
   font-feature-settings: "tnum";
 }
 
 .infinity-widget-icon {
-  icon-size: 14px;
-  color: #cbb6f8;
+  icon-size: 18px;
+  color: #d3baff;
 }
 
 .infinity-monitor-cell.weather .temperature {
-  font-size: 21px;
-  font-weight: 700;
-}
-
-.infinity-monitor-cell.weather .infinity-widget-icon {
-  icon-size: 21px;
+  font-size: 18px;
 }
 
 .infinity-monitor-label {
-  color: #bfb6d2;
-  font-size: 9.5px;
+  color: #c1bbd1;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.4px;
-  padding-top: 1px;
+  letter-spacing: 0.35px;
 }
 
 .infinity-monitor-graph {
-  height: 13px;
+  height: 8px;
 }
 
-.infinity-monitor-pip {
-  width: 6px;
-  height: 6px;
-  border-radius: 99px;
-  background-color: rgba(206, 194, 232, 0.28);
-}
-
-.infinity-monitor-pip.tone-accent {
-  background-color: #b590f8;
-}
-
-.infinity-monitor-pip.tone-amber {
-  background-color: #f29d38;
-}
-
-.infinity-monitor-pip.tone-green {
-  background-color: #68d89e;
-}
-
-.infinity-monitor-pip.tone-red {
-  background-color: #f05d6e;
-}
+.infinity-widget-icon.tone-amber { color: #ffc370; }
+.infinity-widget-icon.tone-red { color: #ff8595; }
+.infinity-widget-icon.tone-green { color: #83e3bc; }
+.infinity-widget-icon.tone-blue { color: #a4caff; }
 
 .infinity-monitor-empty {
   padding: 8px 18px;
@@ -123,6 +106,23 @@
   color: #221a30;
 }
 
+.infinity-monitor.light .infinity-monitor-content {
+  background-color: transparent;
+}
+
+.infinity-monitor.light .infinity-monitor-row {
+  background-color: rgba(253, 251, 255, 0.91);
+  border-color: rgba(70, 50, 105, 0.29);
+}
+
+.infinity-monitor.light .infinity-monitor-separator {
+  background-color: rgba(70, 50, 105, 0.25);
+}
+
+.infinity-monitor.light .infinity-monitor-cell:focus {
+  background-color: rgba(94, 55, 165, 0.18);
+}
+
 .infinity-monitor.light .infinity-monitor-value {
   color: #221a30;
 }
@@ -135,25 +135,10 @@
   color: #594c6e;
 }
 
-.infinity-monitor.light .infinity-monitor-pip {
-  background-color: rgba(76, 54, 110, 0.22);
-}
-
-.infinity-monitor.light .infinity-monitor-pip.tone-accent {
-  background-color: #6b44ab;
-}
-
-.infinity-monitor.light .infinity-monitor-pip.tone-amber {
-  background-color: #d46b12;
-}
-
-.infinity-monitor.light .infinity-monitor-pip.tone-green {
-  background-color: #1e7e52;
-}
-
-.infinity-monitor.light .infinity-monitor-pip.tone-red {
-  background-color: #c42b3e;
-}
+.infinity-monitor.light .infinity-widget-icon.tone-amber { color: #a75a0b; }
+.infinity-monitor.light .infinity-widget-icon.tone-red { color: #b51c34; }
+.infinity-monitor.light .infinity-widget-icon.tone-green { color: #147247; }
+.infinity-monitor.light .infinity-widget-icon.tone-blue { color: #215da7; }
 
 .infinity-monitor.light .infinity-monitor-empty {
   color: #221a30;
@@ -197,13 +182,10 @@
 }
 
 .infinity-monitor-cell.timed {
-  padding: 5px 2px 5px 12px;
+  padding: 3px 2px 3px 10px;
 }
-.infinity-monitor-cell.timed .infinity-widget-top {
-  spacing: 4px;
-}
-.infinity-monitor-cell.timed .infinity-monitor-graph {
-  height: 9px;
+.infinity-monitor-cell.timed .infinity-monitor-header {
+  spacing: 6px;
 }
 .infinity-widget-controls {
   spacing: 3px;
@@ -213,23 +195,21 @@
   width: 25px;
   height: 25px;
   border-radius: 99px;
-  color: #e6def9;
-  background-color: rgba(209, 195, 247, 0.12);
+  color: #cdc3df;
+  background-color: transparent;
 }
 .infinity-widget-button StIcon {
   icon-size: 13px;
 }
 .infinity-widget-button.primary {
-  background-color: #cbb0ff;
-  color: #241639;
+  color: #e0ccff;
+  border: 1px solid #c5acee; width: 23px; height: 23px;
 }
 .infinity-monitor.light .infinity-widget-button {
-  background-color: rgba(94, 52, 150, 0.12);
-  color: #482b72;
+  color: #543284;
 }
 .infinity-monitor.light .infinity-widget-button.primary {
-  background-color: #643da4;
-  color: white;
+  border-color: #643da4;
 }
 .infinity-monitor .infinity-widget-button:hover,
 .infinity-monitor .infinity-widget-button:focus {

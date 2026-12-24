@@ -8,7 +8,7 @@ import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import {addAppAction, MonitorWidgets, widgetChoices} from './monitor-widgets.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {appendSample, defaultMetrics, formatMetric, dropPosition, resolveMetric, toggleMetric, dropMetric} from './monitor-model.mjs';
-import {WIDGET_RADIUS, metricTone, paintInstrumentScale, paintSectionDivider, paintWidgetCapsule} from './widget-surface.mjs';
+import {metricTone, paintInstrumentScale, paintSectionDivider} from './widget-surface.mjs';
 
 const pl = GLib.get_language_names()[0].startsWith('pl');
 const tr = (en, polish) => pl ? polish : en;
@@ -84,7 +84,6 @@ export class HardwareMonitor {
         }
         this._divider?.queue_repaint();
         this._cells.forEach(cell => {
-            cell.canvas?.queue_repaint();
             cell.graph?.queue_repaint();
         });
     }
@@ -208,45 +207,51 @@ export class HardwareMonitor {
         process?.force_exit();
     }
 
-    _createCapsule(width, row, timed = false) {
-        const shell = St.Widget && Clutter.BinLayout
-            ? new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'infinity-monitor-capsule', x_expand: false, y_expand: true})
-            : new St.BoxLayout({style_class: 'infinity-monitor-capsule', x_expand: false, y_expand: true});
-        const canvas = new St.DrawingArea({style_class: 'infinity-monitor-capsule-canvas', x_expand: true, y_expand: true, reactive: false});
-        const actor = new St.Button({style_class: 'infinity-monitor-cell', width, x_expand: false, y_expand: true, can_focus: true, track_hover: true});
-        canvas.connect('repaint', () => this._paintCapsule(canvas, actor));
-        actor.connect('notify::hover', () => canvas.queue_repaint());
-        actor.connect('style-changed', () => canvas.queue_repaint());
-        actor.connect('notify::visible', () => { shell.visible = actor.visible; });
-        shell.add_child(canvas);
-        if (timed) {
-            // Sibling buttons keep playback clicks out of the draggable main button.
-            const content = new St.BoxLayout({y_expand: true});
-            actor.add_style_class_name('timed');
-            content.add_child(actor);
-            shell.add_child(content);
-        } else {
-            shell.add_child(actor);
-        }
+    _createCell(id, width, row, timed = false) {
+        const shell = new St.BoxLayout({style_class: 'infinity-monitor-segment', y_expand: true});
+        const separator = new St.Widget({style_class: 'infinity-monitor-separator', reactive: false,
+            y_align: Clutter.ActorAlign.CENTER});
+        const actor = new St.Button({style_class: 'infinity-monitor-cell', width, y_expand: true,
+            can_focus: true, track_hover: true});
+        if (timed) actor.add_style_class_name('timed');
+        const box = new St.BoxLayout({style_class: 'infinity-monitor-body', orientation: Clutter.Orientation.VERTICAL,
+            y_align: Clutter.ActorAlign.CENTER, x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        const header = new St.BoxLayout({style_class: 'infinity-monitor-header', x_expand: true});
+        const icon = new St.Icon({style_class: 'infinity-widget-icon', y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        const label = new St.Label({style_class: 'infinity-monitor-label', y_expand: false});
+        const value = new St.Label({style_class: 'infinity-monitor-value', text: 'N/A'});
+        const graph = new St.DrawingArea({style_class: 'infinity-monitor-graph', x_expand: true, y_expand: false});
+        text.add_child(label);
+        text.add_child(value);
+        header.add_child(icon);
+        header.add_child(text);
+        box.add_child(header);
+        box.add_child(graph);
+        actor.set_child(box);
+        shell.add_child(separator);
+        shell.add_child(actor);
         row.add_child(shell);
-        return {shell, canvas, actor};
+        const cell = {id, shell, separator, actor, value, graph, label, icon};
+        graph.connect('repaint', () => this._paint(cell));
+        actor.connect('clicked', () => this._openTile(cell));
+        this._cells.push(cell);
+        this._enableDrag(cell);
+        return cell;
     }
 
-    _paintCapsule(canvas, actor) {
-        const cr = canvas.get_context();
-        try {
-            const [width, height] = canvas.get_surface_size();
-            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-            const active = Boolean(actor.hover || actor.has_style_pseudo_class?.('focus') || actor.has_style_pseudo_class?.('active'));
-            paintWidgetCapsule(cr, width, height, {radius: WIDGET_RADIUS, light: Boolean(this._light), active, scale});
-        } finally { cr.$dispose(); }
-    }
-
-    _setPipTone(pip, tone) {
-        if (!pip) return;
-        const next = `infinity-monitor-pip tone-${tone || 'muted'}`;
-        if (typeof pip.set_style_class_name === 'function') pip.set_style_class_name(next);
-        else pip.style_class = next;
+    _setIcon(cell, name, tone = 'accent', themed = false) {
+        if (cell.symbol !== name) {
+            cell.symbol = name;
+            if (themed)
+                cell.icon.icon_name = name;
+            else
+                cell.icon.gicon = Gio.icon_new_for_string(`${this._extension.path}/icons/${name}-symbolic.svg`);
+        }
+        if (cell.tone !== tone) {
+            cell.tone = tone;
+            cell.icon.set_style_class_name(`infinity-widget-icon tone-${tone}`);
+        }
     }
 
     _paintDivider(divider) {
@@ -279,8 +284,8 @@ export class HardwareMonitor {
         this._divider?.destroy();
         this._cells = [];
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const widths = {'widget:stopwatch': 168, 'widget:pomodoro': 168, 'widget:timer': 152,
-            'widget:network': 166, 'widget:battery': 134, 'widget:clock': 136};
+        const widths = {'widget:stopwatch': 178, 'widget:pomodoro': 165, 'widget:timer': 156,
+            'widget:network': 160, 'widget:battery': 126, 'widget:clock': 152, 'widget:weather': 134};
         const scroll = new St.ScrollView({style_class: 'infinity-monitor-content', x_expand: true, y_expand: true,
             hscrollbar_policy: St.PolicyType.EXTERNAL, vscrollbar_policy: St.PolicyType.NEVER});
         const row = new St.BoxLayout({style_class: 'infinity-monitor-row', x_expand: false, x_align: Clutter.ActorAlign.CENTER});
@@ -304,22 +309,7 @@ export class HardwareMonitor {
                 this._addWidget(id, (widths[id] ?? 144) * scale, row);
                 continue;
             }
-            const {shell, canvas, actor} = this._createCapsule(144 * scale, row);
-            const box = new St.BoxLayout({style_class: 'infinity-monitor-body', orientation: Clutter.Orientation.VERTICAL,
-                y_align: Clutter.ActorAlign.CENTER, x_expand: true, x_align: Clutter.ActorAlign.FILL});
-            const header = new St.BoxLayout({style_class: 'infinity-monitor-header', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-            const value = new St.Label({style_class: 'infinity-monitor-value', text: 'N/A', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-            const pip = new St.BoxLayout({style_class: 'infinity-monitor-pip tone-muted', x_expand: false, y_expand: false, y_align: Clutter.ActorAlign.CENTER});
-            header.add_child(value); header.add_child(pip);
-            const graph = new St.DrawingArea({style_class: 'infinity-monitor-graph', x_expand: true, y_expand: false});
-            const label = new St.Label({style_class: 'infinity-monitor-label', y_expand: false});
-            box.add_child(header); box.add_child(graph); box.add_child(label);
-            actor.set_child(box);
-            const cell = {id, shell, canvas, actor, value, pip, graph, label};
-            graph.connect('repaint', () => this._paint(cell));
-            actor.connect('clicked', () => this._openTile(cell));
-            this._cells.push(cell);
-            this._enableDrag(cell);
+            this._createCell(id, (id === 'memory:used' || id.endsWith(':memory') ? 166 : 140) * scale, row);
         }
         {
             const button = new St.Button({style_class: 'infinity-monitor-empty',
@@ -352,16 +342,28 @@ export class HardwareMonitor {
             cell.actor.visible = visible;
             if (cell.shell) cell.shell.visible = visible;
             displayed.add(key);
-            cell.value.text = formatMetric(metric, this._settings.get_boolean('monitor-fahrenheit'));
+            const reading = formatMetric(metric, this._settings.get_boolean('monitor-fahrenheit'));
+            const disk = metric.id.startsWith('disk:');
+            cell.reading = reading;
+            cell.value.text = disk && metric.maximum > 0 && Number.isFinite(metric.value)
+                ? `${Math.round(100 * metric.value / metric.maximum)}%` : reading;
             cell.label.text = metric.label.toUpperCase();
-            cell.actor.accessible_name = `${metric.group ?? ''} ${metric.label}: ${cell.value.text}`;
-            this._setPipTone(cell.pip, typeof metricTone === 'function'
-                ? metricTone(metric) : (Number.isFinite(metric.value) ? 'accent' : 'muted'));
+            cell.actor.accessible_name = `${metric.group ?? ''} ${metric.label}: ${reading}`;
+            const symbol = disk ? 'storage' : ({'°C': 'temperature', GHz: 'chip', GiB: 'memory',
+                RPM: 'fan', W: 'power'})[metric.unit] ?? 'chip';
+            this._setIcon(cell, symbol, metricTone(metric));
             cell.graph.visible = this._settings.get_boolean('monitor-graphs');
             cell.graph.queue_repaint();
         }
         this._updateWidgets();
-        this._emptyButton.visible = !this._cells.some(cell => cell.actor.visible);
+        // Hidden aliases and reordering can both change the first visible segment.
+        let first = true;
+        for (const cell of this._cells) {
+            if (!cell.actor.visible) continue;
+            cell.separator.visible = !first;
+            first = false;
+        }
+        this._emptyButton.visible = first;
     }
 
     _paint(cell) {
@@ -376,7 +378,7 @@ export class HardwareMonitor {
                 return;
             }
             const metric = cell.metric;
-            const tone = typeof metricTone === 'function' ? metricTone(metric) : 'accent';
+            const tone = metricTone(metric);
             if (metric?.maximum > 0 && Number.isFinite(metric.value)) {
                 paintInstrumentScale(cr, width, height, {
                     mode: 'bar', ratio: metric.value / metric.maximum, tone,
@@ -439,7 +441,7 @@ export class HardwareMonitor {
         this._prepareMenu(this._anchor(cell));
         const metric = cell.metric;
         this._menuCell = cell;
-        this._heading = new PopupMenu.PopupMenuItem(`${metric.label}  ·  ${cell.value.text}`, {reactive: false, can_focus: false});
+        this._heading = new PopupMenu.PopupMenuItem(`${metric.label}  ·  ${cell.reading ?? cell.value.text}`, {reactive: false, can_focus: false});
         this._heading.add_style_class_name('infinity-widget-heading');
         this._menu.addMenuItem(this._heading);
         if (cell.id.startsWith('widget:')) {
@@ -519,26 +521,12 @@ export class HardwareMonitor {
     _addWidget(id, width, row) {
         const timed = ['widget:stopwatch', 'widget:timer', 'widget:pomodoro'].includes(id);
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const {shell, canvas, actor} = this._createCapsule(timed ? width - 63 * scale : width, row, timed);
-        const box = new St.BoxLayout({style_class: 'infinity-monitor-body', orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.CENTER, x_expand: true, x_align: Clutter.ActorAlign.FILL});
-        const top = new St.BoxLayout({style_class: 'infinity-widget-top', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        const icon = new St.Icon({style_class: 'infinity-widget-icon', y_align: Clutter.ActorAlign.CENTER});
-        const value = new St.Label({style_class: 'infinity-monitor-value', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        const pip = new St.BoxLayout({style_class: 'infinity-monitor-pip tone-muted', x_expand: false, y_expand: false, y_align: Clutter.ActorAlign.CENTER});
-        const graph = new St.DrawingArea({style_class: 'infinity-monitor-graph', x_expand: true, y_expand: false});
-        const label = new St.Label({style_class: 'infinity-monitor-label', y_expand: false});
-        if (id === 'widget:weather') actor.add_style_class_name('weather');
-        // Reserve room for AM/PM alongside seconds in 12-hour mode.
-        if (id === 'widget:weather' || id === 'widget:clock') pip.visible = false;
-        top.add_child(icon); top.add_child(value); top.add_child(pip);
-        box.add_child(top); box.add_child(graph); box.add_child(label);
-        actor.set_child(box);
-        const cell = {id, shell, canvas, actor, value, pip, graph, label, icon};
+        const cell = this._createCell(id, timed ? width - 63 * scale : width, row, timed);
+        if (id === 'widget:weather') cell.actor.add_style_class_name('weather');
         if (timed) {
-            pip.visible = false;
+            // Siblings keep playback clicks out of the draggable main button.
             const controls = new St.BoxLayout({style_class: 'infinity-widget-controls', y_align: Clutter.ActorAlign.CENTER});
-            actor.get_parent().add_child(controls);
+            cell.shell.add_child(controls);
             cell.buttons = this._widgets.controls(id).map(([command], index) => {
                 const button = new St.Button({can_focus: true, track_hover: true, child: new St.Icon(),
                     style_class: 'infinity-widget-button' + (index === 0 ? ' primary' : '')});
@@ -547,10 +535,6 @@ export class HardwareMonitor {
                 return button;
             });
         }
-        graph.connect('repaint', () => this._paint(cell));
-        this._cells.push(cell);
-        actor.connect('clicked', () => this._openTile(cell));
-        this._enableDrag(cell);
     }
 
     _updateWidgets() {
@@ -564,7 +548,7 @@ export class HardwareMonitor {
             cell.scale = widget.scale;
             cell.value.text = widget.text;
             if (cell.buttons) {
-                cell.label.text = widget.detail;
+                cell.label.text = widget.detail.toUpperCase();
                 this._widgets.controls(cell.id).forEach(([, label, icon, enabled = true], index) => {
                     const button = cell.buttons[index];
                     if (button.child.icon_name !== icon) button.child.icon_name = icon;
@@ -574,7 +558,7 @@ export class HardwareMonitor {
                 });
             } else if (cell.id === 'widget:network') {
                 const name = this._settings.get_string('monitor-interface');
-                cell.label.text = `${name || widget.label} · ${widget.detail}`;
+                cell.label.text = `${name || widget.label.toUpperCase()} · ${widget.detail}`;
             } else {
                 cell.label.text = widget.caption ?? widget.detail;
             }
@@ -582,17 +566,19 @@ export class HardwareMonitor {
                 if (widget.hasTemperature) cell.value.add_style_class_name('temperature');
                 else cell.value.remove_style_class_name('temperature');
             }
-            cell.icon.icon_name = widget.icon;
+            const symbol = {'widget:stopwatch': 'stopwatch', 'widget:pomodoro': 'focus',
+                'widget:timer': 'timer', 'widget:network': 'network'}[cell.id];
+            this._setIcon(cell, symbol ?? widget.icon, cell.scale?.tone ?? widget.tone, !symbol);
             cell.actor.accessible_name = `${widget.label}: ${widget.text}. ${widget.detail}`;
-            this._setPipTone(cell.pip, cell.scale?.tone ?? widget.tone);
             if (cell.graph) {
-                cell.graph.visible = Boolean(showGraphs && cell.scale);
-                if (cell.graph.visible) cell.graph.queue_repaint();
+                // Reserve the meter line on the stopwatch to align the three timer readouts.
+                cell.graph.visible = Boolean(showGraphs && (cell.scale || cell.id === 'widget:stopwatch'));
+                if (cell.graph.visible && cell.scale) cell.graph.queue_repaint();
             }
             if (cell.id === 'widget:weather' && this.actor.visible) this._widgets.refreshWeather();
         }
         if (this._menuCell && this._menu.isOpen) {
-            this._heading.label.text = `${this._menuCell.metric.label}  ·  ${this._menuCell.value.text}`;
+            this._heading.label.text = `${this._menuCell.metric.label}  ·  ${this._menuCell.reading ?? this._menuCell.value.text}`;
             this._refreshDetails?.(this._menuCell.metric);
         }
     }

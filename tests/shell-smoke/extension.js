@@ -533,7 +533,7 @@ export default class Smoke extends Extension {
         check(monitor._cells.length === 8, 'sensor/widget construction');
         for (const cell of monitor._cells.filter(cell => cell.actor.visible)) {
             check(cell.label.height > 0, `caption clipped: ${cell.id}`);
-            check(cell.canvas?.mapped && cell.shell?.visible, `widget capsule missing: ${cell.id}`);
+            check(cell.icon?.mapped && cell.shell?.visible, `widget icon missing: ${cell.id}`);
         }
         const weather = monitor._cells.find(cell => cell.id === 'widget:weather');
         check(weather.value.mapped && !weather.graph.visible, 'weather must display a reading without a meter');
@@ -545,7 +545,7 @@ export default class Smoke extends Extension {
             monitor._updateWidgets();
             await wait();
             check(weather.value.text === '−12 °C' && weather.value.has_style_class_name('temperature') &&
-                weather.label.text === 'Warszawa' && !weather.graph.visible && !weather.pip.visible,
+                weather.label.text === 'Warszawa' && !weather.graph.visible,
                 'weather failed to show its temperature and location');
             check(weather.value.get_width() >= weather.value.get_preferred_width(-1)[1],
                 'weather temperature is clipped');
@@ -555,6 +555,8 @@ export default class Smoke extends Extension {
         }
         check(monitor._divider?.mapped && monitor._divider.height >= 1, 'terminal widget section divider missing');
         const visibleCells = monitor._cells.filter(cell => cell.actor.visible);
+        check(!visibleCells[0].separator.visible && visibleCells.slice(1).every(cell => cell.separator.mapped),
+            'the continuous strip must separate only adjacent visible widgets');
         const [left] = visibleCells[0].actor.get_transformed_position();
         const last = visibleCells.at(-1).actor;
         const [lastX] = last.get_transformed_position();

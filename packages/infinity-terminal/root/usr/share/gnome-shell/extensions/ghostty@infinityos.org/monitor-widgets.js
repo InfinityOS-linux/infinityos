@@ -81,9 +81,13 @@ export class MonitorWidgets {
             const divisor = mib ? 1048576 : 1024;
             const format = bytes => bytes > 0 && bytes / divisor < 0.1 ? '<0.1'
                 : (bytes / divisor).toFixed(mib || (bytes > 0 && bytes < divisor) ? 1 : 0);
+            // Paired tracks show each direction's share of current throughput.
+            const total = rate ? rate.rx + rate.tx : 0;
+            const tone = total ? 'green' : 'muted';
             return {...choice, text: rate ? `↓${format(rate.rx)} ↑${format(rate.tx)}` : '—',
                 detail: mib ? 'MiB/s' : 'KiB/s', rx: rate && format(rate.rx), tx: rate && format(rate.tx),
-                tone: rate && (rate.rx || rate.tx) ? 'green' : 'muted'};
+                tone, scale: {mode: 'network', tone, ratio: total ? rate.rx / total : 0,
+                    upload: total ? rate.tx / total : 0}};
         }
         if (id === 'widget:battery') {
             const property = name => this._battery?.get_cached_property(name)?.deepUnpack();

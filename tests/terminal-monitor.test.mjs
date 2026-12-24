@@ -55,7 +55,7 @@ test('monitor cells use GNOME 51 BoxLayout orientation', async () => {
         GLib: {get_language_names: () => ['en']}, global: {stage: {}},
         DND: {makeDraggable: () => ({connect() {}})},
         Clutter: {Orientation: {VERTICAL: 1}, ActorAlign: {START: 0, FILL: 1}},
-        St: {BoxLayout: Actor, ScrollView: Actor, Button: Actor, Label: Actor, DrawingArea: Actor,
+        St: {Widget: Actor, Icon: Actor, BoxLayout: Actor, ScrollView: Actor, Button: Actor, Label: Actor, DrawingArea: Actor,
             PolicyType: {AUTOMATIC: 1, NEVER: 2, EXTERNAL: 3}, ThemeContext: {get_for_stage: () => ({scale_factor: 1})}},
     });
     const monitor = Object.create(prototype);
@@ -65,7 +65,11 @@ test('monitor cells use GNOME 51 BoxLayout orientation', async () => {
     monitor._rebuild();
     assert.equal(monitor._cells.length, 1);
     assert.equal(monitor.actor.children[0].hscrollbar_policy, 3);
-    assert.equal(monitor._cells[0].actor.child.children.at(-1), monitor._cells[0].label);
+    const cell = monitor._cells[0];
+    const [header, graph] = cell.actor.child.children;
+    assert.equal(graph, cell.graph);
+    assert.equal(header.children[0], cell.icon);
+    assert.deepEqual(header.children[1].children, [cell.label, cell.value]);
     assert.equal(monitor._cells[0].label.y_expand, false);
 });
 
@@ -102,14 +106,15 @@ test('monitor hides missing readings without forgetting selections and restores 
     const source = readFileSync(new URL('../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/hardware-monitor.js', import.meta.url), 'utf8')
         .replace(/^import .*;\n/gm, '').replace('export class', 'class');
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en']}, resolveMetric, formatMetric, appendSample,
+        GLib: {get_language_names: () => ['en']}, resolveMetric, formatMetric, appendSample, metricTone: () => 'accent',
     });
     let hide = true;
     const monitor = Object.create(prototype);
     monitor._settings = {get_int: () => 0, get_boolean: key => key === 'monitor-hide-unavailable' && hide};
     monitor._metrics = [];
     monitor._emptyButton = {};
-    monitor._cells = [{id: 'cpu:clock', actor: {}, value: {}, label: {}, graph: {queue_repaint() {}}}];
+    monitor._setIcon = () => {};
+    monitor._cells = [{id: 'cpu:clock', separator: {}, actor: {}, value: {}, label: {}, graph: {queue_repaint() {}}}];
     monitor._update(false);
     assert.equal(monitor._cells[0].actor.visible, false);
     assert.equal(monitor._emptyButton.visible, true);
@@ -244,6 +249,14 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
     widgets._rate = {rx: 2097152, tx: 512};
     assert.equal(widgets.read('widget:network').text, '↓2.0 ↑<0.1');
     assert.equal(widgets.read('widget:network').detail, 'MiB/s');
+    const throughput = widgets.read('widget:network').scale;
+    assert.equal(throughput.mode, 'network');
+    assert.ok(throughput.ratio > throughput.upload);
+    assert.ok(Math.abs(throughput.ratio + throughput.upload - 1) < 1e-8);
+    widgets._rate = {rx: 0, tx: 0};
+    const idle = widgets.read('widget:network').scale;
+    assert.equal(idle.ratio, 0);
+    assert.equal(idle.upload, 0);
     widgets.refreshWeather(); widgets.refreshWeather();
     assert.equal(requests, 1);
     now = 600; widgets.refreshWeather(); assert.equal(requests, 2);
