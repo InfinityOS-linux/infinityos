@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Enable bundled desktop additions once without resetting existing preferences."""
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -57,6 +58,32 @@ def migrate_utilities(Gio):
     additions = [app for app in UTILITIES_APPS if app not in assigned]
     return not additions or utilities.set_strv('apps', apps + additions)
 
+def retire_icon_preview(data, Gio, GLib, system=Path('/usr/share/icons/InfinityIcons')):
+    """Stop shadowing RPM artwork on the first login with packaged icons."""
+    preview = data / 'infinityos/InfinityIcons-preview'
+    link = data / 'icons/InfinityIcons'
+    if not link.is_symlink() or link.readlink() != preview / 'theme' or not (system / 'index.theme').is_file():
+        return
+    # Only detach links created for the preview. Never remove artwork,
+    # custom launchers or a user's own choice of icon theme.
+    for entry in (preview / 'applications').glob('*.desktop'):
+        local = data / 'applications' / entry.name
+        if local.is_symlink() and local.readlink() == entry:
+            local.unlink()
+    desktop = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+    if desktop:
+        flag = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
+        for label, icon in [('My Data', 'my-data'), ('Saved Files', 'saved-files'), ('RAMDrive', 'ramdrive')]:
+            path = Path(desktop) / label
+            if not path.is_dir():
+                continue
+            folder = Gio.File.new_for_path(str(path))
+            attr = 'metadata::custom-icon'
+            if folder.query_info(attr, flag).get_attribute_string(attr) == (link / 'places/scalable' / f'folder-{icon}.svg').as_uri():
+                subprocess.run(['gio', 'set', '-n', '-d', str(path), attr], check=True)
+    link.unlink()
+
+
 def main():
     from gi.repository import Gio, GLib
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
@@ -70,6 +97,10 @@ def main():
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
     user_data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+    try:
+        retire_icon_preview(user_data, Gio, GLib)
+    except (OSError, GLib.Error, subprocess.CalledProcessError) as error:
+        print(f'Could not retire the icon preview: {error}', file=sys.stderr)
     # Sushi uploads video frames through GTK. On the NVIDIA driver its Vulkan
     # renderer can crash during that upload. Only this D-Bus service needs GL.
     preview_service = Path('/usr/share/infinityos/nvidia-preview.service')

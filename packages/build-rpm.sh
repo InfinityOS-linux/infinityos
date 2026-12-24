@@ -85,6 +85,7 @@ elif [[ "$package" == infinityos-ramdrive ]]; then
     "$work/source/$package-$version/usr/lib/systemd/system" \
     "$work/source/$package-$version/etc/xdg/autostart" \
     "$work/source/$package-$version/usr/share/licenses/infinityos-ramdrive"
+  install -Dm0644 "$repo/root/usr/share/icons/hicolor/scalable/places/infinityos-ramdrive.svg" "$work/source/$package-$version/usr/share/icons/hicolor/scalable/places/infinityos-ramdrive.svg"
   install -m 0755 "$repo/root/usr/libexec/infinityos-ramdrive" \
     "$repo/root/usr/libexec/infinityos-ramdrive-shutdown" \
     "$repo/root/usr/libexec/infinityos-ramdrive-guard" \
@@ -107,7 +108,6 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
     "$source_root/usr/share/gnome-shell/extensions" \
     "$source_root/usr/share/glib-2.0/schemas" \
     "$source_root/usr/share/infinityos" \
-    "$source_root/usr/share/icons/kora/places/scalable" \
     "$source_root/usr/share/icons/hicolor/scalable/apps" \
     "$source_root/usr/share/icons/hicolor/256x256/apps" \
     "$source_root/usr/share/licenses/infinityos-shell-extensions" \
@@ -120,8 +120,8 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -m 0644 "$repo/root/usr/share/infinityos/bin.desktop" "$repo/root/usr/share/infinityos/nvidia-preview.service" "$source_root/usr/share/infinityos/"
   cp -a "$repo/root/usr/share/infinityos/folder-icons" \
     "$source_root/usr/share/infinityos/"
-  install -m 0644 "$repo/root/usr/share/infinityos/folder-icons/folder-projects.svg" \
-    "$source_root/usr/share/icons/kora/places/scalable/folder-projects.svg"
+  install -m 0644 "$repo/root/usr/share/infinityos/kora-v2.0.6.tar.gz" "$source_root/usr/share/infinityos/"
+  install -m 0644 "$repo/packages/$package/infinity_icons.py" "$source_root/"
   install -m 0755 "$repo/root/usr/bin/infinityos-shell-recover" \
     "$source_root/usr/bin/infinityos-shell-recover"
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
@@ -324,7 +324,7 @@ if [[ "$package" == infinityos-shell-extensions ]]; then
     -v "$work/rpmbuild/SOURCES:/source:ro" \
     -v "$work/rpmbuild/RPMS:/output" \
     -v "$repo/packages/$package/$package.spec:/build/$package.spec:ro" \
-    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install rpm-build python3 && \
+    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install rpm-build python3 python3-gobject librsvg2 bsdtar && \
       mkdir -p /build/rpmbuild/SOURCES && cp -a /source/. /build/rpmbuild/SOURCES/ && \
       rpmbuild -bb --define "_topdir /build/rpmbuild" \
         --define "infinity_release '${INFINITY_PACKAGE_RELEASE:-1}'" \

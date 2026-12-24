@@ -12,11 +12,11 @@ const color = value => {
     return rgba;
 };
 
-const lining = color('#443456');
+const lining = color('#504e60');
 const shadow = color('rgba(20, 13, 46, 0.42)');
 const paper = color('#f7f3ff');
-const edge = color('#c6b7ed');
-const ink = color('#ded5f5');
+const edge = color('#b7a0ec');
+const ink = color('#aeafbf');
 const axis = new Graphene.Vec3().init(1, 0, 0);
 const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
 const point = (x, y) => new Graphene.Point({x, y});
@@ -32,29 +32,37 @@ function panel(snapshot, fill, bounds, radius) {
 export function drawFolder(snapshot, icon, size, progress, stock = false) {
     // The remaining Kora places use a wider 48-unit drawing. Express both
     // hinges in the same 64-unit space and preserve Kora's individual colors.
-    const bottom = stock ? 53 : 58;
-    const cover = stock ? rect(3, 16, 58, 37) : rect(5, 19, 54, 39);
-    const radius = stock ? 5 : 7;
+    const bottom = stock ? 53 : 56;
+    const cover = stock ? rect(3, 16, 58, 37) : rect(5, 21, 54, 35);
+    const radius = stock ? 5 : 6;
     snapshot.save();
     snapshot.scale(size / 64, size / 64);
     icon.snapshot(snapshot, 64, 64);
     panel(snapshot, stock ? shadow : lining, cover, radius);
 
-    const lift = 8 * progress + (stock ? 3 : 0);
+    const lift = 12 * progress + (stock ? 3 : 0);
     snapshot.save();
     snapshot.translate(point(32, 54));
     snapshot.rotate(-5 * progress);
     panel(snapshot, edge, rect(-21, -32 - lift, 42, 31), 3);
     snapshot.restore();
-    panel(snapshot, paper, rect(10, 23 - lift, 44, 30), 3);
-    panel(snapshot, ink, rect(15, 27 - lift, 25, 2), 1);
-    panel(snapshot, ink, rect(15, 31 - lift, 32, 2), 1);
+    snapshot.save();
+    snapshot.translate(point(32, 51));
+    snapshot.rotate(5 * progress);
+    panel(snapshot, paper, rect(-20, -31 - lift, 41, 31), 3);
+    panel(snapshot, ink, rect(-15, -26 - lift, 12, 1.4), .7);
+    panel(snapshot, ink, rect(-15, -23 - lift, 24, 1.4), .7);
+    snapshot.restore();
 
     // Tilt the cover toward the viewer around the bottom edge. Keep its
     // projected width inside the icon cell even at full extension.
     snapshot.translate(point(32, bottom));
-    snapshot.perspective(stock ? 370 : 260);
-    snapshot.rotate_3d(-57 * progress, axis);
+    if (stock) {
+        snapshot.perspective(370);
+        snapshot.rotate_3d(-57 * progress, axis);
+    } else {
+        snapshot.scale(1 + .052 * progress, 1 - .225 * progress);
+    }
     snapshot.translate(point(-32, -bottom));
     snapshot.push_rounded_clip(new Gsk.RoundedRect().init_from_rect(cover, radius));
     icon.snapshot(snapshot, 64, 64);
@@ -137,7 +145,7 @@ class InfinityFolderPicture extends Gtk.Picture {
 
         const from = this._progress;
         const start = GLib.get_monotonic_time();
-        const duration = (target ? 190000 : 225000) * Math.sqrt(Math.abs(target - from));
+        const duration = (target ? 270000 : 295000) * Math.sqrt(Math.abs(target - from));
         this._tick = this.add_tick_callback((_picture, clock) => {
             const t = Math.max(0, Math.min(1, (clock.get_frame_time() - start) / duration));
             this._progress = from + (target - from) * (1 - (1 - t) ** 3);

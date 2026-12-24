@@ -504,7 +504,12 @@ class InfinityApps(Gtk.Application):
         if group:
             tab.set_group(group)
         content = Gtk.Box(spacing=10, halign=Gtk.Align.START)
-        content.append(Gtk.Image(icon_name=icon, pixel_size=16))
+        graphite = "infinityapps-" + icon.removesuffix("-symbolic")
+        theme = Gtk.IconTheme.get_for_display(self.window.get_display())
+        if theme.has_icon(graphite):
+            content.append(Gtk.Image(icon_name=graphite, pixel_size=20))
+        else:
+            content.append(Gtk.Image(icon_name=icon, pixel_size=16))
         content.append(Gtk.Label(label=tr(section)))
         tab.set_child(content)
         self.navigation.append(tab)

@@ -56,19 +56,13 @@ EOF
 	if command -v plymouth-set-default-theme >/dev/null; then
 		plymouth-set-default-theme infinityos
 	fi
-	install -d /usr/share/icons /usr/share/licenses/kora
-	# GNU tar gets ENOSYS on symlinks under Apple Silicon x86_64 emulation.
-	bsdtar -xzf /usr/share/infinityos/kora-v2.0.6.tar.gz -C /usr/share/icons --strip-components=1 kora-2.0.6/kora/
+	# The versioned shell RPM owns the complete generated theme.
+	test -f /usr/share/icons/InfinityIcons/index.theme
 	/usr/libexec/infinityos-bin-label
-	python3 /usr/libexec/infinityos-tint-system-icons /usr/share/icons/kora
-	cp -a /usr/share/infinityos/folder-icons/. /usr/share/icons/kora/places/scalable/
-	rm -f /usr/share/icons/kora/apps/scalable/org.gnome.Nautilus.svg
-	install -m 0644 /usr/share/infinityos/folder-icons/folder.svg /usr/share/icons/kora/apps/scalable/org.gnome.Nautilus.svg
 	cp -f /usr/share/icons/hicolor/256x256/apps/infinityos-logo.png /usr/share/cockpit/branding/infinityos/logo.png
 	cp -f /usr/share/backgrounds/infinityos/infinityos-dark.png /usr/share/cockpit/branding/infinityos/wallpaper.png
-	bsdtar -xOf /usr/share/infinityos/kora-v2.0.6.tar.gz kora-2.0.6/LICENSE > /usr/share/licenses/kora/LICENSE
 	rm /usr/share/infinityos/kora-v2.0.6.tar.gz
-	gtk-update-icon-cache -f -q /usr/share/icons/kora
+	gtk-update-icon-cache -f -q /usr/share/icons/InfinityIcons
 	# The welcome screen resolves this icon through GTK's hicolor cache.
 	# The source overlay installs it after Fedora generated the original cache.
 	gtk-update-icon-cache -f -q /usr/share/icons/hicolor

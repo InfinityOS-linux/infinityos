@@ -1,6 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M5 15a6 6 0 0 1 6-6h15l6 7h21a6 6 0 0 1 6 6v30a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6Z" fill="#443456"/>
-  <rect x="5" y="19" width="54" height="39" rx="7" fill="#645394"/>
-  <rect x="17" y="30" width="30" height="19" rx="3" fill="#221b30" stroke="#dbc7ff" stroke-width="2"/>
-  <g fill="none" stroke="#dbc7ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m26 35-5 5 5 5m12-10 5 5-5 5m-4-11-4 12"/></g>
+  <defs><linearGradient id="front" x2="0.68" y2="0.94"><stop offset="0" stop-color="#a09fb7"/><stop offset="0.3333" stop-color="#7e7e94"/><stop offset="0.6667" stop-color="#6e6887"/><stop offset="1" stop-color="#776b98"/></linearGradient><linearGradient id="tab" x2="0.85" y2="0.44"><stop offset="0" stop-color="#b7a0ec"/><stop offset="1" stop-color="#826da9"/></linearGradient><linearGradient id="rim" x2="0.18" y2="1"><stop offset="0" stop-color="#d1cfe5"/><stop offset="0.5" stop-color="#9090a8"/><stop offset="1" stop-color="#777091"/></linearGradient><radialGradient id="glow" cx=".94" cy="1.16" r=".83"><stop stop-color="#a79aca" stop-opacity=".5"/><stop offset="1" stop-color="#b7a0ec" stop-opacity="0"/></radialGradient></defs>
+  <path d="M5 50V17Q5 11 11 11H22C26 11 26 17 30 17H53Q59 17 59 23V50Q59 56 53 56H11Q5 56 5 50Z" fill="url(#tab)"/>
+  <rect x="5" y="18" width="54" height="37" rx="5" fill="#504e60"/>
+  <rect x="10" y="19" width="43" height="30" rx="3" fill="#b7a0ec" transform="rotate(0 32 51)"/>
+  <g transform="rotate(0 32 51) translate(0 0)">
+    <rect x="12" y="20" width="41" height="31" rx="3" fill="#f7f6fe"/>
+    <path d="M17 25H29M17 28H41" fill="none" stroke="#aeafbf" stroke-linecap="round" stroke-width="1.3"/>
+  </g>
+  <g transform="translate(32 56) scale(1.0 1.0) translate(-32 -56)">
+    <rect x="5" y="21" width="54" height="35" rx="6" fill="url(#front)" stroke="url(#rim)" stroke-width=".55"/>
+    <rect x="5" y="21" width="54" height="35" rx="6" fill="url(#glow)"/>
+    <path transform="translate(32 38.5) scale(.575)" d="M-12 -7H12V10H-12ZM-5 -7V-11H5V-7M-12 0H12M0 -1V3" fill="none" stroke="#faf9ff" stroke-width="3.15" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
 </svg>

@@ -6,6 +6,7 @@ License:        GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-only AND GPL-2.0-o
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-shell-extensions-%{version}.tar.gz
 BuildArch:      noarch
+BuildRequires:  python3-gobject, librsvg2, bsdtar
 Provides:       infinityos-phone-panel = 3
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
@@ -51,6 +52,8 @@ the matching Infinity OS package release.
 %build
 
 %install
+python3 infinity_icons.py usr usr/share/icons/InfinityIcons
+rm usr/share/infinityos/kora-v2.0.6.tar.gz
 cp -a usr etc %{buildroot}/
 
 %posttrans
@@ -73,11 +76,7 @@ if test -d "$retired_media" && ! test -e "$retired_media/metadata.json"; then
     rmdir "$retired_media/schemas" "$retired_media" 2>/dev/null || :
 fi
 dconf update || :
-if test -d /usr/share/icons/kora/places; then
-    /usr/libexec/infinityos-tint-system-icons /usr/share/icons/kora || :
-    cp -a /usr/share/infinityos/folder-icons/. /usr/share/icons/kora/places/scalable/ || :
-    gtk-update-icon-cache -f -q /usr/share/icons/kora || :
-fi
+gtk-update-icon-cache -f -q /usr/share/icons/InfinityIcons || :
 gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 
 %transfiletriggerin -- /usr/share/locale/en_GB/LC_MESSAGES
@@ -120,7 +119,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/infinityos/gtk4-menus.css
 /usr/share/infinityos/folder-icons/
 /usr/share/infinityos/bin.desktop
-/usr/share/icons/kora/places/scalable/folder-projects.svg
+/usr/share/icons/InfinityIcons/
 /usr/share/icons/hicolor/scalable/apps/infinityos-logo.svg
 /usr/share/icons/hicolor/scalable/apps/infinityos-panel-mark.svg
 /usr/share/icons/hicolor/scalable/apps/infinityos-panel-mark-v2.svg

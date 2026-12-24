@@ -70,7 +70,7 @@ export function playDropEffect(geometry, sourceIcon, onFrame, onDone, folder = f
     const settings = St.Settings.get();
     if (!settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE || Main.sessionMode.isLocked)
         return null;
-    const animatedBin = !folder && settings.gtk_icon_theme === 'kora';
+    const animatedBin = !folder && settings.gtk_icon_theme === 'InfinityIcons';
     const group = new Clutter.Actor({reactive: false});
     const paper = new St.Icon({gicon: Gio.Icon.new_for_string(sourceIcon), reactive: false});
     const smoke = new St.DrawingArea({reactive: false});

@@ -774,7 +774,9 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
         if (!fileList)
             fileList = [];
 
-        if (this._icon?.setDragHover)
+        if (this.isTrash)
+            this._icon.previewOpen();
+        else if (this._icon?.setDragHover)
             holdFolder(this.uri, 285);
         else
             this._showOpenFeedback();

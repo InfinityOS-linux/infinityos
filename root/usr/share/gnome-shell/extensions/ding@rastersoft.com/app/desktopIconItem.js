@@ -552,6 +552,17 @@ export var desktopIconItem = class desktopIconItem extends SignalManager.SignalM
         if (this._fileExtra === Enums.FileType.EXTERNAL_DRIVE)
             return this._custom.get_icon();
 
+        // Respect custom artwork (handled above) and only map desktop directories.
+        if (this._isDirectory && this._fileExtra === Enums.FileType.NONE &&
+            Gtk.Settings.get_default().gtk_icon_theme_name === 'InfinityIcons') {
+            const name = new Map([
+                ['My Data', 'folder-my-data'],
+                ['RAMDrive', 'folder-ramdrive'],
+                ['Saved Files', 'folder-saved-files'],
+            ]).get(this.fileName);
+            if (name)
+                return Gio.ThemedIcon.new_with_default_fallbacks(name);
+        }
         return this._fileInfo.get_icon();
     }
 

@@ -41,7 +41,7 @@ export class DockFileTargets {
         this.motions = new Map();
         this.stopWatching = watchEmpty(() => {
             for (const dock of Main.overview.d2dl?.docks ?? [])
-                this._animateBin(dock, 'burn');
+                this._animateBin(dock, 'recycle');
         });
         // On Wayland the selection owner can outlive a completed drag,
         // sometimes until the next drag. Stop picking on the actual release.
@@ -92,7 +92,7 @@ export class DockFileTargets {
         let motion = this.motions.get(dock);
         const settings = St.Settings.get();
         if (!settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE ||
-            Main.sessionMode.isLocked || !actor?.is_mapped() || !actor.visible || settings.gtk_icon_theme !== 'kora') {
+            Main.sessionMode.isLocked || !actor?.is_mapped() || !actor.visible || settings.gtk_icon_theme !== 'InfinityIcons') {
             motion?.destroy();
             return;
         }

@@ -2,7 +2,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {BURN_MS, DROP_MS, HOVER_MS, drawBin} from './binMotion.js';
+import {RECYCLE_MS, DROP_MS, HOVER_MS, drawBin} from './binMotion.js';
 
 // Docks reuse their St.Icon renderers by index. Attach motion to the Bin
 // item, follow magnification and release its renderer before it is reused.
@@ -19,7 +19,7 @@ export class DockBinMotion {
             try {
                 cr.scale(2, 2);
                 cr.translate(0, 24);
-                drawBin(cr, this.full, this.open, this.drop, this.burn);
+                drawBin(cr, this.full, this.open, this.drop, this.recycle);
             } finally {
                 cr.$dispose();
             }
@@ -36,7 +36,7 @@ export class DockBinMotion {
 
     sync() {
         // Closing the confirmation dialog can remove a Files icon and
-        // change the Bin's index while the flames are still playing.
+        // change the Bin's index while the recycling arrows are still playing.
         const actor = this.item._renderer;
         if (!actor?.visible || Main.sessionMode.isLocked ||
             !St.Settings.get().enable_animations || St.Settings.get().reduced_motion === St.ReducedMotion.REDUCE) {
@@ -65,12 +65,12 @@ export class DockBinMotion {
         this.mode = mode;
         this.full = full;
         const from = this.open;
-        const duration = mode === 'burn' ? BURN_MS : mode === 'drop' ? DROP_MS : HOVER_MS;
+        const duration = mode === 'recycle' ? RECYCLE_MS : mode === 'drop' ? DROP_MS : HOVER_MS;
         this.timeline = new Clutter.Timeline({actor: this.area, duration});
         const draw = ms => {
             const remaining = (1 - ms / duration) ** 3;
             this.open = mode === 'enter' ? 1 - (1 - from) * remaining : from * remaining;
-            this.burn = mode === 'burn' ? ms : null;
+            this.recycle = mode === 'recycle' ? ms : null;
             this.drop = mode === 'drop' ? ms : null;
             this.area.queue_repaint();
         };

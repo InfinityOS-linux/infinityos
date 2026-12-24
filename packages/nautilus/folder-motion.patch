@@ -79,7 +79,7 @@ diff --git a/src/nautilus-folder-motion.c b/src/nautilus-folder-motion.c
 new file mode 100644
 --- /dev/null
 +++ b/src/nautilus-folder-motion.c
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,169 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +
 +#include "nautilus-folder-motion.h"
@@ -123,22 +123,20 @@ new file mode 100644
 +    }
 +    GFile *file = gtk_icon_paintable_get_file (GTK_ICON_PAINTABLE (icon));
 +    const char *path = file ? g_file_peek_path (file) : NULL;
-+    if (path == NULL || strstr (path, "/kora/places/") == NULL)
++    if (path == NULL || strstr (path, "/InfinityIcons/places/") == NULL)
 +    {
 +        return FALSE;
 +    }
 +
-+    /* The remaining Kora folders have a wider face and a higher hinge. */
++    /* InfinityIcons folders have one hinge, including all themed aliases. */
 +    g_autofree char *target = g_file_read_link (path, NULL);
 +    g_autofree char *name = g_path_get_basename (target ? target : path);
-+    g_autofree char *art = g_build_filename ("/usr/share/infinityos/folder-icons", name, NULL);
-+    face->stock = !g_file_test (art, G_FILE_TEST_IS_REGULAR);
-+    if (face->stock && !g_str_has_prefix (name, "folder"))
++    if (!g_str_has_prefix (name, "folder") && !g_str_has_prefix (name, "user-home") &&
++        !g_str_has_prefix (name, "user-desktop") && !g_str_has_prefix (name, "user-share") &&
++        !g_str_equal (name, "inode-directory.svg"))
 +    {
 +        return FALSE;
 +    }
-+    GtkNative *native = gtk_widget_get_native (view);
-+    face->perspective = native && !GSK_IS_CAIRO_RENDERER (gtk_native_get_renderer (native));
 +    face->bounds = bounds;
 +    g_set_object (&face->icon, icon);
 +    return TRUE;
@@ -173,21 +171,20 @@ new file mode 100644
 +    {
 +        return;
 +    }
-+    gboolean stock = face->stock;
 +    float size = face->bounds.size.width;
-+    float bottom = stock ? 53 : 58;
-+    float lift = 8 * progress + (stock ? 3 : 0);
-+    graphene_rect_t cover = stock ? GRAPHENE_RECT_INIT (3, 16, 58, 37) : GRAPHENE_RECT_INIT (5, 19, 54, 39);
++    float bottom = 56;
++    float lift = 12 * progress;
++    graphene_rect_t cover = GRAPHENE_RECT_INIT (5, 21, 54, 35);
 +    GskRoundedRect mask;
-+    GdkRGBA lining = stock ? (GdkRGBA) { .078, .051, .18, .42 } : (GdkRGBA) { .267, .204, .337, 1 };
-+    GdkRGBA edge = { .776, .718, .929, 1 };
++    GdkRGBA lining = { .314, .306, .376, 1 };
++    GdkRGBA edge = { .718, .627, .925, 1 };
 +    GdkRGBA paper = { .969, .953, 1, 1 };
-+    GdkRGBA ink = { .871, .835, .961, 1 };
++    GdkRGBA ink = { .682, .686, .749, 1 };
 +
 +    gtk_snapshot_save (snapshot);
 +    gtk_snapshot_translate (snapshot, &face->bounds.origin);
 +    gtk_snapshot_scale (snapshot, size / 64, size / 64);
-+    gsk_rounded_rect_init_from_rect (&mask, &cover, stock ? 5 : 7);
++    gsk_rounded_rect_init_from_rect (&mask, &cover, 6);
 +    gtk_snapshot_push_rounded_clip (snapshot, &mask);
 +    gtk_snapshot_append_color (snapshot, &lining, &cover);
 +    gtk_snapshot_pop (snapshot);
@@ -197,9 +194,13 @@ new file mode 100644
 +    gtk_snapshot_rotate (snapshot, -5 * progress);
 +    panel (snapshot, edge, -21, -32 - lift, 42, 31, 3);
 +    gtk_snapshot_restore (snapshot);
-+    panel (snapshot, paper, 10, 23 - lift, 44, 30, 3);
-+    panel (snapshot, ink, 15, 27 - lift, 25, 2, 1);
-+    panel (snapshot, ink, 15, 31 - lift, 32, 2, 1);
++    gtk_snapshot_save (snapshot);
++    gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (32, 51));
++    gtk_snapshot_rotate (snapshot, 5 * progress);
++    panel (snapshot, paper, -20, -31 - lift, 41, 31, 3);
++    panel (snapshot, ink, -15, -26 - lift, 12, 1.4, .7);
++    panel (snapshot, ink, -15, -23 - lift, 24, 1.4, .7);
++    gtk_snapshot_restore (snapshot);
 +
 +    if (drop > 0 && drop < 190)
 +    {
@@ -227,16 +228,7 @@ new file mode 100644
 +
 +    gtk_snapshot_save (snapshot);
 +    gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (32, bottom));
-+    if (face->perspective)
-+    {
-+        gtk_snapshot_perspective (snapshot, stock ? 370 : 260);
-+        gtk_snapshot_rotate_3d (snapshot, -57 * progress, graphene_vec3_x_axis ());
-+    }
-+    else
-+    {
-+        /* Cairo draws unsupported 3D transforms as a solid error tile. */
-+        gtk_snapshot_scale (snapshot, 1 + .07 * progress, 1 - .39 * progress * progress);
-+    }
++    gtk_snapshot_scale (snapshot, 1 + .052 * progress, 1 - .225 * progress);
 +    gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (-32, -bottom));
 +    gtk_snapshot_push_rounded_clip (snapshot, &mask);
 +    gdk_paintable_snapshot (face->icon, snapshot, 64, 64);
@@ -261,7 +253,7 @@ diff --git a/src/nautilus-folder-motion.h b/src/nautilus-folder-motion.h
 new file mode 100644
 --- /dev/null
 +++ b/src/nautilus-folder-motion.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,20 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +#pragma once
 +
@@ -273,8 +265,6 @@ new file mode 100644
 +    GdkPaintable *icon;
 +    GdkPaintable *packet;
 +    graphene_rect_t bounds;
-+    gboolean stock;
-+    gboolean perspective;
 +} NautilusFolderFace;
 +
 +gboolean nautilus_folder_face_capture (NautilusFolderFace *face,

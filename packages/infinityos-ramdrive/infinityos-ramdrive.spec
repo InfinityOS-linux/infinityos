@@ -31,6 +31,7 @@ if [ -d /run/systemd/system ]; then
 fi
 
 %files
+/usr/share/icons/hicolor/scalable/places/infinityos-ramdrive.svg
 %license /usr/share/licenses/infinityos-ramdrive/COPYING
 /usr/share/infinityos/build-revisions/infinityos-ramdrive
 /usr/libexec/infinityos-ramdrive

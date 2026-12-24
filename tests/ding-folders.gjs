@@ -20,6 +20,7 @@ const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT
 }));
 const settings = Gtk.Settings.get_default();
 settings.gtk_enable_animations = true;
+settings.gtk_icon_theme_name = 'InfinityIcons';
 const grid = new Gtk.Fixed();
 const window = new Gtk.Window({child: grid, decorated: false, default_width: 900, default_height: 600});
 const folder = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
@@ -79,6 +80,11 @@ const bin = new BinPicture({width_request: 64, height_request: 64});
 bin.trackBin();
 grid.put(bin, 100, 100);
 await wait(100);
+bin.previewOpen();
+await wait(320);
+check(bin._open === 1, 'launch did not raise the lid');
+await wait(400);
+check(bin._open === 0 && !bin._tick, 'launch did not close the lid');
 bin.setDragHover(true);
 await wait(350);
 check(bin._open === 1 && !bin._tick, 'Bin did not settle on hover');
@@ -183,4 +189,4 @@ await wait(100);
 check(closed === 1 && !editor._popover.get_parent(), 'removed file left its rename popup behind');
 
 window.destroy();
-print(`Verified ${count} folder variants, Bin hover, drop, fire, reduced motion, four menu corners, action dispatch and rename refresh`);
+print(`Verified ${count} folder variants, Bin hover, drop, recycling, reduced motion, four menu corners, action dispatch and rename refresh`);
