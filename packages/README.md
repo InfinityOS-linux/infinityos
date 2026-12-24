@@ -51,6 +51,17 @@ InfinityApps downloads the latest GitHub release RPMs for Storytold apps and Ope
 
 See [Beta updates](beta/README.md) for staging packages, promoting changes and restoring stable versions.
 
+## Unitek Y-247A USB audio
+
+`infinity-config` ships a WirePlumber rule for the C-Media USB Audio Device
+(`0d8c:0014`) tested on the Unitek Y-247A. Its generic S/PDIF profile leaves
+the speaker mixer at its previous level even at 100% desktop volume.
+PipeWire's `analog-only.conf` keeps stereo playback and mono microphone input
+and lets the volume keys adjust the speaker mixer. The rule takes effect at
+the next login without changing saved volume levels. To override this default
+for a variant with a digital output, place an empty `61-unitek-y247a-analog.conf`
+in `~/.config/wireplumber/wireplumber.conf.d/` and log in again.
+
 ## Application maintenance
 
 Run `scripts/check-infinity-catalog` with a user Flathub remote for a live check of both supported architectures. It checks release metadata, the shared streaming launcher, Flatpak IDs and Droidloom feeds. The separate catalog workflow runs weekly, on relevant pushes to main or on request. Network failures are reported separately from the offline source tests.

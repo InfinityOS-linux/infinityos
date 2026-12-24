@@ -59,6 +59,7 @@ systemctl start --no-block infinityos-security-init.service >/dev/null 2>&1 || :
 gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
+/usr/share/wireplumber/wireplumber.conf.d/61-unitek-y247a-analog.conf
 /etc/xdg/autostart/infinityos-review-threats.desktop
 /usr/libexec/infinityos-review-threats
 %license /usr/share/licenses/infinity-config/COPYING
