@@ -1,9 +1,9 @@
 diff --git a/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/profiles.py b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/profiles.py
 new file mode 100644
-index 0000000..aae99b7
+index 0000000..8041626
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/profiles.py
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,219 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Read lsfg-vk 2.1 profiles. Only edit single-game entries created here."""
 +import hashlib
@@ -96,10 +96,12 @@ index 0000000..aae99b7
 +        candidates = [override]
 +    dll = next((p for p in candidates if p.is_file() and p.stat().st_size), None)
 +    data = os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share'
-+    paths = [Path(os.environ.get('XDG_DATA_HOME') or home / '.local/share'),
++    paths = [Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config'),
++             *(Path(p) for p in (os.environ.get('XDG_CONFIG_DIRS') or '/etc/xdg').split(':') if p),
++             Path('/etc'), Path(os.environ.get('XDG_DATA_HOME') or home / '.local/share'),
 +             *(Path(p) for p in data.split(':') if p)]
 +    layer = any(layer_manifest(file) for p in paths for file in
-+                (p / 'vulkan/implicit_layer.d').glob('VkLayer_LSFGVK_frame_generation*.json'))
++                (p / 'vulkan/implicit_layer.d').glob('*.json'))
 +    return dll, layer
 +
 +
@@ -128,10 +130,13 @@ index 0000000..aae99b7
 +        values['performance_mode'] = False
 +
 +
-+def config_text(path):
++EMPTY_CONFIG = 'version = 2\n\n[global]\nallow_fp16 = true\n'
++
++
++def config_text(path, fallback=EMPTY_CONFIG):
 +    if not path.is_absolute() or path.is_symlink():
 +        raise ValueError('Open the custom profile in lsfg-vk.')
-+    return path.read_text() if path.exists() else 'version = 2\n\n[global]\nallow_fp16 = true\n'
++    return path.read_text() if path.exists() else fallback
 +
 +
 +def save(path, text, game, values, enabled, dll):
@@ -153,14 +158,18 @@ index 0000000..aae99b7
 +    result = profile_for(tomllib.loads(serialized), game)
 +    if not result or bool(result.get('active_in')) != enabled:
 +        raise ValueError('Profile could not be verified.')
++    write_config(path, text, serialized)
++
++
++def write_config(path, text, serialized, fallback=EMPTY_CONFIG):
 +    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 +    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as file:
 +        tmp = Path(file.name)
 +        try:
 +            file.write(serialized)
 +            file.flush()
-+            if config_text(path) != text:
-+                raise ValueError('Configuration changed. Reopen the overlay.')
++            if config_text(path, fallback) != text:
++                raise ValueError('Configuration changed. Reopen GameHub.')
 +            os.replace(tmp, path)
 +        finally:
 +            tmp.unlink(missing_ok=True)
@@ -176,21 +185,35 @@ index 0000000..aae99b7
 +        raise ValueError('Check the configuration version in lsfg-vk.')
 +    dll, layer = installed(doc, home)
 +    game = executable(pid)
-+    signature = hashlib.sha256(text.encode()).hexdigest()
-+    info = dict(game=game, steam=bool(dll), layer=layer, revision=signature)
-+    if not game or not layer or not dll:
++    info = dict(game=game, steam=bool(dll), layer=layer)
++    if not dll:
 +        if update:
 +            raise ValueError('Game or LSFG installation changed.')
 +        return info
-+    entry = profile_for(doc, game) or {}
++    # Keep defaults separate from active lsfg-vk profiles. Never associate
++    # them with a launcher, or enable frame generation globally.
++    defaults_path = base / 'infinityos/gamehub/lsfg.json'
++    entry = profile_for(doc, game) if game else None
++    defaults_text = config_text(defaults_path, '{}') if entry is None else '{}'
++    signature = hashlib.sha256((text + '\0' + defaults_text).encode()).hexdigest()
++    info['revision'] = signature
 +    if update:
 +        if update['game'] != game or update['revision'] != signature or type(update['enabled']) is not bool:
-+            raise ValueError('Game or profile changed. Reopen the overlay.')
-+        save(path, text, game, update['settings'], update['enabled'], dll)
++            raise ValueError('Game or profile changed. Reopen GameHub.')
++        if game:
++            save(path, text, game, update['settings'], update['enabled'], dll)
++        else:
++            if update['enabled']:
++                raise ValueError('Select a game to enable frame generation.')
++            validate(update['settings'])
++            write_config(defaults_path, defaults_text, json.dumps(update['settings']), '{}')
 +        return inspect(pid)
++    enabled = bool(entry and entry.get('active_in'))
++    if entry is None:
++        entry = json.loads(defaults_text)
 +    settings = {k: entry.get(k, v) for k, v in DEFAULTS.items()}
 +    validate(settings)
-+    return dict(info, enabled=bool(entry.get('active_in')), settings=settings)
++    return dict(info, enabled=enabled, settings=settings)
 +
 +
 +if __name__ == '__main__':
@@ -875,10 +898,10 @@ index 0000000..e437cdc
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/overlay.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/overlay.js
 new file mode 100644
-index 0000000..677e120
+index 0000000..8147cca
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/overlay.js
-@@ -0,0 +1,666 @@
+@@ -0,0 +1,719 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Clutter from 'gi://Clutter';
 +import Gio from 'gi://Gio';
@@ -887,15 +910,17 @@ index 0000000..677e120
 +import Shell from 'gi://Shell';
 +import St from 'gi://St';
 +import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++import {WindowMotion} from './windowMotion.js';
 +import {WindowHistory, formattedTime, series, value} from './history.mjs';
 +import {add, box, button, center, chart, glass, option, scale, section, text, toggle} from './widgets.js';
 +import {DIRECTORY, Worker, request, displayMode} from './backend.js';
 +
++const TITLE = 'Infinity GameHub';
 +const KEY = 'infinity-game-overlay';
 +const PREFS = 'game-overlay-options';
 +const now = () => GLib.get_monotonic_time() / 1000;
 +const defaults = {
-+    position: 'tl', opacity: 80, fps: true, ms: true, gpu: true, cpu: true, vram: false,
++    panelX: -1, panelY: .5, position: 'tl', opacity: 80, fps: true, ms: true, gpu: true, cpu: true, vram: false,
 +    source: 'window', size: 'native', fpsLimit: 60, encoder: '', bitrate: 45,
 +    container: 'mkv', desktop: true, mic: false, range: 60,
 +};
@@ -925,6 +950,9 @@ index 0000000..677e120
 +    }
 +    for (const [key, choices] of Object.entries({range: [30, 60, 300], fpsLimit: rates, bitrate: bitrates, opacity: opacities})) {
 +        if (!choices.includes(prefs[key])) prefs[key] = defaults[key];
++    }
++    for (const k of ['panelX', 'panelY']) {
++        if (!Number.isFinite(prefs[k]) || prefs[k] < 0 || prefs[k] > 1) prefs[k] = defaults[k];
 +    }
 +    if (!fields.some(([key]) => prefs[key])) prefs.fps = true;
 +    return prefs;
@@ -961,7 +989,7 @@ index 0000000..677e120
 +        }, this);
 +        Main.layoutManager.connectObject('monitors-changed', () => this._reset(), this);
 +        Main.overview.connectObject('showing', () => {
-+            this.close();
++            this.close(false);
 +            this._hud?.hide();
 +        }, this);
 +        Main.overview.connectObject('hidden', () => this._hud?.show(), this);
@@ -969,7 +997,7 @@ index 0000000..677e120
 +
 +    _reset() {
 +        this._pinned = false;
-+        this.close();
++        this.close(false);
 +        this._recorder?.send('stop');
 +        this._retire();
 +        this._hud?.destroy();
@@ -1004,7 +1032,7 @@ index 0000000..677e120
 +        this._actor?.connectObject('damaged', () => this._history.frame(now()), 'destroy', () => {
 +            this._actor = this._window = null;
 +            this._pinned = false;
-+            this.close();
++            this.close(false);
 +            if (this._recorder && this._prefs.source === 'window') this._recorder.send('stop');
 +        }, this);
 +        this._session = now();
@@ -1028,8 +1056,8 @@ index 0000000..677e120
 +        else {
 +            try { this.open(); }
 +            catch (e) {
-+                this.close();
-+                console.error('Game overlay could not open', e);
++                this.close(false);
++                console.error(TITLE + ' could not open', e);
 +            }
 +        }
 +    }
@@ -1037,6 +1065,7 @@ index 0000000..677e120
 +    open() {
 +        if (this._dead || this._panel || Main.sessionMode.isLocked ||
 +            Main.sessionMode.isGreeter || Main.overview.visible) return;
++        this._endExit();
 +        const win = global.display.focus_window;
 +        const index = win?.get_monitor() ?? global.display.get_current_monitor();
 +        this._monitor = Main.layoutManager.monitors[index] ?? Main.layoutManager.primaryMonitor;
@@ -1072,10 +1101,14 @@ index 0000000..677e120
 +        glass(layer, 26);
 +        this._panel = box(layer, 'igo-panel', true, {reactive: true, x_expand: true, y_expand: true});
 +        const header = box(this._panel, 'igo-header');
-+        text(header, '∞', 'igo-brand');
-+        text(header, 'InfinityOS', 'igo-title');
-+        text(header, 'Game overlay', 'igo-caption', true);
-+        this._clock = text(header, '', 'igo-muted');
++        const handle = box(header, 'igo-header', false, {reactive: true, x_expand: true});
++        handle.accessible_name = 'Move Infinity GameHub';
++        text(handle, '∞', 'igo-brand');
++        text(handle, TITLE, 'igo-title', true);
++        add(handle, new St.Icon({icon_name: 'list-drag-handle-symbolic', style_class: 'igo-icon',
++            opacity: 160, y_align: center, x_expand: true}));
++        this._clock = text(handle, '', 'igo-muted');
++        this._motion = new WindowMotion(this._root, shade, layer, handle, m, this._prefs, () => this._save());
 +        button(header, '×', () => this.close(), 'igo-close').accessible_name = 'Close';
 +        const nav = box(this._panel, 'igo-nav');
 +        this._tabs = {};
@@ -1083,6 +1116,10 @@ index 0000000..677e120
 +            ['LSFG', 'view-restore'], ['HUD', 'video-display']]) {
 +            this._tabs[title] = button(nav, title, () => this._select(title), 'igo-tab', true, icon);
 +        }
++        const recordingTab = this._tabs.Recording.get_child();
++        this._camera = recordingTab.get_first_child();
++        this._recordDot = new St.Widget({style_class: 'igo-record-dot', y_align: center, visible: false});
++        recordingTab.insert_child_at_index(this._recordDot, 0);
 +        this._page = box(this._panel, 'igo-page', true, {y_expand: true});
 +        this._notice = text(this._panel, '', 'igo-note');
 +        this._notice.hide();
@@ -1097,21 +1134,29 @@ index 0000000..677e120
 +            const w = 604 * scale();
 +            const h = Math.max(792 * scale(), this._panel.get_preferred_height(w)[1]);
 +            const factor = Math.min(1, (m.height - 44) / h, (m.width - 44) / w);
-+            layer.set_size(w, h);
-+            layer.set_scale(factor, factor);
-+            layer.set_position(Math.round(Math.min(m.width * .024, 48)), Math.round((m.height - h * factor) / 2));
++            this._motion.layout(w, h, factor);
 +        };
 +        this._select(this._tab);
-+        this._probe();
 +        this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
 +        this._root.grab_key_focus();
 +        this._refresh();
++        this._motion.show();
 +    }
 +
-+    close() {
++    _endExit() {
++        this._closing?.destroy();
++        this._closing = null;
++    }
++
++    close(animate = true) {
 +        if (this._grab) Main.popModal(this._grab);
 +        this._grab = null;
-+        this._root?.destroy();
++        this._endExit();
++        if (animate && this._motion && St.Settings.get().enable_animations) {
++            this._closing = this._root;
++            this._motion.hide(() => this._endExit());
++        } else this._root?.destroy();
++        this._motion = null;
 +        this._root = this._panel = this._page = null;
 +        this._draw = this._layout = null;
 +        this._syncHud();
@@ -1150,10 +1195,21 @@ index 0000000..677e120
 +        if (this._panel) {
 +            this._clock.text = formattedTime((time - this._session) / 1000);
 +            this._draw?.();
-+            this._record.label = !this._recorder && !this._caps ? 'Checking encoders…' : this._recordLabel();
++            const active = this._state === 'recording';
++            const paused = this._state === 'paused';
++            this._recordDot.visible = active || paused;
++            this._camera.visible = !this._recordDot.visible;
++            this._recordDot.set_style_class_name(paused ? 'igo-record-dot igo-paused' : 'igo-record-dot');
++            this._tabs.Recording.accessible_name = active ? 'Recording in progress' :
++                paused ? 'Recording paused' : 'Recording';
++            // Keep stop and pause reachable from any tab during capture.
++            this._record.visible = Boolean(this._recorder) || (this._tab === 'Recording' &&
++                Boolean(this._caps?.encoders?.[this._prefs.encoder]));
++            this._record.label = this._recordLabel();
++            this._record.accessible_name = this._recorder ? this._record.label : 'Start recording';
 +            this._record.set_style_class_name(this._recorder ? 'igo-primary igo-stop' : 'igo-primary');
-+            this._pause.visible = ['paused', 'recording'].includes(this._state);
-+            this._pause.label = this._state === 'paused' ? 'Resume' : 'Pause';
++            this._pause.visible = active || paused;
++            this._pause.label = this._pause.accessible_name = paused ? 'Resume' : 'Pause';
 +        } else if (this._hud) {
 +            this._paintHud();
 +        }
@@ -1365,17 +1421,15 @@ index 0000000..677e120
 +                if (this._dead) return;
 +                this._shortcuts?.setGameStop(null);
 +                this._caps = null;
-+                if (this._panel) {
-+                    this._select(this._tab);
-+                    this._probe();
-+                } else this._syncHud();
++                if (this._panel) this._select(this._tab);
++                else this._syncHud();
 +                if (!this._panel && !this._pinned) this._retire();
 +                if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter) return;
 +                if (outcome?.path) Main.notify('Recording saved', outcome.path);
-+                else Main.notify('Game overlay', outcome?.error || 'Recorder stopped unexpectedly.');
++                else Main.notify(TITLE, outcome?.error || 'Recorder stopped unexpectedly.');
 +            });
 +            this._shortcuts?.setGameStop(() => this._recorder?.send('stop'));
-+            this.close();
++            this.close(false);
 +        } catch (e) {
 +            this._state = null;
 +            this._message(e.message);
@@ -1393,7 +1447,6 @@ index 0000000..677e120
 +        }
 +        text(hero, 'FRAME GENERATION', 'igo-purple');
 +        text(hero, 'Lossless Scaling', 'igo-title');
-+        text(hero, 'LSFG 4.0    ·    lsfg-vk 2.1', 'igo-muted');
 +        const info = this._profile;
 +        const pid = this._window?.get_pid() ?? 0;
 +        if (!info) {
@@ -1401,36 +1454,46 @@ index 0000000..677e120
 +            this._loadProfile(pid);
 +            return;
 +        }
++        const retry = () => {
++            this._profile = null;
++            this._select('LSFG');
++        };
++        if (info.error) {
++            text(this._page, info.error, 'igo-peach');
++            button(this._page, 'Check again', retry);
++            return;
++        }
++        if (info.steam) {
++            text(hero, info.layer ? 'Vulkan layer detected' : 'Vulkan layer not detected',
++                info.layer ? 'igo-green' : 'igo-peach');
++        }
 +        const link = (parent, title, uri, style) => button(parent, title, () => {
-+            this.close();
++            this.close(false);
 +            Gio.AppInfo.launch_default_for_uri_async(uri, global.create_app_launch_context(0, -1), null,
 +                (_app, result) => {
 +                    try { Gio.AppInfo.launch_default_for_uri_finish(result); }
-+                    catch { Main.notify('Game overlay', 'No application can open ' + uri); }
++                    catch { Main.notify(TITLE, 'No application can open ' + uri); }
 +                });
 +        }, style, true);
-+        if (!info.settings) {
++        if (!info.steam) {
 +            const setup = section(this._page, 'Set up frame generation');
 +            setup.add_style_class_name('igo-setup');
-+            text(setup, info.steam ? '✓   Lossless Scaling files found' : '1    Install your own copy of Lossless Scaling.', 'igo-row');
++            text(setup, '1    Install your own copy of Lossless Scaling.', 'igo-row');
 +            const links = box(setup, 'igo-inline');
 +            link(links, 'Install via Steam', 'steam://install/993090', 'igo-primary');
 +            link(links, 'Steam Store  ↗', 'https://store.steampowered.com/app/993090/', 'igo-button');
 +            text(setup, '2    In Steam properties select the lsfg-vk beta branch.', 'igo-row');
 +            text(setup, info.layer ? '✓   Vulkan layer detected' : '3    Install the lsfg-vk Vulkan layer for your game.', 'igo-row');
 +            link(setup, 'Linux installation guide  ↗', 'https://lsfg-vk.dev/docs/installation/', 'igo-button');
-+            text(this._page, info.error || (info.game ? 'Game   ·   ' + info.game :
-+                'Open this panel over a game to choose a profile.'), 'igo-muted');
-+            button(this._page, 'Check again', () => {
-+                this._profile = null;
-+                this._select('LSFG');
-+            });
++            button(this._page, 'Check again', retry);
 +            return;
 +        }
 +        const state = info.settings;
 +        const refresh = () => this._select('LSFG');
-+        const options = section(this._page, 'Game profile   ·   ' + info.game);
-+        toggle(options, 'Enable for this executable', info, 'enabled', refresh);
++        const options = section(this._page, info.game ? 'Game profile   ·   ' + info.game : 'Defaults for new games');
++        if (info.game)
++            toggle(options, info.layer ? 'Enable on next launch' : 'Enable when the layer is available',
++                info, 'enabled', refresh);
 +        option(options, 'Model', [['lsfg-4.0', 'LSFG 4.0'], ['lsfg-3.1', 'LSFG 3.1']], state, 'model', refresh);
 +        option(options, 'Multiplier', numbers([2, 3, 4], '×'), state, 'multiplier', refresh);
 +        option(options, 'Flow scale', Array.from({length: 16}, (_, i) => [(25 + 5*i)/100, (25 + 5*i) + '%']),
@@ -1445,13 +1508,18 @@ index 0000000..677e120
 +        const functions = {srgb: [['srgb', 'Non-linear']], scrgb: [['linear', 'Linear']],
 +            hdr10: [['pq', 'PQ'], ['hlg', 'HLG']]};
 +        option(hdr, 'Transfer function', functions[state.color_space], state, 'transfer_function', refresh);
-+        if (info.enabled && this._display) {
++        if (this._display?.hz > 0) {
 +            const hz = Math.round(this._display.hz);
-+            text(this._page, 'Example at ' + hz + ' Hz     ·     ' + Math.round(hz / state.multiplier) +
-+                ' rendered FPS   ×   ' + state.multiplier + '   ≈   ' + hz + ' output FPS', 'igo-purple');
++            text(this._page, 'Target for ' + hz + ' Hz     ·     ' + Math.round(hz / state.multiplier) +
++                ' base FPS   ×   ' + state.multiplier + '   ≈   ' + hz + ' FPS', 'igo-purple');
 +        }
-+        button(this._page, 'Save profile', () => this._loadProfile(pid, info), 'igo-active igo-button');
-+        text(this._page, 'Relaunch the game after enabling or disabling the layer.', 'igo-muted');
++        const actions = box(this._page, 'igo-inline');
++        button(actions, info.game ? 'Save profile' : 'Save defaults',
++            () => this._loadProfile(pid, info), 'igo-primary', true);
++        if (!info.layer) button(actions, 'Check again', () => this._loadProfile(pid));
++        text(this._page, !info.game ? 'Open GameHub over a game to enable frame generation for it.' :
++            info.layer ? 'Restart the game after changing the profile.' :
++            'You can save this profile now. Frame generation needs the Vulkan layer.', 'igo-muted');
 +    }
 +
 +    _loadProfile(pid, update = null) {
@@ -1461,9 +1529,17 @@ index 0000000..677e120
 +        request(this._directory, ['profiles', pid, ...(update ? [JSON.stringify(update)] : [])], data => {
 +            if (root !== this._root) return;
 +            this._loading = null;
++            // Refresh detection without discarding unsaved edits to the same profile.
++            const current = this._profile;
++            if (!update && current?.settings && data.settings && data.game === current.game &&
++                data.revision === current.revision) {
++                data.settings = current.settings;
++                data.enabled = current.enabled;
++            }
 +            this._profile = data;
-+            if (this._tab === 'LSFG') this._select('LSFG');
-+            if (update) this._message(data.error || 'Profile saved.');
++            if (this._tab !== 'LSFG') return;
++            this._select('LSFG');
++            if (update && !data.error) this._message(data.game ? 'Profile saved.' : 'Defaults saved.');
 +        });
 +    }
 +
@@ -1717,8 +1793,161 @@ index 0000000..a01a84e
 +        actor.queue_repaint();
 +    };
 +}
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/windowMotion.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/windowMotion.js
+new file mode 100644
+index 0000000..9f3640f
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/windowMotion.js
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import Cairo from 'cairo';
++import Clutter from 'gi://Clutter';
++import St from 'gi://St';
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++
++// Paint a single premultiplied texture, then scale it on the compositor.
++// Its inner 80% matches the static backdrop. No per-frame Cairo repaint.
++function paintWave(area) {
++    const cr = area.get_context();
++    try {
++        const [width, height] = area.get_surface_size();
++        const cx = width / 2, cy = height / 2;
++        const ink = new Cairo.RadialGradient(cx, cy, 0, cx, cy, cx);
++        for (const [at, red, green, blue, alpha] of [
++            [0, 2, 2, 9, .79], [.80, 2, 2, 9, .79], [.87, 12, 6, 27, .79],
++            [.905, 42, 17, 99, .74], [.929, 95, 37, 206, .76],
++            [.939, 161, 99, 255, .86], [.942, 234, 207, 255, .92],
++            [.945, 181, 135, 255, .74], [.951, 139, 66, 249, .43],
++            [.97, 129, 43, 243, .14], [1, 126, 55, 248, 0],
++        ]) ink.addColorStopRGBA(at, red / 255, green / 255, blue / 255, alpha);
++        cr.setSource(ink);
++        cr.paint();
++    } finally { cr.$dispose(); }
++}
++
++function inert(actor) {
++    if (actor.reactive) actor.reactive = false;
++    for (const child of actor.get_children()) inert(child);
++}
++
++const clamp = x => Math.min(1, Math.max(0, x));
++
++// The main window and mini HUD intentionally use separate position settings.
++export class WindowMotion {
++    constructor(root, shade, layer, handle, monitor, prefs, save) {
++        this.root = root;
++        this.shade = shade;
++        this.layer = layer;
++        this.monitor = monitor;
++        this.prefs = prefs;
++        this.save = save;
++        root.clip_to_allocation = true;
++        handle.connect('button-press-event', (_actor, event) => {
++            if (event.get_button() !== 1) return Clutter.EVENT_PROPAGATE;
++            this._settle();
++            const [x, y] = event.get_coords();
++            this.drag = [x - layer.x, y - layer.y];
++            return Clutter.EVENT_STOP;
++        });
++        root.connect('captured-event', (_actor, event) => {
++            if (!this.drag) return Clutter.EVENT_PROPAGATE;
++            const type = event.type();
++            if (type === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 1) {
++                this._commit();
++                return Clutter.EVENT_STOP;
++            }
++            if (type !== Clutter.EventType.MOTION) return Clutter.EVENT_PROPAGATE;
++            if (!(event.get_state() & Clutter.ModifierType.BUTTON1_MASK)) {
++                this._commit();
++                return Clutter.EVENT_PROPAGATE;
++            }
++            const [x, y] = event.get_coords();
++            if (this.dx > 0) prefs.panelX = clamp((x - this.drag[0] - this.pad) / this.dx);
++            if (this.dy > 0) prefs.panelY = clamp((y - this.drag[1] - this.pad) / this.dy);
++            this._place();
++            return Clutter.EVENT_STOP;
++        });
++    }
++
++    _commit() {
++        if (!this.drag) return;
++        this.drag = null;
++        this.save();
++    }
++
++    layout(width, height, factor) {
++        const {width: sw, height: sh} = this.monitor;
++        this.pad = Math.min(18, Math.round(Math.min(sw, sh) * .018));
++        this.width = width * factor;
++        this.height = height * factor;
++        this.dx = Math.max(0, sw - this.width - 2 * this.pad);
++        this.dy = Math.max(0, sh - this.height - 2 * this.pad);
++        this.layer.set_size(width, height);
++        this.layer.set_scale(factor, factor);
++        this._place();
++    }
++
++    _place() {
++        const {panelX, panelY} = this.prefs;
++        const x = panelX < 0 ? Math.min(this.pad + this.dx, this.monitor.width * .024, 48)
++            : this.pad + this.dx * clamp(panelX);
++        const y = this.pad + this.dy * clamp(panelY);
++        this.layer.set_position(Math.round(x), Math.round(y));
++    }
++
++    _settle() {
++        this.shade.opacity = 255;
++        this.wave?.destroy();
++        this.wave = null;
++        this.layer.remove_all_transitions();
++        this.layer.opacity = 255;
++    }
++
++    _animate(open, done) {
++        const {width, height} = this.monitor;
++        const x = this.layer.x + this.width / 2, y = this.layer.y + this.height / 2;
++        const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
++        const size = 1024;
++        const full = radius / (.4 * size);
++        if (!this.wave) {
++            this.wave = new St.DrawingArea({width: size, height: size});
++            this.wave.set_pivot_point(.5, .5);
++            this.wave.connect('repaint', paintWave);
++            this.root.insert_child_below(this.wave, this.layer);
++            this.shade.opacity = 0;
++            const start = open ? .001 : full;
++            this.wave.set_scale(start, start);
++        }
++        // Reverse from the current radius if the shortcut is pressed mid-wave.
++        const wave = this.wave;
++        const duration = open ? 840 : Math.max(50, Math.round(560 * Math.min(1, wave.scale_x / full)));
++        wave.remove_all_transitions();
++        wave.set_position(x - size / 2, y - size / 2);
++        const end = open ? full : .001;
++        this.layer.remove_all_transitions();
++        if (open) this.layer.opacity = 0;
++        this.layer.ease({opacity: open ? 255 : 0, duration: open ? 270 : Math.min(duration, 190),
++            delay: open ? 25 : Math.max(0, duration - 190),
++            mode: open ? Clutter.AnimationMode.EASE_OUT_QUAD : Clutter.AnimationMode.EASE_IN_QUAD});
++        wave.ease({scale_x: end, scale_y: end, duration,
++            mode: Clutter.AnimationMode.LINEAR, onComplete: done});
++    }
++
++    show() {
++        if (St.Settings.get().enable_animations) this._animate(true, () => this._settle());
++    }
++
++    hide(done) {
++        this._commit();
++        // Let the game receive input immediately, even during the exit animation.
++        Main.layoutManager.removeChrome(this.root);
++        inert(this.root);
++        Main.uiGroup.insert_child_below(this.root, Main.layoutManager.screenShieldGroup);
++        this._animate(false, done);
++    }
++}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/schemas/org.gnome.shell.extensions.wack-shell.gschema.xml b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/schemas/org.gnome.shell.extensions.wack-shell.gschema.xml
-index 14ff113..08f6d04 100644
+index 14ff113..63bf0ff 100644
 --- a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/schemas/org.gnome.shell.extensions.wack-shell.gschema.xml
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/schemas/org.gnome.shell.extensions.wack-shell.gschema.xml
 @@ -2,6 +2,15 @@
@@ -1727,27 +1956,27 @@ index 14ff113..08f6d04 100644
 
 +    <key type="as" name="infinity-game-overlay">
 +      <default>['&lt;Control&gt;&lt;Shift&gt;g']</default>
-+      <summary>Show the game performance and recording overlay</summary>
++      <summary>Show Infinity GameHub</summary>
 +    </key>
 +    <key type="s" name="game-overlay-options">
 +      <default>'{}'</default>
-+      <summary>Game overlay display and recording preferences</summary>
++      <summary>Infinity GameHub display and recording preferences</summary>
 +    </key>
 +
      <key type="as" name="infinity-capture-area">
        <default>['&lt;Super&gt;&lt;Shift&gt;4']</default>
        <summary>Drag to capture a region or press Space to pick a window</summary>
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/stylesheet.css b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/stylesheet.css
-index 9fd54cb..0ed6ada 100644
+index 9fd54cb..cfe2c2e 100644
 --- a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/stylesheet.css
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/stylesheet.css
-@@ -558,3 +558,82 @@
+@@ -558,3 +558,83 @@
      border-radius: 9px;
      padding: 2px 7px;
  }
 +
-+/* InfinityOS Game Overlay */
-+.igo-shade { background-color: rgba(3, 3, 9, 0.12); }
++/* Infinity GameHub */
++.igo-shade { background-color: rgba(2, 2, 9, 0.79); }
 +.igo-panel, .igo-hud {
 +  background-color: rgba(18, 17, 33, 0.74);
 +  border: 1px solid rgba(238, 231, 255, 0.32);
@@ -1759,11 +1988,10 @@ index 9fd54cb..0ed6ada 100644
 +  padding: 18px 24px;
 +  spacing: 14px;
 +}
-+.igo-panel { background-gradient-direction: vertical; background-gradient-start: rgba(37,34,57,0.78); background-gradient-end: rgba(15,14,25,0.8); }
++.igo-panel { background-gradient-direction: vertical; background-gradient-start: rgba(15,15,23,0.97); background-gradient-end: rgba(6,7,11,0.98); }
 +.igo-header, .igo-inline, .igo-footer { spacing: 10px; }
 +.igo-brand { color: #d3b5ff; font-size: 34px; font-weight: bold; }
 +.igo-title { font-size: 21px; font-weight: 700; }
-+.igo-caption { color: #e3deee; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.25); }
 +.igo-muted, .igo-axis, .igo-note { font-size: 13px; color: #c9c5d9; }
 +.igo-note { color: #ffcfad; }
 +.igo-axis { text-align: center; }
@@ -1773,6 +2001,8 @@ index 9fd54cb..0ed6ada 100644
 +.igo-tab { font-size: 14px; color: #d9d4e5; }
 +.igo-nav { background-color: rgba(6,5,16,.47); border-radius: 15px; padding: 4px; spacing: 3px; }
 +.igo-icon { icon-size: 17px; }
++.igo-record-dot { width: 9px; height: 9px; margin: 0 4px; border-radius: 5px; background-color: #ff525f; }
++.igo-record-dot.igo-paused { background-color: #ffbf72; }
 +.igo-page { spacing: 12px; }
 +.igo-stats { padding: 4px 0; }
 +.igo-stat { padding: 0 5px; }
@@ -1805,7 +2035,7 @@ index 9fd54cb..0ed6ada 100644
 +.igo-active { color: #fbf3ff; background-color: rgba(199,158,255,.29); border-color: rgba(226,198,255,.28); }
 +.igo-panel StButton:focus { border-color: #ebd5ff; }
 +.igo-hero { spacing: 5px; border: 1px solid rgba(223,193,255,.32); border-radius: 18px; padding: 14px 18px;
-+  background-gradient-direction: horizontal; background-gradient-start: #29213d; background-gradient-end: #5b497e; }
++  background-gradient-direction: horizontal; background-gradient-start: #1b1929; background-gradient-end: #352b4c; }
 +.igo-row { spacing: 11px; height: 44px; }
 +.igo-arrow { icon-size: 15px; color: #f3edff; }
 +.igo-choice { min-width: 164px; text-align: center; color: #ebdfff; }
