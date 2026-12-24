@@ -202,10 +202,10 @@ index 0000000..aae99b7
 +        print(json.dumps({'error': str(exc)[:120]}))
 diff --git a/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/record.py b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/record.py
 new file mode 100644
-index 0000000..106c90d
+index 0000000..1d28ec8
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-game-overlay/record.py
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,278 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Portal-authorized capture. The shell owns the control pipe, never the media."""
 +from datetime import datetime
@@ -300,7 +300,7 @@ index 0000000..106c90d
 +    desc = (f'{source} ! video/x-raw ! queue max-size-buffers=4 leaky=downstream ! valve name=gate0 drop-mode=forward-sticky-events ! '
 +            'identity single-segment=true ! capssetter caps="video/x-raw,pixel-aspect-ratio=(fraction)1/1" ! '
 +            'videoconvertscale add-borders=true ! videorate ! '
-+            f'video/x-raw,format={raw},framerate={fps}/1{dims} ! {encoder} ! '
++            f'capsfilter name=canvas caps="video/x-raw,format={raw},framerate={fps}/1{dims}" ! {encoder} ! '
 +            f'{codec}parse ! queue ! mux. {MUX[container]} name=mux ! filesink name=file')
 +    for index in range(len(tracks)):
 +        audioenc = 'opusenc' if container == 'mkv' else 'avenc_aac ! aacparse'
@@ -308,6 +308,18 @@ index 0000000..106c90d
 +                 'identity single-segment=true ! audioconvert ! audioresample ! '
 +                 f'audio/x-raw,channels=2,rate=48000 ! {audioenc} ! queue ! mux.')
 +    stream = Gst.parse_launch(desc)
++    if size is None:
++        # Keep the encoder canvas fixed while a captured window resizes. MP4
++        # and some MKV decoders cannot follow mid-stream parameter changes.
++        def fix_canvas(pad, info):
++            event = info.get_event()
++            if event.type != Gst.EventType.CAPS:
++                return Gst.PadProbeReturn.OK
++            caps = event.parse_caps()
++            pad.get_parent_element().set_property('caps', caps)
++            return Gst.PadProbeReturn.REMOVE
++        stream.get_by_name('canvas').get_static_pad('src').add_probe(
++            Gst.PadProbeType.EVENT_DOWNSTREAM, fix_canvas)
 +    stream.get_by_name('file').set_property('location', str(output))
 +    for index, name in enumerate(tracks):
 +        if name:
