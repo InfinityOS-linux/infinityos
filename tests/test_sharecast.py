@@ -58,3 +58,79 @@ class ShareQualityTests(unittest.TestCase):
             self.assertFalse(tick(dialog))
             dialog.clock.set_text.assert_called_with('Expired')
             dialog.expire.assert_called_once_with()
+
+
+class ShareAudioTests(unittest.TestCase):
+    def test_device_roles_and_default_order(self):
+        def node(name, role):
+            return {'name': name, 'properties': {'media.class': role}}
+
+        sinks = [node(name, 'Audio/Sink') for name in ('speakers', 'headset', 'auto_null')]
+        sources = [node('speakers.monitor', 'Audio/Sink'), node('other.monitor', 'Audio/Source'),
+                   node('mic', 'Audio/Source'), node('usb', 'Audio/Source/Virtual')]
+        info = {'default_sink_name': 'headset', 'default_source_name': 'usb'}
+        devices = share['audio_devices'](info, sinks, sources)
+        self.assertEqual(devices['mic'], [('usb', 'usb'), ('mic', 'mic')])
+        self.assertEqual(devices['desktop'], [('headset', 'headset.monitor'),
+                                              ('speakers', 'speakers.monitor')])
+
+    def test_missing_server_leaves_video_available(self):
+        with patch('subprocess.check_output', side_effect=FileNotFoundError):
+            self.assertEqual(share['discover_audio'](), {'desktop': [], 'mic': []})
+
+    def test_streams_are_opt_in_and_isolated_from_files(self):
+        dialog = MagicMock()
+        dialog.inputs = {'desktop': MagicMock(), 'mic': MagicMock()}
+        has_track = share['Share'].has_track
+        for mode in (share['SCREEN'], share['CAMERA']):
+            dialog.kind.get_active.return_value = mode
+            for desktop, mic in ((False, False), (True, False), (False, True), (True, True)):
+                dialog.inputs['desktop'].get_active.return_value = desktop
+                dialog.inputs['mic'].get_active.return_value = mic
+                self.assertEqual(has_track(dialog), desktop or mic)
+        dialog.kind.get_active.return_value = share['FILE']
+        dialog.has_audio = False
+        self.assertFalse(has_track(dialog))
+        dialog.has_audio = True
+        self.assertTrue(has_track(dialog))
+
+    def test_no_capture_before_connection_or_for_unselected_inputs(self):
+        dialog, row = MagicMock(), MagicMock()
+        dialog.done = False
+        dialog.allowed = {'desktop': 'usb.monitor'}
+        change = share['Share'].input_changed
+        dialog.options.get_visible.return_value = True
+        change(dialog, row, None, 'desktop')
+        dialog.options.get_visible.return_value = False
+        change(dialog, row, None, 'mic')
+        dialog.source.set_input.assert_not_called()
+        source = dialog.source
+        dialog.source = None
+        change(dialog, row, None, 'desktop')
+        source.set_input.assert_not_called()
+        dialog.source = source
+        row.get_active.return_value = True
+        change(dialog, row, None, 'desktop')
+        source.set_input.assert_called_once_with('desktop', 'usb.monitor')
+        row.get_active.return_value = False
+        change(dialog, row, None, 'desktop')
+        source.set_input.assert_called_with('desktop', None)
+
+    def test_single_track_and_no_devices_in_file_pipeline(self):
+        pipeline = share['audio_pipeline']
+        self.assertEqual(pipeline(False, False), '')
+        self.assertEqual(pipeline(False, True), '')
+        self.assertIn('decoder.', pipeline(True, True))
+        self.assertNotIn('audiomixer', pipeline(True, True))
+        self.assertEqual(pipeline(True, False).count('opusenc'), 1)
+        self.assertNotIn('decoder.', pipeline(True, False))
+
+    def test_disconnected_input_does_not_stop_session(self):
+        source, message, stop = MagicMock(), MagicMock(), MagicMock()
+        mic, desktop = MagicMock(), MagicMock()
+        source.branches = {'mic': (mic, MagicMock()), 'desktop': (desktop, MagicMock())}
+        message.src.has_as_ancestor.side_effect = lambda parent: parent == desktop
+        share['Source'].error(source, None, message, stop)
+        source.set_input.assert_called_once_with('desktop', None)
+        source.audio_failed.assert_called_once_with('desktop')
+        stop.assert_not_called()

@@ -3,12 +3,26 @@
 Open **Quick Settings → Sharecast → Share online**. Choose a video source, resolution and frame rate before generating the link. Copy the same private link to up to four trusted viewers. Keep the Share window open.
 
 - **Screen or window** opens GNOME’s picker after the first approval. One selection applies to all viewers.
-- **Webcam** lets you select a local Video4Linux camera. Camera capture starts when the first viewer connects. Microphones and desktop audio stay off.
-- **Local video file** plays once when the first viewer connects. Later viewers join at the current position. Use **Share file audio** to mute or restore the soundtrack for everyone. Each browser starts muted and has its own **Unmute** button when the file has audio. File support depends on installed GStreamer codecs.
+- **Webcam** lets you select a local Video4Linux camera. Camera capture starts when the first viewer connects.
+- **Local video file** plays once when the first viewer connects. Later viewers join at the current position. Use **Share file audio** to mute or restore the soundtrack for everyone. File support depends on installed GStreamer codecs.
+
+## Audio
+
+For **Screen** and **Webcam**, choose audio before generating the link. Both switches start off. Changing the video source or refreshing the device list resets them.
+
+- **Desktop audio** shares every app and notification playing through the chosen output, even when you share a single window.
+- **Microphone** shares the selected input. Headphones help prevent feedback.
+- Use the arrow beside a device to choose another one when several are available. Refresh the list after connecting a device.
+
+Audio capture starts only when the first approved viewer connects. Switch either selected device off to release it, then on to reconnect. If a device disappears, the other input and video continue. Generate a new link to add a device you did not select during setup. File sharing uses only the file’s own soundtrack.
+
+Viewers receive one stereo Opus track when audio is enabled. Each browser starts muted and has its own **Unmute** button.
+
+## Video quality
 
 When a 21:9 display is connected, **Screen** offers both **16:9** and **21:9**. A single ultrawide display defaults to 21:9. With multiple displays, choose the aspect ratio that matches the screen you plan to share. For example, a 3440 × 1440 display offers 1720 × 720, 2560 × 1080 and 3440 × 1440. The list updates when displays change during setup. Once you generate a link the output size stays fixed. The encoder fits the selected screen or window without stretching.
 
-Standard sizes are 480p, 720p, 1080p and 1440p. Choose a maximum of 15, 24, 30 or 60 fps. Defaults are 720 lines and 30 fps. The displayed upload estimate uses the target video bitrate, excluding audio and network overhead. The host encodes once and uploads a separate copy to each viewer. The live estimate counts connected viewers. Lower the resolution or frame rate if CPU or upload capacity is limited.
+Standard sizes are 480p, 720p, 1080p and 1440p. Choose a maximum of 15, 24, 30 or 60 fps. Defaults are 720 lines and 30 fps. The displayed upload estimate uses the target video bitrate plus 96 kbps for an audio track when present. It excludes network overhead. The host encodes once and uploads a separate copy to each viewer. The live estimate counts connected viewers. Lower the resolution or frame rate if CPU or upload capacity is limited.
 
 ## Admission and privacy
 
@@ -24,4 +38,4 @@ Deploy both .mjs modules together at https://infinity-share-beta.infinityos.work
 
 The invitation uses an unguessable server-assigned room ID in the URL fragment and WebSocket subprotocol. Hosts use /group. The previous beta uses /open for single-use invitations. The service assigns each viewer a unique peer ID for signaling. The host must approve it before WebRTC setup. Only the server stamps viewer messages with the ID. WebSocket attachments keep request state across hibernation. Rooms have no persistent media or invitation database.
 
-For release testing, exercise the Cast and room tests and compare both RPM file lists. Check simultaneous Chromium and Firefox playback, a late arrival, file mute, a declined request, independent disconnects, locked desktop and teardown. Test both a monitor and a window under Wayland and each available webcam.
+For release testing, exercise the Cast and room tests and compare both RPM file lists. Check simultaneous Chromium and Firefox playback, a late arrival, desktop and microphone capture separately and together, live mute, device removal, file mute, a declined request, independent disconnects, locked desktop and teardown. Test both a monitor and a window under Wayland and each available webcam.

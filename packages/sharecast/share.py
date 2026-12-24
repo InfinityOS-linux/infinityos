@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import signal
+import subprocess
 import sys
 import threading
 
@@ -22,6 +23,8 @@ SITE = 'https://infinity-share-beta.infinityos.workers.dev'
 QUALITY = ((854, 480, 1000000), (1280, 720, 1800000), (1920, 1080, 3500000), (2560, 1440, 6000000))
 FPS = (15, 24, 30, 60)
 INVITE_SECONDS = 600
+AUDIO_LABELS = {'desktop': 'Desktop audio', 'mic': 'Microphone'}
+AUDIO_RATE = 96000
 FAILED = 'A viewer could not connect directly.'
 SCREEN, CAMERA, FILE = range(3)
 
@@ -39,9 +42,52 @@ def cameras():
     return devices
 
 
+def audio_devices(info, sinks, sources):
+    """Keep output monitors out of the microphone list, even if set as default."""
+    devices = {}
+    for kind, nodes, default, classes in (
+            ('desktop', sinks, 'default_sink_name', ('Audio/Sink', 'Audio/Sink/Virtual')),
+            ('mic', sources, 'default_source_name', ('Audio/Source', 'Audio/Source/Virtual'))):
+        choices = []
+        for node in sorted(nodes, key=lambda n: n.get('name') != info.get(default)):
+            props = node.get('properties', {})
+            name = node.get('name', '')
+            if (props.get('media.class') not in classes or not name or name.endswith('.monitor')
+                    or name.startswith('@') or name == 'auto_null'):
+                continue
+            target = name + '.monitor' if kind == 'desktop' else name
+            choices.append((node.get('description') or name, target))
+        devices[kind] = choices
+    return devices
+
+
+def discover_audio():
+    def query(*args):
+        return json.loads(subprocess.check_output(
+            ['pactl', '-f', 'json', *args], stderr=subprocess.DEVNULL, timeout=2))
+    try:
+        return audio_devices(query('info'), query('list', 'sinks'), query('list', 'sources'))
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
+        return {'desktop': [], 'mic': []}
+
+
+def audio_pipeline(enabled, file_source):
+    if not enabled:
+        return ''
+    if file_source:
+        start = ('decoder. ! audio/x-raw ! queue ! audioconvert ! audioresample ! '
+                 'audio/x-raw,rate=48000,channels=2 ! volume name=volume ! ')
+    else:
+        # Keep the negotiated track clocked even when both devices are disconnected.
+        start = ('audiotestsrc wave=silence is-live=true ! audio/x-raw,rate=48000,channels=2 ! '
+                 'audiomixer name=mix ignore-inactive-pads=true latency=30000000 ! audioconvert ! ')
+    return (start + f'opusenc bitrate={AUDIO_RATE} ! '
+            'appsink name=audio emit-signals=true sync=true max-buffers=4')
+
+
 class Source:
     """Encode once. appsink clocks file playback and supplies only encoded buffers."""
-    def __init__(self, source, quality, fps, audio, stop, path=None):
+    def __init__(self, source, quality, fps, audio, stop, path=None, audio_failed=None):
         width, height, _ = quality
         bitrate = target_rate(quality, fps)
         self.outputs = ()
@@ -51,9 +97,10 @@ class Source:
             f'video/x-raw,format=I420,width={width},height={height},pixel-aspect-ratio=1/1 ! '
             f'vp8enc deadline=1 cpu-used=8 threads=4 target-bitrate={bitrate} keyframe-max-dist={fps} ! '
             'appsink name=video emit-signals=true sync=true max-buffers=2 ' +
-            ('decoder. ! audio/x-raw ! queue ! audioconvert ! audioresample ! '
-             'audio/x-raw,rate=48000,channels=2 ! volume name=volume ! opusenc bitrate=96000 ! '
-             'appsink name=audio emit-signals=true sync=true max-buffers=4' if audio else ''))
+            audio_pipeline(audio, file_source=path is not None))
+        self.mix = self.pipeline.get_by_name('mix')
+        self.branches = {}
+        self.audio_failed = audio_failed
         if path:
             # Paths never enter the GStreamer launch expression.
             self.pipeline.get_by_name('input').set_property('location', str(path))
@@ -64,8 +111,52 @@ class Source:
                 sink.connect('new-sample', self.distribute, kind)
         self.bus = self.pipeline.get_bus()
         self.bus.add_signal_watch()
-        self.bus.connect('message::error', lambda *_: stop('Could not read the selected video source.'))
+        self.bus.connect('message::error', self.error, stop)
+        self.bus.connect('message::latency', lambda *_: self.pipeline.recalculate_latency())
         self.bus.connect('message::eos', lambda *_: stop('The video source ended.'))
+
+    def error(self, bus, message, stop):
+        for kind, (branch, _) in list(self.branches.items()):
+            if message.src == branch or message.src.has_as_ancestor(branch):
+                self.set_input(kind, None)
+                if self.audio_failed:
+                    self.audio_failed(kind)
+                return
+        if message.src == self.pipeline or message.src.has_as_ancestor(self.pipeline):
+            stop('Could not read the selected video source.')
+
+    def set_input(self, kind, target):
+        """Release each disabled input and keep the shared Opus track alive."""
+        if kind in self.branches:
+            branch, pad = self.branches.pop(kind)
+            pad.set_property('mute', True)
+            branch.set_state(Gst.State.NULL)
+            branch.get_static_pad('src').unlink(pad)
+            self.mix.release_request_pad(pad)
+            self.pipeline.remove(branch)
+        if target is not None:
+            # Never reroute a lost output monitor to the default microphone.
+            branch = Gst.parse_bin_from_description(
+                'pulsesrc name=capture provide-clock=false buffer-time=60000 '
+                'stream-properties="props,node.dont-fallback=(string)true,'
+                'node.dont-reconnect=(string)true,'
+                'node.dont-move=(string)true" ! audio/x-raw ! watchdog timeout=5000 ! '
+                'audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! '
+                'queue max-size-time=100000000 leaky=downstream', True)
+            branch.get_by_name('capture').set_property('device', target)
+            self.pipeline.add(branch)
+            pad = self.mix.request_pad_simple('sink_%u')
+            self.branches[kind] = (branch, pad)
+            try:
+                if branch.get_static_pad('src').link(pad) != Gst.PadLinkReturn.OK:
+                    raise RuntimeError('Could not link audio input')
+                if not branch.sync_state_with_parent():
+                    raise RuntimeError('Audio input unavailable')
+            except RuntimeError:
+                self.set_input(kind, None)
+                raise
+        for _, pad in self.branches.values():
+            pad.set_property('volume', 1 / len(self.branches))
 
     def start(self):
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
@@ -89,6 +180,8 @@ class Source:
         self.outputs = ()
         self.bus.remove_signal_watch()
         self.pipeline.set_state(Gst.State.NULL)
+        for kind in list(self.branches):
+            self.set_input(kind, None)
 
 
 class Peer:
@@ -326,7 +419,7 @@ class Share:
                              ['video-display-symbolic', 'camera-web-symbolic', 'video-x-generic-symbolic'])
         box.append(self.kind)
         banner = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=['card'])
-        backdrop = Gtk.DrawingArea(content_height=132)
+        backdrop = Gtk.DrawingArea(content_height=116)
         backdrop.set_draw_func(landscape)
         banner.set_child(backdrop)
         captions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
@@ -372,7 +465,26 @@ class Share:
         for row in (self.aspect_row, self.quality, self.rate_row):
             self.options.add(row)
         box.append(self.options)
-        self.audio_group = Adw.PreferencesGroup()
+        self.audio_group = Adw.PreferencesGroup(title='Audio')
+        self.refresh = Gtk.Button(icon_name='view-refresh-symbolic', css_classes=['flat', 'circular'],
+                                  tooltip_text='Refresh audio devices')
+        self.refresh.connect('clicked', self.refresh_audio)
+        self.audio_group.set_header_suffix(self.refresh)
+        self.inputs = {}
+        self.menus = {}
+        self.selected = {}
+        self.allowed = {}
+        for kind, title in AUDIO_LABELS.items():
+            row = Adw.SwitchRow(title=title, active=False, use_markup=False, subtitle_lines=1)
+            icon = 'audio-volume-high-symbolic' if kind == 'desktop' else 'audio-input-microphone-symbolic'
+            row.add_prefix(Gtk.Image(icon_name=icon))
+            menu = Gtk.MenuButton(icon_name='pan-down-symbolic', valign=Gtk.Align.CENTER,
+                                  css_classes=['flat'], visible=False, tooltip_text='Choose device')
+            row.add_suffix(menu)
+            row.connect('notify::active', self.input_changed, kind)
+            self.inputs[kind] = row
+            self.menus[kind] = menu
+            self.audio_group.add(row)
         self.audio = Adw.SwitchRow(title='Share file audio', active=True)
         self.audio.connect('notify::active', self.sound)
         self.audio_group.add(self.audio)
@@ -394,7 +506,7 @@ class Share:
         note.append(self.notice)
         box.append(note)
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box,
-                                      propagate_natural_height=True, max_content_height=620)
+                                      propagate_natural_height=True, max_content_height=742)
         view.set_content(scroller)
         actions = Gtk.Box(spacing=12, homogeneous=True, margin_top=12, margin_bottom=16,
                           margin_start=22, margin_end=22)
@@ -415,6 +527,7 @@ class Share:
         self.monitor_signals = []
         self.watch = self.monitors.connect('items-changed', self.watch_monitors)
         self.watch_monitors()
+        self.refresh_audio()
         self.kind.connect('notify::active', self.configure)
         self.aspect.connect('notify::active', self.configure)
         self.quality.connect('notify::selected', self.estimate_rate)
@@ -452,16 +565,23 @@ class Share:
         self.sources.set_visible(kind != SCREEN)
         self.camera.set_visible(kind == CAMERA)
         self.file.set_visible(kind == FILE)
-        self.audio_group.set_visible(kind == FILE and self.has_audio)
+        if self.current_format and self.current_format[0] != kind:
+            for row in self.inputs.values():
+                row.set_active(False)
+        self.audio_group.set_visible(kind != FILE or self.has_audio)
+        self.audio.set_visible(kind == FILE)
+        self.refresh.set_visible(kind != FILE)
+        for row in self.inputs.values():
+            row.set_visible(kind != FILE)
         self.action.set_sensitive(kind == SCREEN or (kind == CAMERA and bool(self.devices))
                                   or (kind == FILE and bool(self.path)))
         self.title.set_text(['Screen or window', 'Webcam', 'Video file'][kind])
         self.detail.set_text([
             'Approve a viewer, then choose a screen or window in GNOME.',
-            'Your camera starts after approval. Your microphone stays off.',
+            'Your camera starts when the first approved viewer connects.',
             'Playback starts when the first viewer connects. Others join live.'
         ][kind])
-        self.notice.set_text('You approve each viewer. The link accepts requests from up to 4 viewers for 10 minutes.')
+        self.notice.set_text('You approve each viewer. Links expire in 10 minutes and allow up to 4 viewers.')
         available = kind == SCREEN and bool(self.sizes)
         self.aspect_row.set_visible(available)
         wide = available and self.aspect.get_active() == 1
@@ -477,7 +597,6 @@ class Share:
             self.quality.set_model(Gtk.StringList.new([f'{w} × {h}' for w, h, _ in modes]))
             self.quality.set_selected(index)
         self.estimate_rate()
-
         self.fit_content()
 
     def fit_content(self):
@@ -493,7 +612,9 @@ class Share:
         index = self.quality.get_selected()
         if index < len(self.presets):
             rate = target_rate(self.presets[index], FPS[self.rate.get_active()])
-            self.estimate.set_text(f'≈ {rate / 1e6:g} Mbps per viewer')
+            if self.has_track():
+                rate += AUDIO_RATE
+            self.estimate.set_text(f'≈ {rate / 1e6:.3g} Mbps per viewer')
 
     def choose_file(self, *_):
         dialog = Gtk.FileDialog(title='Choose a local video')
@@ -535,6 +656,74 @@ class Share:
                                else 'Select a supported local video file.')
         self.configure()
 
+    def refresh_audio(self, *_):
+        self.refresh.set_sensitive(False)
+        for row in self.inputs.values():
+            row.set_active(False)
+            row.set_sensitive(False)
+            row.set_subtitle('Finding devices…')
+
+        def load():
+            GLib.idle_add(self.audio_ready, discover_audio())
+        threading.Thread(target=load, daemon=True).start()
+
+    def audio_ready(self, devices):
+        if self.done or not self.options.get_visible():
+            return
+        self.refresh.set_sensitive(True)
+        self.selected.clear()
+        for kind, choices in devices.items():
+            row = self.inputs[kind]
+            menu = self.menus[kind]
+            row.set_sensitive(bool(choices))
+            menu.set_visible(len(choices) > 1)
+            if not choices:
+                row.set_subtitle('No output found' if kind == 'desktop' else 'No microphone found')
+                continue
+            self.choose_audio(None, kind, choices[0])
+            if len(choices) > 1:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                for device in choices:
+                    pick = button(device[0], 'flat')
+                    pick.connect('clicked', self.choose_audio, kind, device)
+                    box.append(pick)
+                scroller = Gtk.ScrolledWindow(child=box, propagate_natural_height=True,
+                                              propagate_natural_width=True, max_content_height=260,
+                                              max_content_width=340)
+                menu.set_popover(Gtk.Popover(child=scroller))
+
+    def choose_audio(self, button, kind, device):
+        if not self.options.get_visible():
+            return
+        if button:
+            self.menus[kind].popdown()
+        name, target = device
+        self.selected[kind] = target
+        self.inputs[kind].set_subtitle(f'All apps on {name}' if kind == 'desktop' else name)
+
+    def has_track(self):
+        if self.kind.get_active() == FILE:
+            return self.has_audio
+        return any(row.get_active() for row in self.inputs.values())
+
+    def input_changed(self, row, prop, kind):
+        if self.done:
+            return
+        if self.options.get_visible():
+            self.estimate_rate()
+        elif self.source and kind in self.allowed:
+            try:
+                self.source.set_input(kind, self.allowed[kind] if row.get_active() else None)
+            except (GLib.Error, RuntimeError):
+                self.input_failed(kind)
+
+    def input_failed(self, kind):
+        if not self.done:
+            row = self.inputs[kind]
+            row.set_active(False)
+            row.set_sensitive(False)
+            row.set_subtitle('Device unavailable · Sharing continues without it')
+
     def sound(self, *_):
         if self.source and self.source.volume:
             self.source.volume.set_property('mute', not self.audio.get_active())
@@ -554,8 +743,17 @@ class Share:
             self.copy_timer = GLib.timeout_add(2000, self.reset_copy)
             return
         self.mode = self.kind.get_active()
-        self.audio_group.set_visible(self.mode == FILE and self.has_audio)
-        self.with_audio = self.mode == FILE and self.has_audio
+        # Freeze the list of permitted devices at invitation time. The user can
+        # disconnect and reconnect these devices without WebRTC renegotiation.
+        self.with_audio = self.has_track()
+        self.audio_group.set_visible(self.with_audio)
+        self.refresh.set_visible(False)
+        for kind, row in self.inputs.items():
+            self.menus[kind].set_visible(False)
+            if self.mode != FILE and row.get_active():
+                self.allowed[kind] = self.selected[kind]
+            else:
+                row.set_visible(False)
         self.resolution = self.presets[self.quality.get_selected()]
         self.fps = FPS[self.rate.get_active()]
         self.label = (f'{self.title.get_text()}\n{self.resolution[0]} × {self.resolution[1]} · {self.fps} fps')
@@ -566,6 +764,7 @@ class Share:
         self.title.set_text('Creating invitation…')
         self.cancel.grab_focus()
         self.detail.set_text(self.label)
+        self.fit_content()
         self.timer = GLib.timeout_add_seconds(25, self.expire)
         message = Soup.Message.new('GET', SITE.replace('http', 'ws', 1) + '/group')
         self.session.websocket_connect_async(message, None, None, GLib.PRIORITY_DEFAULT, None, self.opened)
@@ -649,8 +848,8 @@ class Share:
         self.stats.set_visible(True)
         self.people.set_visible(bool(self.viewers))
         self.people.set_title(f'Viewers · {len(self.viewers)} of 4')
-        rate = target_rate(self.resolution, self.fps)
-        self.upload.set_text(f'≈ {live * rate / 1e6:g} Mbps upload' if live else '')
+        rate = target_rate(self.resolution, self.fps) + (AUDIO_RATE if self.with_audio else 0)
+        self.upload.set_text(f'≈ {live * rate / 1e6:.3g} Mbps upload' if live else '')
         if pending:
             note = 'Confirm the six-digit code privately before approving. Viewers can see your IP address.'
         elif not self.link:
@@ -752,7 +951,7 @@ class Share:
         else:
             source = (f'pipewiresrc fd={self.capture.pw_fd} path={self.capture.pw_node_id} '
                       'do-timestamp=true always-copy=true keepalive-time=500')
-        return Source(source, self.resolution, self.fps, self.with_audio, self.stop, path)
+        return Source(source, self.resolution, self.fps, self.with_audio, self.stop, path, self.input_failed)
 
     def connected(self, key):
         if self.done or key not in self.viewers:
@@ -767,6 +966,8 @@ class Share:
             self.outputs()
             if first:
                 self.source.start()
+                for kind in self.allowed:
+                    self.input_changed(self.inputs[kind], None, kind)
             else:
                 self.source.request_keyframe()
         except (GLib.Error, RuntimeError, TypeError, AttributeError):
