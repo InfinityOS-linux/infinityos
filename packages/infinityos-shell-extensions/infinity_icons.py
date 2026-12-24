@@ -118,6 +118,20 @@ def folder(key, opened=False):
 '''
 
 
+def dock_downloads():
+    """Split the regular Downloads artwork so the fan can pass behind its cover."""
+    ET.register_namespace('', 'http://www.w3.org/2000/svg')
+    icon = ET.fromstring(folder('download'))
+    cover = icon[-1]
+    cover.set('id', 'cover')
+    back = ET.Element('g', id='back')
+    for child in list(icon)[1:-1]:
+        icon.remove(child)
+        back.append(child)
+    icon.insert(1, back)
+    return ET.tostring(icon, encoding='unicode') + '\n'
+
+
 def drive():
     return f'''{SVG}
   <defs>{FRONT}{RIM}{GLOW}</defs>
@@ -328,4 +342,6 @@ if __name__ == '__main__':
     else:
         core(args.usr / 'share/infinityos/folder-icons')
         write(args.usr / 'share/icons/hicolor/scalable/places/infinityos-ramdrive.svg', folder('ramdrive'))
+        dock = args.usr / 'share/gnome-shell/extensions/dash2dock-animated@infinityos.org'
+        write(dock / 'apps/downloads.svg', dock_downloads())
         export_package_icons(args.usr.parent.parent)

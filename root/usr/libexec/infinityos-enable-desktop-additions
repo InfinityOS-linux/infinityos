@@ -61,6 +61,11 @@ def migrate_utilities(Gio):
 def retire_icon_preview(data, Gio, GLib, system=Path('/usr/share/icons/InfinityIcons')):
     """Stop shadowing RPM artwork on the first login with packaged icons."""
     preview = data / 'infinityos/InfinityIcons-preview'
+    dock = Path('gnome-shell/extensions/dash2dock-animated@infinityos.org')
+    local_dock = data / dock
+    if (local_dock.is_symlink() and local_dock.readlink() == preview / dock.name
+            and (system.parent.parent / dock / 'downloadsMotion.js').is_file()):
+        local_dock.unlink()
     link = data / 'icons/InfinityIcons'
     if not link.is_symlink() or link.readlink() != preview / 'theme' or not (system / 'index.theme').is_file():
         return

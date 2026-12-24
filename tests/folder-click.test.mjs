@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { downloadsFan, fanLabel, folderItemsOrOpen } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
+import { downloadsFan, fanLabel, folderItemsOrOpen, fanFrame, fanDuration } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
 
 test('empty Downloads opens the folder', async () => {
   let files;
@@ -72,6 +72,30 @@ test('fan labels stay centered beside tilted icons with a scaled gap', () => {
       const rotated = fanLabel(size, degrees, true, scale);
       assert.equal(rotated.rotation, degrees);
       assert.equal(rotated.offset, size / 2 + 8 * scale);
+    }
+  }
+});
+
+test('the Downloads cover opens first and the outermost file leaves before the folder action', () => {
+  for (const count of [1, 2, 6, 24]) {
+    const end = fanDuration(count);
+    assert.ok(end <= 510);
+    const start = fanFrame(95, count, count - 1);
+    assert.ok(start.open > .8);
+    assert.equal(start.opacity, 0);
+    if (count > 1)
+      assert.ok(fanFrame(120, count, count - 1).travel > fanFrame(120, count, 0).travel);
+    for (let i = 0; i < count; i++) {
+      const finish = fanFrame(end, count, i);
+      assert.deepEqual(finish, {open: 1, travel: 1, scale: 1, opacity: 255, label: 255});
+      let previous = finish;
+      for (let ms = end; ms >= 0; ms--) {
+        const frame = fanFrame(ms, count, i);
+        assert.ok(frame.travel <= previous.travel && frame.open <= previous.open);
+        if (frame.travel < .7) assert.equal(frame.label, 0);
+        if (frame.open < .8) assert.equal(frame.opacity, 0);
+        previous = frame;
+      }
     }
   }
 });

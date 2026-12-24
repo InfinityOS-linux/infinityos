@@ -86,3 +86,31 @@ class InfinityIconsTests(unittest.TestCase):
             retire(data, None, glib, system)
             self.assertFalse(link.is_symlink() or shortcut.is_symlink())
             self.assertTrue(other.is_file() and icon.is_file())
+
+    def test_downloads_fan_layers_and_preview_handoff(self):
+        dock = Path('gnome-shell/extensions/dash2dock-animated@infinityos.org')
+        art = ROOT / 'root/usr/share' / dock / 'apps/downloads.svg'
+        self.assertEqual(art.read_text(), ICONS['dock_downloads']())
+        svg = ET.parse(art).getroot()
+        self.assertEqual([layer.get('id') for layer in svg[1:]], ['back', 'cover'])
+        self.assertEqual(svg[-1][-1].get('d'), ICONS['MARKS']['download'])
+        retire = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['retire_icon_preview']
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / 'data'
+            share = Path(tmp) / 'usr/share'
+            link = data / dock
+            preview = data / 'infinityos/InfinityIcons-preview' / dock.name
+            link.parent.mkdir(parents=True)
+            preview.mkdir(parents=True)
+            system = share / 'icons/InfinityIcons'
+            link.symlink_to(preview)
+            retire(data, None, None, system)
+            self.assertTrue(link.is_symlink())
+            (share / dock).mkdir(parents=True)
+            (share / dock / 'downloadsMotion.js').touch()
+            retire(data, None, None, system)
+            self.assertFalse(link.is_symlink())
+            self.assertTrue(preview.is_dir())
+            link.symlink_to(data / 'other')
+            retire(data, None, None, system)
+            self.assertTrue(link.is_symlink())

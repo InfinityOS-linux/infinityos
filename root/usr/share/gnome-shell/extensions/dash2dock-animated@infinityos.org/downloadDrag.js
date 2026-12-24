@@ -26,7 +26,7 @@ export class DownloadDrag {
     this.app.list_actions();
     this.changed = this.app.connect('action-state-changed::' + ACTION, (_, _name, state) => {
       if (state.deepUnpack() === this.id)
-        list.dock._destroyList();
+        list.slideOut();
     });
     this.removed = this.app.connect('action-removed::' + ACTION, () => list.slideOut());
     this.overview = Main.overview.connect('showing', () => list.slideOut());

@@ -32,3 +32,23 @@ export function fanLabel(size, degrees, rotate, scale) {
   return {x: half * (cos - sin), y: half * (cos + sin),
     offset: extent + 8 * scale, rotation: rotate ? degrees : 0};
 }
+
+// Both directions use the same timeline, so dismissing mid-flight retraces
+// the visible path. Send the furthest item out first, the folder action last.
+const clamp = t => Math.max(0, Math.min(1, t));
+const ease = t => 1 - (1 - clamp(t)) ** 3;
+const spread = count => Math.min(150, (count - 1) * 28);
+export const fanDuration = count => 360 + spread(count);
+
+export function fanFrame(ms, count, index) {
+  const lag = count > 1 ? spread(count) * (1 - index / (count - 1)) : 0;
+  const t = clamp((ms - 100 - lag) / 260);
+  const travel = t * t * (3 - 2 * t);
+  return {
+    open: ease(ms / 180),
+    travel,
+    scale: .42 + .58 * travel,
+    opacity: Math.round(255 * clamp(travel * 8)),
+    label: Math.round(255 * clamp((travel - .7) / .3)),
+  };
+}
