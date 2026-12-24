@@ -84,6 +84,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 
 %files
 /usr/libexec/infinityos-share.py
+/usr/share/infinityos/smoked-share.svg
 /usr/libexec/infinityos-enable-desktop-additions
 /usr/libexec/infinityos-theme-sync
 /usr/bin/infinityos-firefox-theme

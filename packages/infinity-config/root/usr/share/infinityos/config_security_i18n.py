@@ -2,6 +2,9 @@
 import locale
 
 POLISH = {
+    'No threats detected': 'Nie wykryto zagrożeń',
+    'No completed scan': 'Brak ukończonego skanowania',
+    'Automatic protection': 'Automatyczna ochrona',
     'Security': 'Bezpieczeństwo',
     'Antivirus, rootkit scanning and signature updates': 'Antywirus, skanowanie rootkitów i aktualizacje baz',
     'Protection status': 'Stan ochrony',

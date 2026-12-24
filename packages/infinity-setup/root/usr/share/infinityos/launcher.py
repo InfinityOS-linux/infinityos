@@ -22,6 +22,7 @@ from launcher_backend import (APPS, CRAFT_SUITE, active_local_model, configured_
                               open_lutris_installer, removable, uninstall)
 import launcher_shared as shared
 from launcher_i18n import tr
+from launcher_surface import Surface, STYLE, banner_style, caption
 from launcher_tv import enabled as tv_enabled, set_enabled as set_tv_enabled
 
 try:
@@ -51,6 +52,10 @@ TV_MODES = {
 }
 
 CSS = b"""
+window.infinity-window box.crystal-body box.catalog-results box.infinity-row { padding: 6px 12px; }
+window.infinity-window box.catalog-results label.infinity-muted { font-size: 13px; }
+window.infinity-window button.infinity-link { min-width: 22px; min-height: 22px; padding: 2px; }
+
 window.infinity-window { background: transparent; }
 box.infinity-shade { background: rgba(5, 7, 11, 0.50); }
 box.infinity-card { background: rgba(10, 9, 14, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58); color: #f2f4f8; }
@@ -350,11 +355,11 @@ def catalog_icon(path):
 
 
 def app_icon_cell(icon):
-    icon.set_pixel_size(44)
+    icon.set_pixel_size(36)
     icon.set_halign(Gtk.Align.CENTER)
     icon.set_valign(Gtk.Align.CENTER)
     cell = Gtk.Box()
-    cell.set_size_request(44, 44)
+    cell.set_size_request(36, 36)
     cell.set_valign(Gtk.Align.START)
     cell.append(icon)
     return cell
@@ -407,7 +412,8 @@ class InfinityApps(Gtk.Application):
         self.window.maximize()
 
         css = Gtk.CssProvider()
-        css.load_from_data((PanelBackdrop.CSS if PanelBackdrop else b"") + CSS)
+        css.load_from_data((PanelBackdrop.CSS if PanelBackdrop else b"") + CSS + STYLE
+                           + banner_style(__file__, "apps", "#211f32", "#483e63", width=348))
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
@@ -421,12 +427,15 @@ class InfinityApps(Gtk.Application):
         backdrop.set_valign(Gtk.Align.CENTER)
         monitor = self.window.get_display().get_monitors().get_item(0)
         geometry = monitor.get_geometry()
-        backdrop.set_size_request(min(1020, geometry.width - 48), min(640, geometry.height - 48))
+        backdrop.set_size_request(min(1020, geometry.width - 48), min(704, geometry.height - 48))
         backdrop.add_css_class("infinity-card")
         overlay.add_overlay(backdrop)
         self.window.set_child(overlay)
         self.card = backdrop
+        if geometry.width < 950:
+            self.window.add_css_class("compact")
         self._build_toolbar()
+        backdrop = self.surface.body
 
         self.stack = Gtk.Stack()
         self.stack.set_vexpand(True)
@@ -478,79 +487,73 @@ class InfinityApps(Gtk.Application):
             self.retry_catalog.set_visible(True)
             return False
         self.flatpak_ids, self.ai_models, self.catalog_status = result
-        self.card.remove(self.loading_label)
-        self.card.remove(self.retry_catalog)
+        self.surface.body.remove(self.loading_label)
+        self.surface.body.remove(self.retry_catalog)
         self._build_catalog()
         self.catalog_watch = shared.CatalogWatch(self.window, self._shared_state_changed)
         return False
 
     def _build_toolbar(self):
-        self.navigation = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
-        self.navigation.add_css_class("infinity-nav")
-        self.navigation.set_hexpand(True)
-        self.navigation.set_opacity(0)
-        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        toolbar.set_margin_start(20)
-        toolbar.set_margin_end(20)
-        toolbar.set_margin_top(16)
-        toolbar.set_margin_bottom(12)
-        toolbar.append(self.navigation)
-        close = Gtk.Button(icon_name="window-close-symbolic")
-        close.add_css_class("infinity-close")
-        close.set_valign(Gtk.Align.CENTER)
-        close.set_tooltip_text(tr("Close"))
-        close.connect("clicked", lambda _button: self.window.close())
-        toolbar.append(close)
-        self.card.append(toolbar)
+        self.surface = Surface(self.card, "InfinityApps", "infinity-setup",
+                               self.window.has_css_class("compact"), tr("Close"))
+        self.navigation = self.surface.nav
+
+    def _tab(self, section, icon, group=None):
+        tab = Gtk.ToggleButton(hexpand=True)
+        tab.add_css_class("infinity-tab")
+        if group:
+            tab.set_group(group)
+        content = Gtk.Box(spacing=10, halign=Gtk.Align.START)
+        content.append(Gtk.Image(icon_name=icon, pixel_size=16))
+        content.append(Gtk.Label(label=tr(section)))
+        tab.set_child(content)
+        self.navigation.append(tab)
+        return tab
 
     def _build_catalog(self):
-        backdrop = self.card
-        self.navigation.set_opacity(1)
-        first = None
+        backdrop = self.surface.body
+        self.return_section = "system"
+        self.moved_rows = []
+        caption(self.navigation, "Library")
+        self.installed_tab = self._tab("Installed", "folder-symbolic")
+        self.installed_tab.connect("toggled", self._show_installed)
+        self.results_tab = self._tab("Search results", "system-search-symbolic", self.installed_tab)
+        self.results_tab.set_visible(False)
+        caption(self.navigation, "Browse")
         for section, icon, description in SECTIONS:
-            tab = Gtk.ToggleButton()
-            tab.add_css_class("infinity-tab")
-            tab.set_hexpand(True)
-            if first:
-                tab.set_group(first)
-            else:
-                first = tab
-            tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            tab_content.set_halign(Gtk.Align.CENTER)
-            tab_icon = Gtk.Image.new_from_icon_name(icon)
-            tab_icon.set_pixel_size(16)
-            tab_content.append(tab_icon)
-            tab_content.append(Gtk.Label(label=tr(section)))
-            tab.set_child(tab_content)
+            title = {"System": "Essentials", "Systems": "Windows & Android"}.get(section, section)
+            tab = self._tab(title, icon, self.installed_tab)
             tab.connect("toggled", self._select_tab, section, description)
-            self.navigation.append(tab)
             self.tabs[section.lower()] = tab
             self.stack.add_named(self._page(section), section.lower())
+        self.results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                               margin_start=24, margin_end=24, margin_bottom=12)
+        self.results.add_css_class("catalog-results")
+        self.result_scroll = Gtk.ScrolledWindow(child=self.results)
+        self.result_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.stack.add_named(self.result_scroll, "results")
         if self.tv_switches["steam"].get_active():
             self._steam_tv_toggled(self.tv_switches["steam"], None)
-        divider = Gtk.Separator()
-        divider.add_css_class("infinity-top-divider")
-        divider.set_margin_start(20)
-        divider.set_margin_end(20)
-        divider.set_margin_bottom(12)
-        backdrop.append(divider)
-        section_header = Gtk.Box(spacing=16)
-        section_header.set_margin_start(28)
-        section_header.set_margin_end(28)
-        section_header.set_margin_bottom(14)
-        page_heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-        self.page_title = label("", "infinity-page-title")
-        self.page_description = label("", "infinity-muted")
-        self.page_description.set_wrap(True)
-        page_heading.append(self.page_title)
-        page_heading.append(self.page_description)
-        section_header.append(page_heading)
-        self.search = Gtk.SearchEntry(placeholder_text=tr("Search all applications"), width_request=340)
-        self.search.set_valign(Gtk.Align.CENTER)
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Search all applications"),
+                                      hexpand=True, valign=Gtk.Align.CENTER)
         self.search.connect("search-changed", self._filter_catalog)
-        section_header.append(self.search)
-        backdrop.append(section_header)
-        first.set_active(True)
+        self.surface.controls.append(self.search)
+        banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, vexpand=False,
+                         margin_start=24, margin_end=24, margin_bottom=12)
+        banner.add_css_class("crystal-banner")
+        banner.add_css_class("apps")
+        self.page_title = label("", "crystal-heading")
+        self.page_title.set_wrap(True)
+        self.page_title.set_vexpand(True)
+        self.page_title.set_valign(Gtk.Align.END)
+        self.page_description = label("")
+        self.page_description.set_wrap(True)
+        self.page_description.set_vexpand(True)
+        self.page_description.set_valign(Gtk.Align.START)
+        banner.append(self.page_title)
+        banner.append(self.page_description)
+        backdrop.append(banner)
+        self.tabs["system"].set_active(True)
         self.stack.set_size_request(-1, 280)
         backdrop.append(self.stack)
 
@@ -602,6 +605,8 @@ class InfinityApps(Gtk.Application):
         self.progress.set_margin_bottom(2)
         self.progress.set_visible(False)
         backdrop.append(self.progress)
+        for switch in (*self.switches.values(), *self.tv_switches.values()):
+            switch.connect("notify::active", self._selection_changed)
         self.window.present()
         self.ai_selection = (selected_ai(), active_local_model(), self.ai_models)
         self.window.connect("notify::is-active", self._refresh_ai)
@@ -629,6 +634,7 @@ class InfinityApps(Gtk.Application):
         selection = (selected_ai(), active_local_model(), models)
         if selection == self.ai_selection:
             return
+        self._restore_rows()
         visible = self.stack.get_visible_child_name()
         old = self.stack.get_child_by_name("ai")
         pending = {}
@@ -647,12 +653,16 @@ class InfinityApps(Gtk.Application):
                 self.catalog_status[item] = item.source.removesuffix(":latest") in {m.removesuffix(":latest") for m in models}
         self.stack.remove(old)
         self.stack.add_named(self._page("AI"), "ai")
+        for app, switch in self.switches.items():
+            if app.category == "AI":
+                switch.connect("notify::active", self._selection_changed)
         for app, selected in pending.items():
             if app in self.switches:
                 self.switches[app].set_active(selected)
         self.stack.set_visible_child_name(visible)
-        if self.search.get_text().strip():
+        if visible == "results":
             self._filter_catalog()
+        self._selection_changed()
         self.ai_selection = selection
         if not keep_pending:
             self.status.set_text(tr("AI changed in InfinityConfig. Review your selection again."))
@@ -672,7 +682,12 @@ class InfinityApps(Gtk.Application):
 
     def _select_tab(self, button, section, description):
         if button.get_active():
-            self.page_title.set_text(tr(section))
+            self.surface.dismiss_menu()
+            self.return_section = section.lower()
+            self.search.set_text("")
+            self.results_tab.set_visible(False)
+            self._restore_rows()
+            self.page_title.set_text(button.get_child().get_last_child().get_text())
             self.page_description.set_text(tr(description))
             self.stack.set_visible_child_name(section.lower())
 
@@ -776,16 +791,6 @@ class InfinityApps(Gtk.Application):
                 extra.set_visible(False)
                 details.append(extra)
                 self.notice_rows[app] = extra
-            if app.website.startswith("https://github.com/storytold/"):
-                link = Gtk.LinkButton(uri=app.website, label=tr("View source and releases"))
-                link.add_css_class("infinity-link")
-                link.set_halign(Gtk.Align.START)
-                details.append(link)
-            elif app.website:
-                link = Gtk.LinkButton(uri=app.website, label=tr("Official website"))
-                link.add_css_class("infinity-link")
-                link.set_halign(Gtk.Align.START)
-                details.append(link)
             if app.kind == "droidloom":
                 droidloom_row = row
                 droidloom_right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -798,6 +803,15 @@ class InfinityApps(Gtk.Application):
             else:
                 row.append(details)
                 control_host = row
+            if app.website:
+                title = tr("View source and releases" if app.website.startswith("https://github.com/storytold/")
+                           else "Official website")
+                link = Gtk.LinkButton(uri=app.website, valign=Gtk.Align.CENTER)
+                link.set_child(Gtk.Image(icon_name="insert-link-symbolic"))
+                link.set_tooltip_text(title)
+                link.update_property([Gtk.AccessibleProperty.LABEL], [title])
+                link.add_css_class("infinity-link")
+                control_host.append(link)
             if app.kind == "lutris-installer":
                 button = Gtk.Button(label=tr("Open installer"))
                 button.set_valign(Gtk.Align.CENTER)
@@ -920,6 +934,9 @@ class InfinityApps(Gtk.Application):
                                     if item in self.last_changed))
         self.session_notice.set_text("\n".join(recent))
         self.session_notice.set_visible(bool(recent))
+        if self.installed_tab.get_active():
+            self._filter_catalog()
+        self._selection_changed()
 
     def _app_switch_changed(self, switch, _property, app):
         note = self.notes.get(app)
@@ -1051,44 +1068,100 @@ class InfinityApps(Gtk.Application):
         self.suite_switch.set_active(len(members) == len(CRAFT_SUITE) and all(s.get_active() for s in members))
         self.syncing_suite = False
 
+    def _restore_rows(self):
+        # Return the original widgets in reverse removal order so each saved
+        # predecessor is back in place, including the shared Android row.
+        while self.moved_rows:
+            row, parent, previous = self.moved_rows.pop()
+            self.results.remove(row)
+            parent.insert_child_after(row, previous)
+        while child := self.results.get_first_child():
+            self.results.remove(child)
+
+    def _show_installed(self, button):
+        if button.get_active():
+            self.surface.dismiss_menu()
+            self.search.set_text("")
+            self.return_section = "installed"
+            self._filter_catalog()
+
     def _filter_catalog(self, *_args):
         query = self.search.get_text().casefold().strip()
-        matches = []
-        suite_terms = " ".join(("CraftSuite", tr("Install the complete CraftSuite office suite."),
-                                tr("Office"))).casefold()
-        suite_visible = query in suite_terms
-        self.suite_row.set_visible(suite_visible)
-        if suite_visible:
-            matches.append("office")
-        visible_rows = set()
+        self._restore_rows()
+        self.results_tab.set_visible(bool(query))
+        if query:
+            self.results_tab.set_active(True)
+        elif self.return_section == "installed":
+            if not self.installed_tab.get_active():
+                self.installed_tab.set_active(True)
+                return
+        else:
+            self.tabs[self.return_section].set_active(True)
+            return
+
+        # Dicts deduplicate composite rows without changing catalog order.
+        groups = {name: {} for name, _, _ in SECTIONS}
+        if query and query in " ".join(("CraftSuite", tr("Install the complete CraftSuite office suite."),
+                                        tr("Office"))).casefold():
+            groups["Office"][self.suite_row] = None
         for app, row in self.rows.items():
-            visible = query in (app.name + " " + tr(app.name) + " " + tr(app.description) + " " + app.category).casefold()
-            if visible:
-                visible_rows.add(row)
-                matches.append(app.category.lower())
-        for row in self.rows.values():
-            row.set_visible(row in visible_rows)
+            if query:
+                terms = (app.name, tr(app.name), app.description, tr(app.description), app.category, tr(app.category))
+                match = query in " ".join(terms).casefold()
+            else:
+                source = self.catalog_status if app.kind == "local-model" else self.initial_active
+                match = source.get(app, False)
+            if match:
+                groups[app.category][row] = None
         for mode, row in self.tv_rows.items():
             name, _, description = TV_MODES[mode]
-            terms = " ".join((name, tr(name), tr(description), "TV Mode", tr("TV Mode")))
-            visible = query in terms.casefold()
-            row.set_visible(visible)
-            if visible:
-                matches.append("tv mode")
-        if matches and self.stack.get_visible_child_name() not in matches:
-            self.tabs[matches[0]].set_active(True)
-        self.status.set_text(tr("Matching applications: {count}").format(count=len(matches)))
+            terms = " ".join((name, tr(name), description, tr(description), "TV Mode", tr("TV Mode")))
+            match = query in terms.casefold() if query else self.tv_initial[mode]
+            if match:
+                groups["TV Mode"][row] = None
+
+        count = 0
+        for category, rows in groups.items():
+            if not rows:
+                continue
+            heading = label(self.tabs[category.lower()].get_child().get_last_child().get_text(), "infinity-app-name")
+            heading.set_margin_top(6)
+            self.results.append(heading)
+            for row in rows:
+                parent = row.get_parent()
+                self.moved_rows.append((row, parent, row.get_prev_sibling()))
+                parent.remove(row)
+                self.results.append(row)
+                count += 1
+        self.page_title.set_text(tr("Search results" if query else "Installed"))
+        self.page_description.set_text(tr("Matching applications: {count}").format(count=count)
+                                       if count else tr("No applications found"))
+        self.stack.set_visible_child_name("results")
+        self.result_scroll.get_vadjustment().set_value(0)
+
+    def _selection_changed(self, *_args):
+        if self.busy or not hasattr(self, "save_button"):
+            return
+        changes, modes = self._changes()
+        count = len(changes) + len(modes)
+        self.save_button.set_label(tr("Review changes" if count else "Apply"))
+        self.status.set_text(tr("Changes: {count}").format(count=count) if count
+                             else tr("Your changes take effect when you click Apply."))
 
     def _request_stop(self, _button):
         self.stop_requested = True
         self.stop_button.set_sensitive(False)
 
-    def _save(self, _button):
+    def _changes(self):
         changes = [(app, switch.get_active()) for app, switch in self.switches.items()
                    if switch.get_sensitive() and
                    switch.get_active() != self.initial_active[app]]
         tv_changes = [(mode, switch.get_active()) for mode, switch in self.tv_switches.items()
                       if switch.get_active() != self.tv_initial[mode]]
+        return changes, tv_changes
+
+    def _save(self, _button):
+        changes, tv_changes = self._changes()
         changes.sort(key=lambda change: 0 if change[0].kind == "local-model" and not change[1] else 1)
         if not changes and not tv_changes:
             self._complete()
@@ -1421,6 +1494,8 @@ class InfinityApps(Gtk.Application):
         self.save_button.set_sensitive(True)
         if hasattr(self, "ai_selection") and self.ai_models != self.ai_selection[2]:
             self._apply_ai_refresh(self.ai_models, keep_pending=True)
+        if hasattr(self, "installed_tab") and self.installed_tab.get_active():
+            self._filter_catalog()
         self.last_errors = list(errors)
         if hasattr(self, "details_button"):
             self.details_button.set_visible(bool(errors))

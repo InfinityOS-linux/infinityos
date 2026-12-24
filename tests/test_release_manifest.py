@@ -22,20 +22,23 @@ class ReleaseManifestTests(unittest.TestCase):
                 target = copy / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, target)
+            current = json.loads((copy / 'releases/stable.json').read_text())
+            major, minor, *_ = current['version'].split('.')
+            target = f'{major}.{int(minor) + 1}'
             result = subprocess.run([sys.executable, str(copy / 'scripts/set-infinityos-release'),
-                                     '2.1'], capture_output=True, text=True)
+                                     target], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             manifest = json.loads((copy / 'releases/stable.json').read_text())
-            self.assertEqual(manifest['version'], '2.1')
-            self.assertEqual(manifest['previous'], ['1.0', '2.0'])
+            self.assertEqual(manifest['version'], target)
+            self.assertEqual(manifest['previous'], [*current['previous'], current['version']])
             self.assertEqual((copy / 'root/usr/share/infinityos/image-release-version').read_text(),
-                             '2.1\n')
-            expected = 'https://infinityos-linux.github.io/infinityos/rpm/45/releases/2.1/$basearch/'
+                             target + '\n')
+            expected = f'https://infinityos-linux.github.io/infinityos/rpm/45/releases/{target}/$basearch/'
             for name in ('root/usr/share/infinityos/repos/infinityos.repo',
                          'repositories/infinityos.xml'):
                 self.assertIn(expected, (copy / name).read_text())
             result = subprocess.run([sys.executable, str(copy / 'scripts/set-infinityos-release'),
-                                     '2.0'], capture_output=True, text=True)
+                                     current['version']], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
 
     def test_published_version_matches_image_and_repository_sources(self):
@@ -55,6 +58,11 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertIn(url, kiwi)
         self.assertEqual(len(re.findall(r'https://infinityos-linux.github.io/infinityos/rpm/', repo)), 1)
         self.assertEqual(len(re.findall(r'https://infinityos-linux.github.io/infinityos/rpm/', kiwi)), 1)
+
+    def test_iso_name_uses_the_image_release(self):
+        workflow = (ROOT / '.github/workflows/build-arm-iso.yml').read_text()
+        self.assertIn('version=$(cat root/usr/share/infinityos/image-release-version)', workflow)
+        self.assertIn('name="InfinityOS-${version}-Fedora45-GNOME51-${TARGET_ARCH}-', workflow)
 
     def test_archived_versions_are_unique_and_older(self):
         manifest = json.loads((ROOT / 'releases/stable.json').read_text())

@@ -11,6 +11,8 @@ gi.require_version('Gdk', '4.0')
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 source = Path(os.environ['INFINITY_SMOKE_UPDATER'])
+# Resolve the packaged illustration relative to the actual updater module.
+__file__ = str(source)
 tree = ast.parse(source.read_text())
 style = next(node for node in tree.body if isinstance(node, ast.Assign)
              and any(isinstance(target, ast.Name) and target.id == 'STYLE'

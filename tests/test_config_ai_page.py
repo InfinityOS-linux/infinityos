@@ -17,6 +17,14 @@ except (ImportError, ValueError):
     Gtk = None
 
 
+def descendants(widget):
+    child = widget.get_first_child()
+    while child:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
 @unittest.skipUnless(Gtk, 'GTK requires the Fedora test environment')
 class AiPageTests(unittest.TestCase):
     @classmethod
@@ -93,12 +101,8 @@ class AiPageTests(unittest.TestCase):
         data = dict(model='test', models=['test', 'other'], context=4096, output=1024, temperature=0.8, storage='/mnt/models')
         with patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
             page.local_controls(card, data, None)
-        labels = []
-        child = card.get_first_child()
-        while child:
-            if isinstance(child, (Gtk.Label, Gtk.Button)):
-                labels.append(child.get_label())
-            child = child.get_next_sibling()
+        labels = [child.get_label() for child in descendants(card)
+                  if isinstance(child, (Gtk.Label, Gtk.Button))]
         self.assertIn('Kontekst (tokeny)', labels)
         self.assertIn('Zastosuj ustawienia modelu', labels)
 
@@ -107,6 +111,44 @@ class AiPageTests(unittest.TestCase):
         card, status = Gtk.Box(), Gtk.Label()
         data = {'account': {'email': 'example@example.test', 'type': 'chatgpt'},
                 'limits': {'rateLimits': {'primary': {'usedPercent': 25, 'windowDurationMins': 300}}}}
+        card.append(self.ui.row_title('Codex', 'avatar-default-symbolic', status))
         page.account_controls(card, status, 'codex', data)
-        self.assertIn('75%', status.get_text())
-        self.assertNotIn('Total tokens', status.get_text())
+        self.assertEqual(status.get_text(), 'example@example.test')
+        widgets = list(descendants(card))
+        self.assertEqual([w.get_fraction() for w in widgets if isinstance(w, Gtk.ProgressBar)], [.75])
+        labels = ' '.join(w.get_text() for w in widgets if isinstance(w, Gtk.Label))
+        self.assertIn('75%', labels)
+        self.assertNotIn('Total tokens', labels)
+
+    def test_usage_clamps_invalid_percentages_and_omits_missing_buckets(self):
+        page = object.__new__(self.ui.AiPage)
+        card = Gtk.Box()
+        page.usage(card, 'codex', {'limits': {'rateLimitsByLimitId': {
+            'codex': {'primary': {'usedPercent': 180, 'resetsAt': 'bad'},
+                      'secondary': {'usedPercent': -2}},
+            'other': {'primary': {'usedPercent': 'invalid'}},
+        }}})
+        self.assertEqual([w.get_fraction() for w in descendants(card)
+                          if isinstance(w, Gtk.ProgressBar)], [0, 1])
+
+    def test_local_switch_ignores_out_of_order_model_parameters(self):
+        page = object.__new__(self.ui.AiPage)
+        page.generation = 1
+        card = Gtk.Box()
+        page.local_controls(card, dict(model='a', models=['a', 'b'], context=4096,
+                                       output=1024, temperature=.8, storage='/tmp'), None)
+        widgets = list(descendants(card))
+        dropdown = next(w for w in widgets if isinstance(w, Gtk.DropDown))
+        spin = next(w for w in widgets if isinstance(w, Gtk.SpinButton))
+        with patch.object(self.ui.threading, 'Thread') as thread, patch.object(self.ui.GLib, 'idle_add') as idle:
+            dropdown.set_selected(1)
+            first = thread.call_args.kwargs['target']
+            dropdown.set_selected(0)
+            last = thread.call_args.kwargs['target']
+            with patch.object(self.ui, 'model_parameters', side_effect=[
+                    dict(context=8192, output=1024, temperature=.6), dict(context=2048, output=512, temperature=.5)]):
+                for worker in (last, first):
+                    worker()
+                    callback, values = idle.call_args.args
+                    callback(values)
+            self.assertEqual(spin.get_value_as_int(), 8192)

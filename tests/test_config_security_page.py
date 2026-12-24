@@ -56,6 +56,17 @@ class SecurityPageTests(unittest.TestCase):
         self.page = self.ui.SecurityPage(self.app, Gtk.Box(), Gtk.ToggleButton())
         self.addCleanup(self.page.close)
 
+    def test_no_clean_verdict_until_scan_completes(self):
+        for state, expected in (
+            ({}, 'No completed scan'),
+            ({'last_scan_completed': '2026-12-01'}, 'No threats detected'),
+            ({'threats_count': 2}, 'Threats detected: {count}'),
+            ({'manual_scanning': True, 'paused': True}, 'Paused'),
+        ):
+            with self.subTest(state=state), patch.object(self.sec, 'read_json', return_value=state):
+                self.page._sync_state_from_disk()
+                self.assertEqual(self.page.status_badge.get_text(), self.i18n.tr(expected).format(count=2))
+
     def test_focus_engine_selects_clamav_or_yara_and_renders_versions(self):
         with patch.object(self.page, 'refresh') as refresh:
             self.page.focus_engine('clamav')

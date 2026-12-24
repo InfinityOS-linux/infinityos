@@ -34,18 +34,37 @@ class BackupsPage:
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_child(self.body)
         app.stack.add_named(scroll, 'Backups')
-        title = label(tr('Backups'))
-        title.add_css_class('infinity-page-title')
-        self.body.append(title)
+        banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        banner.add_css_class('crystal-banner')
+        banner.add_css_class('backups')
+        title = label(tr('System snapshots'))
+        title.add_css_class('crystal-heading')
+        title.set_vexpand(True)
+        title.set_valign(Gtk.Align.END)
+        banner.append(title)
+        self.latest = label(tr('Loading snapshots…'))
+        self.latest.set_vexpand(True)
+        self.latest.set_valign(Gtk.Align.START)
+        banner.append(self.latest)
+        self.body.append(banner)
+        tips = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        tips.add_css_class('infinity-row')
         for message in (
             'Create or restore backups by restarting and choosing Backups in the boot menu. Updates create a backup after restart.',
             'Snapshots on this disk do not protect against disk failure.',
             'Administrator authentication is required to view or delete system snapshots.',
         ):
-            self.body.append(label(tr(message)))
-        self.refresh = Gtk.Button(label=tr('Refresh'))
+            tips.append(label(tr(message)))
+        self.body.append(tips)
+        actions = Gtk.Box(spacing=8)
+        heading = label(tr('Snapshot history'))
+        heading.add_css_class('infinity-setting-name')
+        heading.set_hexpand(True)
+        actions.append(heading)
+        self.refresh = Gtk.Button(icon_name='view-refresh-symbolic', tooltip_text=tr('Refresh'))
         self.refresh.connect('clicked', lambda _: self.load())
-        self.body.append(self.refresh)
+        actions.append(self.refresh)
+        self.body.append(actions)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.body.append(self.rows)
         app.stack.connect('notify::visible-child-name', self.selected)
@@ -80,6 +99,7 @@ class BackupsPage:
         self.body.set_sensitive(True)
         while self.rows.get_first_child():
             self.rows.remove(self.rows.get_first_child())
+        self.latest.set_text(tr('Snapshot status unavailable'))
         if error is not None:
             message = tr('Operation failed or authentication was cancelled. Refresh to check the current state and retry.')
             self.rows.append(label(message))
@@ -95,19 +115,40 @@ class BackupsPage:
             self.rows.append(label(tr('No snapshots yet.')))
         complete = next((record for record in result['snapshots'] if record['complete']), None)
         if complete:
-            self.rows.append(label(tr('Last complete backup: {date}').format(date=complete['date'])))
+            self.latest.set_text(tr('Last complete backup: {date}').format(date=complete['date']))
+        elif result['ready']:
+            self.latest.set_text(tr('No complete backup'))
         for record in result['snapshots']:
-            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            row = Gtk.Box(spacing=12)
             row.add_css_class('infinity-row')
-            row.append(label(f"#{record['number']} — {record['date']}"))
-            row.append(label(record['description']))
-            row.append(label(tr('System + /var; /home is preserved during restoration.' if record['complete'] else
-                                'Incomplete or older backup; cannot restore system + /var.')))
+            details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+            name = label(f"#{record['number']}   {record['date']}")
+            name.add_css_class('infinity-setting-name')
+            details.append(name)
+            details.append(label(record['description']))
+            info = label(tr('System + /var; /home is preserved during restoration.' if record['complete'] else
+                            'Incomplete or older backup; cannot restore system + /var.'))
+            info.add_css_class('infinity-muted')
+            details.append(info)
+            row.append(details)
+            status = label(tr('Complete' if record['complete'] else 'Incomplete'))
+            status.add_css_class('snapshot-ok' if record['complete'] else 'snapshot-warning')
+            status.set_valign(Gtk.Align.CENTER)
+            row.append(status)
+            menu = Gtk.MenuButton(icon_name='view-more-symbolic', valign=Gtk.Align.CENTER,
+                                  tooltip_text=tr('Snapshot actions'))
+            menu.add_css_class('flat')
             remove = Gtk.Button(label=tr('Delete'))
-            remove.connect('clicked', lambda _, record=record: self.confirm_delete(record))
-            row.append(remove)
+            remove.add_css_class('destructive-action')
+            menu.set_popover(Gtk.Popover(child=remove))
+            remove.connect('clicked', self._request_delete, menu, record)
+            row.append(menu)
             self.rows.append(row)
         return False
+
+    def _request_delete(self, button, menu, record):
+        menu.popdown()
+        self.confirm_delete(record)
 
     def confirm_delete(self, record):
         dialog = Gtk.MessageDialog(transient_for=self.app.window, modal=True,

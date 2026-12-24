@@ -350,53 +350,22 @@ def selector(labels, active, icons=()):
     return group
 
 
-def landscape(area, cr, width, height):
-    """Decorative dusk skyline. Never opens a capture device."""
-    import cairo
-    from math import tau
-    cr.save()
-    cr.scale(width / 460, height / 136)
-    sky = cairo.LinearGradient(235, 0, 305, 125)
-    for pos, rgb in [(0, (0.18, 0.13, 0.36)), (.48, (.44, .29, .68)),
-                     (.8, (.90, .53, .69)), (1, (1, .77, .59))]:
-        sky.add_color_stop_rgb(pos, *rgb)
-    cr.set_source(sky)
-    cr.paint()
-    for i in range(53):
-        x, y = 207 + (i * 73) % 253, 7 + (i * i * 7 + i * 11) % 61
-        cr.set_source_rgba(1, .96, 1, .4 + (i % 5) / 10)
-        cr.arc(x, y, .45 + (i % 4) * .15, 0, tau)
-        cr.fill()
-    x, y = 367, 58
-    glow = cairo.RadialGradient(x, y, 14, x, y, 55)
-    glow.add_color_stop_rgba(0, 1, .75, .65, .56)
-    glow.add_color_stop_rgba(1, 1, .65, .72, 0)
-    cr.set_source(glow)
-    cr.paint()
-    cr.set_source_rgb(1, .9, .8)
-    cr.arc(x, y, 19, 0, tau)
-    cr.fill()
-    for color, ridge in [
-        ((.48,.33,.68), [(180,91),(243,59),(284,85),(310,70),(319,72),(340,58),
-                         (364,77),(372,75),(419,48),(433,56),(460,43)]),
-        ((.32,.23,.55), [(190,78),(245,74),(273,64),(328,98),(359,90),(390,74),
-                         (403,77),(431,56),(460,75)]),
-        ((.21,.16,.41), [(213,103),(267,86),(283,91),(307,83),(342,106),
-                         (362,108),(398,91),(427,87),(460,66)]),
-        ((.12,.10,.27), [(170,84),(269,100),(301,118),(350,126),(399,111),(460,83)]),
-    ]:
-        cr.set_source_rgb(*color)
-        cr.move_to(0,136)
-        for px, py in ridge:
-            cr.line_to(px,py)
-        cr.line_to(460,136)
-        cr.fill()
-    fade = cairo.LinearGradient(105, 0, 365, 0)
-    for pos, a in [(0,1),(.48,.93),(.8,.42),(1,0)]:
-        fade.add_color_stop_rgba(pos,.125,.095,.265,a)
-    cr.set_source(fade)
-    cr.paint()
-    cr.restore()
+def share_banner_style():
+    art = Path(__file__).resolve().with_name('smoked-share.svg')
+    if not art.is_file():
+        art = Path('/usr/share/infinityos/smoked-share.svg')
+    return f"""
+        box.share-banner {{
+            background-image: url("{art.as_uri()}"), linear-gradient(110deg, #211f32, #483e63);
+            background-repeat: no-repeat;
+            background-position: right center, center;
+            background-size: 230px 116px, cover;
+            border-radius: 12px;
+            min-height: 116px;
+        }}
+        box.share-banner label.share-caption {{ color: white; }}
+        box.share-banner label.share-note {{ color: #e2defa; }}
+    """
 
 
 class Share:
@@ -418,21 +387,17 @@ class Share:
         self.kind = selector(['Screen', 'Webcam', 'File'], SCREEN,
                              ['video-display-symbolic', 'camera-web-symbolic', 'video-x-generic-symbolic'])
         box.append(self.kind)
-        banner = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=['card'])
-        backdrop = Gtk.DrawingArea(content_height=116)
-        backdrop.set_draw_func(landscape)
-        banner.set_child(backdrop)
+        banner = Gtk.Box(css_classes=['card', 'share-banner'])
         captions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
-                           margin_start=20, margin_end=16, margin_top=18, margin_bottom=18,
-                           valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+                           margin_start=20, margin_end=144, margin_top=16, margin_bottom=16,
+                           valign=Gtk.Align.CENTER, hexpand=True)
         self.title = Gtk.Label(css_classes=['title-1'], xalign=0, wrap=True)
         self.detail = Gtk.Label(wrap=True, max_width_chars=32, xalign=0)
         captions.append(self.title)
         captions.append(self.detail)
-        banner.add_overlay(captions)
-        banner.set_measure_overlay(captions, True)
+        banner.append(captions)
         style = Gtk.CssProvider()
-        style.load_from_string('.share-caption { color: white; } .share-note { color: #e2defa; }')
+        style.load_from_string(share_banner_style())
         for widget, name in [(self.title, 'share-caption'), (self.detail, 'share-note')]:
             widget.add_css_class(name)
         Gtk.StyleContext.add_provider_for_display(self.window.get_display(), style,

@@ -125,6 +125,7 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -m 0755 "$repo/root/usr/bin/infinityos-shell-recover" \
     "$source_root/usr/bin/infinityos-shell-recover"
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
+  install -m 0644 "$repo/packages/sharecast/smoked-share.svg" "$source_root/usr/share/infinityos/"
   install -m 0644 "$repo/packages/sharecast/share.py" "$source_root/usr/libexec/infinityos-share.py"
   install -m 0755 "$repo/root/usr/libexec/infinityos-theme-sync" "$source_root/usr/libexec/"
   install -Dm 0755 "$repo/root/usr/bin/infinityos-firefox-theme" "$source_root/usr/bin/infinityos-firefox-theme"

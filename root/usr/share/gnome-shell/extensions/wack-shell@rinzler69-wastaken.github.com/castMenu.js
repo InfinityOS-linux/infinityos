@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -8,6 +10,7 @@ import {QuickMenuToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 const FLUXCAST = '/usr/bin/fluxcast';
 const SHARE = '/usr/libexec/infinityos-share.py';
 const ICON = 'video-display-symbolic';
+const PAGE_SIZE = 5;
 const PROTOCOLS = {wfd: 'Miracast', dlna: 'DLNA', cast: 'Chromecast'};
 
 class CastMenuSection extends PopupMenu.PopupMenuSection {
@@ -23,6 +26,7 @@ export default class CastMenu {
 
         this._ = text => extension.gettext(text);
         this._scans = new Map();
+        this._searched = new Set();
         this._devices = new Map();
         this._session = null;
         this._settingsProcess = null;
@@ -37,13 +41,9 @@ export default class CastMenu {
         this._body = new CastMenuSection();
         this.item.menu.addMenuItem(this._body);
         this.item.connect('clicked', () => this._showDevices());
-        this.item._menuButton.connect('clicked', () => {
-            if (this._showingDevices)
-                this._showOptions();
-        });
         this.item.menu.connect('open-state-changed', (_menu, open) => {
             if (open && !this._showingDevices)
-                this._showOptions();
+                this._showDevices(false);
             else if (!open)
                 this._showingDevices = false;
         });
@@ -58,43 +58,54 @@ export default class CastMenu {
             this._stop();
     }
 
-    _showOptions() {
-        if (this._session?.share) {
-            this._showingDevices = true;
-            this.item.menu.setHeader(ICON, this._('Sharecast'));
-            this._renderDevices();
-            return;
-        }
-        this._showingDevices = false;
-        this.item.menu.setHeader(ICON, this._('Sharecast'));
-        this._body.removeAll();
-        if (!this._session)
-            this._body.addAction(this._('Share online'), () => this._startShare(), 'send-to-symbolic');
-        this._body.addAction(this._('Cast via Miracast'), () => this._showDevices('wfd'));
-        this._body.addAction(this._('Cast via DLNA/UPnP'), () => this._showDevices('dlna'));
-        this._body.addAction(this._('Cast via Chromecast'), () => this._showDevices('cast'));
-        this._body.addAction(this._('Rescan Devices'), () => this._showDevices(), 'view-refresh-symbolic');
-        this._body.addAction(this._('Settings'), () => this._openSettings(), 'emblem-system-symbolic');
-    }
-
-    _showDevices(protocol = null) {
+    _showDevices(search = true) {
         this._showingDevices = true;
-        this._protocol = protocol;
-        this.item.menu.setHeader(ICON, this._('Sharecast'), protocol ? PROTOCOLS[protocol] : '');
-        if (!this._session)
+        this._page = 0;
+        this._protocol = null;
+        this.item.menu.setHeader(ICON, this._('Sharecast'));
+        if (search && !this._session)
             this._scan();
         this._renderDevices();
-        this.item.menu.open();
+        if (!this.item.menu.isOpen)
+            this.item.menu.open();
+    }
+
+    _buildBrowser() {
+        this._body.removeAll();
+        this._body.addAction(this._('Share online'), () => this._startShare(), 'send-to-symbolic');
+        const row = new PopupMenu.PopupBaseMenuItem({activate: false, hover: false, can_focus: false});
+        row.add_style_class_name('infinity-cast-filters');
+        this._filters = new Map();
+        for (const protocol of [null, ...Object.keys(PROTOCOLS)]) {
+            const button = new St.Button({
+                label: PROTOCOLS[protocol] ?? this._('All'),
+                style_class: 'infinity-cast-filter',
+                can_focus: true, x_expand: true,
+            });
+            button.connect('clicked', () => {
+                this._protocol = protocol;
+                this._page = 0;
+                this._scan(true);
+                this._renderDevices();
+            });
+            row.add_child(button);
+            this._filters.set(protocol, button);
+        }
+        this._body.addMenuItem(row);
+        this._results = new CastMenuSection();
+        this._body.addMenuItem(this._results);
+        this._body.addAction(this._('Settings'), () => this._openSettings(), 'emblem-system-symbolic');
     }
 
     _protocols() {
         return this._protocol ? [this._protocol] : Object.keys(PROTOCOLS);
     }
 
-    _scan() {
+    _scan(onlyMissing = false) {
         for (const protocol of this._protocols()) {
-            if (this._scans.has(protocol))
+            if (this._scans.has(protocol) || (onlyMissing && this._searched.has(protocol)))
                 continue;
+            this._searched.add(protocol);
             this._devices.delete(protocol);
             try {
                 const process = Gio.Subprocess.new([
@@ -109,7 +120,17 @@ export default class CastMenu {
                         const [, output, errors] = source.communicate_utf8_finish(result);
                         if (!source.get_successful())
                             throw new Error(errors.trim() || 'Discovery timed out');
-                        this._devices.set(protocol, JSON.parse(output).map(({id, name}) => ({id, name, protocol})));
+                        const records = JSON.parse(output);
+                        if (!Array.isArray(records))
+                            throw new Error('Invalid display list');
+                        const unique = new Map();
+                        for (const record of records) {
+                            if (typeof record?.id !== 'string' || !record.id.trim() ||
+                                typeof record.name !== 'string' || !record.name.trim())
+                                continue;
+                            unique.set(record.id, {id: record.id, name: record.name.trim(), protocol});
+                        }
+                        this._devices.set(protocol, [...unique.values()]);
                     } catch (error) {
                         console.debug(`FluxCast ${protocol} discovery: ${error}`);
                     }
@@ -126,37 +147,87 @@ export default class CastMenu {
         this.item.subtitle = this._session?.name ?? null;
         if (!this._showingDevices)
             return;
-        this._body.removeAll();
         if (this._session) {
+            this._results = null;
+            this._filters = null;
+            this._body.removeAll();
             this._status(this._stopping ? this._('Stopping…') : this._session.name);
             if (!this._stopping)
                 this._body.addAction(this._session.share ? this._('Stop Sharing') : this._('Stop casting'), () => this._stop());
             return;
         }
+        if (!this._results)
+            this._buildBrowser();
+        for (const [protocol, button] of this._filters)
+            button.checked = protocol === this._protocol;
+        this._results.removeAll();
         const protocols = this._protocols();
         const scanning = protocols.some(protocol => this._scans.has(protocol));
         const devices = protocols.flatMap(protocol => this._devices.get(protocol) ?? []);
+        const searched = protocols.every(protocol => this._searched.has(protocol));
         if (scanning)
             this._status(this._('Looking for displays…'));
-        else if (!devices.length) {
+        else if (searched) {
             const successful = protocols.filter(protocol => this._devices.has(protocol)).length;
-            if (successful === protocols.length)
-                this._status(this._('No displays found'));
-            else if (successful)
-                this._status(this._('Could not search all casting protocols'));
-            else
+            if (!successful)
                 this._status(this._('Could not look for displays'));
+            else if (successful < protocols.length)
+                this._status(this._('Could not search all casting protocols'));
+            else if (!devices.length)
+                this._status(this._('No displays found'));
         }
-        for (const device of devices.sort((a, b) => a.name.localeCompare(b.name))) {
-            const label = this._protocol ? device.name : `${device.name} (${PROTOCOLS[device.protocol]})`;
-            this._body.addAction(label, () => this._start(device));
+        devices.sort((a, b) => a.name.localeCompare(b.name));
+        const first = this._page * PAGE_SIZE;
+        for (const device of devices.slice(first, first + PAGE_SIZE)) {
+            const row = this._results.addAction(device.name, () => this._start(device), ICON);
+            row.label.x_expand = true;
+            if (!this._protocol) {
+                row.add_child(new St.Label({
+                    text: PROTOCOLS[device.protocol],
+                    style_class: 'infinity-cast-protocol',
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+                row.accessible_name = device.name + ' (' + PROTOCOLS[device.protocol] + ')';
+            }
         }
-        if (!scanning)
-            this._body.addAction(this._('Search again'), () => this._showDevices(this._protocol), 'view-refresh-symbolic');
+        if (devices.length > PAGE_SIZE) {
+            const row = new PopupMenu.PopupBaseMenuItem({activate: false, hover: false, can_focus: false});
+            row.add_style_class_name('infinity-cast-filters');
+            const pages = Math.ceil(devices.length / PAGE_SIZE);
+            for (const offset of [-1, 1]) {
+                const page = this._page + offset;
+                const enabled = page >= 0 && page < pages;
+                const button = new St.Button({
+                    label: offset < 0 ? this._('Previous') : this._('Next'),
+                    style_class: 'infinity-cast-filter',
+                    can_focus: enabled, reactive: enabled, x_expand: true,
+                    opacity: enabled ? 255 : 100,
+                });
+                button.connect('clicked', () => {
+                    this._page = page;
+                    this._renderDevices();
+                });
+                row.add_child(button);
+                if (offset < 0) {
+                    row.add_child(new St.Label({
+                        text: (this._page + 1) + ' / ' + pages,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    }));
+                }
+            }
+            this._results.addMenuItem(row);
+        }
+        if (!scanning) {
+            this._results.addAction(searched ? this._('Search again') : this._('Search for displays'), () => {
+                this._page = 0;
+                this._scan();
+                this._renderDevices();
+            }, 'view-refresh-symbolic');
+        }
     }
 
     _status(text) {
-        this._body.addMenuItem(new PopupMenu.PopupMenuItem(text, {reactive: false, can_focus: false}));
+        (this._results ?? this._body).addMenuItem(new PopupMenu.PopupMenuItem(text, {reactive: false, can_focus: false}));
     }
 
     _startShare() {
@@ -181,10 +252,7 @@ export default class CastMenu {
                 if (this._session?.process !== source)
                     return;
                 this._session = null;
-                if (share && this.item.menu.isOpen)
-                    this._showOptions();
-                else
-                    this._renderDevices();
+                this._renderDevices();
                 if (this._stopping)
                     return;
                 let output;

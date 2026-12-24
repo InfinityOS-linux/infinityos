@@ -10,9 +10,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
+from config_design_widgets import banner, icon, section
 from config_design import DesignPage, TouchpadPage, DESIGN_CSS
 from diagnostics import write_report
 from launcher_i18n import tr
+from launcher_surface import Surface, STYLE, banner_style, caption
 from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
 from config_proton_page import ProtonPage
@@ -29,7 +31,21 @@ except ImportError:
 
 
 CSS = b"""
+label.snapshot-ok, label.snapshot-warning { padding: 4px 9px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+label.snapshot-ok { color: #a7f3cb; background: rgba(57,188,112,.16); }
+label.snapshot-warning { color: #ffcd8b; background: rgba(255,154,82,.16); }
+window.light-mode label.snapshot-ok { color: #146343; }
+window.light-mode label.snapshot-warning { color: #87450a; }
 window.infinity-window { background: transparent; }
+window.infinity-window image.config-icon { color: #b6a6d9; }
+window.infinity-window.light-mode image.config-icon { color: #715398; }
+window.infinity-window label.config-badge { font-size: 12px; font-weight: 600; color: #c9b9f4; background: rgba(157,133,204,.16); padding: 3px 9px; border-radius: 12px; }
+window.infinity-window.light-mode label.config-badge { color: #593585; }
+window.infinity-window progressbar.config-meter trough, window.infinity-window progressbar.config-meter progress { min-height: 6px; border-radius: 3px; }
+window.infinity-window progressbar.config-meter progress { background: #aa91dd; }
+window.infinity-window progressbar.config-meter.low progress { background: #e6a674; }
+window.infinity-window button.config-primary { background: #71599e; color: white; font-weight: 600; }
+window.infinity-window button.config-primary:hover { background: #8269af; }
 box.infinity-shade { background: rgba(6, 4, 11, 0.76); }
 box.infinity-card { background: #121116; border: 1px solid #715b94; border-radius: 22px; box-shadow: 0 0 64px 8px rgba(100,83,148,0.28), 0 24px 72px rgba(0,0,0,0.65); color: #f3eef8; }
 label.infinity-eyebrow { color: #bb9ce5; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
@@ -83,6 +99,23 @@ window.infinity-window.light-mode box.infinity-row,
 window.infinity-window.light-mode button.infinity-action { background: #f8f5fb; border-color: #e0d6ea; color: #291f36; }
 window.infinity-window.light-mode button.infinity-action image { color: #291f36; }
 window.infinity-window.light-mode button.infinity-action:hover { background: #f0e9f7; border-color: #baa4cf; }
+window.infinity-window.light-mode box.config-tools button:not(.config-primary),
+window.infinity-window.light-mode box.config-tools spinbutton,
+window.infinity-window.light-mode menubutton.config-menu > button {
+    background: #e6deef;
+    color: #38294b;
+    box-shadow: none;
+}
+window.infinity-window.light-mode box.config-tools button:not(.config-primary):hover,
+window.infinity-window.light-mode menubutton.config-menu > button:hover { background: #dbd0e9; }
+window.infinity-window.light-mode box.config-tools button.link { background: transparent; color: #694195; }
+window.infinity-window.light-mode box.config-tools spinbutton text,
+window.infinity-window.light-mode box.config-tools spinbutton button,
+window.infinity-window.light-mode box.config-tools dropdown > button label,
+window.infinity-window.light-mode box.config-tools dropdown > button arrow { color: #38294b; }
+window.infinity-window.light-mode progressbar.config-meter trough { background: #dbd1e6; }
+window.infinity-window.light-mode progressbar.config-meter progress { background: #7956ab; }
+window.infinity-window.light-mode progressbar.config-meter.low progress { background: #b86131; }
 window.infinity-window.light-mode box.infinity-footer { border-color: #e0d6ea; }
 """
 
@@ -136,7 +169,13 @@ class InfinityConfig(Gtk.Application):
         self._sync_color_scheme()
         self.window.maximize()
         css = Gtk.CssProvider()
-        css.load_from_data(CSS + DESIGN_CSS + (PanelBackdrop.CSS if PanelBackdrop else b""))
+        css.load_from_data(
+            CSS + DESIGN_CSS + (PanelBackdrop.CSS if PanelBackdrop else b"") + STYLE
+            + banner_style(__file__, "ai", "#242133", "#4e4169", width=348)
+            + banner_style(__file__, "proton", "#192134", "#364969", width=348)
+            + banner_style(__file__, "tweaks", "#1a2331", "#394956", width=348)
+            + banner_style(__file__, "security", "#102753", "#185892")
+            + banner_style(__file__, "backups", "#3d2334", "#974735"))
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
@@ -149,41 +188,23 @@ class InfinityConfig(Gtk.Application):
         card.set_valign(Gtk.Align.CENTER)
         monitor = self.window.get_display().get_monitors().get_item(0)
         geometry = monitor.get_geometry()
-        card.set_size_request(min(900, max(400, geometry.width - 48)),
-                              min(650, max(360, geometry.height - 48)))
+        card.set_size_request(min(1040, max(400, geometry.width - 48)),
+                              min(704, max(360, geometry.height - 48)))
         card.add_css_class("infinity-card")
         overlay.add_overlay(card)
         self.window.set_child(overlay)
 
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        header.set_margin_start(28)
-        header.set_margin_end(22)
-        header.set_margin_top(24)
-        header.set_margin_bottom(20)
-        icon = Gtk.Image.new_from_icon_name("infinity-config")
-        icon.set_pixel_size(48)
-        header.append(icon)
-        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        titles.set_hexpand(True)
-        titles.append(label("InfinityConfig", "infinity-title"))
-        titles.append(label("Adjust your Infinity OS desktop.", "infinity-subtitle"))
-        header.append(titles)
-        close = Gtk.Button(icon_name="window-close-symbolic")
-        close.set_tooltip_text(tr("Close InfinityConfig"))
-        close.add_css_class("infinity-close")
-        close.set_valign(Gtk.Align.START)
-        close.connect("clicked", lambda _button: self.window.close())
-        header.append(close)
-        card.append(header)
-
-        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        nav.add_css_class("infinity-nav")
-        nav.set_margin_start(28)
-        nav.set_margin_end(28)
-        tab_scroll = Gtk.ScrolledWindow()
-        tab_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        tab_scroll.set_child(nav)
-        card.append(tab_scroll)
+        compact = geometry.width < 980
+        if compact:
+            self.window.add_css_class("compact")
+        self.surface = Surface(card, "InfinityConfig", "infinity-config", compact, tr("Close InfinityConfig"))
+        card = self.surface.body
+        nav = self.surface.nav
+        if self.surface.menu:
+            self.surface.menu.add_css_class("config-menu")
+        self.heading = label("Design", "infinity-setting-name")
+        self.surface.controls.append(self.heading)
+        caption(nav, "Desktop")
         self.stack = Gtk.Stack()
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
@@ -196,6 +217,8 @@ class InfinityConfig(Gtk.Application):
             ("Touchpad", "input-touchpad-symbolic", ""),
             ("Tweaks", "preferences-system-symbolic", "System tools and diagnostics"),
         ):
+            if name == "Tweaks":
+                caption(nav, "Tools")
             button = Gtk.ToggleButton()
             tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             tab_content.set_halign(Gtk.Align.CENTER)
@@ -212,7 +235,7 @@ class InfinityConfig(Gtk.Application):
             self.tabs[name] = button
             nav.append(button)
             if name == "Design":
-                self.design = DesignPage(compact=geometry.width < 760)
+                self.design = DesignPage(compact=geometry.width < 760 or 980 <= geometry.width < 1030)
                 self.stack.add_named(self.design, name)
             elif name == "Touchpad":
                 self.touchpad = TouchpadPage()
@@ -224,6 +247,7 @@ class InfinityConfig(Gtk.Application):
                 scroll.set_child(page)
                 self.stack.add_named(scroll, name)
                 self.tweaks = TweaksControls(self, page)
+                page.append(section(tr("Maintenance")))
                 self._add_shortcut(page, "Extensions", "Enable or disable GNOME extensions.",
                                    "application-x-addon-symbolic", ["gnome-extensions-app"])
                 self._add_shortcut(page, "System settings", "Open GNOME system settings.",
@@ -239,13 +263,14 @@ class InfinityConfig(Gtk.Application):
         footer.add_css_class("infinity-footer")
         footer.set_margin_start(28)
         footer.set_margin_end(28)
-        footer.set_margin_bottom(22)
+        footer.set_margin_bottom(14)
         self.status = label("Changes apply immediately.", "infinity-muted")
         self.status.set_wrap(True)
         footer.append(self.status)
         card.append(footer)
         self.proton_page = ProtonPage(self, nav, group)
         self.ai_page = AiPage(self, nav, group)
+        caption(nav, "System")
         self.backups_page = BackupsPage(self, nav, group)
         self.security_page = SecurityPage(self, nav, group)
         self.tabs.update({
@@ -254,6 +279,9 @@ class InfinityConfig(Gtk.Application):
             "Backups": self.backups_page.tab,
             "Security": self.security_page.tab,
         })
+        for tab in self.tabs.values():
+            tab.get_child().set_halign(Gtk.Align.START)
+            tab.get_child().set_spacing(12)
         self.window.connect("close-request", self._close_requested)
         self.window.present()
 
@@ -293,30 +321,37 @@ class InfinityConfig(Gtk.Application):
     def _select_tab(self, button, name):
         if button.get_active():
             self.stack.set_visible_child_name(name)
+            self.surface.dismiss_menu()
+            self.heading.set_text(button.get_child().get_last_child().get_text())
             if hasattr(self, "status"):
                 self.status.set_visible(name != "Touchpad")
+                hints = {
+                    "AI": "Model settings apply to new sessions.",
+                    "Proton": "Install custom versions for native Steam and Flatpak.",
+                    "Tweaks": "Some changes require administrator authentication.",
+                }
+                defaults = [tr(value) for value in (*hints.values(), "Changes apply immediately.")]
+                if self.status.get_text() in defaults:
+                    self.status.set_text(tr(hints.get(name, "Changes apply immediately.")))
 
     def _page(self, name, description):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        page.set_margin_start(28)
-        page.set_margin_end(28)
-        page.set_margin_top(24)
-        page.append(label(name, "infinity-page-title"))
-        page.append(label(description, "infinity-muted"))
+        for side in ("start", "end", "top", "bottom"):
+            getattr(page, "set_margin_" + side)(24)
+        page.append(banner("tweaks", tr(name), tr(description)))
         return page
 
     def _add_shortcut(self, page, title, description, icon_name, command):
         button = Gtk.Button()
-        button.add_css_class("infinity-action")
-        button.set_margin_top(4)
-        content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(24)
-        content.append(icon)
-        copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        copy.append(label(title, "infinity-setting-name"))
-        copy.append(label(description, "infinity-muted"))
-        content.append(copy)
+        content = Gtk.Box(spacing=14, margin_top=5, margin_bottom=5)
+        content.append(icon(icon_name))
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+        for value, style in ((title, "infinity-setting-name"), (description, "infinity-muted")):
+            line = label(value, style)
+            line.set_wrap(True)
+            details.append(line)
+        content.append(details)
+        content.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         button.set_child(content)
         if command:
             button.connect("clicked", self._launch_tool, command)

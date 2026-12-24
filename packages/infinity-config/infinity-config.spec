@@ -13,6 +13,7 @@ Requires:       gsettings-desktop-schemas
 Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
 Requires:       gnome-control-center-maccurves >= 1
+Requires:       infinityos-launcher-surface >= 1
 Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions
@@ -64,6 +65,11 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/share/infinityos/build-revisions/infinity-config
 /usr/bin/infinity-config
 /usr/share/infinityos/config.py
+/usr/share/infinityos/crystal-backups.svg
+/usr/share/infinityos/crystal-security.svg
+/usr/share/infinityos/crystal-ai.svg
+/usr/share/infinityos/crystal-proton.svg
+/usr/share/infinityos/crystal-tweaks.svg
 /usr/share/infinityos/config_backend.py
 /usr/share/infinityos/config_design*.py
 /usr/share/infinityos/__pycache__/config_design*.pyc

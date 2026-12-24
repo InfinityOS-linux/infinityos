@@ -2,6 +2,13 @@
 import locale
 
 POLISH = {
+    'No complete backup': 'Brak pełnej kopii zapasowej',
+    'Snapshot status unavailable': 'Stan migawek niedostępny',
+    'System snapshots': 'Migawki systemu',
+    'Snapshot history': 'Historia migawek',
+    'Complete': 'Pełna',
+    'Incomplete': 'Niepełna',
+    'Snapshot actions': 'Opcje migawki',
     'Last complete backup: {date}': 'Ostatnia pełna kopia: {date}',
 
     'Backups': 'Kopie zapasowe',

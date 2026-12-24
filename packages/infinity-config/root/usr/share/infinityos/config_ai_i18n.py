@@ -2,6 +2,16 @@
 import locale
 
 POLISH = {
+    '1 day': '1 dzień',
+    'Check usage and choose how your models run.': 'Sprawdzaj zużycie i dostosuj działanie modeli.',
+    'Accounts': 'Konta',
+    '{n} days': '{n} dni',
+    '{n} h': '{n} godz.',
+    '{n} min': '{n} min',
+    'Primary limit': 'Limit główny',
+    'Secondary limit': 'Limit dodatkowy',
+    '{left}% remaining': 'Pozostało {left}%',
+    'Active model · {model}': 'Aktywny model · {model}',
     'Free space: {size:.1f} GiB': 'Wolne miejsce: {size:.1f} GiB',
     'Server reachable. Memory use grows with context size and model architecture; the model name is not a RAM guarantee.': 'Serwer odpowiada. Zużycie pamięci zależy od kontekstu i architektury modelu; nazwa modelu nie gwarantuje wymagań RAM.',
     'Context budget: {factor:.1f}× 4096 tokens. Actual RAM use depends on the model and cache.': 'Budżet kontekstu: {factor:.1f}× 4096 tokenów. Rzeczywiste zużycie RAM zależy od modelu i cache.',

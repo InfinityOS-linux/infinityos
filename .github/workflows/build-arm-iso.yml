@@ -57,7 +57,9 @@ jobs:
               ./kiwi-build --kiwi-file=InfinityOS.kiwi --image-type=iso --image-profile=Infinity-GNOME-Live --output-dir=/output/infinityos
               images=(/output/infinityos-build/*.iso)
               test "${#images[@]}" = 1
-              name="InfinityOS-2.0-Fedora45-GNOME51-${TARGET_ARCH}-${GITHUB_SHA:0:7}-$(date -u +%Y%m%d).iso"
+              version=$(cat root/usr/share/infinityos/image-release-version)
+              [[ "$version" =~ ^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$ ]]
+              name="InfinityOS-${version}-Fedora45-GNOME51-${TARGET_ARCH}-${GITHUB_SHA:0:7}-$(date -u +%Y%m%d).iso"
               mv "${images[0]}" "/output/$name"
               cd /output
               sha256sum "$name" > "$name.sha256"

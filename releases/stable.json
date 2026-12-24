@@ -1,6 +1,9 @@
 {
   "schema": 1,
-  "version": "2.0",
+  "version": "2.1",
   "fedora_release": 45,
-  "previous": ["1.0"]
+  "previous": [
+    "1.0",
+    "2.0"
+  ]
 }

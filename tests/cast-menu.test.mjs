@@ -18,11 +18,19 @@ function fixture(installed = true) {
     let added;
     let toggle;
 
+    class Filter {
+        constructor(props) { Object.assign(this, props); }
+        connect(_signal, callback) { this.click = callback; }
+    }
+
     class Section {
         removeAll() { this.items = []; }
         addMenuItem(item) { this.items.push(item); }
         addAction(text, activate, icon) {
-            this.items.push({text, icon, action: () => { activate(); this.itemActivated(); }});
+            const row = {text, icon, label: {}, add_child(child) { this.protocol = child.text; },
+                action: () => { activate(); this.itemActivated(); }};
+            this.items.push(row);
+            return row;
         }
     }
 
@@ -47,9 +55,9 @@ function fixture(installed = true) {
                     this.stateChanged(null, false);
                 },
             };
-            this._menuButton = {connect: (_signal, handler) => {
-                this.pressArrow = () => { this.menu.open(); handler(); };
-            }};
+            this.pressArrow = () => this.menu.open();
+            this.results = () => this.body.items[2].items;
+            this.filters = () => this.body.items[1].buttons;
         }
         add_style_class_name() {}
         connect(signal, handler) { this.signals[signal] = handler; }
@@ -74,7 +82,13 @@ function fixture(installed = true) {
             notifyError: (...args) => errors.push(args),
         },
         QuickMenuToggle: Toggle,
-        PopupMenu: {PopupMenuSection: Section, PopupMenuItem: class {
+        Clutter: {ActorAlign: {CENTER: 1}},
+        St: {Button: Filter, Label: Filter},
+        PopupMenu: {PopupBaseMenuItem: class {
+            buttons = [];
+            add_style_class_name() {}
+            add_child(button) { this.buttons.push(button); }
+        }, PopupMenuSection: Section, PopupMenuItem: class {
             constructor(text) { this.text = text; }
         }},
         Gio: {SubprocessFlags: {NONE: 0, STDOUT_PIPE: 4, STDERR_PIPE: 16}, Subprocess: {
@@ -108,32 +122,28 @@ test('Cast uses one column and opens only on demand', () => {
     menu.item.signals.clicked();
     assert.equal(menu.item.menu.isOpen, true);
     assert.deepEqual(calls.map(call => call.argv.at(-1)), ['wfd', 'dlna', 'cast']);
-    assert.equal(menu.item.body.items[0].text, 'Looking for displays…');
+    assert.equal(menu.item.results()[0].text, 'Looking for displays…');
     assert.equal(fixture(false).menu.item, null);
 });
 
-test('The arrow lists protocol options, rescans all devices and launches settings without a tray', () => {
-    const protocols = {'Cast via Miracast': 'wfd', 'Cast via DLNA/UPnP': 'dlna', 'Cast via Chromecast': 'cast'};
-    for (const [label, protocol] of Object.entries(protocols)) {
-        const {menu: {item}, calls} = fixture();
-        item.pressArrow();
-        assert.deepEqual(item.body.items.map(row => row.text), ['Share online', ...Object.keys(protocols), 'Rescan Devices', 'Settings']);
-        assert.equal(calls.length, 0);
-        item.body.items.find(row => row.text === label).action();
-        assert.equal(item.menu.isOpen, true);
-        assert.deepEqual(calls[0].argv.slice(-4), ['--desktop', '--discover-json', '--protocol', protocol]);
-        calls[0].complete(calls[0], [{id: 'device', name: 'TV'}]);
-        assert.deepEqual(item.body.items.map(row => row.text), ['TV', 'Search again']);
-    }
-
+test('The arrow opens the same browser without scanning until requested', () => {
     const {menu: {item}, calls} = fixture();
     item.pressArrow();
-    item.body.items.find(row => row.text === 'Rescan Devices').action();
-    assert.deepEqual(calls.map(call => call.argv.at(-1)), ['wfd', 'dlna', 'cast']);
+    assert.deepEqual(item.filters().map(b => b.label), ['All', 'Miracast', 'DLNA', 'Chromecast']);
+    assert.equal(calls.length, 0);
+    item.filters()[2].click();
+    assert.deepEqual(calls[0].argv.slice(-4), ['--desktop', '--discover-json', '--protocol', 'dlna']);
+    item.filters()[0].click();
+    assert.deepEqual(calls.map(call => call.argv.at(-1)), ['dlna', 'wfd', 'cast']);
+    calls[0].complete(calls[0], [null, {id: 'device', name: 'TV'}, {id: 'device', name: 'TV'}]);
+    assert.equal(item.results()[1].accessible_name, 'TV (DLNA)');
+    item.filters()[2].click();
+    assert.deepEqual(item.results().map(row => row.text), ['TV', 'Search again']);
+    assert.equal(item.filters()[2].checked, true);
+    assert.equal(calls.length, 3);
     item.menu.close();
     item.pressArrow();
-    calls[0].complete(calls[0], [{id: 'device', name: 'TV'}]);
-    assert.deepEqual(item.body.items.map(row => row.text), ['Share online', ...Object.keys(protocols), 'Rescan Devices', 'Settings']);
+    assert.equal(item.filters()[0].checked, true);
     item.body.items.find(row => row.text === 'Settings').action();
     assert.deepEqual(calls[3].argv, ['/usr/bin/fluxcast', '--settings']);
     assert.equal(item.menu.isOpen, false);
@@ -147,7 +157,7 @@ test('Cast reports incomplete discovery when a protocol fails and the others fin
     item.signals.clicked();
     calls[0].success = false;
     calls.forEach(call => call.complete(call, []));
-    assert.deepEqual(item.body.items.map(row => row.text), ['Could not search all casting protocols', 'Search again']);
+    assert.deepEqual(item.results().map(row => row.text), ['Could not search all casting protocols', 'Search again']);
 });
 
 test('Cast and Don’t Sleep share the first tile row when both are available', () => {
@@ -175,11 +185,11 @@ test('Cast selects the exact receiver with desktop defaults and stops the runnin
     calls[2].complete(calls[2], [{id: 'receiver-two', name: 'Living room'}]);
     sessionMode.isLocked = true;
     sessionMode.updated();
-    item.body.items.find(row => row.text === 'Living room (Chromecast)').action();
+    item.results().find(row => row.accessible_name === 'Living room (Chromecast)').action();
     assert.equal(calls.length, 3);
     sessionMode.isLocked = false;
     sessionMode.updated();
-    item.body.items.find(row => row.text === 'Living room (Chromecast)').action();
+    item.results().find(row => row.accessible_name === 'Living room (Chromecast)').action();
     const cast = calls[3];
     assert.deepEqual(cast.argv.slice(1), ['--desktop', '--protocol', 'cast', '--device-id=receiver-two']);
     assert.equal(closed(), 1);
@@ -202,8 +212,8 @@ test('Share online uses a single host process and stops on lock', () => {
     assert.equal(item.menu.title, 'Sharecast');
     assert.equal(item.menuButtonAccessibleName, 'Sharecast options');
     assert.equal(row.text, 'Share online');
-    assert.deepEqual(item.body.items.slice(1).map(r => r.text),
-        ['Cast via Miracast', 'Cast via DLNA/UPnP', 'Cast via Chromecast', 'Rescan Devices', 'Settings']);
+    assert.equal(item.results()[0].text, 'Search for displays');
+    assert.equal(item.body.items.at(-1).text, 'Settings');
     assert.equal(row.icon, 'send-to-symbolic');
     row.action();
     row.action();
@@ -241,4 +251,36 @@ test('A finished share restores the open menu and reports why it ended', () => {
     assert.equal(item.body.items[0].text, 'Share online');
     item.body.items[0].action();
     assert.equal(calls.length, 2);
+});
+
+test('Rescan is scoped to the filter and stale callbacks cannot launch a session', () => {
+    const {menu, calls} = fixture();
+    const item = menu.item;
+    item.signals.clicked();
+    calls[0].complete(calls[0], [{name: 'Office', id: 'peer'}]);
+    calls[1].complete(calls[1], 'bad');
+    calls[2].complete(calls[2], []);
+    assert.deepEqual(item.results().map(r => r.text),
+        ['Could not search all casting protocols', 'Office', 'Search again']);
+    item.filters()[1].click();
+    item.results().at(-1).action();
+    assert.equal(calls[3].argv.at(-1), 'wfd');
+    menu.destroy();
+    assert.equal(calls[3].signal, 15);
+    calls[3].complete(calls[3], []);
+    assert.equal(calls.length, 4);
+});
+
+test('Long lists keep settings accessible and route the last Miracast receiver by peer ID', () => {
+    const {menu: {item}, calls} = fixture();
+    item.signals.clicked();
+    calls[0].complete(calls[0], Array.from({length: 7}, (_, i) => ({id: 'p' + i, name: 'TV ' + i})));
+    for (const call of calls.slice(1))
+        call.complete(call, []);
+    assert.equal(item.results()[0].protocol, 'Miracast');
+    item.results().at(-2).buttons.at(-1).click();
+    assert.equal(item.results()[1].text, 'TV 6');
+    assert.equal(item.body.items.at(-1).text, 'Settings');
+    item.results()[1].action();
+    assert.deepEqual(calls[3].argv.slice(2), ['--protocol', 'wfd', '--wfd-peer=p6']);
 });

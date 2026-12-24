@@ -532,3 +532,29 @@
   margin: 3px;
   transition-duration: 120ms;
 }
+
+.infinity-cast-filters {
+    padding: 6px 12px;
+    spacing: 4px;
+}
+
+.infinity-cast-filter {
+    border: 1px solid rgba(168, 160, 194, 0.18);
+    background-color: rgba(144, 139, 162, 0.12);
+    border-radius: 12px;
+    padding: 6px 8px;
+    font-weight: 600;
+    font-size: 0.91em;
+}
+
+.infinity-cast-filter:hover { background-color: rgba(146, 133, 186, 0.28); }
+.infinity-cast-filter:checked { background-color: #67558d; color: white; }
+.infinity-cast-filter:focus { border-color: #b19ddb; }
+
+.infinity-cast-protocol {
+    font-size: 0.88em;
+    font-weight: 600;
+    background-color: rgba(149, 133, 186, 0.18);
+    border-radius: 9px;
+    padding: 2px 7px;
+}

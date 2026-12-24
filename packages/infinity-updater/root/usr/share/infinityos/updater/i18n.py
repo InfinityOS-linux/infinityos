@@ -4,6 +4,15 @@ import locale
 
 
 POLISH = {
+    'System updates downloaded': 'Pobrano aktualizacje systemu',
+    'Update apps': 'Aktualizuj aplikacje',
+    'System': 'System',
+    'Applications': 'Aplikacje',
+    'Downloaded updates ({count})': 'Pobrane aktualizacje ({count})',
+    'Restart to finish': 'Wymagany restart',
+    'Up to date': 'System jest aktualny',
+    'System update': 'Aktualizacja systemu',
+    'Packages • Flatpaks • Firmware': 'Pakiety • Flatpak • Oprogramowanie sprzętowe',
     'Turn off Beta Updates and restore stable packages before upgrading Infinity OS.':
         'Przed aktualizacją Infinity OS wyłącz aktualizacje beta i przywróć stabilne pakiety.',
     'Update settings': 'Ustawienia aktualizacji',
@@ -81,9 +90,9 @@ POLISH = {
     'Updates downloaded': 'Aktualizacje pobrane',
     'Restart to install': 'Restartuj, aby zainstalować',
     'Restart to install the downloaded updates.': 'Uruchom ponownie komputer, aby zainstalować pobrane aktualizacje.',
-    'Restart to update': 'Uruchom ponownie, aby zaktualizować',
+    'Restart to update': 'Uruchom ponownie',
     'Could not restart the system.': 'Nie udało się uruchomić systemu ponownie.',
-    'Install updates': 'Zainstaluj aktualizacje',
+    'Install updates': 'Zainstaluj',
     'Upgrade Infinity OS': 'Zaktualizuj Infinity OS',
     'Checking for updates…': 'Sprawdzanie aktualizacji…',
     'Checking package repositories and other sources.':

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="116" viewBox="230 0 230 116" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="rim" x1="0" y1="0" x2=".76" y2="1">
+<stop offset="0.000" stop-color="#eeeaff"/>
+<stop offset="0.200" stop-color="#a597da"/>
+<stop offset="0.400" stop-color="#645d94"/>
+<stop offset="0.600" stop-color="#211f32"/>
+<stop offset="0.800" stop-color="#a597da"/>
+<stop offset="1.000" stop-color="#eeeaff"/>
+</linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2=".05">
+<stop offset="0.000" stop-color="#645d94"/>
+<stop offset="0.167" stop-color="#211f32"/>
+<stop offset="0.333" stop-color="#483e63"/>
+<stop offset="0.500" stop-color="#645d94"/>
+<stop offset="0.667" stop-color="#a597da"/>
+<stop offset="0.833" stop-color="#645d94"/>
+<stop offset="1.000" stop-color="#483e63"/>
+</linearGradient>
+<linearGradient id="glass" x1=".15" y1="0" x2=".69" y2="1">
+<stop offset="0.000" stop-color="#a597da"/>
+<stop offset="0.333" stop-color="#645d94"/>
+<stop offset="0.667" stop-color="#483e63"/>
+<stop offset="1.000" stop-color="#645d94"/>
+</linearGradient>
+<linearGradient id="smoked" x1=".07" y1=".1" x2=".92" y2=".88">
+<stop offset="0.000" stop-color="#645d94"/>
+<stop offset="0.333" stop-color="#302b47"/>
+<stop offset="0.667" stop-color="#211f32"/>
+<stop offset="1.000" stop-color="#483e63"/>
+</linearGradient>
+<radialGradient id="shadow"><stop stop-color="#060318"/><stop offset="1" stop-color="#060318" stop-opacity="0"/></radialGradient>
+<radialGradient id="wash"><stop stop-color="#a597da"/><stop offset="1" stop-color="#a597da" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".57" stop-color="white" stop-opacity="0"/><stop offset=".73" stop-color="white"/></linearGradient>
+<mask id="f"><rect width="460" height="116" fill="url(#fade)"/></mask>
+</defs>
+<ellipse cx="379" cy="38" rx="117" ry="93" fill="url(#wash)" opacity="0.14"/>
+<g mask="url(#f)">
+<g transform="translate(379 58.0) scale(0.88)">
+<path d="M-230 61 C-112 40 -122 -36 -7 -19 S91 -52 149 -63" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 65 C-112 43 -122 -32 -7 -16 S91 -51 149 -59" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 69 C-112 46 -122 -28 -7 -13 S91 -50 149 -55" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 73 C-112 49 -122 -24 -7 -10 S91 -49 149 -51" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 77 C-112 52 -122 -20 -7 -7 S91 -48 149 -47" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 81 C-112 55 -122 -16 -7 -4 S91 -47 149 -43" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 85 C-112 58 -122 -12 -7 -1 S91 -46 149 -39" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 89 C-112 61 -122 -8 -7 2 S91 -45 149 -35" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 93 C-112 64 -122 -4 -7 5 S91 -44 149 -31" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<path d="M-230 97 C-112 67 -122 0 -7 8 S91 -43 149 -27" fill="none" stroke="#a597da" stroke-width="0.7" opacity="0.13"/>
+<ellipse cx="10" cy="38" rx="86" ry="12" fill="url(#shadow)" opacity="0.75"/>
+<g transform="translate(13 -12) skewY(8)">
+<g transform="translate(0 0) scale(1)">
+<rect x="-46.5" y="-24.5" width="93" height="57" rx="9" fill="url(#edge)" stroke="url(#rim)" stroke-width="0.6"/>
+<rect x="-46.5" y="-28.5" width="93" height="57" rx="9" fill="url(#smoked)" stroke="url(#rim)" stroke-width="1.15"/>
+<rect x="-44.9" y="-26.9" width="89.8" height="53.8" rx="7.4" fill="none" stroke="#ffffff" stroke-width="0.55" opacity="0.18"/>
+</g>
+<ellipse cx="-38" cy="-21" rx="1.1" ry="1.1" fill="#d0c3f5"/>
+<ellipse cx="-33" cy="-21" rx="1.1" ry="1.1" fill="#d0c3f5"/>
+<ellipse cx="-28" cy="-21" rx="1.1" ry="1.1" fill="#d0c3f5"/>
+<g transform="translate(9 0) scale(0.84)">
+<rect x="-16" y="-10" width="21" height="20" rx="4" fill="#d0c3f5"/>
+<path d="M9 -5 17 -10 17 10 9 5Z" fill="#d0c3f5" stroke="#d0c3f5" stroke-width="1"/>
+</g>
+</g>
+<g transform="translate(-14 5) skewY(-8)">
+<g transform="translate(0 0) scale(1)">
+<rect x="-43.5" y="-24.0" width="87" height="56" rx="9" fill="url(#edge)" stroke="url(#rim)" stroke-width="0.6"/>
+<rect x="-43.5" y="-28.0" width="87" height="56" rx="9" fill="url(#glass)" stroke="url(#rim)" stroke-width="1.15"/>
+<rect x="-41.9" y="-26.4" width="83.8" height="52.8" rx="7.4" fill="none" stroke="#ffffff" stroke-width="0.55" opacity="0.18"/>
+</g>
+<g transform="translate(0 0) scale(1.12)">
+<path d="M-18 -5V-12Q-18 -14 -16 -14H16Q18 -14 18 -12V10Q18 12 16 12H3M-18 -1A13 13 0 0 1 -5 12M-18 5A7 7 0 0 1 -11 12" fill="none" stroke="#eeeaff" stroke-width="2.7"/>
+<ellipse cx="-17" cy="11" rx="1.9" ry="1.9" fill="#eeeaff"/>
+</g>
+</g>
+<path d="M-26 40 4 36" fill="none" stroke="#d0c3f5" stroke-width="2.5" opacity="0.8"/>
+<path d="M-12 38v-6" fill="none" stroke="#d0c3f5" stroke-width="2" opacity="0.8"/>
+</g>
+</g>
+</svg>

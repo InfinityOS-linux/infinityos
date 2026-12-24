@@ -6,13 +6,13 @@
 
 This repository is the source for the Infinity OS KIWI images, desktop configuration, InfinityApps, InfinityTerminal, InfinityUpdater, RPM packages, and build pipeline.
 
-**Infinity OS 2.0** uses Fedora 45 and GNOME 51, with live ISO images for `x86_64` and `aarch64`. Visit the [download page](https://infinityos.eu/download) for published images, checksums, and installation instructions, and [News](https://infinityos.eu/news) for release changes.
+**Infinity OS 2.1** introduces Smoked glass navigation, a unified Sharecast display picker, optional desktop and microphone audio for online sharing, and new AI, Proton and Tweaks controls in InfinityConfig. It uses Fedora 45 and GNOME 51, with live ISO images for `x86_64` and `aarch64`. Visit the [download page](https://infinityos.eu/download) for published images, checksums, and installation instructions, and [News](https://infinityos.eu/news) for release changes.
 
 **Infinity OS is an independent Fedora Remix. It is not provided, supported, or endorsed by the Fedora Project or Red Hat.** Official Fedora Linux is available at [fedoraproject.org](https://fedoraproject.org/).
 
 ## Start here
 
-- [Download Infinity OS 2.0](https://infinityos.eu/download).
+- [Download Infinity OS 2.1](https://infinityos.eu/download).
 - [Join the InfinityOS Discord community](https://discord.gg/QA8N3XKsH8) for help, ideas, and release discussion.
 - [Build an image](#build-an-image) from a committed source revision.
 - [Package and RPM repository guide](packages/README.md) for application builds and signing.
@@ -27,7 +27,7 @@ We believe an operating system is personal and private. The InfinityOS team does
 
 ## Android and Windows apps on your desktop
 
-Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start the selected installations with one click on the final screen. You can add either later from **InfinityApps → Systems**.
+Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start the selected installations with one click on the final screen. You can add either later from **InfinityApps → Windows & Android**.
 
 - **Android** uses Droidloom on x86_64 and ARM64. Select **Add Google Play and Google services** during setup if you want the Play Store. Installed Android apps appear in the Android folder in the GNOME app grid.
 - **Windows** uses WinBoat on x86_64. Open WinBoat after installation to set up its Windows virtual machine and install your Windows applications.

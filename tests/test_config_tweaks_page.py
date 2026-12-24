@@ -29,6 +29,14 @@ class TweaksPageTests(unittest.TestCase):
         with patch.object(self.ui.threading, "Thread"):
             self.controls = self.ui.TweaksControls(self.owner, self.body)
 
+    def test_groups_and_live_switch_states(self):
+        self.controls._finished({"cec": True, "surround": False}, None)
+        self.assertEqual(self.controls.states["cec"].get_text(), self.ui.tr("On"))
+        self.assertEqual(self.controls.states["surround"].get_text(), self.ui.tr("Off"))
+        self.assertEqual(self.body.get_first_child().get_first_child().get_text(), self.ui.tr("Hardware").upper())
+        mirrors = self.controls.buttons["mirrors"].get_parent()
+        self.assertEqual(mirrors.get_prev_sibling().get_first_child().get_text(), self.ui.tr("Performance").upper())
+
     def test_busy_and_error_states_keep_retry_available(self):
         self.assertTrue(self.controls.busy)
         self.assertTrue(all(not button.get_sensitive() for button in self.controls.buttons.values()))

@@ -2,6 +2,11 @@
 import locale
 
 POLISH = {
+    'Proton Manager': 'Menedżer Protona',
+    'Installed versions': 'Zainstalowane wersje',
+    'Managed by Steam': 'Zarządzane przez Steam',
+    'Native Steam': 'Natywny Steam',
+    'Complete install': 'Dokończ instalację',
     'Proton versions': 'Wersje Protona',
     'Manage compatibility tools for this account and Steam.': 'Zarządzaj narzędziami zgodności dla tego konta i Steama.',
     'Refresh': 'Odśwież', 'Install': 'Zainstaluj', 'Update': 'Aktualizuj',

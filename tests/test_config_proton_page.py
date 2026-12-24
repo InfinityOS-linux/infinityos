@@ -58,6 +58,21 @@ class ProtonPageTests(unittest.TestCase):
             self.assertEqual(card.get_last_child().get_label(), 'Installed')
             self.assertFalse(card.get_last_child().get_sensitive())
 
+    def test_partial_install_and_older_release_use_distinct_actions(self):
+        page = object.__new__(self.ui.ProtonPage)
+        page.rows = [{'metadata': {'provider': 'GE-Proton', 'digest': 'v2'}, 'paths': [Path('/one')]}]
+        card, state = Gtk.Box(), Gtk.Label()
+        releases = [dict(tag=v, digest=v, provider='GE-Proton') for v in ('v2', 'v1')]
+        with patch.object(self.ui.backend, 'tool_roots', return_value=[Path('/one'), Path('/two')]):
+            page.release_controls(card, state, releases)
+            action = card.get_last_child()
+            self.assertEqual(action.get_label(), 'Complete install')
+            action.get_prev_sibling().set_selected(1)
+            self.assertEqual(action.get_label(), 'Install')
+            with patch.object(page, 'install') as install:
+                action.emit('clicked')
+                install.assert_called_once_with(releases[1])
+
     def test_polish_release_error(self):
         import config_proton_i18n
         page = object.__new__(self.ui.ProtonPage)

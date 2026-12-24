@@ -3,6 +3,7 @@ import threading
 
 from gi.repository import Gio, GLib, Gtk
 import config_proton as backend
+from config_design_widgets import banner, copy, row_title, section
 from config_proton_i18n import tr
 
 
@@ -35,13 +36,18 @@ class ProtonPage:
         tab.set_group(group)
         tab.connect('toggled', app._select_tab, 'Proton')
         nav.append(tab)
-        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.progress = Gtk.ProgressBar(show_text=True, visible=False, margin_start=24, margin_end=24)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.START)
+        self.body.add_css_class('config-tools')
         for side in ('start', 'end', 'top', 'bottom'):
             getattr(self.body, 'set_margin_' + side)(24)
         scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=280)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_child(self.body)
-        app.stack.add_named(scroll, 'Proton')
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.append(self.progress)
+        page.append(scroll)
+        app.stack.add_named(page, 'Proton')
         app.stack.connect('notify::visible-child-name', self.selected)
 
     def selected(self, *_args):
@@ -69,40 +75,53 @@ class ProtonPage:
         generation = self.generation
         while self.body.get_first_child():
             self.body.remove(self.body.get_first_child())
-        title = label(tr('Proton versions'))
-        title.add_css_class('infinity-page-title')
-        self.body.append(title)
-        self.body.append(label(tr('Manage compatibility tools for this account and Steam.')))
-        self.body.append(label(tr('Restart Steam after changes. Updates keep older versions used by your games.')))
+        self.progress.set_visible(False)
+        self.body.append(banner('proton', tr('Proton Manager'),
+                                tr('Restart Steam after changes. Updates keep older versions used by your games.')))
         self.refresh_button = button('Refresh', self.refresh)
-        self.body.append(self.refresh_button)
-        self.progress = Gtk.ProgressBar(show_text=True, visible=False)
-        self.body.append(self.progress)
-        self.body.append(label(tr('Downloaded versions')))
+        self.body.append(section(tr('Installed versions'), self.refresh_button))
         try:
             self.rows = backend.installed()
         except (OSError, ValueError):
             self.rows = []
             self.body.append(label(tr('Operation failed. Check the connection, available disk space and folder permissions.')))
-        if not self.rows:
-            self.body.append(label(tr('No downloaded versions.')))
+        else:
+            if not self.rows:
+                self.body.append(copy(tr('No downloaded versions.')))
         for record in self.rows:
-            card = self.card(record['name'])
-            card.append(label('\n'.join(str(p) for p in record['paths'])))
-            card.append(button('Open folder', lambda row=record: self.open_uri(row['paths'][0].as_uri())))
-            if record['steam']:
-                card.append(label(tr('Installed by Steam; updates and removal are handled by Steam.')))
-                card.append(button('Manage in Steam', lambda: self.open_uri('steam://open/games')))
+            card = self.card()
+            steam = record['steam']
+            paths = record['paths']
+            if steam:
+                detail = tr('Managed by Steam')
             else:
-                card.append(button('Remove', lambda row=record: self.confirm_remove(row)))
-        self.body.append(label(tr('Available releases')))
+                locations = dict.fromkeys('Flatpak' if 'com.valvesoftware.Steam' in path.parts
+                                          else tr('Native Steam') for path in paths)
+                detail = '  ·  '.join(locations)
+            name = row_title(record['name'], 'input-gaming-symbolic', copy(detail))
+            name.set_tooltip_text('\n'.join(str(p) for p in paths))
+            card.append(name)
+            folder = Gtk.Button(icon_name='folder-open-symbolic', tooltip_text=tr('Open folder'),
+                                valign=Gtk.Align.CENTER)
+            folder.connect('clicked', lambda _, row=record: self.open_uri(row['paths'][0].as_uri()))
+            card.append(folder)
+            if steam:
+                manage = button('Manage in Steam', lambda: self.open_uri('steam://open/games'))
+            else:
+                manage = button('Remove', lambda row=record: self.confirm_remove(row))
+            manage.set_valign(Gtk.Align.CENTER)
+            card.append(manage)
+        self.body.append(section(tr('Available releases')))
         pending = set(backend.PROVIDERS) if fetch else set()
         self.refresh_button.set_sensitive(not pending)
         for provider, repo in backend.PROVIDERS.items():
-            card = self.card(provider)
-            card.append(Gtk.LinkButton(uri=f'https://github.com/{repo}/releases', label=tr('Official releases')))
-            state = label(tr('Loading releases…'))
-            card.append(state)
+            card = self.card()
+            state = copy(tr('Loading releases…'))
+            card.append(row_title(provider, 'folder-download-symbolic', state))
+            link = Gtk.LinkButton(uri=f'https://github.com/{repo}/releases',
+                                  tooltip_text=tr('Official releases'), valign=Gtk.Align.CENTER)
+            link.set_child(Gtk.Image.new_from_icon_name('web-browser-symbolic'))
+            card.append(link)
             if not fetch:
                 self.release_controls(card, state, self.catalog.get(provider))
                 continue
@@ -123,10 +142,9 @@ class ProtonPage:
                 GLib.idle_add(finish)
             threading.Thread(target=load, daemon=True).start()
 
-    def card(self, title):
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    def card(self):
+        card = Gtk.Box(spacing=10)
         card.add_css_class('infinity-row')
-        card.append(label(title))
         self.body.append(card)
         return card
 
@@ -135,18 +153,38 @@ class ProtonPage:
             state.set_text(tr('Release list unavailable. Check your connection and refresh.') if releases is None
                            else tr('No verified release for this architecture.'))
             return
-        card.remove(state)
         dropdown = Gtk.DropDown.new_from_strings([item['tag'] for item in releases])
+        dropdown.set_valign(Gtk.Align.CENTER)
         card.append(dropdown)
         action = button('Install', lambda: self.install(releases[dropdown.get_selected()]))
+        action.set_valign(Gtk.Align.CENTER)
+        action.set_size_request(104, -1)
         card.append(action)
+        roots = backend.tool_roots()
+
         def selection(*_args):
             asset = releases[dropdown.get_selected()]
             same_provider = [row for row in self.rows if (row['metadata'] or {}).get('provider') == asset['provider']]
-            current = any((row['metadata'] or {}).get('digest') == asset['digest'] and
-                          len(row['paths']) == len(backend.tool_roots()) for row in same_provider)
-            action.set_label(tr('Installed' if current else 'Update' if same_provider else 'Install'))
+            match = next((row for row in same_provider if row['metadata'].get('digest') == asset['digest']), None)
+            current = bool(match and len(match['paths']) == len(roots))
+            if current:
+                title = 'Installed'
+            elif match:
+                title = 'Complete install'
+            elif same_provider and dropdown.get_selected() == 0:
+                title = 'Update'
+            else:
+                title = 'Install'
+            info = [asset.get('arch')]
+            if asset.get('size'):
+                info.append(f"{asset['size'] / 2**20:.0f} MiB")
+            state.set_text('  ·  '.join(filter(None, info)))
+            action.set_label(tr(title))
             action.set_sensitive(not current)
+            if current:
+                action.remove_css_class('config-primary')
+            else:
+                action.add_css_class('config-primary')
         dropdown.connect('notify::selected', selection)
         selection()
 
@@ -155,12 +193,13 @@ class ProtonPage:
             return
         self.busy = True
         self.body.set_sensitive(False)
+        self.progress.set_fraction(0)
         self.progress.set_visible(True)
         self.progress.set_text(tr(message))
         def finish(failed):
             self.busy = False
             self.body.set_sensitive(True)
-            self.refresh(fetch=False)
+            self.refresh(fetch=not self.refresh_button.get_sensitive())
             self.app.status.set_text(tr('Operation failed. Check the connection, available disk space and folder permissions.') if failed
                                      else tr('Done. Restart Steam to refresh its compatibility tools.'))
             return False

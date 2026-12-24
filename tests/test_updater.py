@@ -587,6 +587,13 @@ class UpdaterTests(unittest.TestCase):
         self.assertNotIn('snapper -c', script)
         self.assertNotIn('--allowerasing', script)
 
+    def test_update_sections_preserve_order_and_cover_managed_tools(self):
+        rows = [dict(kind=kind) for kind in ('RPM', 'Flatpak system', 'InfinityApps CLI', 'Firmware', 'Flatpak user')]
+        self.assertEqual(updater.update_sections(rows), [
+            ('System', [rows[0], rows[3]]), ('Applications', [rows[1], rows[2], rows[4]])])
+        self.assertEqual(updater.update_sections(rows[:1]), [('System', rows[:1])])
+        self.assertEqual(updater.update_sections([]), [])
+
     def test_offline_failure_and_pending_state_are_visible(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

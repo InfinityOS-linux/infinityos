@@ -169,6 +169,8 @@ class SetupTransactionsTests(unittest.TestCase):
         app.switches = {old: object(), other: object()}
         app.initial_active = {old: True, other: False}
         app.notes = {old: object(), other: object()}
+        app._restore_rows = Mock()
+        app._selection_changed = Mock()
         app.search = SimpleNamespace(get_text=lambda: '')
         app.stack = SimpleNamespace(get_visible_child_name=lambda: 'ai',
                                     get_child_by_name=lambda _: 'old-page',

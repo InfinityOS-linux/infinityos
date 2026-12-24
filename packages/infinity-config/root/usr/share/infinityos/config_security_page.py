@@ -101,29 +101,26 @@ class SecurityPage:
             pass
 
     def _build_ui(self) -> None:
-        self.body.append(_text(tr('Security'), 'infinity-page-title'))
-        self.body.append(_text(tr('Antivirus, rootkit scanning and signature updates'), 'infinity-muted'))
+        banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        banner.add_css_class('crystal-banner')
+        banner.add_css_class('security')
+        self.status_badge = _text(tr('No completed scan'), 'crystal-heading')
+        self.status_badge.set_vexpand(True)
+        self.status_badge.set_valign(Gtk.Align.END)
+        banner.append(self.status_badge)
+        self.last_scan_label = _text(tr('Antivirus, rootkit scanning and signature updates'))
+        self.last_scan_label.set_vexpand(True)
+        self.last_scan_label.set_valign(Gtk.Align.START)
+        banner.append(self.last_scan_label)
+        self.body.append(banner)
 
-        # 1. Protection Status & Policy Card
         self.overview_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.overview_card.add_css_class('infinity-row')
-        status_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        status_title = _text(tr('Protection status'), 'infinity-setting-name')
-        status_title.set_hexpand(True)
-        status_header.append(status_title)
-        self.status_badge = _text(tr('Secured'), 'infinity-value')
-        status_header.append(self.status_badge)
-        self.overview_card.append(status_header)
-
-        self.last_scan_label = _text(
-            tr('No completed scan yet. User files scan automatically during lock screen.'),
-            'infinity-muted',
-        )
-        self.overview_card.append(self.last_scan_label)
-
+        self.overview_card.append(_text(tr('Automatic protection'), 'infinity-setting-name'))
         self.lock_scan_toggle = Gtk.CheckButton(
             label=tr('Scan user files automatically during lock screen (pauses on unlock)')
         )
+        self.lock_scan_toggle.get_last_child().set_wrap(True)
         self.lock_scan_toggle.set_active(self._read_pref('lockscreen-scan-enabled', True))
         self.lock_scan_toggle.connect(
             'toggled', lambda btn: self._write_pref('lockscreen-scan-enabled', btn.get_active())
@@ -133,6 +130,7 @@ class SecurityPage:
         self.auto_update_toggle = Gtk.CheckButton(
             label=tr('Automatically update ClamAV and YARA databases in background')
         )
+        self.auto_update_toggle.get_last_child().set_wrap(True)
         self.auto_update_toggle.set_active(self._read_pref('auto-update-enabled', True))
         self.auto_update_toggle.connect(
             'toggled', lambda btn: self._write_pref('auto-update-enabled', btn.get_active())
@@ -140,7 +138,6 @@ class SecurityPage:
         self.overview_card.append(self.auto_update_toggle)
         self.body.append(self.overview_card)
 
-        # 2. ClamAV Database Card
         self.clamav_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.clamav_card.add_css_class('infinity-row')
         clam_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -159,7 +156,6 @@ class SecurityPage:
         self.clamav_card.append(clam_actions)
         self.body.append(self.clamav_card)
 
-        # 3. YARA Database Card
         self.yara_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.yara_card.add_css_class('infinity-row')
         yara_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -178,7 +174,6 @@ class SecurityPage:
         self.yara_card.append(yara_actions)
         self.body.append(self.yara_card)
 
-        # 4. On-Demand Scan Card ("for users that want to scan anyway")
         self.scan_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.scan_card.add_css_class('infinity-row')
         self.scan_card.append(_text(tr('On-demand scan'), 'infinity-setting-name'))
@@ -195,16 +190,18 @@ class SecurityPage:
         engine_row.append(self.engine_dropdown)
         self.scan_card.append(engine_row)
 
-        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=1,
+                              max_children_per_line=4, column_spacing=4, row_spacing=4)
         self.scan_full_btn = Gtk.Button(label=tr('Scan'))
         self.scan_full_btn.connect('clicked', lambda _b: self.start_scan('full'))
         self.scan_quick_btn = Gtk.Button(label=tr('Quick Scan'))
+        self.scan_quick_btn.add_css_class('suggested-action')
         self.scan_quick_btn.connect('clicked', lambda _b: self.start_scan('quick'))
         self.scan_dir_btn = Gtk.Button(label=tr('Scan Custom Directory…'))
         self.scan_dir_btn.connect('clicked', self._choose_custom_directory)
         self.scan_file_btn = Gtk.Button(label=tr('Scan File…'))
         self.scan_file_btn.connect('clicked', self._choose_custom_file)
-        for btn in (self.scan_full_btn, self.scan_quick_btn, self.scan_dir_btn, self.scan_file_btn):
+        for btn in (self.scan_quick_btn, self.scan_full_btn, self.scan_dir_btn, self.scan_file_btn):
             btn_row.append(btn)
         self.scan_card.append(btn_row)
 
@@ -219,9 +216,8 @@ class SecurityPage:
         self.active_controls.append(self.pause_btn)
         self.active_controls.append(self.cancel_btn)
         self.scan_card.append(self.active_controls)
-        self.body.append(self.scan_card)
+        self.body.insert_child_after(self.scan_card, banner)
 
-        # 5. Threats & Quarantine Card
         self.threats_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.threats_card.add_css_class('infinity-row')
         threats_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -555,14 +551,15 @@ class SecurityPage:
         elif threats_count > 0:
             self.status_badge.set_text(tr('Threats detected: {count}').format(count=threats_count))
         else:
-            self.status_badge.set_text(tr('Secured'))
+            self.status_badge.set_text(tr('No threats detected' if state.get('last_scan_completed')
+                                          else 'No completed scan'))
 
         last_done = state.get('last_scan_completed')
         if last_done:
             self.last_scan_label.set_text(tr('Last completed scan: {time}').format(time=last_done))
         else:
             self.last_scan_label.set_text(
-                tr('No completed scan yet. User files scan automatically during lock screen.')
+                tr('Antivirus, rootkit scanning and signature updates')
             )
 
         manual_active = bool(state.get('manual_scanning'))

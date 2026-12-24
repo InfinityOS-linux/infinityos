@@ -103,14 +103,17 @@ def local_status(home=None):
     model = active or next(iter(models), None)
     if model is None:
         raise RuntimeError("No downloaded local models")
+    return {'model': model, 'models': models, 'active': active, **model_parameters(model)}
+
+
+def model_parameters(model):
     details = ollama('show', {'model': model})
     parameters = {}
     for line in details.get('parameters', '').splitlines():
         fields = line.split()
         if len(fields) == 2:
             parameters[fields[0]] = fields[1]
-    return {'model': model, 'models': models, 'active': active,
-            'context': int(parameters.get('num_ctx', 65536)),
+    return {'context': int(parameters.get('num_ctx', 65536)),
             'output': max(1, int(parameters.get('num_predict', 8192))),
             'temperature': float(parameters.get('temperature', 0.8))}
 

@@ -240,6 +240,18 @@ def update_rows(updates, offline):
     return rows
 
 
+def is_app_update(item):
+    return item['kind'].startswith(('Flatpak ', 'InfinityApps '))
+
+
+def update_sections(rows):
+    system, apps = [], []
+    for item in rows:
+        section = apps if is_app_update(item) else system
+        section.append(item)
+    return [(title, items) for title, items in (('System', system), ('Applications', apps)) if items]
+
+
 def restart_ready(offline):
     return bool(offline.get('pending'))
 
@@ -386,7 +398,23 @@ def main():
             # InfinityOS installs Orchis as user CSS. Keep this drawer and its
             # panel-matched surface consistent above that bundled stylesheet.
             css = Gtk.CssProvider()
-            css.load_from_data(STYLE)
+            art = Path(__file__).resolve().with_name('crystal-updates.svg').as_uri()
+            css.load_from_data(STYLE + f"""
+                window.infinity-updater box.update-banner {{
+                    background-image: url("{art}"), linear-gradient(110deg, #261e4d, #51429e);
+                    background-repeat: no-repeat;
+                    background-size: 198px 106px, cover;
+                    background-position: right center, center;
+                    min-height: 78px;
+                    padding: 14px 174px 14px 18px;
+                    border: 1px solid rgba(255,255,255,.15);
+                    border-radius: 16px;
+                }}
+                window.infinity-updater box.update-banner label {{ color: #eae6ff; }}
+                window.infinity-updater box.update-banner label.hero-title {{ color: white; font-size: 21px; }}
+                window.infinity-updater label.updater-title {{ font-weight: 800; font-size: 17px; }}
+                window.infinity-updater box.update-card {{ padding: 10px 14px; }}
+            """.encode())
             Gtk.StyleContext.add_provider_for_display(
                 Gdk.Display.get_default(), css,
                 Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
@@ -405,17 +433,12 @@ def main():
             layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.window.set_child(layout)
 
-            hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-            hero.add_css_class('hero')
-            title = Gtk.Label(label=tr('System update'), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
-            title.add_css_class('hero-title')
-            hero.append(title)
-            subtitle = Gtk.Label(label=tr('Packages • Flatpaks • Firmware'), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
-            subtitle.add_css_class('hero-subtitle')
-            hero.append(subtitle)
-            header = Gtk.Overlay(child=hero)
-            gear = Gtk.MenuButton(icon_name='emblem-system-symbolic', halign=Gtk.Align.END,
-                                  valign=Gtk.Align.START, margin_top=10, margin_end=10)
+            header = Gtk.Box(spacing=10, margin_top=12, margin_bottom=10, margin_start=20, margin_end=16)
+            header.append(Gtk.Image(icon_name='org.infinityos.Updater', pixel_size=28))
+            brand = Gtk.Label(label=tr('InfinityUpdater'), xalign=0, hexpand=True)
+            brand.add_css_class('updater-title')
+            header.append(brand)
+            gear = Gtk.MenuButton(icon_name='emblem-system-symbolic', halign=Gtk.Align.END)
             gear.add_css_class('flat')
             gear.add_css_class('circular')
             gear.set_tooltip_text(tr('Update settings'))
@@ -430,8 +453,19 @@ def main():
             menu.append(self.beta_info)
             self.beta_menu = Gtk.Popover(child=menu, position=Gtk.PositionType.BOTTOM, halign=Gtk.Align.END)
             gear.set_popover(self.beta_menu)
-            header.add_overlay(gear)
+            header.append(gear)
             layout.append(header)
+
+            hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=16, margin_end=16)
+            hero.set_vexpand(False)
+            hero.add_css_class('update-banner')
+            self.summary = Gtk.Label(xalign=0, wrap=True, valign=Gtk.Align.END, vexpand=True)
+            self.summary.set_max_width_chars(17)
+            self.summary.add_css_class('hero-title')
+            hero.append(self.summary)
+            self.scope = Gtk.Label(xalign=0, wrap=True, valign=Gtk.Align.START, vexpand=True)
+            hero.append(self.scope)
+            layout.append(hero)
 
             self.content = Gtk.Stack(vexpand=True)
             self.content.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
@@ -512,6 +546,8 @@ def main():
             actions.set_start_widget(self.refresh)
             self.history_button = Gtk.Button(label=tr('History'))
             history_button = self.history_button
+            history_button.set_tooltip_text(tr('History'))
+            history_button.update_property([Gtk.AccessibleProperty.LABEL], [tr('History')])
             history_button.add_css_class('secondary')
             history_button.connect('clicked', self.show_history)
             self.apply = Gtk.Button(label=tr('Install updates'))
@@ -536,6 +572,10 @@ def main():
             if getattr(self, '_footer_layout', None) == (install, ready):
                 return
             self._footer_layout = (install, ready)
+            if ready and install:
+                self.history_button.set_icon_name('document-open-recent-symbolic')
+            else:
+                self.history_button.set_label(tr('History'))
             self.actions.set_start_widget(None)
             self.actions.set_center_widget(None)
             self.actions.set_end_widget(None)
@@ -720,6 +760,8 @@ def main():
             self.refresh.update_property([Gtk.AccessibleProperty.LABEL], [action_name])
             self.refresh.remove_css_class('secondary' if self.restart_ready else 'restart')
             self.refresh.add_css_class('restart' if self.restart_ready else 'secondary')
+            self.summary.set_text(tr('System update'))
+            self.scope.set_text(tr('Packages • Flatpaks • Firmware'))
             if self.checking:
                 self.content.set_visible_child_name('checking')
                 self.apply.set_visible(False)
@@ -758,20 +800,36 @@ def main():
                 detail.add_css_class('muted')
                 card.append(detail)
                 self.items.append(card)
-            count = Gtk.Label(label=update_count(len(updates)), xalign=0)
-            count.add_css_class('pill')
-            count_row = Gtk.Box(halign=Gtk.Align.CENTER)
-            count_row.append(count)
-            self.items.append(count_row)
+            pending = [row for row in updates if row.get('pending')]
+            available = [row for row in updates if not row.get('pending')]
+            if self.restart_ready:
+                self.summary.set_text(tr('Restart to finish'))
+                self.scope.set_text(tr('System updates downloaded'))
+            elif available:
+                self.summary.set_text(update_count(len(available)))
+            elif empty_state and self.state.get('checked_at'):
+                self.summary.set_text(tr('Up to date'))
             if not updates and not (release or self.restart_ready):
                 message = (tr('Could not confirm whether updates are available.') if errors
                            else tr('No updates ready to install.') if deferred or problems or failed_offline
-                           else tr('Your system is up to date.'))
+                           else tr('Your system is up to date.') if self.state.get('checked_at')
+                           else tr('Check again'))
                 empty = Gtk.Label(label=message, xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
                 empty.set_margin_top(24)
                 self.items.append(empty)
-            for item in updates:
-                self.items.append(self.update_card(item))
+            if pending:
+                downloaded = Gtk.Expander(label=tr('Downloaded updates ({count})').format(count=len(pending)))
+                group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
+                for item in pending:
+                    group.append(self.update_card(item))
+                downloaded.set_child(group)
+                self.items.append(downloaded)
+            for title, items in update_sections(available):
+                heading = Gtk.Label(label=f'{tr(title)}  ·  {len(items)}', xalign=0, margin_top=4)
+                heading.add_css_class('update-name')
+                self.items.append(heading)
+                for item in items:
+                    self.items.append(self.update_card(item))
             if deferred:
                 group = Gtk.Expander(label=tr('Waiting for compatibility ({count})').format(count=len(deferred)))
                 group.set_margin_top(12)
@@ -826,7 +884,11 @@ def main():
                 text = Gtk.Label(label=log, xalign=0, wrap=True, selectable=True)
                 details.set_child(text)
                 self.items.append(details)
-            installable = not self.offline and any(not item.get('pending') for item in updates)
+            installable = not self.offline and bool(available)
+            if available and all(is_app_update(row) for row in available):
+                self.apply.set_label(tr('Update apps'))
+            else:
+                self.apply.set_label(tr('Install updates'))
             self.apply.set_visible(installable)
             self.apply.set_sensitive(installable and not self.busy)
             self.release_apply.set_visible(bool(release))

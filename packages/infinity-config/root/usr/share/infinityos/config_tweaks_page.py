@@ -4,6 +4,7 @@ import threading
 from gi.repository import GLib, Gtk
 import config_tweaks as backend
 from launcher_i18n import tr
+from config_design_widgets import copy, icon, section
 
 
 class TweaksControls:
@@ -14,22 +15,33 @@ class TweaksControls:
         self.busy = True
         self.enabled = {}
         self.buttons = {}
-        for action, title, description in (
-            ("displaylink", "Install DisplayLink driver", "Use DisplayLink USB docks and monitors. Secure Boot may require enrolling a signing key."),
-            ("cec", "Enable CEC Synchronization", "Put a compatible TV to sleep and wake it with the computer. Requires HDMI-CEC hardware or a USB adapter."),
-            ("surround", "Setup Virtual Headphone Surround", "Create a virtual 7.1 output for stereo headphones. Applies after signing out. Do not combine with EasyEffects or JamesDSP."),
-            ("mirrors", "Optimize mirrors", "Check connections to RPM mirrors and prefer faster ones when downloading updates."),
+        page.add_css_class('config-tools')
+        self.states = {}
+        page.append(section(tr("Hardware")))
+        for action, symbol, title, description in (
+            ("displaylink", "video-joined-displays-symbolic", "DisplayLink driver", "Use DisplayLink USB docks and monitors. Secure Boot may require enrolling a signing key."),
+            ("cec", "video-display-symbolic", "HDMI-CEC synchronization", "Put a compatible TV to sleep and wake it with the computer. Requires HDMI-CEC hardware or a USB adapter."),
+            ("surround", "audio-headphones-symbolic", "Virtual headphone surround", "Create a virtual 7.1 output for stereo headphones. Applies after signing out. Do not combine with EasyEffects or JamesDSP."),
+            ("mirrors", "network-server-symbolic", "Optimize mirrors", "Check connections to RPM mirrors and prefer faster ones when downloading updates."),
         ):
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            if action == "mirrors":
+                page.append(section(tr("Performance")))
+            row = Gtk.Box(spacing=14)
             row.add_css_class("infinity-row")
+            row.append(icon(symbol))
             details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
-            for text, style in ((title, "infinity-setting-name"), (description, "infinity-muted")):
-                label = Gtk.Label(label=tr(text), xalign=0, wrap=True)
-                label.add_css_class(style)
-                details.append(label)
+            heading = Gtk.Box(spacing=8)
+            heading.append(copy(tr(title), "infinity-setting-name"))
+            if action not in self.ACTION_LABELS:
+                state = copy("", "config-badge")
+                state.set_visible(False)
+                heading.append(state)
+                self.states[action] = state
+            details.append(heading)
+            details.append(copy(tr(description)))
             row.append(details)
             button = Gtk.Button(label=tr(self.ACTION_LABELS.get(action, "Enable")), valign=Gtk.Align.CENTER)
-            button.add_css_class("infinity-action")
+            button.set_size_request(98, -1)
             button.set_sensitive(False)
             button.connect("clicked", self._clicked, action)
             row.append(button)
@@ -49,6 +61,9 @@ class TweaksControls:
         self.enabled = state
         self.busy = False
         for action, button in self.buttons.items():
+            if action in self.states:
+                self.states[action].set_visible(action in state)
+                self.states[action].set_text(tr("On" if state.get(action) else "Off"))
             button.set_sensitive(True)
             button.set_label(tr(self.ACTION_LABELS.get(action, "Disable" if state.get(action) else "Enable")))
         if message:

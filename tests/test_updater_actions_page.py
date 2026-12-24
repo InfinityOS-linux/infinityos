@@ -111,6 +111,11 @@ class UpdaterActionsTests(unittest.TestCase):
             app.actions.allocate(900, 60, -1, None)
             left = (app.apply if visible else app.history_button) if ready else app.refresh
             right = app.refresh if ready else app.apply if visible else app.history_button
+            self.assertEqual(app.history_button.get_tooltip_text(), 'History')
+            if ready and visible:
+                self.assertEqual(app.history_button.get_icon_name(), 'document-open-recent-symbolic')
+            else:
+                self.assertEqual(app.history_button.get_label(), 'History')
             self.assertIs(app.actions.get_start_widget(), left)
             self.assertIs(app.actions.get_center_widget(), app.history_button if visible else None)
             self.assertIs(app.actions.get_end_widget(), right)
@@ -191,7 +196,8 @@ class UpdaterActionsTests(unittest.TestCase):
                      'tr': lambda text: text, 'update_count': lambda count: f'{count} available updates',
                      'offline_status': lambda: {}, 'update_rows': module.update_rows,
                      'beta': module.beta, 'Path': Path,
-                     'restart_ready': module.restart_ready,
+                     'restart_ready': module.restart_ready, 'update_sections': module.update_sections,
+                     'is_app_update': module.is_app_update,
                      'OFFLINE_FAILURE_PHASES': module.OFFLINE_FAILURE_PHASES}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(source), 'exec'), namespace)
         held = dict(kind='RPM', name='held', version='2-1', source='repo', arch='x86_64', deferred=True)
@@ -200,7 +206,7 @@ class UpdaterActionsTests(unittest.TestCase):
                               offline=False, busy=False, items=Gtk.Box(), content=Mock(),
                               beta_toggle=Gtk.CheckButton(), beta_info=Gtk.Label(),
                               refresh=Gtk.Button(), apply=Gtk.Button(), release_apply=Gtk.Button(),
-                              status=Gtk.Label(), layout_actions=Mock())
+                              summary=Gtk.Label(), scope=Gtk.Label(), status=Gtk.Label(), layout_actions=Mock())
         app.beta_handler = app.beta_toggle.connect('toggled', lambda *_: self.fail('unexpected channel change'))
         app.update_card = lambda item: namespace['update_card'](app, item)
         def children(widget):
@@ -215,7 +221,7 @@ class UpdaterActionsTests(unittest.TestCase):
             app.state['updates'] = updates
             namespace['render'](app)
             widgets = children(app.items)
-            self.assertEqual(widgets[0].get_first_child().get_label(), f'{count} available updates')
+            self.assertEqual(app.summary.get_label(), f'{count} available updates' if count else 'System update')
             groups = [widget for widget in widgets if isinstance(widget, Gtk.Expander)]
             self.assertEqual(bool(groups), grouped)
             self.assertEqual(app.apply.get_visible(), count > 0)
@@ -225,6 +231,16 @@ class UpdaterActionsTests(unittest.TestCase):
                 normal_cards = [widget for widget in widgets if widget.has_css_class('update-card')]
                 self.assertEqual(len(normal_cards), count)
 
+        namespace['offline_status'] = lambda: {'pending': True, 'packages': [ready]}
+        app.state['updates'] = [ready]
+        namespace['render'](app)
+        self.assertEqual(app.summary.get_text(), 'Restart to finish')
+        self.assertFalse(app.apply.get_visible())
+        downloaded, = children(app.items)
+        self.assertEqual(downloaded.get_label(), 'Downloaded updates (1)')
+        self.assertFalse(downloaded.get_expanded())
+        self.assertEqual(len(children(downloaded.get_child())), 1)
+        namespace['offline_status'] = lambda: {}
         failed = dict(kind='Flatpak system', name='org.example.Reader', version='1',
                       source='fedora', ref='app/org.example.Reader/x86_64/stable',
                       deferred=True, problem='Disk is full', retryable=True)
@@ -258,7 +274,7 @@ class UpdaterActionsTests(unittest.TestCase):
         app.offline = True
         namespace['render'](app)
         widgets = children(app.items)
-        self.assertEqual(widgets[0].get_first_child().get_label(), '0 available updates')
+        self.assertEqual(app.summary.get_label(), 'System update')
         group = next(widget for widget in widgets if isinstance(widget, Gtk.Expander))
         self.assertEqual(group.get_label(), 'Updates with problems (1)')
         card = children(group.get_child())[1]

@@ -4,17 +4,19 @@ from pathlib import Path
 import subprocess
 import threading
 import shutil
+import math
 
-from gi.repository import GLib, Gtk
+from gi.repository import GLib, Gtk, Pango
 from config_ai import (active_local_model, downloaded_local_models, selected_ai, provider_status,
-                       provider_command, local_status, select_local, import_model)
+                       provider_command, local_status, model_parameters, select_local, import_model)
+from config_design_widgets import banner, copy, row_title, section
 from config_ai_i18n import tr
 
 STORAGE = '/usr/libexec/infinity-ai-storage'
 
 
 def text(value):
-    widget = Gtk.Label(label=value, xalign=0, wrap=True, selectable=True)
+    widget = Gtk.Label(label=value, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True)
     return widget
 
 
@@ -46,6 +48,7 @@ class AiPage:
         self.group = group
         nav.append(self.tab)
         self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.page.add_css_class('config-tools')
         for side in ('start', 'end', 'top', 'bottom'):
             getattr(self.page, 'set_margin_' + side)(24)
         scroller = Gtk.ScrolledWindow(vexpand=True, min_content_height=280)
@@ -131,15 +134,20 @@ class AiPage:
         generation = self.generation
         while self.page.get_first_child():
             self.page.remove(self.page.get_first_child())
-        self.page.append(text(tr('Accounts and local models')))
-        self.page.append(button('Refresh', self.refresh))
-        selection = self.selection
-        for provider in selection:
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.page.append(banner('ai', tr('Accounts and local models'),
+                                tr('Check usage and choose how your models run.')))
+        heading = 'Accounts' if any(p != 'local' for p in self.selection) else 'Local model'
+        self.page.append(section(tr(heading), button('Refresh', self.refresh)))
+        for provider in self.selection:
+            if provider == 'local' and heading == 'Accounts':
+                self.page.append(section(tr('Local model')))
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
             card.add_css_class('infinity-row')
-            card.append(text(tr('Local model') if provider == 'local' else provider.capitalize()))
             status = text(tr('Loading…'))
-            card.append(status)
+            if provider == 'local':
+                card.append(status)
+            else:
+                card.append(row_title(provider.capitalize(), 'avatar-default-symbolic', status))
             self.page.append(card)
             threading.Thread(target=self.load, args=(provider, card, status, generation, imported), daemon=True).start()
 
@@ -181,44 +189,95 @@ class AiPage:
 
     def account_controls(self, card, status, provider, data):
         account = data.get('account') if data else None
-        lines = [tr('Status unavailable. Check the connection and refresh.') if data is None else
-                 tr('Signed in as: {account}').format(account=account.get('email') or account.get('type') or provider)
-                 if account else tr('Not signed in')]
-        if account and account.get('planType'):
-            lines.append(tr('Plan: {plan}').format(plan=account['planType']))
-        limits = (data or {}).get('limits', {})
-        buckets = limits.get('rateLimitsByLimitId') or {'Codex': limits.get('rateLimits', {})}
-        has_usage = False
-        for name, bucket in buckets.items():
-            for key in ('primary', 'secondary'):
-                window = (bucket or {}).get(key)
-                if window and isinstance(window.get('usedPercent'), (int, float)):
-                    has_usage = True
-                    lines.append(tr('{name}: {left}% remaining ({minutes} min window)').format(
-                        name=name, left=round(max(0, 100-window['usedPercent']), 1), minutes=window.get('windowDurationMins', '?')))
-                    if window.get('resetsAt'):
-                        lines.append(tr('Resets: {time}').format(time=datetime.fromtimestamp(window['resetsAt']).strftime('%x %X')))
-            credits = (bucket or {}).get('credits') or {}
-            if credits.get('unlimited'):
-                lines.append(tr('Unlimited credits'))
-                has_usage = True
-            elif credits.get('balance') is not None:
-                lines.append(tr('Credits: {balance}').format(balance=credits['balance']))
-                has_usage = True
-        tokens = ((data or {}).get('usage', {}).get('summary') or {}).get('lifetimeTokens')
-        if tokens is not None:
-            lines.append(tr('Total tokens used: {tokens}').format(tokens=tokens))
-            has_usage = True
-        if not has_usage:
-            lines.append(tr('Usage unavailable through the provider CLI.'))
-        status.set_text('\n'.join(lines))
-        card.append(button('Sign in', lambda: self.terminal(provider_command(provider, 'login'))))
+        header = card.get_first_child()
+        if data is None:
+            status.set_text(tr('Status unavailable. Check the connection and refresh.'))
+        elif account:
+            identity = account.get('email') or account.get('type') or provider
+            status.set_text(identity)
+            if account.get('planType'):
+                badge = Gtk.Label(label=account['planType'].capitalize(), max_width_chars=18,
+                                  ellipsize=Pango.EllipsizeMode.END, tooltip_text=account['planType'])
+                badge.add_css_class('config-badge')
+                badge.set_valign(Gtk.Align.CENTER)
+                header.append(badge)
+        else:
+            status.set_text(tr('Not signed in'))
+        status.add_css_class('infinity-muted')
+        auth = (button('Sign out', lambda: self.logout(provider)) if account else
+                button('Sign in', lambda: self.terminal(provider_command(provider, 'login'))))
+        auth.set_valign(Gtk.Align.CENTER)
+        header.append(auth)
         if account:
-            card.append(button('Sign out', lambda: self.logout(provider)))
+            self.usage(card, provider, data)
+
+        actions = Gtk.Box(spacing=8)
         url = 'https://chatgpt.com/codex/settings/usage' if provider == 'codex' else 'https://claude.ai/settings/usage'
-        card.append(Gtk.LinkButton(uri=url, label=tr('Provider usage')))
-        card.append(text(tr('Use /model in the provider terminal to select its model.')))
-        card.append(button('Choose model in terminal', lambda: self.terminal([str(Path.home() / f'.local/bin/{provider}')])) )
+        link = Gtk.LinkButton(uri=url, label=tr('Provider usage'), hexpand=True, halign=Gtk.Align.START)
+        actions.append(link)
+        choose = button('Choose model in terminal', lambda: self.terminal([str(Path.home() / f'.local/bin/{provider}')]))
+        choose.set_tooltip_text(tr('Use /model in the provider terminal to select its model.'))
+        actions.append(choose)
+        card.append(actions)
+
+    def usage(self, card, provider, data):
+        limits = data.get('limits') or {}
+        buckets = limits.get('rateLimitsByLimitId') or {provider: limits.get('rateLimits')}
+        details = []
+        has_meter = False
+        durations = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        for name, bucket in buckets.items():
+            if not isinstance(bucket, dict):
+                continue
+            for key in ('primary', 'secondary'):
+                window = bucket.get(key)
+                if not isinstance(window, dict):
+                    continue
+                used = window.get('usedPercent')
+                if type(used) not in (int, float) or not math.isfinite(used):
+                    continue
+                left = min(100, max(0, 100 - used))
+                mins = window.get('windowDurationMins')
+                if type(mins) is int and mins > 0:
+                    period = (tr('1 day') if mins == 1440 else
+                              tr('{n} days').format(n=mins // 1440) if mins % 1440 == 0 else
+                              tr('{n} h').format(n=mins // 60) if mins % 60 == 0 else
+                              tr('{n} min').format(n=mins))
+                else:
+                    period = tr('Primary limit' if key == 'primary' else 'Secondary limit')
+                if name.lower() != provider:
+                    period = f'{name} · {period}'
+                row = Gtk.Box(spacing=12)
+                period_label = copy(period)
+                durations.add_widget(period_label)
+                row.append(period_label)
+                meter = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER, fraction=left / 100)
+                meter.add_css_class('config-meter')
+                if left < 15:
+                    meter.add_css_class('low')
+                row.append(meter)
+                row.append(copy(tr('{left}% remaining').format(left=f'{round(left, 1):g}'), 'crystal-caption'))
+                if window.get('resetsAt'):
+                    try:
+                        when = datetime.fromtimestamp(window['resetsAt']).strftime('%x %H:%M')
+                    except (ValueError, TypeError, OSError, OverflowError):
+                        pass
+                    else:
+                        row.append(copy(tr('Resets: {time}').format(time=when)))
+                card.append(row)
+                has_meter = True
+            credits = bucket.get('credits') or {}
+            if credits.get('unlimited'):
+                details.append(tr('Unlimited credits'))
+            elif credits.get('balance') is not None:
+                details.append(tr('Credits: {balance}').format(balance=credits['balance']))
+        tokens = ((data.get('usage') or {}).get('summary') or {}).get('lifetimeTokens')
+        if tokens is not None:
+            details.append(tr('Total tokens used: {tokens}').format(tokens=tokens))
+        if details:
+            card.append(copy('  ·  '.join(details)))
+        elif not has_meter:
+            card.append(copy(tr('Usage unavailable through the provider CLI.')))
 
     def logout(self, provider):
         dialog = Gtk.MessageDialog(transient_for=self.app.window, modal=True,
@@ -237,22 +296,34 @@ class AiPage:
     def local_controls(self, card, data, imported):
         names = list(dict.fromkeys([data['model'], *data['models']]))
         dropdown = Gtk.DropDown.new_from_strings(names)
-        if imported in names:
-            dropdown.set_selected(names.index(imported))
-        if data.get('active', data['model']) is None:
-            card.append(text(tr('Downloaded models are available. Apply settings to select one.')))
-        card.append(text(tr('Model')))
-        card.append(dropdown)
+        active = data.get('active', data['model'])
+        detail = (tr('Active model · {model}').format(model=active) if active else
+                  tr('Downloaded models are available. Apply settings to select one.'))
+        header = row_title('Ollama', 'computer-symbolic', copy(detail))
+        header.append(button('Import GGUF…', self.choose_model))
+        card.append(header)
+        row = Gtk.Box(spacing=12)
+        row.append(copy(tr('Model')))
+        dropdown.set_hexpand(True)
+        row.append(dropdown)
+        card.append(row)
         controls = []
+        fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.append(fields)
         for title, key, low, high, step in (
             ('Context (tokens)', 'context', 512, 262144, 512),
             ('Maximum response (tokens)', 'output', 1, 262144, 256),
             ('Temperature', 'temperature', 0, 2, 0.1),
         ):
-            card.append(text(tr(title)))
+            row = Gtk.Box(spacing=10)
+            caption = copy(tr(title))
+            caption.set_hexpand(True)
+            row.append(caption)
             spin = Gtk.SpinButton.new_with_range(low, high, step)
             spin.set_value(data[key])
-            card.append(spin)
+            spin.set_width_chars(8)
+            row.append(spin)
+            fields.append(row)
             controls.append(spin)
         def apply():
             context, output = (c.get_value_as_int() for c in controls[:2])
@@ -262,20 +333,61 @@ class AiPage:
             model = names[dropdown.get_selected()]
             temperature = controls[2].get_value()
             self.job(lambda: select_local(model, context, output, temperature), lambda _: self.refresh())
-        card.append(button('Apply model settings', apply))
-        card.append(button('Import GGUF…', self.choose_model))
-        card.append(text(tr('Model storage') + ': ' + data['storage']))
-        if data.get('free_gib') is not None:
-            card.append(text(tr('Free space: {size:.1f} GiB').format(size=data['free_gib'])))
-        card.append(text(tr('Server reachable. Memory use grows with context size and model architecture; the model name is not a RAM guarantee.')))
-        context_cost = text('')
+        context_cost = copy('')
         def update_cost(*_args):
             context_cost.set_text(tr('Context budget: {factor:.1f}× 4096 tokens. Actual RAM use depends on the model and cache.').format(factor=controls[0].get_value() / 4096))
         controls[0].connect('value-changed', update_cost)
         update_cost()
-        card.append(context_cost)
-        card.append(text(tr('Copies all models and restarts Ollama. Old files are kept. Administrator authentication is required.')))
-        card.append(button('Copy models to another folder…', self.choose_storage))
+        fields.append(context_cost)
+        submit = button('Apply model settings', apply)
+        submit.add_css_class('config-primary')
+        submit.set_halign(Gtk.Align.END)
+        card.append(submit)
+
+        # A previous model lookup may finish after a second selection or a refresh.
+        request = 0
+        def changed(*_args):
+            nonlocal request
+            request += 1
+            token, generation = request, self.generation
+            model = names[dropdown.get_selected()]
+            fields.set_sensitive(False)
+            submit.set_sensitive(False)
+            context_cost.set_text(tr('Loading…'))
+
+            def loaded(values):
+                if token != request or generation != self.generation:
+                    return False
+                if values is None:
+                    context_cost.set_text(tr('Status unavailable. Check the connection and refresh.'))
+                    return False
+                for field, key in zip(controls, ('context', 'output', 'temperature')):
+                    field.set_value(values[key])
+                update_cost()
+                fields.set_sensitive(True)
+                submit.set_sensitive(True)
+                return False
+
+            def fetch():
+                try:
+                    values = model_parameters(model)
+                except Exception:
+                    values = None
+                GLib.idle_add(loaded, values)
+            threading.Thread(target=fetch, daemon=True).start()
+
+        dropdown.connect('notify::selected', changed)
+        if imported in names:
+            dropdown.set_selected(names.index(imported))
+        card.append(Gtk.Separator())
+        storage = row_title(tr('Model storage'), 'drive-harddisk-symbolic', copy(data['storage']))
+        if data.get('free_gib') is not None:
+            storage.append(copy(tr('Free space: {size:.1f} GiB').format(size=data['free_gib'])))
+        card.append(storage)
+        card.append(copy(tr('Copies all models and restarts Ollama. Old files are kept. Administrator authentication is required.')))
+        move = button('Copy models to another folder…', self.choose_storage)
+        move.set_halign(Gtk.Align.END)
+        card.append(move)
 
     def chooser(self, title, action, callback):
         dialog = Gtk.FileChooserNative(title=tr(title), transient_for=self.app.window,

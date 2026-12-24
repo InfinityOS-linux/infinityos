@@ -6,6 +6,7 @@ License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-setup-%{version}.tar.gz
 BuildArch:      noarch
+Provides:       infinityos-launcher-surface = 1
 Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
 Provides:       infinityos-droidloom-update
@@ -101,6 +102,8 @@ fi
 /usr/bin/infinity-local-ai
 /usr/bin/__pycache__/infinity-local-ai*.pyc
 /usr/share/infinityos/launcher.py
+/usr/share/infinityos/launcher_surface.py
+/usr/share/infinityos/crystal-apps.svg
 /usr/share/infinityos/launcher_i18n.py
 /usr/share/infinityos/launcher_backend.py
 /usr/share/infinityos/launcher_tv.py
