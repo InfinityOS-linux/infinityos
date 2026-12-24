@@ -21,6 +21,7 @@ from capture.portal_capture import start_portal_capture, close_portal_capture
 SITE = 'https://infinity-share-beta.infinityos.workers.dev'
 QUALITY = ((854, 480, 1000000), (1280, 720, 1800000), (1920, 1080, 3500000), (2560, 1440, 6000000))
 FPS = (15, 24, 30, 60)
+INVITE_SECONDS = 600
 FAILED = 'A viewer could not connect directly.'
 SCREEN, CAMERA, FILE = range(3)
 
@@ -41,9 +42,8 @@ def cameras():
 class Source:
     """Encode once. appsink clocks file playback and supplies only encoded buffers."""
     def __init__(self, source, quality, fps, audio, stop, path=None):
-        width, height, bitrate = quality
-        if fps > 30:
-            bitrate = bitrate * 3 // 2
+        width, height, _ = quality
+        bitrate = target_rate(quality, fps)
         self.outputs = ()
         self.pipeline = Gst.parse_launch(
             source + ' ! video/x-raw ! queue max-size-buffers=4 ! '
@@ -214,6 +214,98 @@ def button(text, style=None):
     return Gtk.Button(label=text, valign=Gtk.Align.CENTER, css_classes=[style] if style else [])
 
 
+def wide_sizes(geometries):
+    """GDK monitor sizes are logical pixels. Match the shape before applying scale."""
+    sizes = set()
+    for w, h, scale in geometries:
+        if h <= 0 or scale <= 0 or not 2.25 <= w / h <= 2.45:
+            continue
+        width, height = (2 * round(n * scale / 2) for n in (w, h))
+        # Fractional scaling may round a logical edge by a pixel.
+        for x, y in ((2560, 1080), (3440, 1440), (3840, 1600), (5120, 2160)):
+            if abs(width - x) <= 2 and abs(height - y) <= 2:
+                width, height = x, y
+                break
+        if width and height:
+            sizes.add((width, height))
+    return sorted(sizes)
+
+
+def wide_presets(sizes):
+    # The marketed 21:9 modes have slightly different ratios. Offer exact
+    # native modes plus a lightweight 720-line version of the display.
+    widest, height = max(sizes)
+    modes = {(round(360 * widest / height) * 2, 720)}
+    for w, h in ((2560, 1080), (3440, 1440), *sizes):
+        if w <= min(widest, 5120) and 720 <= h <= 2160:
+            modes.add((w, h))
+    return tuple((w, h, round(w * h * 1.65 / 100000) * 100000) for w, h in sorted(modes))
+
+
+def target_rate(quality, fps):
+    return quality[2] * 3 // 2 if fps > 30 else quality[2]
+
+
+def selector(labels, active, icons=()):
+    group = Adw.ToggleGroup(homogeneous=True)
+    for i, label in enumerate(labels):
+        item = Adw.Toggle(label=label)
+        if icons:
+            item.set_child(Adw.ButtonContent(icon_name=icons[i], label=label))
+        group.add(item)
+    group.set_active(active)
+    return group
+
+
+def landscape(area, cr, width, height):
+    """Decorative dusk skyline. Never opens a capture device."""
+    import cairo
+    from math import tau
+    cr.save()
+    cr.scale(width / 460, height / 136)
+    sky = cairo.LinearGradient(235, 0, 305, 125)
+    for pos, rgb in [(0, (0.18, 0.13, 0.36)), (.48, (.44, .29, .68)),
+                     (.8, (.90, .53, .69)), (1, (1, .77, .59))]:
+        sky.add_color_stop_rgb(pos, *rgb)
+    cr.set_source(sky)
+    cr.paint()
+    for i in range(53):
+        x, y = 207 + (i * 73) % 253, 7 + (i * i * 7 + i * 11) % 61
+        cr.set_source_rgba(1, .96, 1, .4 + (i % 5) / 10)
+        cr.arc(x, y, .45 + (i % 4) * .15, 0, tau)
+        cr.fill()
+    x, y = 367, 58
+    glow = cairo.RadialGradient(x, y, 14, x, y, 55)
+    glow.add_color_stop_rgba(0, 1, .75, .65, .56)
+    glow.add_color_stop_rgba(1, 1, .65, .72, 0)
+    cr.set_source(glow)
+    cr.paint()
+    cr.set_source_rgb(1, .9, .8)
+    cr.arc(x, y, 19, 0, tau)
+    cr.fill()
+    for color, ridge in [
+        ((.48,.33,.68), [(180,91),(243,59),(284,85),(310,70),(319,72),(340,58),
+                         (364,77),(372,75),(419,48),(433,56),(460,43)]),
+        ((.32,.23,.55), [(190,78),(245,74),(273,64),(328,98),(359,90),(390,74),
+                         (403,77),(431,56),(460,75)]),
+        ((.21,.16,.41), [(213,103),(267,86),(283,91),(307,83),(342,106),
+                         (362,108),(398,91),(427,87),(460,66)]),
+        ((.12,.10,.27), [(170,84),(269,100),(301,118),(350,126),(399,111),(460,83)]),
+    ]:
+        cr.set_source_rgb(*color)
+        cr.move_to(0,136)
+        for px, py in ridge:
+            cr.line_to(px,py)
+        cr.line_to(460,136)
+        cr.fill()
+    fade = cairo.LinearGradient(105, 0, 365, 0)
+    for pos, a in [(0,1),(.48,.93),(.8,.42),(1,0)]:
+        fade.add_color_stop_rgba(pos,.125,.095,.265,a)
+    cr.set_source(fade)
+    cr.paint()
+    cr.restore()
+
+
 class Share:
     def __init__(self):
         Adw.init()
@@ -221,70 +313,187 @@ class Share:
         self.loop = GLib.MainLoop()
         self.done = self.picking = self.has_audio = False
         self.socket = self.capture = self.source = self.timer = self.link = self.path = None
+        self.expires_at = self.copy_timer = None
         self.viewers = {}
         self.session = Soup.Session(timeout=20)
-        self.window = Adw.Window(title='Infinity Share', default_width=470, default_height=588)
+        self.window = Adw.Window(title='Infinity Share', default_width=504)
         self.window.connect('close-request', self.quit)
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                      margin_top=8, margin_bottom=20, margin_start=22, margin_end=22)
-        self.icon = Gtk.Image(pixel_size=40)
-        box.append(self.icon)
-        self.title = Gtk.Label(label='Share video', css_classes=['title-1'])
-        self.detail = Gtk.Label(wrap=True, max_width_chars=44, justify=Gtk.Justification.CENTER)
-        self.options = Adw.PreferencesGroup()
-        self.kind = choice('Video source', ['Screen or window', 'Webcam', 'Local video file'])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
+                      margin_top=6, margin_bottom=18, margin_start=22, margin_end=22)
+        self.kind = selector(['Screen', 'Webcam', 'File'], SCREEN,
+                             ['video-display-symbolic', 'camera-web-symbolic', 'video-x-generic-symbolic'])
+        box.append(self.kind)
+        banner = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=['card'])
+        backdrop = Gtk.DrawingArea(content_height=132)
+        backdrop.set_draw_func(landscape)
+        banner.set_child(backdrop)
+        captions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                           margin_start=20, margin_end=16, margin_top=18, margin_bottom=18,
+                           valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+        self.title = Gtk.Label(css_classes=['title-1'], xalign=0, wrap=True)
+        self.detail = Gtk.Label(wrap=True, max_width_chars=32, xalign=0)
+        captions.append(self.title)
+        captions.append(self.detail)
+        banner.add_overlay(captions)
+        banner.set_measure_overlay(captions, True)
+        style = Gtk.CssProvider()
+        style.load_from_string('.share-caption { color: white; } .share-note { color: #e2defa; }')
+        for widget, name in [(self.title, 'share-caption'), (self.detail, 'share-note')]:
+            widget.add_css_class(name)
+        Gtk.StyleContext.add_provider_for_display(self.window.get_display(), style,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        box.append(banner)
+
+        self.sources = Adw.PreferencesGroup()
         self.devices = cameras()
         self.camera = choice('Camera', [name for name, _ in self.devices] or ['No camera detected'])
         self.file = Adw.ActionRow(title='Choose a video…', activatable=True)
         self.file.add_suffix(Gtk.Image(icon_name='document-open-symbolic'))
         self.file.connect('activated', self.choose_file)
-        self.quality = choice('Resolution', [f'{w} × {h}' for w, h, _ in QUALITY], 1)
-        self.rate = choice('Frame rate', [f'{fps} fps' for fps in FPS], 2)
-        for row in (self.kind, self.camera, self.file, self.quality, self.rate):
+        self.sources.add(self.camera)
+        self.sources.add(self.file)
+        box.append(self.sources)
+
+        self.options = Adw.PreferencesGroup(title='Video quality')
+        self.estimate = Gtk.Label(css_classes=['dim-label', 'caption'])
+        self.options.set_header_suffix(self.estimate)
+        self.aspect = selector(['16:9', '21:9'], 0)
+        self.aspect.set_valign(Gtk.Align.CENTER)
+        self.aspect.set_size_request(166, -1)
+        self.aspect_row = Adw.ActionRow(title='Aspect ratio')
+        self.aspect_row.add_suffix(self.aspect)
+        self.quality = choice('Resolution', [])
+        self.rate = selector([str(value) for value in FPS], 2)
+        self.rate.set_valign(Gtk.Align.CENTER)
+        self.rate_row = Adw.ActionRow(title='Frame rate (fps)')
+        self.rate_row.add_suffix(self.rate)
+        for row in (self.aspect_row, self.quality, self.rate_row):
             self.options.add(row)
+        box.append(self.options)
         self.audio_group = Adw.PreferencesGroup()
         self.audio = Adw.SwitchRow(title='Share file audio', active=True)
         self.audio.connect('notify::active', self.sound)
         self.audio_group.add(self.audio)
+        box.append(self.audio_group)
+        self.stats = Adw.PreferencesGroup(visible=False)
+        self.invite = Adw.ActionRow(title='Invitation')
+        self.invite.add_prefix(Gtk.Image(icon_name='insert-link-symbolic'))
+        self.clock = Gtk.Label(css_classes=['numeric'])
+        self.invite.add_suffix(self.clock)
+        self.stats.add(self.invite)
+        box.append(self.stats)
         self.people = Adw.PreferencesGroup(title='Viewers', visible=False)
-        self.notice = Gtk.Label(wrap=True, visible=False, max_width_chars=44,
-                                justify=Gtk.Justification.CENTER, css_classes=['dim-label'])
+        self.upload = Gtk.Label(css_classes=['dim-label', 'caption'])
+        self.people.set_header_suffix(self.upload)
+        box.append(self.people)
+        note = Gtk.Box(spacing=10, margin_start=3, margin_end=3)
+        note.append(Gtk.Image(icon_name='channel-secure-symbolic', pixel_size=18))
+        self.notice = Gtk.Label(wrap=True, xalign=0, hexpand=True, css_classes=['dim-label'])
+        note.append(self.notice)
+        box.append(note)
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box,
+                                      propagate_natural_height=True, max_content_height=620)
+        view.set_content(scroller)
+        actions = Gtk.Box(spacing=12, homogeneous=True, margin_top=12, margin_bottom=16,
+                          margin_start=22, margin_end=22)
         self.action = button('Generate Link', 'suggested-action')
         self.action.add_css_class('pill')
         self.action.connect('clicked', self.activate)
         self.cancel = button('Cancel', 'pill')
         self.cancel.connect('clicked', self.quit)
-        for child in (self.title, self.detail, self.options, self.audio_group,
-                      self.notice, self.people):
-            box.append(child)
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box)
-        view.set_content(scroller)
-        actions = Gtk.Box(spacing=10, homogeneous=True, margin_top=12, margin_bottom=16,
-                          margin_start=22, margin_end=22)
         actions.append(self.cancel)
         actions.append(self.action)
         view.add_bottom_bar(actions)
         self.window.set_content(view)
-        self.kind.connect('notify::selected', self.configure)
+        self.auto_height = None
+        self.presets = ()
+        self.saved = {}
+        self.current_format = None
+        self.monitors = self.window.get_display().get_monitors()
+        self.monitor_signals = []
+        self.watch = self.monitors.connect('items-changed', self.watch_monitors)
+        self.watch_monitors()
+        self.kind.connect('notify::active', self.configure)
+        self.aspect.connect('notify::active', self.configure)
+        self.quality.connect('notify::selected', self.estimate_rate)
+        self.rate.connect('notify::active', self.estimate_rate)
+        self.quit_signal = GLibUnix.signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, self.quit)
+
+    def unwatch(self):
+        for monitor, handler in self.monitor_signals:
+            monitor.disconnect(handler)
+        self.monitor_signals.clear()
+
+    def watch_monitors(self, *_):
+        self.unwatch()
+        for monitor in self.monitors:
+            for prop in ('geometry', 'scale'):
+                self.monitor_signals.append((monitor, monitor.connect('notify::' + prop, self.displays_changed)))
+        self.displays_changed()
+
+    def displays_changed(self, *_):
+        if self.done or not self.options.get_visible():
+            return
+        modes = []
+        for monitor in self.monitors:
+            rect = monitor.get_geometry()
+            modes.append((rect.width, rect.height, monitor.get_scale()))
+        self.sizes = wide_sizes(modes)
+        if not self.presets:
+            self.aspect.set_active(int(bool(self.sizes) and len(modes) == 1))
         self.configure()
-        GLibUnix.signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, self.quit)
 
     def configure(self, *_):
-        kind = self.kind.get_selected()
-        self.icon.set_from_icon_name(('video-display-symbolic', 'camera-web-symbolic',
-                                      'video-x-generic-symbolic')[kind])
+        if self.done or not self.options.get_visible():
+            return
+        kind = self.kind.get_active()
+        self.sources.set_visible(kind != SCREEN)
         self.camera.set_visible(kind == CAMERA)
         self.file.set_visible(kind == FILE)
         self.audio_group.set_visible(kind == FILE and self.has_audio)
         self.action.set_sensitive(kind == SCREEN or (kind == CAMERA and bool(self.devices))
                                   or (kind == FILE and bool(self.path)))
+        self.title.set_text(['Screen or window', 'Webcam', 'Video file'][kind])
         self.detail.set_text([
-            'Choose a screen or window in GNOME after approving your first viewer.',
-            'Your camera starts only after approval. The microphone stays off.',
-            'Playback starts when the first viewer connects. Later viewers join live.'
+            'Approve a viewer, then choose a screen or window in GNOME.',
+            'Your camera starts after approval. Your microphone stays off.',
+            'Playback starts when the first viewer connects. Others join live.'
         ][kind])
+        self.notice.set_text('You approve each viewer. The link accepts requests from up to 4 viewers for 10 minutes.')
+        available = kind == SCREEN and bool(self.sizes)
+        self.aspect_row.set_visible(available)
+        wide = available and self.aspect.get_active() == 1
+        modes = wide_presets(self.sizes) if wide else QUALITY
+        if modes != self.presets or (kind, wide) != self.current_format:
+            index = self.quality.get_selected()
+            if index < len(self.presets):
+                self.saved[self.current_format] = self.presets[index]
+            self.presets = modes
+            self.current_format = kind, wide
+            previous = self.saved.get(self.current_format)
+            index = modes.index(previous) if previous in modes else (0 if wide else 1)
+            self.quality.set_model(Gtk.StringList.new([f'{w} × {h}' for w, h, _ in modes]))
+            self.quality.set_selected(index)
+        self.estimate_rate()
+
+        self.fit_content()
+
+    def fit_content(self):
+        # Keep a manually resized window at the size the user chose.
+        width, height = self.window.get_default_size()
+        if self.window.is_maximized() or (self.auto_height and height not in (-1, self.auto_height)):
+            return
+        _, natural, *_ = self.window.get_content().measure(Gtk.Orientation.VERTICAL, width)
+        self.auto_height = natural
+        self.window.set_default_size(width, natural)
+
+    def estimate_rate(self, *_):
+        index = self.quality.get_selected()
+        if index < len(self.presets):
+            rate = target_rate(self.presets[index], FPS[self.rate.get_active()])
+            self.estimate.set_text(f'≈ {rate / 1e6:g} Mbps per viewer')
 
     def choose_file(self, *_):
         dialog = Gtk.FileDialog(title='Choose a local video')
@@ -340,22 +549,39 @@ class Share:
         if self.link:
             self.window.get_clipboard().set(self.link)
             self.action.set_label('Link Copied')
+            if self.copy_timer:
+                GLib.source_remove(self.copy_timer)
+            self.copy_timer = GLib.timeout_add(2000, self.reset_copy)
             return
-        self.mode = self.kind.get_selected()
+        self.mode = self.kind.get_active()
         self.audio_group.set_visible(self.mode == FILE and self.has_audio)
         self.with_audio = self.mode == FILE and self.has_audio
-        self.resolution = QUALITY[self.quality.get_selected()]
-        self.fps = FPS[self.rate.get_selected()]
-        self.label = f'{self.kind.get_selected_item().get_string()} · {self.resolution[1]}p · {self.fps} fps'
+        self.resolution = self.presets[self.quality.get_selected()]
+        self.fps = FPS[self.rate.get_active()]
+        self.label = (f'{self.title.get_text()}\n{self.resolution[0]} × {self.resolution[1]} · {self.fps} fps')
         self.action.set_visible(False)
         self.options.set_visible(False)
-        self.icon.set_visible(False)
+        self.kind.set_visible(False)
+        self.sources.set_visible(False)
         self.title.set_text('Creating invitation…')
         self.cancel.grab_focus()
         self.detail.set_text(self.label)
         self.timer = GLib.timeout_add_seconds(25, self.expire)
         message = Soup.Message.new('GET', SITE.replace('http', 'ws', 1) + '/group')
         self.session.websocket_connect_async(message, None, None, GLib.PRIORITY_DEFAULT, None, self.opened)
+
+    def reset_copy(self):
+        self.copy_timer = None
+        self.action.set_label('Copy Link')
+
+    def tick(self):
+        remaining = (self.expires_at - GLib.get_monotonic_time() + 999999) // 1000000
+        if remaining <= 0:
+            self.clock.set_text('Expired')
+            self.expire()
+            return False
+        self.clock.set_text(f'{remaining // 60}:{remaining % 60:02d} left')
+        return True
 
     def expire(self):
         self.timer = None
@@ -389,10 +615,12 @@ class Share:
             return
         try:
             message = json.loads(data.get_data())
-            if message['type'] == 'invite' and not self.link and re.fullmatch('[a-f0-9]{64}', message['id']):
+            if message['type'] == 'invite' and self.expires_at is None and re.fullmatch('[a-f0-9]{64}', message['id']):
                 self.link = SITE + '/#' + message['id']
                 GLib.source_remove(self.timer)
-                self.timer = GLib.timeout_add_seconds(600, self.expire)
+                self.expires_at = GLib.get_monotonic_time() + INVITE_SECONDS * 1000000
+                self.tick()
+                self.timer = GLib.timeout_add(1000, self.tick)
                 self.action.set_label('Copy Link')
                 self.action.set_visible(True)
                 self.cancel.set_label('End Session')
@@ -417,17 +645,27 @@ class Share:
         self.title.set_text('Sharing live' if live else 'Choose a screen' if self.picking
                             else 'Viewer request' if pending else 'Connecting…' if self.viewers
                             else 'Your link is ready')
-        self.detail.set_text(self.label + '\n' + ('Up to 4 viewers · Link valid for 10 minutes'
-                                                 if self.link else 'Link expired · New requests closed'))
-        self.icon.set_visible(not self.viewers)
+        self.detail.set_text(self.label)
+        self.stats.set_visible(True)
         self.people.set_visible(bool(self.viewers))
-        self.people.set_title(f'Viewers · {live} live')
-        self.notice.set_visible(True)
-        self.notice.set_text(info or ('Verify each code before approving. Viewers can see your IP address.'
-                                     if pending else 'Send the link privately. Each viewer uses additional upload bandwidth.'))
+        self.people.set_title(f'Viewers · {len(self.viewers)} of 4')
+        rate = target_rate(self.resolution, self.fps)
+        self.upload.set_text(f'≈ {live * rate / 1e6:g} Mbps upload' if live else '')
+        if pending:
+            note = 'Confirm the six-digit code privately before approving. Viewers can see your IP address.'
+        elif not self.link:
+            note = 'The link has expired. Existing viewers can keep watching.'
+        elif live:
+            note = 'Remove a viewer at any time or stop sharing for everyone.'
+        else:
+            note = 'Send the link privately. You approve each viewer before they can watch.'
+        self.notice.set_text(info or note)
+        self.cancel.set_label('Stop Sharing' if live else 'End Session')
         if live:
-            self.cancel.set_label('Stop Sharing')
             self.cancel.add_css_class('destructive-action')
+        else:
+            self.cancel.remove_css_class('destructive-action')
+        self.fit_content()
         if pending:
             self.window.present()
 
@@ -562,6 +800,10 @@ class Share:
         if self.done:
             return
         self.done = True
+        self.monitors.disconnect(self.watch)
+        self.unwatch()
+        if self.copy_timer:
+            GLib.source_remove(self.copy_timer)
         if self.timer:
             GLib.source_remove(self.timer)
         if self.source:

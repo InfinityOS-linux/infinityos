@@ -6,7 +6,9 @@ Open **Quick Settings → Sharecast → Share online**. Choose a video source, r
 - **Webcam** lets you select a local Video4Linux camera. Camera capture starts when the first viewer connects. Microphones and desktop audio stay off.
 - **Local video file** plays once when the first viewer connects. Later viewers join at the current position. Use **Share file audio** to mute or restore the soundtrack for everyone. Each browser starts muted and has its own **Unmute** button when the file has audio. File support depends on installed GStreamer codecs.
 
-Choose 480p, 720p, 1080p or 1440p and a maximum of 15, 24, 30 or 60 fps. Defaults are 720p and 30 fps. The encoder fits the image without stretching. The source, CPU and network may limit playback quality. The host encodes once and uploads a separate copy to each viewer. Lower the resolution for slower connections.
+When a 21:9 display is connected, **Screen** offers both **16:9** and **21:9**. A single ultrawide display defaults to 21:9. With multiple displays, choose the aspect ratio that matches the screen you plan to share. For example, a 3440 × 1440 display offers 1720 × 720, 2560 × 1080 and 3440 × 1440. The list updates when displays change during setup. Once you generate a link the output size stays fixed. The encoder fits the selected screen or window without stretching.
+
+Standard sizes are 480p, 720p, 1080p and 1440p. Choose a maximum of 15, 24, 30 or 60 fps. Defaults are 720 lines and 30 fps. The displayed upload estimate uses the target video bitrate, excluding audio and network overhead. The host encodes once and uploads a separate copy to each viewer. The live estimate counts connected viewers. Lower the resolution or frame rate if CPU or upload capacity is limited.
 
 ## Admission and privacy
 
