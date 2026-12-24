@@ -224,8 +224,8 @@ class UpdaterTests(unittest.TestCase):
             transaction = root / 'transaction.json'
             transaction.write_text('old transaction')
             os_release = root / 'os-release'
-            os_release.write_text('NAME="Infinity OS"\nPRETTY_NAME="Infinity OS 44"\n'
-                                  'ID=infinityos\nVERSION_ID=44\n')
+            os_release.write_text('NAME="Infinity OS"\nPRETTY_NAME="Infinity OS 45"\n'
+                                  'ID=infinityos\nVERSION_ID=45\n')
             outputs = ['btrfs\n', '', '', 'x86_64\n', '17\n', '', '']
             events = []
 
@@ -242,8 +242,8 @@ class UpdaterTests(unittest.TestCase):
                     path.write_text(content)
 
             with patch.object(upgrade_release.os, 'geteuid', return_value=0), patch.object(
-                    upgrade_release, 'installed_version', return_value=('1.0', 44)), patch.object(
-                    upgrade_release, 'load_manifest', return_value={'version': '1.1', 'fedora_release': 44}), patch.object(
+                    upgrade_release, 'installed_version', return_value=('2.0', 45)), patch.object(
+                    upgrade_release, 'load_manifest', return_value={'version': '2.1', 'fedora_release': 45}), patch.object(
                     upgrade_release, 'run', side_effect=run), patch.object(
                     upgrade_release, 'write_atomic', side_effect=write), patch.object(
                     upgrade_release.Path, 'is_file', return_value=True), patch.object(
@@ -254,7 +254,7 @@ class UpdaterTests(unittest.TestCase):
                     upgrade_release, 'TRANSACTION', transaction), patch.object(
                     upgrade_release, 'read_result', return_value={'status': 'failed', 'release': True,
                     'phase': 'clock', 'transaction': hashlib.sha256(b'transaction').hexdigest()}):
-                upgrade_release.main(['upgrader', '1.1', '44'])
+                upgrade_release.main(['upgrader', '2.1', '45'])
                 self.assertFalse((root / 'infinityos-release').exists())
                 digest = hashlib.sha256(transaction.read_bytes()).hexdigest()
                 with patch.object(upgrade_release.Path, 'read_text', side_effect=[
@@ -265,8 +265,9 @@ class UpdaterTests(unittest.TestCase):
             self.assertIn('--offline', commands[4])
             self.assertEqual(commands[5][-2:], ['offline', 'reboot'])
             self.assertEqual(events[-1], ('write', 'infinityos-release'))
-            self.assertEqual((root / 'infinityos-release').read_text(), '1.1\n')
-            self.assertIn('INFINITYOS_VERSION_ID=1.1', os_release.read_text())
+            self.assertEqual((root / 'infinityos-release').read_text(), '2.1\n')
+            self.assertIn('INFINITYOS_VERSION_ID=2.1', os_release.read_text())
+            self.assertIn('PRETTY_NAME="InfinityOS _02.1 (Fedora 45)"', os_release.read_text())
 
     def test_release_helper_never_marks_a_failed_package_transaction(self):
         from subprocess import CalledProcessError

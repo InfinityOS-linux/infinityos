@@ -36,7 +36,7 @@ grep -qx 'IsFinal=True' "$rootpoint/.buildstamp" || {
     echo 'Installer still identifies Infinity OS as a test release' >&2
     exit 1
 }
-python3 - "$rootpoint" <<'PY'
+python3 - "$rootpoint" "$script_dir/../root/usr/share/infinityos/image-release-version" <<'PY'
 import gzip
 import sys
 from pathlib import Path
@@ -82,8 +82,13 @@ for frame in range(90):
     assert unpack('>II', data[16:24]) == (480, 270)
 assert (root / 'usr/lib64/plymouth/script.so').is_file()
 version = (root / 'usr/share/infinityos/image-release-version').read_text().strip()
-title = {'1.0': 'InfinityOS_01', '2.0': 'InfinityOS_02'}.get(version, f'InfinityOS_{version}')
-assert f'PRETTY_NAME="{title}"' in (root / 'etc/os-release').read_text()
+assert version == Path(sys.argv[2]).read_text().strip(), 'ISO release differs from source'
+assert (root / 'etc/infinityos-release').read_text().strip() == version
+major, _, minor = version.partition('.')
+title = f'InfinityOS _{int(major):02d}' + ('' if minor == '0' else '.' + minor)
+os_release = (root / 'etc/os-release').read_text().splitlines()
+assert f'PRETTY_NAME="{title}"' in os_release
+assert f'INFINITYOS_VERSION_ID={version}' in os_release
 webui = root / 'usr/share/cockpit/anaconda-webui'
 assert 'infinityos-installer.css' in (webui / 'index.html').read_text()
 assert 'infinityos-installer-audio.js' in (webui / 'index.html').read_text()

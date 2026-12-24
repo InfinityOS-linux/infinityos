@@ -166,7 +166,7 @@ class ProtonPage:
             asset = releases[dropdown.get_selected()]
             same_provider = [row for row in self.rows if (row['metadata'] or {}).get('provider') == asset['provider']]
             match = next((row for row in same_provider if row['metadata'].get('digest') == asset['digest']), None)
-            current = bool(match and len(match['paths']) == len(roots))
+            current = bool(match and roots and set(roots) <= {path.parent for path in match['paths']})
             if current:
                 title = 'Installed'
             elif match:

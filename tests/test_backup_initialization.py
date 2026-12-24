@@ -50,7 +50,12 @@ if [[ $TEST_SCENARIO == efi-full && "$*" == *efi/os/.initramfs* ]]; then
 fi
 if [[ $1 == -D ]]; then shift; mkdir -p "$(dirname "${@: -1}")"; fi
 exec /usr/bin/install "$@"''')
-        self.command('sed', '[[ $1 == -i ]] && exit 0; exec /usr/bin/sed "$@"')
+        self.command('sed', '''
+if [[ $1 == -i && $OSTYPE == darwin* ]]; then
+    shift
+    exec /usr/bin/sed -i "" "$@"
+fi
+exec /usr/bin/sed "$@"''')
 
     def command(self, name, body):
         path = self.bin / name
@@ -89,8 +94,8 @@ exec /usr/bin/install "$@"''')
         self.write('boot/vmlinuz-1.2.3', 'kernel')
         self.write('boot/initramfs-1.2.3.img', 'initrd')
         self.write('etc/kernel/cmdline', 'root=UUID=test rootflags=subvol=root rw\n')
-        self.write('etc/os-release', 'PRETTY_NAME="Infinity OS 2.0 (Fedora 45)"\n')
-        self.write('usr/share/infinityos/image-release-version', '2.0\n')
+        self.write('etc/os-release', 'PRETTY_NAME="InfinityOS _02.1"\n')
+        self.write('usr/share/infinityos/image-release-version', '2.1\n')
         self.write('usr/share/infinityos/firefox/installed-policies.json', '{}')
         self.helper('infinityos-refind-install', '''
 printf 'refind-install %s\n' "${2:-copy}" >> "$TEST_COMMAND_LOG"
@@ -107,6 +112,8 @@ cp "$1/EFI/refind/refind.conf" "$1/EFI/BOOT/refind.conf"''')
         result = self.exercise('root/usr/libexec/infinityos-liveinstall-boot-setup')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.target / 'etc/infinityos/refind-installed').is_file())
+        self.assertEqual((self.target / 'etc/os-release').read_text().strip(),
+                         'PRETTY_NAME="InfinityOS _02.1 (Fedora 45)"')
         log = self.log.read_text()
         self.assertIn('enable infinityos-snapper-setup.service', log)
         self.assertNotIn('systemctl disable ', log)

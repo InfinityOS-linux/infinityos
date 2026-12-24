@@ -1,4 +1,4 @@
-# Infinity OS
+# InfinityOS _02.1
 
 <img src="assets/infinityos-logo.svg" width="112" alt="Infinity OS logo">
 
@@ -6,13 +6,13 @@
 
 This repository is the source for the Infinity OS KIWI images, desktop configuration, InfinityApps, InfinityTerminal, InfinityUpdater, RPM packages, and build pipeline.
 
-**Infinity OS 2.1** introduces Smoked glass navigation, a unified Sharecast display picker, optional desktop and microphone audio for online sharing, and new AI, Proton and Tweaks controls in InfinityConfig. It uses Fedora 45 and GNOME 51, with live ISO images for `x86_64` and `aarch64`. Visit the [download page](https://infinityos.eu/download) for published images, checksums, and installation instructions, and [News](https://infinityos.eu/news) for release changes.
+**InfinityOS _02.1** introduces Smoked glass navigation, a unified Sharecast display picker, optional desktop and microphone audio for online sharing, and new AI, Proton and Tweaks controls in InfinityConfig. It uses Fedora 45 and GNOME 51, with live ISO images for `x86_64` and `aarch64`. Visit the [download page](https://infinityos.eu/download) for published images, checksums, and installation instructions, and [News](https://infinityos.eu/news) for release changes.
 
 **Infinity OS is an independent Fedora Remix. It is not provided, supported, or endorsed by the Fedora Project or Red Hat.** Official Fedora Linux is available at [fedoraproject.org](https://fedoraproject.org/).
 
 ## Start here
 
-- [Download Infinity OS 2.1](https://infinityos.eu/download).
+- [Download InfinityOS _02.1](https://infinityos.eu/download).
 - [Join the InfinityOS Discord community](https://discord.gg/QA8N3XKsH8) for help, ideas, and release discussion.
 - [Build an image](#build-an-image) from a committed source revision.
 - [Package and RPM repository guide](packages/README.md) for application builds and signing.

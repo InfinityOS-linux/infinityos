@@ -44,7 +44,7 @@ class ProtonPageTests(unittest.TestCase):
     def test_existing_provider_offers_update_and_installed_version_is_disabled(self):
         page = object.__new__(self.ui.ProtonPage)
         page.install = lambda _: None
-        page.rows = [{'metadata': {'provider': 'Proton-Cachy', 'digest': 'old'}, 'paths': [Path('/one'), Path('/two')]}]
+        page.rows = [{'metadata': {'provider': 'Proton-Cachy', 'digest': 'old'}, 'paths': [Path('/one/tool'), Path('/two/tool')]}]
         release = dict(tag='v12', provider='Proton-Cachy', digest='new')
         card, state = Gtk.Box(), Gtk.Label()
         card.append(state)
@@ -58,9 +58,20 @@ class ProtonPageTests(unittest.TestCase):
             self.assertEqual(card.get_last_child().get_label(), 'Installed')
             self.assertFalse(card.get_last_child().get_sensitive())
 
+    def test_duplicate_tools_in_one_root_do_not_cover_another_steam_installation(self):
+        page = object.__new__(self.ui.ProtonPage)
+        release = dict(tag='v12', provider='GE-Proton', digest='current')
+        page.rows = [{'metadata': release, 'paths': [Path('/one/tool'), Path('/one/duplicate')]}]
+        card, state = Gtk.Box(), Gtk.Label()
+        card.append(state)
+        with patch.object(self.ui.backend, 'tool_roots', return_value=[Path('/one'), Path('/two')]):
+            page.release_controls(card, state, [release])
+        self.assertEqual(card.get_last_child().get_label(), 'Complete install')
+        self.assertTrue(card.get_last_child().get_sensitive())
+
     def test_partial_install_and_older_release_use_distinct_actions(self):
         page = object.__new__(self.ui.ProtonPage)
-        page.rows = [{'metadata': {'provider': 'GE-Proton', 'digest': 'v2'}, 'paths': [Path('/one')]}]
+        page.rows = [{'metadata': {'provider': 'GE-Proton', 'digest': 'v2'}, 'paths': [Path('/one/tool')]}]
         card, state = Gtk.Box(), Gtk.Label()
         releases = [dict(tag=v, digest=v, provider='GE-Proton') for v in ('v2', 'v1')]
         with patch.object(self.ui.backend, 'tool_roots', return_value=[Path('/one'), Path('/two')]):

@@ -26,10 +26,14 @@ if [[ "$kiwi_profiles" == *"Infinity-GNOME"* ]]; then
 	rm -f /usr/share/gnome-background-properties/adwaita.xml
 	release_version=$(cat /usr/share/infinityos/image-release-version)
 	[[ $release_version =~ ^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
+	printf -v display_version '_%02d' "${release_version%%.*}"
+	if [[ ${release_version#*.} != 0 ]]; then
+		display_version+=".${release_version#*.}"
+	fi
 	rm -f /etc/os-release
 	cat > /etc/os-release << EOF
 NAME="Infinity OS"
-PRETTY_NAME="Infinity OS ${release_version} (Fedora 45)"
+PRETTY_NAME="InfinityOS $display_version (Fedora 45)"
 ID=infinityos
 ID_LIKE=fedora
 VERSION_ID=45
@@ -43,8 +47,8 @@ HOME_URL="https://github.com/InfinityOS-linux/infinityos"
 DOCUMENTATION_URL="https://github.com/InfinityOS-linux/infinityos/blob/main/README.md"
 EOF
 	printf '%s\n' "$release_version" > /etc/infinityos-release
-	printf 'Infinity OS %s (Fedora 45)\n' "$release_version" > /etc/issue
-	printf 'Infinity OS %s (Fedora 45)\n' "$release_version" > /etc/issue.net
+	printf 'InfinityOS %s (Fedora 45)\n' "$display_version" > /etc/issue
+	printf 'InfinityOS %s (Fedora 45)\n' "$display_version" > /etc/issue.net
 	chmod 0644 /etc/os-release /etc/infinityos-release /etc/issue /etc/issue.net
 	if rpm -q mediawriter >/dev/null 2>&1; then
 		dnf -y remove mediawriter
@@ -241,9 +245,7 @@ path.write_text(json.dumps(policy, indent=2) + '\n')
 FIREFOX_LIVE_POLICY
 		# Anaconda WebUI builds its localized title from PRETTY_NAME.
 		# Keep the installed system's release name; the post-install hook restores it.
-		installer_name="InfinityOS_${release_version}"
-		[[ $release_version == 1.0 ]] && installer_name=InfinityOS_01
-		[[ $release_version == 2.0 ]] && installer_name=InfinityOS_02
+		installer_name="InfinityOS $display_version"
 		sed -i "s/^PRETTY_NAME=.*/PRETTY_NAME=\"$installer_name\"/" /etc/os-release
 		grep -Fqx "PRETTY_NAME=\"$installer_name\"" /etc/os-release
 		if [[ "$(uname -m)" == x86_64 || "$(uname -m)" == aarch64 ]]; then

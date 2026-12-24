@@ -133,10 +133,21 @@ class WelcomeTests(unittest.TestCase):
             welcome_mail.provision_profile(profile, [existing, new])
             self.assertEqual(contents, prefs.read_text())
 
+    def test_release_label(self):
+        for version, label in (("2.0", "_02"), ("2.1", "_02.1"), ("10.0.2", "_10.0.2"),
+                               ("2.1<bad>", ""), ("", "")):
+            with self.subTest(version=version), patch.object(wizard, "RELEASE_MARKER") as marker:
+                marker.read_text.return_value = version
+                self.assertEqual(wizard.release_label(), label)
+
     def test_onboarding(self):
+        marker = Path(__file__).resolve().parents[1] / "root/usr/share/infinityos/image-release-version"
+        self.enterContext(patch.object(wizard, "RELEASE_MARKER", marker))
+        major, _, minor = marker.read_text().strip().partition(".")
+        label = f"_{int(major):02d}" + (f".{minor}" if minor != "0" else "")
         polish = os.environ.get("LANGUAGE") == "pl"
         pages = (
-            ("Welcome to InfinityOS _02", "Witaj w InfinityOS _02"),
+            (f"Welcome to InfinityOS {label}", f"Witaj w InfinityOS {label}"),
             ("Which accounts would you like to connect?", "Z którymi usługami chcesz połączyć swoje konto?"),
             ("What’s on the menu today?", "Co dziś w menu?"),
             ("Couch mode: engaged. Grab your controller.", "Czas na kanapę. Chwyć kontroler!"),

@@ -12,8 +12,8 @@ POLISH = {
     "The phone extension could not start. Check its status in Extensions.": "Nie udało się uruchomić rozszerzenia telefonu. Sprawdź jego stan w aplikacji Rozszerzenia.",
     "Sign out and back in to use your new Razer device permissions.": "Wyloguj się i zaloguj ponownie, aby uzyskać dostęp do urządzeń Razer.",
     "Restart and select TV Mode from the boot menu.": "Uruchom komputer ponownie i wybierz tryb TV w menu rozruchowym.",
-    'Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02':
-        'Witaj w Infinity<span foreground="#c5a0f4">OS</span> _02',
+    'Welcome to Infinity<span foreground="#c5a0f4">OS</span> {version}':
+        'Witaj w Infinity<span foreground="#c5a0f4">OS</span> {version}',
     "This wizard will help you set up your desktop.": "Ten kreator pomoże Ci wszystko skonfigurować.",
     "Rules are yours to break, limits are yours to push.": "Zasady możesz łamać, a granice przesuwać.",
     "Suggestion or problem? Visit us on": "Masz pomysł lub problem? Odwiedź nas na",

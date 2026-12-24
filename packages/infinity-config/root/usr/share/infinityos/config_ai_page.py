@@ -15,6 +15,10 @@ from config_ai_i18n import tr
 STORAGE = '/usr/libexec/infinity-ai-storage'
 
 
+def mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
 def text(value):
     widget = Gtk.Label(label=value, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True)
     return widget
@@ -188,14 +192,14 @@ class AiPage:
             self.app.status.set_text(tr('Operation failed. Check the provider or local service and try again.'))
 
     def account_controls(self, card, status, provider, data):
-        account = data.get('account') if data else None
+        account = mapping(mapping(data).get('account'))
         header = card.get_first_child()
-        if data is None:
+        if not isinstance(data, dict):
             status.set_text(tr('Status unavailable. Check the connection and refresh.'))
         elif account:
             identity = account.get('email') or account.get('type') or provider
-            status.set_text(identity)
-            if account.get('planType'):
+            status.set_text(identity if isinstance(identity, str) else provider)
+            if isinstance(account.get('planType'), str) and account['planType']:
                 badge = Gtk.Label(label=account['planType'].capitalize(), max_width_chars=18,
                                   ellipsize=Pango.EllipsizeMode.END, tooltip_text=account['planType'])
                 badge.add_css_class('config-badge')
@@ -221,8 +225,8 @@ class AiPage:
         card.append(actions)
 
     def usage(self, card, provider, data):
-        limits = data.get('limits') or {}
-        buckets = limits.get('rateLimitsByLimitId') or {provider: limits.get('rateLimits')}
+        limits = mapping(data.get('limits'))
+        buckets = mapping(limits.get('rateLimitsByLimitId')) or {provider: limits.get('rateLimits')}
         details = []
         has_meter = False
         durations = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
@@ -234,7 +238,7 @@ class AiPage:
                 if not isinstance(window, dict):
                     continue
                 used = window.get('usedPercent')
-                if type(used) not in (int, float) or not math.isfinite(used):
+                if type(used) is not int and (type(used) is not float or not math.isfinite(used)):
                     continue
                 left = min(100, max(0, 100 - used))
                 mins = window.get('windowDurationMins')
@@ -266,12 +270,12 @@ class AiPage:
                         row.append(copy(tr('Resets: {time}').format(time=when)))
                 card.append(row)
                 has_meter = True
-            credits = bucket.get('credits') or {}
+            credits = mapping(bucket.get('credits'))
             if credits.get('unlimited'):
                 details.append(tr('Unlimited credits'))
             elif credits.get('balance') is not None:
                 details.append(tr('Credits: {balance}').format(balance=credits['balance']))
-        tokens = ((data.get('usage') or {}).get('summary') or {}).get('lifetimeTokens')
+        tokens = mapping(mapping(data.get('usage')).get('summary')).get('lifetimeTokens')
         if tokens is not None:
             details.append(tr('Total tokens used: {tokens}').format(tokens=tokens))
         if details:

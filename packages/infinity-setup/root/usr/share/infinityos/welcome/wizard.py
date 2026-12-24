@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 import argparse
 import getpass
+import re
 import shutil
 import sys
 import threading
@@ -23,9 +24,23 @@ from welcome_mail import MAIL_CLIENTS, connected_mail
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
+RELEASE_MARKER = Path("/etc/infinityos-release")
 ICONS = SYSTEM_DIR / "launcher-icons"
 DISCORD = "https://discord.gg/QA8N3XKsH8"
 MARKER = Path(GLib.get_user_config_dir()) / "infinityos/launcher-complete"
+
+
+def release_label():
+    try:
+        version = RELEASE_MARKER.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return ""
+    if not re.fullmatch(r"[1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?", version):
+        return ""
+    major, _, minor = version.partition(".")
+    return "_" + major.zfill(2) + ("" if minor == "0" else "." + minor)
+
+
 PROVIDERS = (
     ("owncloud", "Nextcloud", "Calendar, contacts, files", "goa-account-owncloud"),
     ("google", "Google", "Email, calendar, contacts", "goa-account-google"),
@@ -425,7 +440,8 @@ class Wizard(Adw.Application):
 
     def welcome(self):
         title = style(Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER), "wizard-title")
-        title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> _02'))
+        title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> {version}').format(
+            version=release_label()).rstrip())
         self.body.append(title)
         self.body.append(style(Gtk.Label(
             label=tr("This wizard will help you set up your desktop."),

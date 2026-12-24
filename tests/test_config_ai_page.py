@@ -120,6 +120,18 @@ class AiPageTests(unittest.TestCase):
         self.assertIn('75%', labels)
         self.assertNotIn('Total tokens', labels)
 
+    def test_incomplete_provider_responses_preserve_usage_fallback(self):
+        page = object.__new__(self.ui.AiPage)
+        for limits in (['unexpected'], {'rateLimitsByLimitId': ['bad']},
+                       {'rateLimits': {'credits': 'unavailable'}}):
+            card = Gtk.Box()
+            page.usage(card, 'codex', {'limits': limits, 'usage': {'summary': ['bad']}})
+            self.assertIn('Usage unavailable', card.get_last_child().get_text())
+        card = Gtk.Box()
+        page.usage(card, 'codex', {'limits': {'rateLimitsByLimitId': ['bad'],
+                    'rateLimits': {'primary': {'usedPercent': 10 ** 400}}}})
+        self.assertIn('0% remaining', [w.get_text() for w in descendants(card) if isinstance(w, Gtk.Label)])
+
     def test_usage_clamps_invalid_percentages_and_omits_missing_buckets(self):
         page = object.__new__(self.ui.AiPage)
         card = Gtk.Box()

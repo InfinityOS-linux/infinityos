@@ -123,14 +123,17 @@ def finish():
             'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos\n'
             'skip_if_unavailable=0\n')
     write_atomic(REPO_FILE, repo)
+    major, _, minor = requested.partition('.')
+    label = '_' + major.zfill(2) + ('' if minor == '0' else '.' + minor)
+    pretty = f'InfinityOS {label} (Fedora {requested_fedora})'
     os_release = OS_RELEASE.read_text(encoding='utf-8')
     os_release = re.sub(r'^INFINITYOS_VERSION_ID=.*\n?', '', os_release, flags=re.MULTILINE)
     os_release = re.sub(r'^PRETTY_NAME=.*$',
-                        f'PRETTY_NAME="Infinity OS {requested} (Fedora {requested_fedora})"',
+                        f'PRETTY_NAME="{pretty}"',
                         os_release, count=1, flags=re.MULTILINE)
     write_atomic(OS_RELEASE, os_release.rstrip() + f'\nINFINITYOS_VERSION_ID={requested}\n')
-    write_atomic(Path('/etc/issue'), f'Infinity OS {requested} (Fedora {requested_fedora})\n')
-    write_atomic(Path('/etc/issue.net'), f'Infinity OS {requested} (Fedora {requested_fedora})\n')
+    write_atomic(Path('/etc/issue'), f'{pretty}\n')
+    write_atomic(Path('/etc/issue.net'), f'{pretty}\n')
     # The marker is the authoritative installed version. Publish it only after
     # the transaction and the remaining release files have succeeded.
     write_atomic(MARKER, requested + '\n')
