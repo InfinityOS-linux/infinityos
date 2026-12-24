@@ -1,5 +1,70 @@
 [
   {
+    "id": "infinity-2-1-released",
+    "date": "2026-12-24",
+    "title": "Infinity 2.1 Released",
+    "summary": "Share a 21:9 screen with desktop sound and your microphone. Find nearby displays in one place, manage AI models and Proton versions in InfinityConfig, and explore the new Smoked glass design across the desktop.",
+    "buildSha": "feeca8dadd82989981d38ddc0e86f5fb326441b1",
+    "changes": [
+      {
+        "title": "Find a display in Quick Settings",
+        "text": "Open Sharecast to see nearby displays in one list. Filter by Miracast, DLNA or Chromecast without repeating a completed search. Protocol labels distinguish receivers with the same name. The arrow opens Share online and Settings without starting a scan."
+      },
+      {
+        "title": "Share an ultrawide screen without cropping it",
+        "text": "Choose Screen, Webcam or File in Share online. On a compatible ultrawide monitor, select 21:9 and choose a resolution that fits your display, including 2560 × 1080 or 3440 × 1440 where available. A lower-bandwidth 720-line option keeps the same proportions. Set the frame rate before you create the link."
+      },
+      {
+        "title": "Choose what viewers hear",
+        "text": "Desktop audio and Microphone start off. Enable either or both before creating a link, then mute them independently. Desktop audio includes other apps and notifications on the selected output, even when you share one window. Video files have a separate audio switch."
+      },
+      {
+        "title": "Approve viewers and monitor your connection",
+        "text": "Share a private link with up to four people. Check each viewer’s six-digit code before approving them. During the session you can see who is connected, monitor estimated upload bandwidth and remove individual viewers. Locking the desktop ends the session."
+      },
+      {
+        "title": "Browse InfinityApps with a Smoked glass sidebar",
+        "text": "The translucent sidebar keeps Installed and the app categories in view while you search. Windows & Android brings WinBoat, Droidloom and the optional Google Play services together. Icons align with the title on taller rows, and a pending change count helps you review selections before pressing Apply."
+      },
+      {
+        "title": "Check AI accounts and manage local models",
+        "text": "InfinityConfig shows account cards for configured providers, including the plan, remaining usage and reset times when available. Open the provider’s usage page for more detail. For Ollama, switch models, import GGUF files and tune context size, response length and temperature. Each model loads its own settings. If the provider returns incomplete usage data, the account controls remain available."
+      },
+      {
+        "title": "Manage installed Proton versions",
+        "text": "Proton Manager lists installed compatibility tools, their locations and which versions Steam manages. Compare GE-Proton and Proton-Cachy releases by version, architecture and download size. You can finish a partial installation or install another version alongside the one your games already use. Restart Steam after making changes. A duplicate in one Steam folder no longer hides a missing installation in another."
+      },
+      {
+        "title": "Find system controls faster",
+        "text": "Tweaks groups DisplayLink, HDMI-CEC and virtual headphone surround under Hardware. Performance lets you check for faster RPM mirrors. Maintenance brings together Extensions, System settings, Updates and private diagnostic reports."
+      },
+      {
+        "title": "Review protection and backups",
+        "text": "Security distinguishes a clean scan from a system that has not finished its first scan. Quick, full, folder and file scans sit together. Backups shows the latest snapshot and separates snapshot status from the menu for removal. Both pages use their own banners and adapt to smaller windows."
+      },
+      {
+        "title": "See what is ready to install",
+        "text": "InfinityUpdater still slides in from the right. It groups available updates, separates packages already downloaded and shows when a restart is needed. It checks supported InfinityApps installations of Proview, Codex CLI and Claude Code, and shows one update for the launcher shared by streaming services."
+      },
+      {
+        "title": "Keep your terminal open after a quick command",
+        "text": "InfinityTerminal now uses Ghostty 1.4.0. If a command finishes before the pinned shell is ready, only the command tab closes. Scripts launched from Files open in their own tabs and leave the output visible until you press Enter."
+      },
+      {
+        "title": "Preview music and select files by name",
+        "text": "In Files, select an audio file and press Space for cover art and playback controls. The preview handles long titles, tracks over an hour and switching between files. On the desktop, a selection rectangle can also pick up the visible lines of a long filename."
+      },
+      {
+        "title": "Revisit Welcome and set up games",
+        "text": "Right-click InfinityOS Welcome to preview the setup screens without installing software. InfinityApps offers Heroic Games Launcher on ARM64 and uses xone 0.6.0 for supported Xbox controllers over USB or a wireless adapter. Welcome and the installer now show InfinityOS _02.1 in English and Polish."
+      },
+      {
+        "title": "Upgrade from InfinityOS 2.0",
+        "text": "InfinityOS _02.1 keeps Fedora 45 and GNOME 51 on x86_64 and ARM64. Back up your files, finish pending system updates and turn off Beta Updates if enabled. Then open InfinityUpdater and choose the 2.1 release when offered. For a fresh installation, choose the ISO for your architecture and verify its SHA-256 checksum."
+      }
+    ]
+  },
+  {
     "id": "2026-12-24-terminal-updates",
     "date": "2026-12-24",
     "title": "InfinityTerminal 1.4, more app updates and a new audio preview",
