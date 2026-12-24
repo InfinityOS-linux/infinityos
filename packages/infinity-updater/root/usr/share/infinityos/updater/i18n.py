@@ -4,6 +4,14 @@ import locale
 
 
 POLISH = {
+    'Install system updates first. Restart when prompted, then check again to upgrade Infinity OS.':
+        'Najpierw zainstaluj aktualizacje systemu. Gdy pojawi się komunikat, uruchom komputer ponownie i sprawdź dostępność nowej wersji Infinity OS.',
+    'Some system packages are on hold. Review them below and check again before upgrading.':
+        'Wstrzymano niektóre pakiety systemowe. Sprawdź je poniżej i ponownie wyszukaj aktualizacje przed zmianą wersji.',
+    'Could not check system packages. Refresh the update list before upgrading.':
+        'Nie udało się sprawdzić pakietów systemowych. Odśwież listę aktualizacji przed zmianą wersji.',
+    'The available release has changed. Check the update list again.':
+        'Dostępna wersja uległa zmianie. Sprawdź ponownie listę aktualizacji.',
     'System updates downloaded': 'Pobrano aktualizacje systemu',
     'Update apps': 'Aktualizuj aplikacje',
     'System': 'System',

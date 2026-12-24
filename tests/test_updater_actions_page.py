@@ -195,7 +195,7 @@ class UpdaterActionsTests(unittest.TestCase):
         namespace = {'Gtk': Gtk, 'Pango': Pango, 'datetime': datetime,
                      'tr': lambda text: text, 'update_count': lambda count: f'{count} available updates',
                      'offline_status': lambda: {}, 'update_rows': module.update_rows,
-                     'beta': module.beta, 'Path': Path,
+                     'beta': module.beta, 'Path': Path, 'release_blocker': module.release_blocker,
                      'restart_ready': module.restart_ready, 'update_sections': module.update_sections,
                      'is_app_update': module.is_app_update,
                      'OFFLINE_FAILURE_PHASES': module.OFFLINE_FAILURE_PHASES}
@@ -230,6 +230,21 @@ class UpdaterActionsTests(unittest.TestCase):
                 self.assertFalse(groups[0].get_expanded())
                 normal_cards = [widget for widget in widgets if widget.has_css_class('update-card')]
                 self.assertEqual(len(normal_cards), count)
+
+        namespace['beta'] = SimpleNamespace(REPO=Path('/nonexistent/disabled-beta'),
+                                            RESTORING=Path('/nonexistent/restoring-beta'))
+        app.state.update(release={'version': '2.1', 'supported': True}, rpm_check_ok=True)
+        for entries, enabled in (([ready], False), ([held], False), ([], True)):
+            app.state['updates'] = entries
+            namespace['render'](app)
+            self.assertTrue(app.release_apply.get_visible())
+            self.assertEqual(app.release_apply.get_sensitive(), enabled)
+            if not enabled:
+                message = app.items.get_first_child().get_last_child().get_text()
+                self.assertEqual(message, app.release_apply.get_tooltip_text())
+            else:
+                self.assertIsNone(app.release_apply.get_tooltip_text())
+        app.state.pop('release')
 
         namespace['offline_status'] = lambda: {'pending': True, 'packages': [ready]}
         app.state['updates'] = [ready]

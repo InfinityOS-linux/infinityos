@@ -256,6 +256,23 @@ def restart_ready(offline):
     return bool(offline.get('pending'))
 
 
+def release_blocker(state, rows, beta_active, restart):
+    if not (state.get('release') or {}).get('supported'):
+        return tr('This release changes the Fedora base and needs a dedicated migration path.')
+    if restart:
+        return tr('Restart to finish the pending update first.')
+    if beta_active:
+        return tr('Turn off Beta Updates and restore stable packages before upgrading Infinity OS.')
+    if not state.get('rpm_check_ok'):
+        return tr('Could not check system packages. Refresh the update list before upgrading.')
+    rpms = [row for row in rows if row['kind'] == 'RPM']
+    if any(not row.get('deferred') for row in rpms):
+        return tr('Install system updates first. Restart when prompted, then check again to upgrade Infinity OS.')
+    if rpms:
+        return tr('Some system packages are on hold. Review them below and check again before upgrading.')
+    return None
+
+
 def install_commands(updates):
     updates = [item for item in updates if not item.get('deferred')]
     kinds = {item['kind'] for item in updates}
@@ -785,6 +802,7 @@ def main():
             empty_state = not (updates or deferred or problems or errors or release
                                or self.restart_ready or failed_offline)
             self.items.set_valign(Gtk.Align.CENTER if empty_state else Gtk.Align.FILL)
+            blocker = release_blocker(self.state, rows, beta_active, self.restart_ready) if release else None
             if release:
                 card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
                 card.add_css_class('update-card')
@@ -792,10 +810,7 @@ def main():
                     version=release['version']), xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
                 title.add_css_class('update-name')
                 card.append(title)
-                message = (tr('Turn off Beta Updates and restore stable packages before upgrading Infinity OS.')
-                           if beta_active else tr('After restart, system and /var are backed up before updating. /home is preserved.')
-                           if release.get('supported') else
-                           tr('This release changes the Fedora base and needs a dedicated migration path.'))
+                message = blocker or tr('After restart, system and /var are backed up before updating. /home is preserved.')
                 detail = Gtk.Label(label=message, xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
                 detail.add_css_class('muted')
                 card.append(detail)
@@ -892,9 +907,8 @@ def main():
             self.apply.set_visible(installable)
             self.apply.set_sensitive(installable and not self.busy)
             self.release_apply.set_visible(bool(release))
-            self.release_apply.set_sensitive(bool(release and release.get('supported')) and not self.busy
-                                             and not beta_active
-                                             and not self.offline and not self.restart_ready)
+            self.release_apply.set_tooltip_text(blocker)
+            self.release_apply.set_sensitive(bool(release) and not blocker and not self.busy and not self.offline)
             self.refresh.set_sensitive(not self.busy)
             self.layout_actions()
             if not self.busy:
@@ -1163,8 +1177,14 @@ def main():
                     # and pending-RPM checks before switching repositories.
                     self.report_progress('Current system packages', 'Checking', None, None)
                     state = check_updates()
-                    if not state.get('rpm_check_ok') or any(item['kind'] == 'RPM' for item in state['updates']):
-                        raise RuntimeError('Current RPM updates are still pending; release upgrade stopped')
+                    offline = offline_status()
+                    blocker = release_blocker(state, update_rows(state['updates'], offline),
+                                              beta.REPO.exists() or beta.RESTORING.exists(), restart_ready(offline))
+                    if state.get('release') != release or blocker:
+                        save_state(state)
+                        notice = blocker if state.get('release') == release else tr('The available release has changed. Check the update list again.')
+                        GLib.idle_add(self.finish_refresh, state, notice)
+                        return
                     installed = run_update_command(f'Infinity OS {version}',
                                                    ['pkexec', '/usr/libexec/infinityos-upgrade-release',
                                                     version, str(fedora)], self.report_progress)

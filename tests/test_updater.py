@@ -40,6 +40,39 @@ spec.loader.exec_module(upgrade_release)
 
 
 class UpdaterTests(unittest.TestCase):
+    def test_release_prerequisites_match_system_updates_only(self):
+        state = dict(release={'supported': True}, rpm_check_ok=True)
+        with patch.object(updater, 'tr', side_effect=lambda text: text):
+            check = updater.release_blocker
+            self.assertIsNone(check(state, [{'kind': 'Flatpak user'}, {'kind': 'InfinityApps CLI'}], False, False))
+            self.assertIn('Install system', check(state, [{'kind': 'RPM'}], False, False))
+            self.assertIn('on hold', check(state, [{'kind': 'RPM', 'deferred': True}], False, False))
+            self.assertIn('Beta Updates', check(state, [], True, False))
+            self.assertIn('Restart', check(state, [], False, True))
+            self.assertIn('Refresh', check(dict(state, rpm_check_ok=False), [], False, False))
+            self.assertIn('Fedora base', check({'release': {'supported': False}}, [], False, False))
+
+    def test_release_preflight_displays_newly_arrived_rpms_without_invoking_pkexec(self):
+        release = {'version': '2.1', 'fedora_release': 45, 'supported': True}
+        state = dict(release=release, rpm_check_ok=True,
+                     updates=[dict(kind='RPM', name='apr', version='1', arch='x86_64')])
+        app = Mock(state={'release': release, 'updates': []}, busy=False)
+        node = next(n for n in ast.walk(ast.parse((SOURCE / 'updater.py').read_text()))
+                    if isinstance(n, ast.FunctionDef) and n.name == 'on_release')
+        env = dict(vars(updater), check_updates=lambda: state, save_state=Mock(),
+                   offline_status=lambda: {}, run_update_command=Mock(),
+                   beta=SimpleNamespace(REPO=Path('/nonexistent/beta'), RESTORING=Path('/nonexistent/restoring')),
+                   threading=SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)),
+                   GLib=SimpleNamespace(timeout_add=Mock(), idle_add=lambda cb, *args: cb(*args)))
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'on_release', 'exec'), env)
+        env['on_release'](app, None)
+        env['run_update_command'].assert_not_called()
+        env['save_state'].assert_called_once_with(state)
+        app.finish_refresh.assert_called_once()
+        self.assertEqual(app.finish_refresh.call_args.args[0], state)
+        self.assertTrue(app.finish_refresh.call_args.args[1])
+        app.finish_error.assert_not_called()
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
