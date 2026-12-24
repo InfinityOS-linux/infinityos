@@ -1,5 +1,38 @@
 [
   {
+    "id": "infinity-gamehub",
+    "date": "2026-12-24",
+    "title": "Infinity GameHub is here",
+    "summary": "Press Ctrl+Shift+G in a game to check performance, record a clip or adjust frame generation. GameHub is now part of the stable InfinityOS _02.1 desktop.",
+    "buildSha": "d3ed7573e98bceb6a9b31a4d76c2edc81cfbc813",
+    "changes": [
+      {
+        "title": "Open GameHub over your game",
+        "text": "A violet wave sweeps across the screen as the panel opens. Drag the title bar to move it. GameHub remembers its position and respects the desktop animation setting. Press Esc or Ctrl+Shift+G to return to the game."
+      },
+      {
+        "title": "Find the moment a frame took too long",
+        "text": "Compare frame times, estimated FPS, 1% and 0.1% lows with CPU, GPU and memory activity. Hover over up to five minutes of history or pin a compact HUD with its own position and opacity."
+      },
+      {
+        "title": "Record a clip with separate audio tracks",
+        "text": "Open Recording to choose a window or display, encoder, resolution, frame rate and bitrate. Desktop sound and microphone audio have independent controls. A red dot marks a live recording. Press Ctrl+Super+Esc to finish and save to Videos/InfinityOS. Recordings are 8-bit and do not retain HDR metadata."
+      },
+      {
+        "title": "Set up Lossless Scaling",
+        "text": "The LSFG tab links to Steam until it finds Lossless Scaling. Then you can save defaults or a game profile with a model, multiplier, flow scale and output color settings. Frame generation requires lsfg-vk and a game restart."
+      },
+      {
+        "title": "Keep Steam Controller input working in HDR",
+        "text": "When a Proton game opens through the InfinityOS HDR launcher, Steam Input follows its Gamescope window. In Cyberpunk 2077, this keeps A and the left stick in game mode while HDR10 stays enabled. Switching away or closing the game restores Steam’s usual layout selection."
+      },
+      {
+        "title": "Desktop fixes in this update",
+        "text": "InfinityTerminal has a darker, continuous widget shelf and removes duplicate window controls from the bottom bar. InfinityUpdater explains pending upgrade requirements. Volume keys now follow the USB speaker mixer on the Unitek Y-247A."
+      }
+    ]
+  },
+  {
     "id": "infinity-2-1-released",
     "date": "2026-12-24",
     "title": "Infinity 2.1 Released",
