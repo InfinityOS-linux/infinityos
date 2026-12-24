@@ -11,7 +11,7 @@ function fixture() {
   const prototype = vm.runInNewContext(`${source}\nServices.prototype`, {
     tempPath: name => `/tmp/${name}`,
     GioUnix: {DesktopAppInfo: {new_from_filename: () => null}},
-    Gio: {FileCreateFlags: {REPLACE_DESTINATION: 0}, File: {new_for_path: path => ({
+    Gio: {file_new_for_path: path => ({get_path: () => '/home/test/' + path}), FileCreateFlags: {REPLACE_DESTINATION: 0}, File: {new_for_path: path => ({
       replace_contents: content => files.set(path, content), delete: () => files.delete(path),
     })}},
     GLib: {ChecksumType: {SHA256: 0}, compute_checksum_for_string: (_type, text) => createHash('sha256').update(text).digest('hex')},
@@ -68,4 +68,20 @@ test('dock Empty Trash uses the Files confirmation instead of deleting a local d
   const helper = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/apps/empty-trash.sh', import.meta.url), 'utf8');
   assert.match(helper, /org\.gnome\.Nautilus\.FileOperations2\.EmptyTrash true '\{\}'/);
   assert.doesNotMatch(entry + helper, /\brm\s|\.local\/share\/Trash/);
+});
+
+test('dock folders and disks follow the active icon theme, including the Downloads fan', () => {
+  const {service, files} = fixture();
+  service.extension.path = '/test/dock';
+  service.setupFolderIcons();
+  const downloads = files.get('/tmp/downloads-dash2dock-lite.desktop');
+  const bundled = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/apps/downloads-dash2dock-lite.desktop', import.meta.url), 'utf8');
+  assert.equal(downloads.trim(), bundled.trim());
+  assert.match(downloads, /^Icon=folder-download$/m);
+  assert.match(files.get('/tmp/documents-dash2dock-lite.desktop'), /^Icon=folder-documents$/m);
+  const disk = mount('file:///media/drive');
+  service.setupMountIcon(disk);
+  assert.match(files.get(service._mountId(disk)), /^Icon=drive-harddisk$/m);
+  const menu = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/dockItemMenu.js', import.meta.url), 'utf8');
+  assert.match(menu, /const openFolder = [^}]*icon: target\._icon\.gicon \?\? target\._icon\.icon_name/);
 });

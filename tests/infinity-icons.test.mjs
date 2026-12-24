@@ -44,3 +44,16 @@ test('Files opens nested folders and keeps hover, drop and reduced-motion handli
     assert.match(patch, /GRAPHENE_RECT_INIT \(5, 21, 54, 35\)/);
     assert.match(read(ding + 'app/folderPicture.js'), /rect\(5, 21, 54, 35\)/);
 });
+
+test('Files paints the fully open folder before it starts the zoom clock', () => {
+    const patch = read('packages/nautilus/folder-motion.patch');
+    const start = patch.indexOf('if (self->zoom_face.icon != NULL && self->zoom_open < 1.0f');
+    const wait = patch.indexOf('if (self->zoom_started == 0 && self->transition_timeout_id != 0)');
+    assert.ok(start >= 0 && start < wait, 'the cover must move while the directory loads');
+    const opening = patch.slice(start, wait).replace(/^\+/gm, '');
+    assert.match(opening, /adw_get_enable_animations \(widget\)/);
+    assert.match(opening, /now - self->cover_started/);
+    assert.match(opening, /self->zoom_open = [^;]+;\s*gtk_widget_queue_draw \(widget\);\s*return G_SOURCE_CONTINUE;/);
+    assert.doesNotMatch(opening, /self->zoom_(started|progress)\s*=/);
+    assert.match(patch, /self->cover_started = 0;/);
+});

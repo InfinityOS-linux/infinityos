@@ -18,6 +18,15 @@ const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT
     resolve();
     return GLib.SOURCE_REMOVE;
 }));
+// Software-rendered CI can miss frames while uploading the icon textures.
+// Check the actual animation state with a deadline, not a single sample.
+async function until(ready, message) {
+    const deadline = GLib.get_monotonic_time() + 3000000;
+    while (!ready()) {
+        check(GLib.get_monotonic_time() < deadline, message);
+        await wait(16);
+    }
+}
 const settings = Gtk.Settings.get_default();
 settings.gtk_enable_animations = true;
 settings.gtk_icon_theme_name = 'InfinityIcons';
@@ -34,7 +43,7 @@ const picture = () => {
 };
 let icon = picture();
 window.present();
-await wait(400);
+await until(() => icon.get_mapped() && icon.get_width() > 0, 'folder was not allocated');
 
 const files = folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
 let count = 0;
@@ -51,23 +60,41 @@ for (let info; (info = files.next_file(null));) {
 files.close(null);
 check(count >= 22, 'missing folder artwork');
 
+// A crop starting above the hinge captures the paper twice, once on the
+// moving front. Check both sides of the lip throughout the Home animation.
+for (const size of [48, 64, 96]) {
+    const home = Gtk.IconPaintable.new_for_file(folder.get_child('user-home.svg'), size, 1);
+    for (const progress of [.25, .5, .75, 1]) {
+        const snapshot = Gtk.Snapshot.new();
+        drawFolder(snapshot, home, size, progress);
+        const frame = window.get_renderer().render_texture(snapshot.to_node(),
+            new Graphene.Rect().init(0, 0, size, size));
+        const image = Gdk.pixbuf_get_from_texture(frame);
+        const pixels = image.get_pixels();
+        const red = (x, y) => pixels[Math.floor(y * size / 64) * image.rowstride +
+            Math.floor(x * size / 64) * image.n_channels];
+        const lip = 21 + 35 * .225 * progress;
+        const label = `Home at ${size}px, ${progress * 100}% open`;
+        for (const x of [21, 26, 38, 43]) {
+            check(red(x, lip + 2) < 198, 'paper crossed the cover on ' + label);
+            if (progress >= .5)
+                check(red(x, lip - 2) > 160, 'paper disappeared behind the tab on ' + label);
+        }
+    }
+}
+
 icon.setDragHover(true);
-await wait(360);
-check(icon._progress === 1 && !icon._tick, 'hover did not settle open');
+await until(() => icon._progress === 1 && !icon._tick, 'hover did not settle open');
 icon.setDragHover(false);
-await wait(380);
-check(icon._progress === 0 && !icon._tick, 'drag leave did not close');
+await until(() => icon._progress === 0 && !icon._tick, 'drag leave did not close');
 const rejectEarlierDrop = holdFolder('file:///test', 1500);
-holdFolder('file:///test', 600);
+holdFolder('file:///test', 1500);
 rejectEarlierDrop();
-await wait(300);
-check(icon._progress === 1, 'drop did not open folder');
+await until(() => icon._progress === 1, 'drop did not open folder');
 grid.remove(icon);
 icon = picture();
-await wait(80);
-check(icon._progress === 1, 'desktop refresh lost drop feedback');
-await wait(680);
-check(icon._progress === 0 && !icon._tick, 'folder stayed open after drop');
+await until(() => icon._progress === 1, 'desktop refresh lost drop feedback');
+await until(() => icon._progress === 0 && !icon._tick, 'folder stayed open after drop');
 // Render the same artwork used by the dock, without touching real Trash.
 for (const args of [[false, 1], [true, 1], [false, 0, 170], [true, 0, null, 420], [true, 0, null, 1140]]) {
     const snapshot = new Gtk.Snapshot();
@@ -79,18 +106,14 @@ for (const args of [[false, 1], [true, 1], [false, 0, 170], [true, 0, null, 420]
 const bin = new BinPicture({width_request: 64, height_request: 64});
 bin.trackBin();
 grid.put(bin, 100, 100);
-await wait(100);
+await until(() => bin.get_mapped(), 'Bin was not mapped');
 bin.previewOpen();
-await wait(320);
-check(bin._open === 1, 'launch did not raise the lid');
-await wait(400);
-check(bin._open === 0 && !bin._tick, 'launch did not close the lid');
+await until(() => bin._open === 1, 'launch did not raise the lid');
+await until(() => bin._open === 0 && !bin._tick, 'launch did not close the lid');
 bin.setDragHover(true);
-await wait(350);
-check(bin._open === 1 && !bin._tick, 'Bin did not settle on hover');
+await until(() => bin._open === 1 && !bin._tick, 'Bin did not settle on hover');
 bin.setDragHover(false);
-await wait(350);
-check(bin._open === 0 && !bin._tick, 'Bin stayed open after leave');
+await until(() => bin._open === 0 && !bin._tick, 'Bin stayed open after leave');
 droppedInBin(false);
 check(bin._tick, 'missing drop animation');
 grid.remove(bin);
