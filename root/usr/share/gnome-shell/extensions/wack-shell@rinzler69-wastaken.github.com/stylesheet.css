@@ -558,3 +558,83 @@
     border-radius: 9px;
     padding: 2px 7px;
 }
+
+/* Infinity GameHub */
+.igo-shade { background-color: rgba(2, 2, 9, 0.79); }
+.igo-panel, .igo-hud {
+  background-color: rgba(18, 17, 33, 0.74);
+  border: 1px solid rgba(238, 231, 255, 0.32);
+  border-radius: 26px;
+  color: #faf8ff;
+  font-size: 15px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+  padding: 18px 24px;
+  spacing: 14px;
+}
+.igo-panel { background-gradient-direction: vertical; background-gradient-start: rgba(15,15,23,0.97); background-gradient-end: rgba(6,7,11,0.98); }
+.igo-header, .igo-inline, .igo-footer { spacing: 10px; }
+.igo-brand { color: #d3b5ff; font-size: 34px; font-weight: bold; }
+.igo-title { font-size: 21px; font-weight: 700; }
+.igo-muted, .igo-axis, .igo-note { font-size: 13px; color: #c9c5d9; }
+.igo-note { color: #ffcfad; }
+.igo-axis { text-align: center; }
+.igo-tab, .igo-small, .igo-step, .igo-button, .igo-primary, .igo-close, .igo-toggle {
+  border-radius: 11px; border: 1px solid transparent; color: #f5f2ff; padding: 8px; font-weight: 600;
+}
+.igo-tab { font-size: 14px; color: #d9d4e5; }
+.igo-nav { background-color: rgba(6,5,16,.47); border-radius: 15px; padding: 4px; spacing: 3px; }
+.igo-icon { icon-size: 17px; }
+.igo-record-dot { width: 9px; height: 9px; margin: 0 4px; border-radius: 5px; background-color: #ff525f; }
+.igo-record-dot.igo-paused { background-color: #ffbf72; }
+.igo-page { spacing: 12px; }
+.igo-stats { padding: 4px 0; }
+.igo-stat { padding: 0 5px; }
+.igo-section { font-size: 16px; font-weight: 650; color: #faf8ff; }
+.igo-fps { font-size: 43px; font-weight: 730; }
+.igo-number { font-size: 23px; font-weight: 650; }
+.igo-hardware { color: #f7f5ff; font-size: 16px; font-weight: 650; }
+.igo-card { background-color: rgba(9,8,19,.4); border: 1px solid rgba(239,231,255,.18); border-radius: 17px; padding: 5px 16px; }
+.igo-graph { spacing: 6px; padding: 12px 16px; }
+.igo-chart { height: 54px; }
+.igo-chip { padding: 13px 0; spacing: 6px; }
+.igo-border, .igo-footer { border-top: 1px solid rgba(236,232,255,.18); }
+.igo-screen { spacing: 5px; padding: 12px 16px; }
+.igo-purple, .igo-blue, .igo-peach, .igo-green, .igo-red { font-weight: 650; font-size: 14px; }
+.igo-purple { color: #d6b3ff; }
+.igo-blue { color: #87dbff; }
+.igo-peach { color: #ffbd92; }
+.igo-green { color: #92edc3; }
+.igo-red { color: #ff9aab; }
+.igo-footer { padding-top: 15px; }
+.igo-primary, .igo-button { padding: 12px 18px; border-radius: 14px; }
+.igo-primary { background-color: #cfaeff; color: #220f37; }
+.igo-button, .igo-small, .igo-step, .igo-close { background-color: rgba(255,255,255,.055); border-color: rgba(255,255,255,.16); }
+.igo-close { padding: 0; border-radius: 20px; width: 32px; height: 32px; font-size: 19px; }
+.igo-small { font-size: 13px; padding: 6px 12px; }
+.igo-step { font-size: 18px; padding: 0; width: 29px; height: 28px; }
+.igo-tab:hover, .igo-button:hover, .igo-step:hover, .igo-small:hover, .igo-close:hover { background-color: rgba(250,238,255,.16); }
+.igo-primary:hover { background-color: #e5ceff; }
+.igo-stop { color: #4f1723; background-color: #ffafbd; }
+.igo-active { color: #fbf3ff; background-color: rgba(199,158,255,.29); border-color: rgba(226,198,255,.28); }
+.igo-panel StButton:focus { border-color: #ebd5ff; }
+.igo-hero { spacing: 5px; border: 1px solid rgba(223,193,255,.32); border-radius: 18px; padding: 14px 18px;
+  background-gradient-direction: horizontal; background-gradient-start: #1b1929; background-gradient-end: #352b4c; }
+.igo-row { spacing: 11px; height: 44px; }
+.igo-arrow { icon-size: 15px; color: #f3edff; }
+.igo-choice { min-width: 164px; text-align: center; color: #ebdfff; }
+.igo-toggle { background-color: #484756; width: 36px; padding: 3px; border-radius: 17px; }
+.igo-toggle:checked { background-color: #ad82ed; }
+.igo-knob { background-color: white; width: 17px; height: 17px; border-radius: 15px; }
+.igo-hud { border-radius: 17px; padding: 8px 4px; spacing: 0; }
+.igo-cell { spacing: 2px; padding: 2px 12px; }
+.igo-hero-text { spacing: 5px; }
+.igo-plane {
+  border-radius: 9px;
+  border: 1px solid rgba(230,216,255,0.82);
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(235,219,255,0.88);
+  background-gradient-end: rgba(142,114,200,0.22);
+}
+.igo-divider { border-left: 1px solid rgba(239,231,255,.16); }
+.igo-setup { spacing: 8px; padding: 14px 16px; }

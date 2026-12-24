@@ -17,12 +17,14 @@ import {
 } from './panelComponents.js';
 import VibrancyManager from './vibrancyManager.js';
 import InstallerDim from './installerDim.js';
+import {SteamInput} from './steamInput.js';
 import AppDashboard from './appDashboard.js';
 import UserTray from './userTray.js';
 import CastMenu from './castMenu.js';
 import PanelIndicators from './panelIndicators.js';
 import {BannerEntrance} from './bannerEntrance.js';
 import {CaptureShortcuts} from './captureShortcuts.js';
+import {GameOverlay} from './gameOverlay/overlay.js';
 import {ClockMenu} from './clockMenu.js';
 import RamdriveRestart from './ramdriveRestart.js';
 import { createWarpButton } from './warpButton.js';
@@ -85,10 +87,12 @@ this._settings.connectObject(
         this._castMenu = new CastMenu(this);
         this._userTray = new UserTray(this._castMenu.item);
         this._panelIndicators = new PanelIndicators();
+        this._steamInput = new SteamInput();
         this._ramdriveRestart = new RamdriveRestart();
         this._banners = new BannerEntrance();
         this._clockMenu = new ClockMenu();
         this._captureShortcuts = new CaptureShortcuts(this._settings);
+        this._gameOverlay = new GameOverlay(this._settings, this._captureShortcuts);
         this._qsPowerManager.sync();
 
         this._initWorkspacesAppGrid();
@@ -124,12 +128,16 @@ this._settings.connectObject(
     }
 
     disable() {
+        this._gameOverlay?.destroy();
+        this._gameOverlay = null;
         this._captureShortcuts?.destroy();
         this._captureShortcuts = null;
         this._clockMenu?.destroy();
         this._clockMenu = null;
         this._banners?.destroy();
         this._banners = null;
+        this._steamInput?.destroy();
+        this._steamInput = null;
         this._ramdriveRestart?.destroy();
         this._ramdriveRestart = null;
         this._panelIndicators?.destroy();

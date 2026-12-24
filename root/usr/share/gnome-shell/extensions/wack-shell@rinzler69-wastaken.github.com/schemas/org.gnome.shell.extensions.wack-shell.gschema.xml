@@ -2,6 +2,15 @@
 <schemalist>
   <schema path="/org/gnome/shell/extensions/wack-shell/" id="org.gnome.shell.extensions.wack-shell">
 
+    <key type="as" name="infinity-game-overlay">
+      <default>['&lt;Control&gt;&lt;Shift&gt;g']</default>
+      <summary>Show Infinity GameHub</summary>
+    </key>
+    <key type="s" name="game-overlay-options">
+      <default>'{}'</default>
+      <summary>Infinity GameHub display and recording preferences</summary>
+    </key>
+
     <key type="as" name="infinity-capture-area">
       <default>['&lt;Super&gt;&lt;Shift&gt;4']</default>
       <summary>Drag to capture a region or press Space to pick a window</summary>

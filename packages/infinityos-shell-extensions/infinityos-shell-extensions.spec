@@ -13,6 +13,7 @@ Requires:       gpaste-ui >= 51.0
 Requires:       glib2
 Requires:       dconf
 Requires:       python3-gobject
+Requires:       python3-tomlkit
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
@@ -83,6 +84,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+/usr/libexec/infinityos-game-overlay/
 /usr/libexec/infinityos-share.py
 /usr/share/infinityos/smoked-share.svg
 /usr/libexec/infinityos-enable-desktop-additions

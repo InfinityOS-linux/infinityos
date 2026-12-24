@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ClockMenu} from '../wack-shell@rinzler69-wastaken.github.com/clockMenu.js';
+import {GameOverlay} from '../wack-shell@rinzler69-wastaken.github.com/gameOverlay/overlay.js';
 import {BannerEntrance} from '../wack-shell@rinzler69-wastaken.github.com/bannerEntrance.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -125,6 +126,95 @@ export default class Smoke extends Extension {
         await wait();
         const modalActors = () => Main.modalActorFocusStack.map(({actor}) => actor.toString()).join(', ');
         check(Main.modalCount === 0, `startup retained modal input: ${modalActors()}`);
+        const gameShell = metadata('wack-shell@rinzler69-wastaken.github.com');
+        const gameSchemas = Gio.SettingsSchemaSource.new_from_directory(gameShell.path + '/schemas',
+            Gio.SettingsSchemaSource.get_default(), false);
+        const gameSettings = new Gio.Settings({
+            settings_schema: gameSchemas.lookup('org.gnome.shell.extensions.wack-shell', true),
+        });
+        gameSettings.set_string('game-overlay-options', JSON.stringify({panelX: 2, panelY: -1, source: 'invalid', fpsLimit: 61, size: 'bad', mic: 'yes'}));
+        const overlay = new GameOverlay(gameSettings, null, GLib.getenv('INFINITY_GAME_HELPERS'));
+        gameSettings.reset('game-overlay-options');
+        check(overlay._prefs.source === 'window' && overlay._prefs.fpsLimit === 60 &&
+            overlay._prefs.size === 'native' && !overlay._prefs.mic, 'invalid recording options survived');
+        check(overlay._prefs.panelX === -1 && overlay._prefs.panelY === .5, 'unsafe saved panel position');
+        await wait(); // Mutter applies new keybindings on the next main loop iteration.
+        const gameKeys = global.stage.get_context().get_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const toggleGame = async () => {
+            const chord = [Clutter.KEY_Control_L, Clutter.KEY_Shift_L, Clutter.KEY_g];
+            for (const key of chord)
+                gameKeys.notify_keyval(GLib.get_monotonic_time(), key, Clutter.KeyState.PRESSED);
+            for (const key of chord.reverse())
+                gameKeys.notify_keyval(GLib.get_monotonic_time(), key, Clutter.KeyState.RELEASED);
+            await wait();
+        };
+        try {
+            await toggleGame();
+            check(overlay._panel?.mapped && overlay._grab && Main.modalCount === 1,
+                'game overlay did not take modal input');
+            const shows = (actor, label) => actor.text === label || actor.accessible_name === label ||
+                actor.get_children().some(child => shows(child, label));
+            check(shows(overlay._panel, 'Infinity GameHub'), 'missing GameHub title');
+            check(!overlay._record.visible && !overlay._recordDot.visible, 'idle recording UI on Performance');
+            const encoder = overlay._prefs.encoder;
+            overlay._prefs.encoder = 'x264enc';
+            overlay._caps = {encoders: {x264enc: 'H.264'}, folder: '/tmp', free: 1e9};
+            overlay._select('Recording');
+            check(overlay._record.visible && !overlay._recordDot.visible, 'missing idle recording control');
+            overlay._state = 'recording';
+            overlay._select('HUD');
+            check(overlay._recordDot.visible && !overlay._camera.visible, 'missing recording indicator on HUD');
+            for (const state of ['selecting', 'saving', 'saved', 'error', null]) {
+                overlay._state = state;
+                overlay._refresh();
+                check(!overlay._recordDot.visible && overlay._camera.visible && !overlay._record.visible,
+                    'stale recording indicator or start control on HUD');
+            }
+            overlay._prefs.encoder = encoder;
+            overlay._caps = null;
+            // Steam files, the Linux Vulkan layer and a focused game are independent.
+            overlay._profile = {steam: true, layer: false, game: null, enabled: false,
+                settings: {model: 'lsfg-4.0', multiplier: 2, flow_scale: 1,
+                    color_space: 'srgb', transfer_function: 'srgb'}};
+            overlay._select('LSFG');
+            check(shows(overlay._page, 'Save defaults') && shows(overlay._page, 'Next Multiplier') &&
+                !shows(overlay._page, 'Install via Steam'), 'Steam installation masked by missing layer');
+            overlay._profile.game = 'Race.exe';
+            overlay._select('LSFG');
+            check(shows(overlay._page, 'Save profile') && !shows(overlay._page, 'Install via Steam'),
+                'LSFG profile unavailable without layer');
+            overlay._profile = {error: 'Configuration conflict'};
+            overlay._select('LSFG');
+            check(shows(overlay._page, 'Configuration conflict') && !shows(overlay._page, 'Install via Steam'),
+                'LSFG error mistaken for missing installation');
+            overlay._profile = null;
+            for (const tab of ['Recording', 'LSFG', 'HUD', 'Performance']) {
+                overlay._select(tab);
+                check(overlay._page.get_n_children() > 0, 'missing overlay tab ' + tab);
+                if (tab !== 'Recording') check(!overlay._record.visible, 'unexpected Start recording on ' + tab);
+            }
+            const position = overlay._prefs.position;
+            overlay._prefs.panelX = 1;
+            overlay._prefs.panelY = 1;
+            overlay._layout();
+            const motion = overlay._motion;
+            check(motion.layer.x + motion.width <= overlay._monitor.width &&
+                motion.layer.y + motion.height <= overlay._monitor.height, 'GameHub crossed the screen edge');
+            overlay._pinned = true;
+            await toggleGame();
+            check(overlay._hud?.mapped && !overlay._hud.reactive && Main.modalCount === 0,
+                'pinned HUD blocked game input');
+            await toggleGame();
+            check(overlay._panel?.visible && !overlay._hud.visible, 'game overlay did not reopen');
+            check(overlay._prefs.position === position && !overlay._closing &&
+                overlay._motion.layer.x === Math.round(motion.pad + motion.dx),
+                'GameHub and mini HUD position diverged');
+        } finally {
+            overlay.destroy();
+        }
+        check(!overlay._worker && !overlay._timer && !overlay._hud && !Main.modalCount,
+            'game overlay leaked a timer, sensor or modal input');
         const screenshot = new Shell.Screenshot();
         const stageImage = async () => {
             // Capture the full stage so the blur kernel can sample surrounding

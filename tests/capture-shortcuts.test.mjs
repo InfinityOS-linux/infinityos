@@ -17,6 +17,7 @@ test('new defaults retain native GNOME screenshot and recording keys', () => {
     assert.match(defaults, /^show-screen-recording-ui=\['<Ctrl><Shift><Alt>R', '<Super><Shift>5'\]$/m);
     const schema = readFileSync(new URL('schemas/org.gnome.shell.extensions.wack-shell.gschema.xml', wack), 'utf8')
         .replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+    assert.ok(schema.split('name="infinity-game-overlay"')[1].split('</key>')[0].includes('<Control><Shift>g'));
     assert.ok(schema.split('name="' + area + '"')[1].split('</key>')[0].includes('<Super><Shift>4'));
     assert.ok(schema.split('name="' + stop + '"')[1].split('</key>')[0].includes('<Super><Control>Escape'));
 });
@@ -170,4 +171,18 @@ test('Space with no capturable windows closes the picker without switching tools
     assert.equal(ui.visible, false);
     assert.deepEqual(images, []);
     assert.equal(controller._request, null);
+});
+
+test('the game overlay shares the stop shortcut with the native recorder', () => {
+    const {controller, bindings, ui} = fixture();
+    let stopped = 0;
+    controller.setGameStop(() => stopped++);
+    bindings.get(stop)();
+    assert.equal(stopped, 1);
+    ui.recording(true);
+    controller.setGameStop(null);
+    bindings.get(stop)();
+    assert.equal(stopped, 1);
+    assert.equal(ui.screencast_in_progress, false);
+    assert.equal(bindings.has(stop), false);
 });

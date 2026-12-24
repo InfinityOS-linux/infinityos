@@ -127,6 +127,7 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
   install -m 0644 "$repo/packages/sharecast/smoked-share.svg" "$source_root/usr/share/infinityos/"
   install -m 0644 "$repo/packages/sharecast/share.py" "$source_root/usr/libexec/infinityos-share.py"
+  install -Dm0644 -t "$source_root/usr/libexec/infinityos-game-overlay" "$repo"/packages/game-overlay/*.py
   install -m 0755 "$repo/root/usr/libexec/infinityos-theme-sync" "$source_root/usr/libexec/"
   install -Dm 0755 "$repo/root/usr/bin/infinityos-firefox-theme" "$source_root/usr/bin/infinityos-firefox-theme"
   install -Dm 0644 "$repo/root/usr/lib/systemd/user/infinityos-firefox-theme.service" \

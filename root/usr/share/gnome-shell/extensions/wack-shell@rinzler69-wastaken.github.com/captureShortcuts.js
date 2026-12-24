@@ -25,11 +25,19 @@ export class CaptureShortcuts {
         this._syncStop();
     }
 
+    setGameStop(stop) {
+        this._gameStop = stop;
+        this._syncStop();
+    }
+
     _syncStop() {
-        const recording = this._ui.screencast_in_progress;
+        const recording = Boolean(this._ui.screencast_in_progress || this._gameStop);
         if (recording && !this._stopBound) {
             Main.wm.addKeybinding(STOP, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-                recordingModes, () => this._ui.stopScreencast().catch(logError));
+                recordingModes, () => {
+                    this._gameStop?.();
+                    if (this._ui.screencast_in_progress) this._ui.stopScreencast().catch(logError);
+                });
         } else if (!recording && this._stopBound) {
             Main.wm.removeKeybinding(STOP);
         }
