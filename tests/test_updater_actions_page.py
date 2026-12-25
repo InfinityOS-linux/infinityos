@@ -234,7 +234,9 @@ class UpdaterActionsTests(unittest.TestCase):
         namespace['beta'] = SimpleNamespace(REPO=Path('/nonexistent/disabled-beta'),
                                             RESTORING=Path('/nonexistent/restoring-beta'))
         app.state.update(release={'version': '2.1', 'supported': True}, rpm_check_ok=True)
-        for entries, enabled in (([ready], False), ([held], False), ([], True)):
+        updater = dict(ready, name='infinity-updater', source='infinityos', arch='noarch')
+        for entries, enabled in (([ready], True), ([held], True), ([], True),
+                                 ([updater], False), ([held, updater], False)):
             app.state['updates'] = entries
             namespace['render'](app)
             self.assertTrue(app.release_apply.get_visible())
