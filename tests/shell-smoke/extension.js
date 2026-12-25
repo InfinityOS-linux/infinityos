@@ -132,11 +132,11 @@ export default class Smoke extends Extension {
         const gameSettings = new Gio.Settings({
             settings_schema: gameSchemas.lookup('org.gnome.shell.extensions.wack-shell', true),
         });
-        gameSettings.set_string('game-overlay-options', JSON.stringify({panelX: 2, panelY: -1, source: 'invalid', fpsLimit: 61, size: 'bad', mic: 'yes'}));
+        gameSettings.set_string('game-overlay-options', JSON.stringify({panelX: 2, panelY: -1, source: 'invalid', fpsLimit: 61, size: 'bad', mic: 'yes', replay: 999, discordMic: 'b'}));
         const overlay = new GameOverlay(gameSettings, null, GLib.getenv('INFINITY_GAME_HELPERS'));
         gameSettings.reset('game-overlay-options');
         check(overlay._prefs.source === 'window' && overlay._prefs.fpsLimit === 60 &&
-            overlay._prefs.size === 'native' && !overlay._prefs.mic, 'invalid recording options survived');
+            overlay._prefs.size === 'native' && !overlay._prefs.mic && !overlay._prefs.replay && !overlay._bindings._ids.size, 'invalid recording options survived');
         check(overlay._prefs.panelX === -1 && overlay._prefs.panelY === .5, 'unsafe saved panel position');
         await wait(); // Mutter applies new keybindings on the next main loop iteration.
         const gameKeys = global.stage.get_context().get_backend().get_default_seat()
@@ -157,13 +157,105 @@ export default class Smoke extends Extension {
                 actor.get_children().some(child => shows(child, label));
             check(shows(overlay._panel, 'Infinity GameHub'), 'missing GameHub title');
             check(!overlay._record.visible && !overlay._recordDot.visible, 'idle recording UI on Performance');
+            for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+                gameKeys.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_5, state);
+            await wait();
+            const voice = overlay._voice;
+            check(voice && shows(overlay._page, 'Playback mix') && !overlay._record.visible,
+                'key 5 did not open Voice');
+            check(shows(overlay._page, 'Set shortcut') && shows(overlay._page, 'Start auto mix') &&
+                !overlay._sessions.talk && !overlay._sessions.duck, 'voice features must start disabled');
+            voice._buttons.Discord.emit('clicked', 1);
+            check(shows(overlay._page, 'Discord audio') && !voice._actions.visible,
+                'Discord must not expose Vesktop shortcuts');
+            overlay._select('Performance');
+            check(!overlay._voice && !voice._worker && !voice._timer, 'Voice did not retire');
+            for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+                gameKeys.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_6, state);
+            for (let i = 0; i < 8 && !overlay._media; i++) await wait();
+            check(overlay._media && shows(overlay._page, 'System output'), 'key 6 did not open Media');
+            check(!overlay._media._play.reactive && !overlay._record.visible, 'unexpected idle Media action');
+            overlay._select('Voice');
+            overlay._select('Media');
+            overlay._select('Performance');
+            await wait();
+            check(!overlay._media && !overlay._voice && !overlay._loadingMedia &&
+                !shows(overlay._page, 'System output'), 'retired page became active');
+            overlay._select('Shortcuts');
+            check(shows(overlay._page, 'Gamepad navigation') && !overlay._controller &&
+                shows(overlay._page, 'Bookmark replay'), 'GameHub shortcuts incomplete');
+            const replayKey = '<Control><Shift>r';
+            check(shows(overlay._page, 'Vesktop mute') && overlay._bindings.bind('saveReplay', replayKey),
+                'shortcut assignment failed');
+            check(!overlay._bindings.bind('discordMic', replayKey) && !overlay._bindings.bind('saveReplay', '<Control><Shift>g'),
+                'shortcut conflict accepted');
+            check(overlay._bindings.bind('saveReplay', ''), 'shortcut removal failed');
+            check(overlay._bindings.bind('talk', '<Control><Shift>p') &&
+                overlay._sessions.shortcut === 'Ctrl + Shift + P', 'push-to-talk binding failed');
+            overlay._options.emit('clicked', 1);
+            check(shows(overlay._page, 'Customize') && shows(overlay._page, 'Sharecast'), 'Options unavailable');
+            overlay._select('OBS');
+            check(shows(overlay._page, 'Connect to OBS') && !overlay._obs._worker, 'OBS connection was not opt-in');
+            overlay._select('Customize');
+            const switches = actor => [actor, ...actor.get_children().flatMap(switches)]
+                .filter(a => a instanceof St.Button && a.toggle_mode);
+            const flip = control => {
+                control.checked = !control.checked;
+                control.emit('clicked', 1);
+            };
+            const list = switches(overlay._page);
+            check(list.length === 10, 'missing component switch');
+            list.forEach(flip);
+            check(!overlay._nav.visible && !overlay._pin.visible && !overlay._keysButton.visible &&
+                !overlay._clipsButton.visible && !overlay._bindings._ids.size, 'hidden components remained active');
+            overlay._select('Voice');
+            check(!overlay._voice && overlay._tab === 'Customize' && overlay._home() === 'Options',
+                'hidden Voice opened or Options unreachable');
+            await toggleGame();
+            await toggleGame();
+            check(overlay._options.mapped && !overlay._nav.visible && !overlay._footer.visible,
+                'empty GameHub cannot be customized');
+            overlay._select('Customize');
+            switches(overlay._page).forEach(flip);
+            check(overlay._sessions.shortcut === 'Ctrl + Shift + P', 'shortcut not restored');
+            overlay._select('Mini');
+            check(shows(overlay._page, 'Vertical layout') && shows(overlay._page, 'Compact size') &&
+                shows(overlay._page, 'Local mic status'), 'mini settings unavailable');
+            const compact = switches(overlay._page).find(c => c.accessible_name === 'Compact size');
+            flip(compact);
+            check(JSON.parse(gameSettings.get_string('game-overlay-options')).compact, 'customization lost');
+            flip(compact);
+            check(overlay._bindings.bind('talk', ''), 'push-to-talk binding removal failed');
+            overlay._select('Clips');
+            await wait();
+            check(shows(overlay._page, 'Refresh') && !shows(overlay._page, 'Loading local clips…'), 'clips page failed');
+            overlay._select('Voice');
+            check(!overlay._clips && shows(overlay._page, 'Profile'), 'missing playback profiles');
             const encoder = overlay._prefs.encoder;
             overlay._prefs.encoder = 'x264enc';
             overlay._caps = {encoders: {x264enc: 'H.264'}, folder: '/tmp', free: 1e9};
             overlay._select('Recording');
             check(overlay._record.visible && !overlay._recordDot.visible, 'missing idle recording control');
+            overlay._prefs.gameOnly = true;
+            overlay._select('Recording');
+            check(!overlay._record.reactive && !shows(overlay._page, 'Desktop audio'),
+                'game-only mode silently substituted desktop audio');
+            overlay._prefs.gameOnly = false;
+            overlay._prefs.replay = 30;
+            overlay._select('Recording');
+            check(shows(overlay._panel, 'Start replay'), 'replay mode missing');
             overlay._state = 'recording';
+            let sent = null;
+            overlay._recorder = {send: command => { sent = command; }};
             overlay._select('HUD');
+            check(shows(overlay._page, 'Gamepad') && overlay._pause.label === 'Save clip', 'replay footer missing');
+            overlay._activate('markReplay');
+            check(sent === 'mark' && !overlay._clipping, 'bookmark triggered an export');
+            overlay._pause.emit('clicked', 1);
+            check(sent === 'clip', 'save action did not request a clip');
+            overlay._clipping = false;
+            overlay._recorder = null;
+            overlay._prefs.replay = 0;
             check(overlay._recordDot.visible && !overlay._camera.visible, 'missing recording indicator on HUD');
             for (const state of ['selecting', 'saving', 'saved', 'error', null]) {
                 overlay._state = state;
@@ -1784,6 +1876,22 @@ export default class Smoke extends Extension {
             check(indicator.container.visible && indicator.container.get_parent() === Main.panel._rightBox,
                 'tray preferences hid or moved the media panel indicator');
 
+            const {MediaPage} = await import('../wack-shell@rinzler69-wastaken.github.com/gameOverlay/media.js');
+            const host = new St.BoxLayout();
+            const gameMedia = new MediaPage(host, () => {}, false);
+            try {
+                for (let i = 0; i < 8 && !gameMedia._player; i++) await wait();
+                check(gameMedia._title.text === 'InfinityOS test' && gameMedia._play.reactive &&
+                    !gameMedia._volumeRow.visible, 'GameHub media metadata or capabilities missing');
+                for (const status of ['Paused', 'Playing']) {
+                    gameMedia._play.emit('clicked', 1);
+                    for (let i = 0; i < 8 && gameMedia._state.text !== status; i++) await wait();
+                    check(playback === status && gameMedia._state.text === status, 'GameHub transport failed');
+                }
+            } finally {
+                gameMedia.destroy();
+                host.destroy();
+            }
             const viewport = indicator._label;
             const adj = viewport.hadjustment;
             for (let attempt = 0; attempt < 8 && (!viewport.mapped || !adj.page_size); attempt++)

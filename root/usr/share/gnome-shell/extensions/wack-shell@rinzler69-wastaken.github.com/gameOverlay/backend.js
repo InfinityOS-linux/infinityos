@@ -30,7 +30,7 @@ export function request(directory, args, callback) {
 // Read one JSON record at a time. Never run GStreamer, drivers or disk I/O in Shell.
 export class Worker {
     constructor(directory, args, onMessage, onExit) {
-        this.child = spawn(directory, args, args[0] === 'record');
+        this.child = spawn(directory, args, ['record', 'voice', 'voice_session', 'controller', 'obs'].includes(args[0]));
         this._input = new Gio.DataInputStream({base_stream: this.child.get_stdout_pipe()});
         this._next = () => this._input.read_line_async(0, null, (stream, result) => {
             let entry;

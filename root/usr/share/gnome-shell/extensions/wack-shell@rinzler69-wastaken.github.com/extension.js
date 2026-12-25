@@ -92,7 +92,7 @@ this._settings.connectObject(
         this._banners = new BannerEntrance();
         this._clockMenu = new ClockMenu();
         this._captureShortcuts = new CaptureShortcuts(this._settings);
-        this._gameOverlay = new GameOverlay(this._settings, this._captureShortcuts);
+        this._gameOverlay = new GameOverlay(this._settings, this._captureShortcuts, undefined, this._castMenu);
         this._qsPowerManager.sync();
 
         this._initWorkspacesAppGrid();

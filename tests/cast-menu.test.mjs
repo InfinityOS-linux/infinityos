@@ -91,10 +91,23 @@ function fixture(installed = true) {
         }, PopupMenuSection: Section, PopupMenuItem: class {
             constructor(text) { this.text = text; }
         }},
-        Gio: {SubprocessFlags: {NONE: 0, STDOUT_PIPE: 4, STDERR_PIPE: 16}, Subprocess: {
+        Gio: {DataInputStream: class {
+            constructor({base_stream}) { this.proc = base_stream; }
+            read_line_async(_priority, _cancel, cb) {
+                const proc = this.proc;
+                proc.line = line => cb(this, line);
+                proc.complete = (_, output = '') => {
+                    for (const line of output.trim().split('\n')) proc.line(line);
+                    proc.line(null);
+                    proc.complete(proc);
+                };
+            }
+            read_line_finish_utf8(line) { return [line]; }
+        }, SubprocessFlags: {NONE: 0, STDOUT_PIPE: 4, STDERR_PIPE: 16}, Subprocess: {
             new(argv) {
                 const process = {
                     argv: [...argv],
+                    get_stdout_pipe() { return this; },
                     communicate_utf8_async(_input, _cancel, cb) { this.complete = cb; },
                     communicate_utf8_finish(result) { return [true, typeof result === 'string' ? result : JSON.stringify(result), '']; },
                     get_successful() { return this.success ?? true; },
@@ -283,4 +296,22 @@ test('Long lists keep settings accessible and route the last Miracast receiver b
     assert.equal(item.body.items.at(-1).text, 'Settings');
     item.results()[1].action();
     assert.deepEqual(calls[3].argv.slice(2), ['--protocol', 'wfd', '--wfd-peer=p6']);
+});
+
+test('GameHub tracks only live viewer counts and stops only the selected share', () => {
+    const {menu, calls} = fixture();
+    menu.shareOnline();
+    const id = menu.gameStatus.id;
+    calls[0].line('Sharecast viewers: 2');
+    calls[0].line('Sharecast viewers: 9');
+    assert.equal(menu.gameStatus.viewers, 2);
+    calls[0].complete(calls[0]);
+    assert.equal(menu.gameStatus, null);
+    menu.shareOnline();
+    menu.stopSession(id);
+    assert.equal(calls[1].signal, undefined);
+    menu.stopSession(menu.gameStatus.id);
+    assert.equal(calls[1].signal, 15);
+    assert.equal(menu.gameStatus.stopping, true);
+    menu.destroy();
 });

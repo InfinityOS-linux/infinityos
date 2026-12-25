@@ -573,6 +573,7 @@
   spacing: 14px;
 }
 .igo-panel { background-gradient-direction: vertical; background-gradient-start: rgba(15,15,23,0.97); background-gradient-end: rgba(6,7,11,0.98); }
+.igo-tip { background-color: #29253b; border-radius: 8px; padding: 5px 9px; font-size: 13px; color: #faf8ff; }
 .igo-header, .igo-inline, .igo-footer { spacing: 10px; }
 .igo-brand { color: #d3b5ff; font-size: 34px; font-weight: bold; }
 .igo-title { font-size: 21px; font-weight: 700; }
@@ -638,3 +639,21 @@
 }
 .igo-divider { border-left: 1px solid rgba(239,231,255,.16); }
 .igo-setup { spacing: 8px; padding: 14px 16px; }
+
+.igo-nav .igo-tab { padding: 8px 5px; }
+.igo-nav .igo-inline { spacing: 6px; }
+.igo-voice-card { spacing: 10px; padding: 14px 16px; }
+.igo-voice-label { min-width: 90px; }
+.igo-voice-value { min-width: 47px; text-align: right; }
+.igo-voice-slider { color: #e1ccff; -barlevel-active-background-color: #c8a4ff; }
+.igo-voice-danger { color: #ffafbd; }
+
+.igo-media-card { spacing: 16px; padding: 18px 16px; }
+.igo-cover { icon-size: 80px; padding: 6px; border-radius: 16px; background-color: rgba(195,163,255,.12); color: #d3b5ff; }
+.igo-track { font-size: 23px; font-weight: 700; }
+.igo-media-device { icon-size: 28px; color: #d3b5ff; }
+.igo-media-card .igo-primary { min-width: 90px; }
+.igo-panel.igo-pad StButton:focus, .igo-panel.igo-pad .slider:focus {
+    box-shadow: inset 0 0 0 2px #e6c3ff;
+    background-color: rgba(192,148,255,.25);
+}

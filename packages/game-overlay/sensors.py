@@ -4,6 +4,7 @@ import ctypes as ct
 import json
 from pathlib import Path
 import re
+import threading
 import time
 
 
@@ -87,8 +88,47 @@ class Nvidia:
         return data
 
 
+def controller_readings(devices, up):
+    """Report exact charge only for devices with a percentage gauge."""
+    levels = up.DeviceLevel
+    names = {levels.CRITICAL: 'Critical', levels.LOW: 'Low', levels.NORMAL: 'Normal',
+             levels.HIGH: 'High', levels.FULL: 'Full'}
+    pads = []
+    for device in devices:
+        p = device.props
+        if p.kind != up.DeviceKind.GAMING_INPUT or not p.is_present:
+            continue
+        level = p.battery_level
+        if level == levels.NONE and 0 <= p.percentage <= 100:
+            label, low = f'{p.percentage:.0f}%', p.percentage <= 20
+        elif level in names:
+            label, low = names[level], level in (levels.CRITICAL, levels.LOW)
+        else:
+            continue
+        pads.append(dict(label=label, low=low, charging=p.state == up.DeviceState.CHARGING))
+    return pads
+
+
+def monitor_controllers(source):
+    # UPower may be slow or absent. Never stall the one-second hardware sampler.
+    try:
+        import gi
+        gi.require_version('UPowerGlib', '1.0')
+        from gi.repository import GLib, UPowerGlib
+    except (ImportError, ValueError):
+        return
+    while True:
+        try:
+            client = UPowerGlib.Client.new()
+            source.pads = controller_readings(client.get_devices2(), UPowerGlib) if client else []
+        except GLib.Error:
+            source.pads = []
+        time.sleep(10)
+
+
 class Sensors:
     def __init__(self, root=Path('/')):
+        self.pads = []
         self.proc = root / 'proc'
         self.sys = root / 'sys'
         self.last = self.energy = None
@@ -111,7 +151,7 @@ class Sensors:
 
     def sample(self):
         new = times(read(self.proc / 'stat').partition('\n')[0])
-        data = dict(cpuName=self.cpu, cpu=utilization(self.last, new),
+        data = dict(pads=self.pads, cpuName=self.cpu, cpu=utilization(self.last, new),
                     **memory(read(self.proc / 'meminfo')))
         self.last = new
         clocks = [float(v) for v in re.findall(r'cpu MHz\s+: ([0-9.]+)', read(self.proc / 'cpuinfo'))]
@@ -144,6 +184,7 @@ class Sensors:
 
 if __name__ == '__main__':
     source = Sensors()
+    threading.Thread(target=monitor_controllers, args=(source,), daemon=True).start()
     while True:
         try:
             print(json.dumps(source.sample(), allow_nan=False), flush=True)

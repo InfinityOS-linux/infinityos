@@ -292,6 +292,10 @@ export const MprisPlayer = GObject.registerClass({
 
     /* Some players omit the Can* properties; assume the capability rather than
      * grey out buttons that work. */
+    get canControl() {
+        return this._playerProxy?.CanControl ?? true;
+    }
+
     get canPlay() {
         return this._playerProxy?.CanPlay ?? true;
     }
@@ -343,7 +347,7 @@ export const MprisPlayer = GObject.registerClass({
      * and silently ignore writes. CanControl false means no commands at all. */
     get canSetVolume() {
         return this.volume !== null &&
-            (this._playerProxy?.CanControl ?? true) &&
+            this.canControl &&
             this.kind !== PlayerKind.BROWSER;
     }
 

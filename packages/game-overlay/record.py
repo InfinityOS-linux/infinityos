@@ -18,6 +18,9 @@ from gi.repository import GLib, Gst
 
 sys.path.insert(0, '/usr/share/fluxcast')
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import voice
+
 Gst.init(None)
 ENCODERS = {
     'nvh264enc': ('H.264 · NVENC', 'h264'), 'vah264enc': ('H.264 · VA-API', 'h264'),
@@ -52,7 +55,31 @@ def free_space():
     return shutil.disk_usage(path).free
 
 
+def game_target(pid):
+    # A missing or ambiguous stream is never a reason to capture the sink.
+    try:
+        if type(pid) is not int or pid <= 1:
+            return None
+        src = Gst.ElementFactory.make('pipewiresrc')
+        if not src or not all(src.find_property(k) for k in ('target-object', 'stream-properties')):
+            return None
+        token = (voice.snapshot(pid).get('Game') or {}).get('token')
+        if token:
+            serial = token.split('/')[1]
+            if serial.isascii() and serial.isdecimal() and 0 < int(serial) < 2**64 - 1:
+                return token
+    except voice.FAILURES:
+        pass
+    return None
+
+
 def devices(options):
+    if options.get('gameOnly'):
+        token = game_target(options.get('gamePid'))
+        if not token or token != options.get('gameToken'):
+            raise ValueError('Game audio changed. Reopen GameHub over the game.')
+        return [int(token.split('/')[1])]
+
     def default(kind):
         device = subprocess.check_output(['pactl', 'get-default-' + kind], timeout=3).decode().strip()
         if not device or device.endswith('.monitor'):
@@ -85,6 +112,18 @@ def pipeline(options, source, output, tracks, audio='pulsesrc'):
     encoder = f'{key} bitrate={rate * units}'
     if key in ('x264enc', 'x265enc'):
         encoder += ' speed-preset=ultrafast tune=zerolatency'
+    replay = options.get('replay', 0)
+    if type(replay) is not int or replay not in (0, 30, 60, 120) or (replay and container != 'mkv'):
+        raise ValueError('Invalid replay settings.')
+    if replay:
+        if key in ('x264enc', 'x265enc'):
+            encoder += f' key-int-max={fps}'
+        elif key == 'openh264enc' or key.startswith('nv'):
+            encoder += f' gop-size={fps}'
+        sink = ('mux.video splitmuxsink name=mux muxer=matroskamux '
+                'max-size-time=1000000000 send-keyframe-requests=true')
+    else:
+        sink = f'mux. {MUX[container]} name=mux ! filesink name=file'
     raw = 'I420' if key in ('x265enc', 'openh264enc') else 'NV12'
     # Some Mutter streams report an unspecified pixel aspect ratio. Give
     # the scaler square desktop pixels and require raw video upstream of
@@ -93,12 +132,20 @@ def pipeline(options, source, output, tracks, audio='pulsesrc'):
             'identity single-segment=true ! capssetter caps="video/x-raw,pixel-aspect-ratio=(fraction)1/1" ! '
             'videoconvertscale add-borders=true ! videorate ! '
             f'capsfilter name=canvas caps="video/x-raw,format={raw},framerate={fps}/1{dims}" ! {encoder} ! '
-            f'{codec}parse ! queue ! mux. {MUX[container]} name=mux ! filesink name=file')
+            f'{codec}parse ! queue ! {sink}')
+    if options.get('gameOnly'):
+        if len(tracks) != 1 or type(tracks[0]) is not int or not 0 < tracks[0] < 2**64 - 1:
+            raise ValueError('No isolated game audio.')
+        # Bind to the node serial, never a reusable node ID or default source.
+        audio = ('pipewiresrc do-timestamp=true stream-properties="props,'
+                 'node.dont-fallback=(boolean)true,node.dont-reconnect=(boolean)true,'
+                 'stream.capture.sink=(boolean)true"')
     for index in range(len(tracks)):
         audioenc = 'opusenc' if container == 'mkv' else 'avenc_aac ! aacparse'
+        pad = f'audio_{index}' if replay else ''
         desc += (f' {audio} name=track{index} ! queue ! valve name=gate{index+1} drop-mode=forward-sticky-events ! '
                  'identity single-segment=true ! audioconvert ! audioresample ! '
-                 f'audio/x-raw,channels=2,rate=48000 ! {audioenc} ! queue ! mux.')
+                 f'audio/x-raw,channels=2,rate=48000 ! {audioenc} ! queue ! mux.{pad}')
     stream = Gst.parse_launch(desc)
     if size is None:
         # Keep the encoder canvas fixed while a captured window resizes. MP4
@@ -112,19 +159,145 @@ def pipeline(options, source, output, tracks, audio='pulsesrc'):
             return Gst.PadProbeReturn.REMOVE
         stream.get_by_name('canvas').get_static_pad('src').add_probe(
             Gst.PadProbeType.EVENT_DOWNSTREAM, fix_canvas)
-    stream.get_by_name('file').set_property('location', str(output))
+    if replay:
+        stream.get_by_name('mux').connect('format-location', lambda _, i: str(output / f'{i}.mkv'))
+    else:
+        stream.get_by_name('file').set_property('location', str(output))
     for index, name in enumerate(tracks):
-        if name:
+        if options.get('gameOnly'):
+            stream.get_by_name('track0').set_property('target-object', str(name))
+        elif name:
             stream.get_by_name('track' + str(index)).set_property('device', name)
     return stream
+
+
+BOOKMARKS = {'mark': 'Highlight', 'talk': 'Push-to-talk', 'chat': 'Chat audio'}
+
+
+def chapters(marks, start, end):
+    # All times are relative to the first retained video keyframe. Avoid a
+    # burst of automatic markers hiding an intentional manual highlight.
+    result = []
+    for timestamp, kind in marks:
+        if not start <= timestamp < end:
+            continue
+        # Leave room for a final chapter when mark and save arrive together.
+        ms = min((timestamp - start) // Gst.MSECOND, max(0, (end - start) // Gst.MSECOND - 50))
+        if result and ms - result[-1][0] < 1000:
+            if kind == 'mark':
+                result[-1] = (ms, kind)
+            continue
+        result.append((ms, kind))
+    return result
+
+
+class Replay:
+    """Keep whole GOPs in a private directory. Only an explicit save creates a clip."""
+    def __init__(self, seconds):
+        self.window = seconds * Gst.SECOND
+        self.temp = tempfile.TemporaryDirectory(prefix='.gamehub-', dir=DEST)
+        self.directory = Path(self.temp.name)
+        self.fragments = []
+        self.marks = []
+        self.pending = self.export = None
+        self.last = time.monotonic()
+
+    def bookmark(self, timestamp, kind):
+        if kind not in BOOKMARKS:
+            return
+        if self.marks:
+            last, previous = self.marks[-1]
+            if kind != 'mark' and timestamp - last < 5 * Gst.SECOND:
+                return
+            if previous == kind and timestamp - last < Gst.SECOND:
+                return
+        self.marks.append((timestamp, kind))
+
+    def save(self, timestamp):
+        if self.pending is not None or self.export and self.export.is_alive():
+            emit(clipError='A replay is already being saved.')
+            return
+        self.pending = timestamp
+
+    def fragment(self, event):
+        name = event.get_name()
+        if name == 'splitmuxsink-fragment-opened':
+            self.start = event.get_value('running-time')
+        elif name == 'splitmuxsink-fragment-closed':
+            self.last = time.monotonic()
+            end = event.get_value('running-time')
+            self.fragments.append((self.start, end, Path(event.get_value('location'))))
+            # The muxer can lag behind the game by a GOP. Include the action
+            # that triggered the shortcut, then trim the end at export time.
+            if self.pending is not None and end >= self.pending:
+                self.flush()
+            while self.fragments and self.fragments[0][1] <= end - self.window:
+                self.fragments.pop(0)[2].unlink()
+            self.marks = [(t, key) for t, key in self.marks if t >= end - self.window]
+
+    def flush(self):
+        if self.pending is None:
+            return
+        timestamp, self.pending = self.pending, None
+        parts = [part for part in self.fragments if part[1] > timestamp - self.window]
+        if not parts or timestamp <= parts[0][0]:
+            emit(clipError='Replay buffer is empty.')
+            return
+        # Pin the selected files while normal pruning and capture continue.
+        snapshot = tempfile.TemporaryDirectory(dir=self.directory)
+        try:
+            with (Path(snapshot.name) / 'list.txt').open('w') as manifest:
+                for i, (start, end, path) in enumerate(parts):
+                    os.link(path, Path(snapshot.name) / f'{i}.mkv')
+                    # Use video boundaries, not audio packet rounding, as the
+                    # timeline. Otherwise A/V drift accumulates across files.
+                    manifest.write(f'file {i}.mkv\nduration {(end-start)/Gst.SECOND:.9f}\n')
+            duration = (timestamp - parts[0][0]) / Gst.SECOND
+            marks = chapters(self.marks, parts[0][0], timestamp)
+            if marks:
+                with (Path(snapshot.name) / 'marks.txt').open('w') as metadata:
+                    metadata.write(';FFMETADATA1\n')
+                    for i, (start, kind) in enumerate(marks):
+                        stop = marks[i+1][0] if i+1 < len(marks) else max(start + 1, round(duration * 1000))
+                        metadata.write(f'[CHAPTER]\nTIMEBASE=1/1000\nSTART={start}\nEND={stop}\n'
+                                       f'TITLE={BOOKMARKS[kind]}\n')
+            self.export = threading.Thread(target=self.write, args=(snapshot, duration))
+            self.export.start()
+        except OSError as error:
+            snapshot.cleanup()
+            emit(clipError=str(error)[:180])
+
+    @staticmethod
+    def write(snapshot, duration):
+        try:
+            with snapshot as folder:
+                output = Path(folder) / 'clip.mkv'
+                extra = ['-f', 'ffmetadata', '-i', 'marks.txt', '-map_chapters', '1'] if (
+                    Path(folder) / 'marks.txt').exists() else []
+                subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'concat',
+                                '-safe', '1', '-i', 'list.txt', *extra, '-t', str(duration), '-map', '0',
+                                '-c', 'copy', 'clip.mkv'], cwd=folder, check=True, timeout=60,
+                               stdout=subprocess.DEVNULL)
+                prefix = datetime.now().strftime('Replay %Y-%m-%d %H-%M-%S ')
+                saved = DEST / (prefix + Path(folder).name + '.mkv')
+                os.link(output, saved)
+                emit(clip=str(saved))
+        except (OSError, subprocess.SubprocessError):
+            emit(clipError='Could not save replay. Check FFmpeg and free disk space.')
+
+    def close(self):
+        if self.export:
+            self.export.join()
+        self.temp.cleanup()
 
 
 class Recorder:
     def __init__(self, options):
         self.options = options
         self._excluded = 0
+        self._input = b''
         self.loop = GLib.MainLoop()
-        self.capture = self.stream = self.path = None
+        self.capture = self.stream = self.path = self.replay = None
         self.stopping = self.paused = self.started = self.finished = False
 
     def choose(self):
@@ -146,13 +319,20 @@ class Recorder:
             DEST.mkdir(parents=True, mode=0o700, exist_ok=True)
             if free_space() < 512 * 2**20:
                 return self.finish('Less than 512 MiB of space available.')
-            prefix = datetime.now().strftime('Game %Y-%m-%d %H-%M-%S ')
-            fd, path = tempfile.mkstemp(dir=DEST, prefix=prefix, suffix='.' + self.options['container'] + '.part')
-            os.close(fd)
-            self.path = Path(path)
+            if self.options.get('replay'):
+                if not shutil.which('ffmpeg'):
+                    return self.finish('Install FFmpeg to save replays.')
+                self.replay = Replay(self.options['replay'])
+                output = self.replay.directory
+            else:
+                prefix = datetime.now().strftime('Game %Y-%m-%d %H-%M-%S ')
+                fd, path = tempfile.mkstemp(dir=DEST, prefix=prefix, suffix='.' + self.options['container'] + '.part')
+                os.close(fd)
+                self.path = Path(path)
+                output = self.path
             source = (f'pipewiresrc fd={session.pw_fd} path={session.pw_node_id} '
                       'do-timestamp=true always-copy=true keepalive-time=500')
-            self.stream = pipeline(self.options, source, self.path, devices(self.options))
+            self.stream = pipeline(self.options, source, output, devices(self.options))
             bus = self.stream.get_bus()
             bus.add_signal_watch()
             bus.connect('message', self.message)
@@ -168,7 +348,13 @@ class Recorder:
             self.finish('Capture did not start. Check the source and encoder.')
 
     def check_space(self):
+        if self.stopping:
+            return False
+        if self.replay and time.monotonic() - self.replay.last > 12:
+            return self.finish('Replay stalled. Try a different encoder.')
         if free_space() < 256 * 2**20:
+            if self.replay:
+                return self.finish('Replay stopped. Low disk space.')
             self.stop()
             return False
         return not self.stopping
@@ -178,19 +364,40 @@ class Recorder:
             self.finish(message.parse_error()[0].message)
         elif message.type == Gst.MessageType.EOS:
             self.finish()
+        elif self.replay and message.type == Gst.MessageType.ELEMENT:
+            try:
+                self.replay.fragment(message.get_structure())
+            except OSError as error:
+                self.finish(str(error))
         elif message.type == Gst.MessageType.STATE_CHANGED and message.src == self.stream:
             if message.parse_state_changed()[1] == Gst.State.PLAYING and not self.started:
                 self.started = True
                 emit(state='recording')
 
-    def control(self, _fd, condition):
-        command = '' if condition & GLib.IO_HUP else sys.stdin.readline()
-        if not command or command.strip() == 'stop':
-            self.stop()
-            return False
-        if self.started and not self.stopping and command.strip() == 'pause':
-            self.toggle_pause()
-            emit(state='paused' if self.paused else 'recording')
+    def control(self, _fd, _condition):
+        # A mark and save can arrive together. Drain complete lines from
+        # the same read so a buffered save never waits for another command.
+        chunk = os.read(sys.stdin.fileno(), 4096)
+        if not chunk:
+            return self.stop()
+        *commands, self._input = (self._input + chunk).split(b'\n')
+        for line in commands:
+            command = line.decode('ascii', errors='replace').strip()
+            if command == 'stop':
+                return self.stop()
+            if not self.started or self.stopping:
+                continue
+            if self.replay:
+                now = self.stream.get_current_running_time()
+                if command == 'clip':
+                    self.replay.save(now)
+                elif command == 'mark' or (self.options.get('autoMarks') and command in BOOKMARKS):
+                    self.replay.bookmark(now, command)
+                    if command == 'mark':
+                        emit(bookmarked=True)
+            elif command == 'pause':
+                self.toggle_pause()
+                emit(state='paused' if self.paused else 'recording')
         return True
 
     def toggle_pause(self):
@@ -248,10 +455,18 @@ class Recorder:
             from capture.portal_capture import close_portal_capture
             close_portal_capture(self.capture)
         try:
+            if self.replay:
+                try:
+                    if not error:
+                        self.replay.flush()
+                finally:
+                    self.replay.close()
             if self.path and not self.path.stat().st_size:
                 self.path.unlink()
                 error = error or 'Empty recording.'
-            if not error and self.path:
+            if self.replay and not error:
+                emit(state='stopped')
+            elif not error and self.path:
                 saved = self.path.with_suffix('')
                 os.link(self.path, saved)
                 self.path.unlink()
@@ -273,6 +488,7 @@ class Recorder:
 if __name__ == '__main__':
     os.umask(0o077)
     if sys.argv[1] == 'probe':
-        emit(encoders=available(), free=free_space(), folder=str(DEST))
+        pid = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+        emit(encoders=available(), free=free_space(), folder=str(DEST), gameToken=game_target(pid), gamePid=pid)
     else:
         Recorder(json.loads(sys.argv[1])).run()

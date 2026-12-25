@@ -15,6 +15,9 @@ Requires:       glib2
 Requires:       dconf
 Requires:       python3-gobject
 Requires:       python3-tomlkit
+Requires:       python3-websockets >= 15
+Requires:       pulseaudio-utils
+Requires:       SDL3
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext

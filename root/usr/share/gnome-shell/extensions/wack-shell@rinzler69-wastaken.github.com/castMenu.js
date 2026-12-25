@@ -230,6 +230,29 @@ export default class CastMenu {
         (this._results ?? this._body).addMenuItem(new PopupMenu.PopupMenuItem(text, {reactive: false, can_focus: false}));
     }
 
+    // GameHub uses the same session owner as Quick Settings. Expose no
+    // invitation, receiver name, viewer identity or process to the overlay.
+    get gameStatus() {
+        const session = this._session;
+        if (!session) return null;
+        return {id: session.id, online: session.share, viewers: session.viewers,
+            stopping: this._stopping};
+    }
+
+    shareOnline() {
+        this._startShare();
+    }
+
+    showReceivers() {
+        if (!this.item.visible || this._session) return;
+        Main.panel.statusArea.quickSettings.menu.open();
+        this._showDevices();
+    }
+
+    stopSession(id) {
+        if (id && this._session?.id === id) this._stop();
+    }
+
     _startShare() {
         this._launch(['/usr/bin/python3', '-IB', SHARE], this._('Infinity Share'), true);
     }
@@ -244,10 +267,11 @@ export default class CastMenu {
             return;
         try {
             const process = Gio.Subprocess.new(argv, share ? Gio.SubprocessFlags.STDOUT_PIPE : Gio.SubprocessFlags.NONE);
-            this._session = {process, name, share};
+            this._session = {process, name, share, id: Symbol(), viewers: null};
             this._stopping = false;
             this._renderDevices();
             Main.panel.closeQuickSettings();
+            let reason;
             const finished = (source, result) => {
                 if (this._session?.process !== source)
                     return;
@@ -255,27 +279,38 @@ export default class CastMenu {
                 this._renderDevices();
                 if (this._stopping)
                     return;
-                let output;
                 try {
-                    if (share)
-                        [, output] = source.communicate_utf8_finish(result);
-                    else
-                        source.wait_finish(result);
+                    source.wait_finish(result);
                     if (!source.get_successful())
                         this._notifyFailure(share);
-                    else if (output) {
-                        const reason = output.match(/^Sharecast ended: (.+)$/m)?.[1];
-                        if (reason)
-                            Main.notify(this._('Sharecast'), reason);
-                    }
+                    else if (reason)
+                        Main.notify(this._('Sharecast'), reason);
                 } catch (error) {
                     this._notifyFailure(share);
                 }
             };
-            if (share)
-                process.communicate_utf8_async(null, null, finished);
-            else
+            if (!share) {
                 process.wait_async(null, finished);
+                return;
+            }
+            const input = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
+            const read = () => input.read_line_async(0, null, (stream, result) => {
+                let line;
+                try {
+                    [line] = stream.read_line_finish_utf8(result);
+                } catch { line = null; }
+                if (line === null) {
+                    process.wait_async(null, finished);
+                    return;
+                }
+                if (this._session?.process === process) {
+                    const count = line.match(/^Sharecast viewers: ([0-4])$/);
+                    if (count) this._session.viewers = Number(count[1]);
+                    reason = line.match(/^Sharecast ended: (.+)$/)?.[1] ?? reason;
+                }
+                read();
+            });
+            read();
         } catch (error) {
             console.warn(`FluxCast session: ${error}`);
             this._notifyFailure(share);

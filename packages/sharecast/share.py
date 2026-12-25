@@ -805,6 +805,12 @@ class Share:
         if self.done:
             return
         live = sum(1 for v in self.viewers.values() if v['peer'] and v['peer'].ready)
+        if live != getattr(self, '_reported_live', None):
+            self._reported_live = live
+            try:
+                print(f'Sharecast viewers: {live}', flush=True)
+            except BrokenPipeError:
+                pass
         pending = any(not v['approved'] for v in self.viewers.values())
         self.title.set_text('Sharing live' if live else 'Choose a screen' if self.picking
                             else 'Viewer request' if pending else 'Connecting…' if self.viewers
