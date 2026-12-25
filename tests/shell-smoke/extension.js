@@ -83,24 +83,25 @@ export default class Smoke extends Extension {
             _destroyList: Dock.prototype._destroyList, _updateIconEffect() {}, _beginAnimation() {},
         };
         dock._downloadsIcon = DockItemList.createItem(dock, {icon: '_downloadsIcon', items: '_downloadFiles'});
-        let presses = 0, clicks = 0, trace = '';
-        Main.overview.connectObject('hiding', () => { trace += ' hiding ' + new Error().stack; }, target);
-        const open = target._onClick;
-        target._onClick = () => { clicks++; return open(); };
-        global.stage.connectObject('captured-event', (_stage, event) => {
-            if (event.type() === Clutter.EventType.BUTTON_PRESS) {
-                presses++;
-                const [x, y] = event.get_coords();
-                trace += ` press=${x},${y} hit=${global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)} modal=${Main.modalCount} active=${Main.overview.visible}`;
+        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const corners = settings.get_boolean('enable-hot-corners');
+        const move = async (x, y) => {
+            for (let attempt = 0; attempt < 4; attempt++) {
+                pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+                await wait(80);
+                const [px, py] = global.get_pointer();
+                if (Math.hypot(px - x, py - y) < 2) return;
             }
-            return Clutter.EVENT_PROPAGATE;
-        }, target);
+            throw new Error(`Downloads pointer missed ${x},${y}: ${global.get_pointer()}`);
+        };
         Main.layoutManager.addChrome(target);
         seat.inhibit_unfocus();
         try {
-            // Create the dock and virtual input devices before the overview
-            // takes its grab. Adding a keyboard can trigger a Shell relayout.
-            await wait(400);
+            // The virtual pointer starts at the hot corner. Move it off the
+            // pressure barrier before opening the grid, then check every hit.
+            settings.set_boolean('enable-hot-corners', false);
+            await wait(200);
+            await move(620, 400);
             openGrid();
             await wait();
             check(Main.overview.visible && Main.overview.dash.showAppsButton.checked,
@@ -112,19 +113,15 @@ export default class Smoke extends Extension {
                     target.set_position(10, 620);
                 }
                 await wait(100);
-                pointer.notify_absolute_motion(GLib.get_monotonic_time(), target.x + 24, target.y + 24);
-                await wait(80);
+                await move(target.x + 24, target.y + 24);
+                check(Main.overview.visible, 'Grid closed before the Downloads press');
                 for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
                     pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
                     await wait(80);
                 }
                 const list = dock._list;
-                const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, target.x + 24, target.y + 24);
                 check(list?.mapped && !list._hidden && list._box.get_n_children() === count,
-                    `Downloads ${position}: picked=${hit} target=${target.mapped} icon=${icon.mapped} ` +
-                    `coords=${icon.get_transformed_position()} size=${icon.get_transformed_size()} ` +
-                    `overview=${Main.overview.visible} modal=${Main.modalCount} clicks=${clicks} unhandled=${presses} ` +
-                    `list=${list} hidden=${list?._hidden} count=${list?._box?.get_n_children()} trace=${trace}`);
+                    `Downloads did not open over the app grid: ${position}, overview=${Main.overview.visible}, modal=${Main.modalCount}`);
                 list.animate(210);
                 const settings = St.Settings.get();
                 if (settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE)
@@ -148,6 +145,7 @@ export default class Smoke extends Extension {
         } finally {
             dock._destroyList();
             target._label.destroy();
+            settings.set_boolean('enable-hot-corners', corners);
             Main.layoutManager.removeChrome(target);
             target.destroy();
             seat.uninhibit_unfocus();
