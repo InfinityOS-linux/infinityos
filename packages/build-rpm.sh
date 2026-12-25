@@ -316,7 +316,8 @@ else
     > "$work/source/$package-$version/usr/share/licenses/infinity-terminal/KORA-LICENSE"
 fi
 
-COPYFILE_DISABLE=1 tar -czf "$work/rpmbuild/SOURCES/$package-$version.tar.gz" -C "$work/source" "$package-$version"
+# Do not package local Python caches left by source tests or development runs.
+COPYFILE_DISABLE=1 tar --exclude='__pycache__' -czf "$work/rpmbuild/SOURCES/$package-$version.tar.gz" -C "$work/source" "$package-$version"
 if [[ "$package" == infinityos-shell-extensions ]]; then
   # Build inside the container filesystem. Docker Desktop presents files on a
   # macOS bind mount as executable, which makes RPM's shebang check reject
