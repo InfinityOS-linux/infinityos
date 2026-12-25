@@ -1,5 +1,13 @@
 #!/usr/bin/bash
 
+# Only extend ordinary interactive sessions. Preserve explicit CLI modes.
+helper=${0%/*}/../../share/infinityos/config_ai_access.py
+if [[ $# == 0 && -f $helper && -f ${XDG_CONFIG_HOME:-$HOME/.config}/infinityos/codex-folders.json ]]; then
+    while IFS= read -r -d '' folder; do
+        set -- "$@" --add-dir "$folder"
+    done < <(/usr/bin/python3 -I "$helper")
+fi
+
 prefix="$HOME/.local"
 cli="$prefix/bin/codex"
 if [[ -f $cli && -x $cli ]]; then
