@@ -95,6 +95,61 @@ class CompatibilityTests(unittest.TestCase):
 
 
 class NativeSolverTests(unittest.TestCase):
+    def test_release_sync_leaves_local_apps_and_unavailable_repos_alone(self):
+        if not (os.geteuid() == 0 and all(shutil.which(x) for x in
+                                         ('rpmbuild', 'rpm', 'createrepo_c', 'dnf5'))):
+            self.skipTest('Needs disposable Fedora RPM environment')
+        from importlib.machinery import SourceFileLoader
+        loader = SourceFileLoader('release_helper', str(SOURCE.parents[2] / 'libexec/infinityos-upgrade-release'))
+        helper = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(helper)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            system = root / 'system'
+            repos = system / 'etc/yum.repos.d'
+            repos.mkdir(parents=True)
+            db = system / 'usr/lib/sysimage/rpm'
+            db.mkdir(parents=True)
+
+            def build(name, version, vendor=''):
+                spec = root / 'package.spec'
+                spec.write_text(f'Name: {name}\nVersion: {version}\nRelease: 1\n' +
+                                (f'Vendor: {vendor}\n' if vendor else '') +
+                                'Summary: Test\nLicense: MIT\nBuildArch: noarch\n%description\nTest\n%files\n')
+                subprocess.run(['rpmbuild', '--quiet', '-bb', '--define', f'_topdir {root}', str(spec)], check=True)
+                return root / f'RPMS/noarch/{name}-{version}-1.noarch.rpm'
+
+            names = ('infinity-updater', 'infinityos-repos')
+            installed = [build(name, 1, 'InfinityOS') for name in names] + [build('discord', 2), build('local-app', 1)]
+            subprocess.run(['rpm', '--dbpath', str(db), '--noplugins', '--justdb', '-i',
+                            '--nodeps', '--nosignature', *map(str, installed)], check=True)
+            for repo, files in [('next', [build(n, 2, 'InfinityOS') for n in names]),
+                                ('fedora', []), ('updates', []), ('rpmfusion', [build('discord', 1, 'RPM Fusion')])]:
+                folder = root / repo
+                folder.mkdir()
+                for package in files:
+                    shutil.copy(package, folder)
+                subprocess.run(['createrepo_c', '--quiet', str(folder)], check=True)
+                if repo != 'next':
+                    (repos / f'{repo}.repo').write_text(f'[{repo}]\nname={repo}\nbaseurl={folder.as_uri()}\ngpgcheck=0\n')
+            (repos / 'broken.repo').write_text('[broken]\nname=broken\nbaseurl=file:///does-not-exist/\nskip_if_unavailable=0\n')
+            offline = system / 'usr/lib/sysimage/libdnf5/offline'
+            def isolated(args, *, capture=False):
+                if args[0] == 'rpm':
+                    cmd = ['rpm', '--dbpath', str(db), *args[1:]]
+                else:
+                    # Only the disposable metadata-only fixtures are unsigned.
+                    cmd = ['dnf5', '--installroot', str(system), '--releasever=45',
+                           *(arg.replace('gpgcheck=1', 'gpgcheck=0') for arg in args[1:]
+                             if not arg.startswith('--setopt=infinityos-next.gpgkey='))]
+                return subprocess.run(cmd, check=True, text=True, stdout=subprocess.PIPE if capture else None)
+
+            with patch.object(helper, 'run', side_effect=isolated), \
+                 patch.object(helper, 'TRANSACTION', offline / 'transaction.json'), \
+                 patch.object(rpm_policy, 'exclusions', return_value={}):
+                helper.stage_release((root / 'next').as_uri())
+            self.assertEqual({row['name'] for row in pending.packages(offline)}, set(names))
+
     def test_installed_infinityos_package_only_upgrades_from_its_own_repo(self):
         if not (importlib.util.find_spec('libdnf5') and
                 all(shutil.which(name) for name in ('rpmbuild', 'rpm', 'createrepo_c', 'dnf5'))):

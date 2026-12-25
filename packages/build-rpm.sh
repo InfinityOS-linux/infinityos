@@ -6,7 +6,7 @@ case "$package" in
   infinity-config) version=1.0.0 ;;
   infinity-setup) version=1.1.1 ;;
   infinity-terminal) version=1.4.0 ;;
-  infinity-updater) version=1.1.2 ;;
+  infinity-updater) version=1.1.3 ;;
   infinityos-fluxcast) version=0.3.2 ;;
   infinityos-repos) version=1.0.0 ;;
   infinityos-wallpapers) version=1.3.0 ;;

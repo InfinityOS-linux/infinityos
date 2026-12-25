@@ -263,13 +263,11 @@ def release_blocker(state, rows, beta_active, restart):
         return tr('Restart to finish the pending update first.')
     if beta_active:
         return tr('Turn off Beta Updates and restore stable packages before upgrading Infinity OS.')
-    if not state.get('rpm_check_ok'):
-        return tr('Could not check system packages. Refresh the update list before upgrading.')
-    rpms = [row for row in rows if row['kind'] == 'RPM']
-    if any(not row.get('deferred') for row in rpms):
-        return tr('Install system updates first. Restart when prompted, then check again to upgrade Infinity OS.')
-    if rpms:
-        return tr('Some system packages are on hold. Review them below and check again before upgrading.')
+    # The privileged helper repeats this query against the OS channel alone.
+    # A failed third-party repository or a held application is not a blocker.
+    if any(row['kind'] == 'RPM' and row.get('source') == 'infinityos' and
+           row.get('name') == 'infinity-updater' for row in rows):
+        return tr('Update InfinityUpdater and restart before upgrading Infinity OS.')
     return None
 
 
@@ -1174,7 +1172,7 @@ def main():
             def work():
                 try:
                     # The privileged release helper repeats the signed-manifest
-                    # and pending-RPM checks before switching repositories.
+                    # and updater version checks before switching repositories.
                     self.report_progress('Current system packages', 'Checking', None, None)
                     state = check_updates()
                     offline = offline_status()

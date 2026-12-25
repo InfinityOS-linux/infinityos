@@ -1,5 +1,5 @@
 Name:           infinity-updater
-Version:        1.1.2
+Version:        1.1.3
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS update indicator and package updater
 License:        GPL-3.0-or-later
@@ -99,6 +99,9 @@ fi
 /usr/lib/systemd/user/graphical-session.target.wants/infinity-nvidia-notice.timer
 
 %changelog
+* Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.3-1
+- Isolate same-base release upgrades from unrelated application repositories.
+
 * Wed Dec 23 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.2-1
 - Check the shared streaming launcher, Proview and managed CLI tools for updates.
 

@@ -54,6 +54,11 @@ sign_repo() {
     rpmsign --addsign --define "_gpg_name $fingerprint" "$rpmfile"
     rpm --checksig "$rpmfile" | grep -q 'digests signatures OK'
   done
+  index_repo "$dir"
+}
+
+index_repo() {
+  local dir=$1
   createrepo_c "$dir"
   gpg --batch --yes --armor --detach-sign -o "$dir/repodata/repomd.xml.asc" \
     "$dir/repodata/repomd.xml"
@@ -99,6 +104,21 @@ for arch in aarch64 x86_64; do
   done
   sign_repo "$dir"
   sign_repo "$beta_dir"
+
+  # Clients run the old release helper before they can see the new RPMs.
+  # Overlay only the signed updater on the restored 2.0 Pages copy. Never
+  # overwrite the archived release or re-sign its packages.
+  if [[ $version == 2.1 && $fedora == 45 ]]; then
+    old="$public/rpm/45/releases/2.0/$arch"
+    gpg --batch --verify "$old/repodata/repomd.xml.asc" "$old/repodata/repomd.xml"
+    updater=("$dir"/infinity-updater-[0-9]*.noarch.rpm)
+    [[ ${#updater[@]} == 1 && -f ${updater[0]} ]]
+    for package in "$old"/*.rpm; do
+      rpm --checksig "$package" | grep -q 'digests signatures OK'
+    done
+    cp "${updater[0]}" "$old/"
+    index_repo "$old"
+  fi
   if [[ $version == 1.0 ]]; then
     mkdir -p "$public/rpm/$fedora/$arch"
     cp -a "$dir/." "$public/rpm/$fedora/$arch/"

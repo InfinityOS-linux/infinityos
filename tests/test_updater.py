@@ -1,6 +1,7 @@
 import importlib.util
 import ast
 import hashlib
+import json
 import os
 import subprocess
 from importlib.machinery import SourceFileLoader
@@ -45,17 +46,20 @@ class UpdaterTests(unittest.TestCase):
         with patch.object(updater, 'tr', side_effect=lambda text: text):
             check = updater.release_blocker
             self.assertIsNone(check(state, [{'kind': 'Flatpak user'}, {'kind': 'InfinityApps CLI'}], False, False))
-            self.assertIn('Install system', check(state, [{'kind': 'RPM'}], False, False))
-            self.assertIn('on hold', check(state, [{'kind': 'RPM', 'deferred': True}], False, False))
+            for source in ('rpmfusion-nonfree', 'google-chrome', 'updates'):
+                app = dict(kind='RPM', name='discord', source=source)
+                self.assertIsNone(check(state, [app, dict(app, deferred=True)], False, False))
+            self.assertIsNone(check(dict(state, rpm_check_ok=False), [], False, False))
+            updater_rpm = dict(kind='RPM', name='infinity-updater', source='infinityos')
+            self.assertIn('Update InfinityUpdater', check(state, [updater_rpm], False, False))
             self.assertIn('Beta Updates', check(state, [], True, False))
             self.assertIn('Restart', check(state, [], False, True))
-            self.assertIn('Refresh', check(dict(state, rpm_check_ok=False), [], False, False))
             self.assertIn('Fedora base', check({'release': {'supported': False}}, [], False, False))
 
     def test_release_preflight_displays_newly_arrived_rpms_without_invoking_pkexec(self):
         release = {'version': '2.1', 'fedora_release': 45, 'supported': True}
         state = dict(release=release, rpm_check_ok=True,
-                     updates=[dict(kind='RPM', name='apr', version='1', arch='x86_64')])
+                     updates=[dict(kind='RPM', name='infinity-updater', source='infinityos', version='1', arch='noarch')])
         app = Mock(state={'release': release, 'updates': []}, busy=False)
         node = next(n for n in ast.walk(ast.parse((SOURCE / 'updater.py').read_text()))
                     if isinstance(n, ast.FunctionDef) and n.name == 'on_release')
@@ -227,8 +231,8 @@ class UpdaterTests(unittest.TestCase):
                 upgrade_release.Path, 'is_file', return_value=True):
             run.side_effect = [type('R', (), {'stdout': 'btrfs\n'})(),
                                type('R', (), {'stdout': ''})(),
-                               type('R', (), {'stdout': 'firefox\n'})()]
-            with self.assertRaisesRegex(ValueError, 'current system package updates'):
+                               type('R', (), {'stdout': 'infinity-updater\n'})()]
+            with self.assertRaisesRegex(ValueError, 'current InfinityUpdater package'):
                 upgrade_release.main(['upgrader', '1.1', '44'])
             self.assertEqual([call.args[0][0] for call in run.call_args_list],
                              ['findmnt', 'mountpoint', 'dnf'])
@@ -259,14 +263,18 @@ class UpdaterTests(unittest.TestCase):
             os_release = root / 'os-release'
             os_release.write_text('NAME="Infinity OS"\nPRETTY_NAME="Infinity OS 45"\n'
                                   'ID=infinityos\nVERSION_ID=45\n')
-            outputs = ['btrfs\n', '', '', 'x86_64\n', '17\n', '', '']
+            channel = 'infinity-updater.noarch\ninfinityos-repos.noarch\n'
+            outputs = ['btrfs\n', '', '', 'x86_64\n', channel + 'optional.noarch\n',
+                       channel + 'discord.x86_64\ncustom.i686\n', '', '']
+            payload = json.dumps({'rpms': [{'action': 'Upgrade', 'repo_id': 'infinityos-next',
+                                            'nevra': 'infinityos-repos-1.0-2.noarch'}]})
             events = []
 
             def run(args, **_kwargs):
                 events.append(('run', args))
                 if 'distro-sync' in args:
                     self.assertFalse(transaction.exists())
-                    transaction.write_text('transaction')
+                    transaction.write_text(payload)
                 return type('R', (), {'stdout': outputs.pop(0)})()
 
             def write(path, content):
@@ -286,7 +294,7 @@ class UpdaterTests(unittest.TestCase):
                     upgrade_release, 'PENDING', root / 'pending.json'), patch.object(
                     upgrade_release, 'TRANSACTION', transaction), patch.object(
                     upgrade_release, 'read_result', return_value={'status': 'failed', 'release': True,
-                    'phase': 'clock', 'transaction': hashlib.sha256(b'transaction').hexdigest()}):
+                    'phase': 'clock', 'transaction': hashlib.sha256(payload.encode()).hexdigest()}):
                 upgrade_release.main(['upgrader', '2.1', '45'])
                 self.assertFalse((root / 'infinityos-release').exists())
                 digest = hashlib.sha256(transaction.read_bytes()).hexdigest()
@@ -295,16 +303,42 @@ class UpdaterTests(unittest.TestCase):
                     upgrade_release.finish()
 
             commands = [args for kind, args in events if kind == 'run']
-            self.assertIn('--offline', commands[4])
-            self.assertEqual(commands[5][-2:], ['offline', 'reboot'])
+            self.assertIn('--repo=infinityos', commands[2])
+            self.assertEqual(commands[2][-1], 'infinity-updater')
+            sync = commands[6]
+            self.assertEqual(sync[sync.index('distro-sync'):], ['distro-sync', '--offline', '--',
+                              'infinity-updater.noarch', 'infinityos-repos.noarch'])
+            self.assertEqual([opt for opt in sync if opt.startswith('--repo=')],
+                             ['--repo=infinityos-next', '--repo=fedora', '--repo=updates'])
+            self.assertIn('--setopt=infinityos-next.repo_gpgcheck=1', sync)
+            self.assertIn('--setopt=infinityos-next.gpgcheck=1', sync)
+            self.assertFalse({'--skip-broken', '--allowerasing', '--allow-vendor-change'} & set(sync))
+            self.assertEqual(commands[7][-2:], ['offline', 'reboot'])
             self.assertEqual(events[-1], ('write', 'infinityos-release'))
             self.assertEqual((root / 'infinityos-release').read_text(), '2.1\n')
             self.assertIn('INFINITYOS_VERSION_ID=2.1', os_release.read_text())
             self.assertIn('PRETTY_NAME="InfinityOS _02.1 (Fedora 45)"', os_release.read_text())
 
+    def test_release_cannot_arm_erase_foreign_or_dependency_only_transactions(self):
+        target = {'infinity-updater.noarch'}
+        valid = dict(action='Upgrade', repo_id='infinityos-next', nevra='infinity-updater-1-2.noarch')
+        dep = dict(action='Install', repo_id='updates', nevra='libexample-1-2.x86_64')
+        upgrade_release.validate_release({'rpms': [valid, dep]}, target)
+        for items in ([dep], [dict(valid, repo_id='fedora')], [valid, dict(dep, repo_id='other')],
+                      [valid, dict(dep, action='Remove')], []):
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                upgrade_release.validate_release({'rpms': items}, target)
+
+    def test_incomplete_release_never_runs_unrestricted_sync(self):
+        with patch.object(upgrade_release, 'run', return_value=SimpleNamespace(stdout='discord.x86_64')) as run:
+            with self.assertRaisesRegex(ValueError, 'Missing release packages'):
+                upgrade_release.stage_release('file:///test')
+            self.assertFalse(any('distro-sync' in call.args[0] for call in run.call_args_list))
+
     def test_release_helper_never_marks_a_failed_package_transaction(self):
         from subprocess import CalledProcessError
-        outputs = ['btrfs\n', '', '', 'aarch64\n', '8\n', '']
+        channel = 'infinity-updater.noarch\ninfinityos-repos.noarch\n'
+        outputs = ['btrfs\n', '', '', 'aarch64\n', channel, channel]
 
         def run(args, **_kwargs):
             if 'distro-sync' in args:
