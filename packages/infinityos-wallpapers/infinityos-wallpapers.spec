@@ -1,5 +1,5 @@
 Name:           infinityos-wallpapers
-Version:        1.2.0
+Version:        1.3.0
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS desktop wallpapers
 License:        GPL-3.0-or-later
@@ -7,6 +7,7 @@ URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-wallpapers-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       dconf
+Requires:       python3
 Requires:       gnome-shell
 Requires:       glib2-devel
 
@@ -40,8 +41,12 @@ rm -f /usr/share/gnome-background-properties/adwaita.xml
 /usr/share/gnome-background-properties/00-infinityos.xml
 /etc/dconf/db/gdm.d/00-infinityos
 /usr/libexec/infinityos-style-gdm
+/usr/libexec/infinityos-wallpaper-pack
 
 %changelog
+* Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.3.0-1
+- Pair adaptive backgrounds, add original 4K collections and verified optional downloads
+
 * Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.2.0-1
 - Add six 4K Chroma wallpapers with light and dark variants
 

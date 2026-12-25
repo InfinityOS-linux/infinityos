@@ -23,9 +23,10 @@ mkdir -p "$output"
     spec="$top/SPECS/gnome-control-center.spec"
     dnf -qy builddep "$spec"
     grep -Eq "^%autosetup .*(-p1)" "$spec"
-    cp /source/maccurves-touchpad.patch "$top/SOURCES/"
+    cp /source/{maccurves-touchpad.patch,wallpapers.patch,infinity-wallpapers.inc} "$top/SOURCES/"
     sed -i -e "/^Vendor:/d" \
-      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nProvides: gnome-control-center-maccurves = 1\nPatch900: maccurves-touchpad.patch" "$spec"
+      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nProvides: gnome-control-center-maccurves = 1\nPatch900: maccurves-touchpad.patch\nSource902: infinity-wallpapers.inc\nPatch902: wallpapers.patch" "$spec"
+    sed -i "/^%autosetup /a install -m0644 %{SOURCE902} panels/background/infinity-wallpapers.inc" "$spec"
     rpmbuild -ba --define "_topdir $top" "$spec"
     cp "$top/SRPMS"/gnome-control-center-*.src.rpm /output/
     arch=$(uname -m)

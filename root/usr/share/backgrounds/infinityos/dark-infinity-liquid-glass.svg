@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1600 900">
+<title>Liquid Glass · dark</title>
+<defs><linearGradient id="base" x2="90%" y2="100%"><stop offset="0.000" stop-color="#080b24"/><stop offset="1.000" stop-color="#242256"/></linearGradient><linearGradient id="ink" x1="10%" y1="0%" x2="95%" y2="95%"><stop offset="0.000" stop-color="#6550db"/><stop offset="0.333" stop-color="#242256"/><stop offset="0.667" stop-color="#61caec"/><stop offset="1.000" stop-color="#6550db"/></linearGradient><linearGradient id="rim" x1="0%" y1="85%" x2="100%" y2="15%"><stop offset="0.000" stop-color="#242256"/><stop offset="0.250" stop-color="#6550db"/><stop offset="0.500" stop-color="#ffffff"/><stop offset="0.750" stop-color="#61caec"/><stop offset="1.000" stop-color="#242256"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#base)"/>
+<ellipse cx="500" cy="505" rx="330" ry="625" transform="rotate(-67 500 505)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="590" cy="484" rx="330" ry="625" transform="rotate(-53 590 484)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="680" cy="463" rx="330" ry="625" transform="rotate(-39 680 463)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="770" cy="442" rx="330" ry="625" transform="rotate(-25 770 442)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="860" cy="421" rx="330" ry="625" transform="rotate(-11 860 421)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="950" cy="400" rx="330" ry="625" transform="rotate(3 950 400)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="1040" cy="379" rx="330" ry="625" transform="rotate(17 1040 379)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="1130" cy="358" rx="330" ry="625" transform="rotate(31 1130 358)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+<ellipse cx="1220" cy="337" rx="330" ry="625" transform="rotate(45 1220 337)" fill="url(#ink)" fill-opacity=".29" stroke="url(#rim)" stroke-width="6"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1600 900">
+<title>Arctic · light</title>
+<defs><linearGradient id="base" x2="90%" y2="100%"><stop offset="0.000" stop-color="#f5feff"/><stop offset="1.000" stop-color="#bce9f7"/></linearGradient><linearGradient id="ink" x1="10%" y1="0%" x2="95%" y2="95%"><stop offset="0.000" stop-color="#67adce"/><stop offset="0.333" stop-color="#bce9f7"/><stop offset="0.667" stop-color="#6e8ed1"/><stop offset="1.000" stop-color="#67adce"/></linearGradient><linearGradient id="rim" x1="0%" y1="85%" x2="100%" y2="15%"><stop offset="0.000" stop-color="#bce9f7"/><stop offset="0.250" stop-color="#67adce"/><stop offset="0.500" stop-color="#ffffff"/><stop offset="0.750" stop-color="#6e8ed1"/><stop offset="1.000" stop-color="#bce9f7"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#base)"/>
+<path d="M0 560 L291 407 L716 528 L1095 240 L1344 418 L1600 349 V900 H0Z" fill="#6e8ed1" opacity=".63"/>
+<path d="M0 618 L239 505 L750 601 L1020 387 L1295 513 L1600 438 V900 H0Z" fill="#67adce" opacity=".63"/>
+<path d="M0 676 L187 603 L784 674 L945 534 L1246 608 L1600 527 V900 H0Z" fill="#bce9f7" opacity=".63"/>
+<path d="M0 734 L135 701 L818 747 L870 681 L1197 703 L1600 616 V900 H0Z" fill="#67adce" opacity=".63"/>
+<path d="M0 792 L83 799 L852 820 L795 828 L1148 798 L1600 705 V900 H0Z" fill="#f5feff" opacity=".63"/>
+</svg>

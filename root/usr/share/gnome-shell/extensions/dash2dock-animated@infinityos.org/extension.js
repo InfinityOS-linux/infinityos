@@ -523,11 +523,14 @@ export default class Dash2DockLiteExt extends Extension {
     }
 
     this._settings = this.getSettings(schemaId);
+    this._customIndicator = !!this._settings.get_user_value('running-indicator-color');
     this._settingsKeys = SettingsKeys();
 
     this._settingsKeys.connectSettings(this._settings, (name, value) => {
       let n = name.replace(/-/g, '_');
       this[n] = value;
+      if (name === 'running-indicator-color')
+        this._customIndicator = !!this._settings.get_user_value(name);
 
       // console.log(`${n} ${value}`);
 
@@ -1163,6 +1166,7 @@ export default class Dash2DockLiteExt extends Extension {
   }
 
   _updateStyle(disable) {
+    this._lightIndicator = this._getPreferredColorScheme() === 'light';
     let styles = [];
 
     let rads = [0, 8, 16, 20, 24, 28, 32, 36, 40, 42];

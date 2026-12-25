@@ -58,12 +58,12 @@
      rx="7"
      ry="7"
      id="rect7"
-     style="opacity:0.35;fill:#BA68C8" />
+     style="opacity:0.35;fill:#9991E3" />
   <circle
      cx="31"
      cy="13"
      r="10"
-     fill="#AB47BC"
+     fill="#40368D"
      id="circle376"
      style="opacity:0.25;fill:#000000;fill-opacity:1;stroke-width:1;filter:url(#filter932)" />
   <circle
@@ -71,5 +71,5 @@
      cy="12"
      r="10"
      id="circle14"
-     style="fill:#BA68C8;fill-opacity:1;stroke-width:1" />
+     style="fill:#9991E3;fill-opacity:1;stroke-width:1" />
 </svg>

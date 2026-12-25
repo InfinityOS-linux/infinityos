@@ -13,7 +13,7 @@ import {Controller} from './controller.js';
 import {ClipsPage} from './clips.js';
 import {VoiceSessions} from './voiceSessions.js';
 import {VoicePage} from './voice.js';
-import {WindowMotion} from './windowMotion.js';
+import {motionEnabled, revealTab, WindowMotion} from './windowMotion.js';
 import {WindowHistory, formattedTime, series, value} from './history.mjs';
 import {add, box, button, center, chart, glass, option, scale, section, text, toggle} from './widgets.js';
 import {DIRECTORY, Worker, request, displayMode} from './backend.js';
@@ -391,7 +391,7 @@ export class GameOverlay {
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
         this._endExit();
-        if (animate && this._motion && St.Settings.get().enable_animations) {
+        if (animate && this._motion && motionEnabled()) {
             this._closing = this._root;
             this._motion.hide(() => this._endExit());
         } else this._root?.destroy();
@@ -563,6 +563,7 @@ export class GameOverlay {
 
     _select(name) {
         if (!this._enabled(name)) return;
+        const previous = this._tab;
         this._retirePage();
         this._tab = name;
         if (this._tabs[name]) this._lastTab = name;
@@ -609,6 +610,10 @@ export class GameOverlay {
         }
         this._refresh();
         this._layout();
+        if (previous !== name && this._grab) {
+            const order = [...Object.keys(this._tabs), 'Clips', 'Shortcuts', 'Options', 'Customize', 'Mini', 'Sharecast', 'OBS'];
+            revealTab(this._page, order.indexOf(name) < order.indexOf(previous) ? -1 : 1);
+        }
     }
 
     _refresh() {

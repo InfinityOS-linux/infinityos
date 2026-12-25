@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1600 900">
+<title>Graphite · dark</title>
+<defs><linearGradient id="base" x2="90%" y2="100%"><stop offset="0.000" stop-color="#0b0d13"/><stop offset="1.000" stop-color="#292a34"/></linearGradient><linearGradient id="ink" x1="10%" y1="0%" x2="95%" y2="95%"><stop offset="0.000" stop-color="#5b6176"/><stop offset="0.333" stop-color="#292a34"/><stop offset="0.667" stop-color="#3a4055"/><stop offset="1.000" stop-color="#5b6176"/></linearGradient><linearGradient id="rim" x1="0%" y1="85%" x2="100%" y2="15%"><stop offset="0.000" stop-color="#292a34"/><stop offset="0.250" stop-color="#5b6176"/><stop offset="0.500" stop-color="#ffffff"/><stop offset="0.750" stop-color="#3a4055"/><stop offset="1.000" stop-color="#292a34"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#base)"/>
+<rect x="405" y="-700" width="1700" height="2050" rx="74" transform="rotate(-38 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="505" y="-700" width="1700" height="2050" rx="74" transform="rotate(-36 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="605" y="-700" width="1700" height="2050" rx="74" transform="rotate(-34 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="705" y="-700" width="1700" height="2050" rx="74" transform="rotate(-32 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="805" y="-700" width="1700" height="2050" rx="74" transform="rotate(-30 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="905" y="-700" width="1700" height="2050" rx="74" transform="rotate(-28 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="1005" y="-700" width="1700" height="2050" rx="74" transform="rotate(-26 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="1105" y="-700" width="1700" height="2050" rx="74" transform="rotate(-24 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="1205" y="-700" width="1700" height="2050" rx="74" transform="rotate(-22 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="1305" y="-700" width="1700" height="2050" rx="74" transform="rotate(-20 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+<rect x="1405" y="-700" width="1700" height="2050" rx="74" transform="rotate(-18 1080 500)" fill="url(#ink)" stroke="#0b0d13" stroke-width="2" opacity=".38"/>
+</svg>

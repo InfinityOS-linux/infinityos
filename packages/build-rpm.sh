@@ -9,7 +9,7 @@ case "$package" in
   infinity-updater) version=1.1.2 ;;
   infinityos-fluxcast) version=0.3.2 ;;
   infinityos-repos) version=1.0.0 ;;
-  infinityos-wallpapers) version=1.2.0 ;;
+  infinityos-wallpapers) version=1.3.0 ;;
   infinityos-ramdrive) version=1.1.0 ;;
   infinityos-shell-extensions) version=1.0.0 ;;
   *) echo "Unknown package: $package" >&2; exit 2 ;;
@@ -62,6 +62,7 @@ elif [[ "$package" == infinityos-wallpapers ]]; then
     "$work/source/$package-$version/usr/share/infinityos/login-logo.svg"
   install -m 0644 "$repo/root/etc/dconf/db/gdm.d/00-infinityos" \
     "$work/source/$package-$version/etc/dconf/db/gdm.d/00-infinityos"
+  install -m 0755 "$repo/root/usr/libexec/infinityos-wallpaper-pack" "$work/source/$package-$version/usr/libexec/"
   install -m 0755 "$repo/root/usr/libexec/infinityos-style-gdm" \
     "$work/source/$package-$version/usr/libexec/infinityos-style-gdm"
   install -m 0644 "$repo/root/usr/share/infinityos/background-catalog.xml" \
@@ -181,13 +182,11 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   install -Dm 0644 "$repo/root/etc/environment.d/91-infinityos-settings.conf" \
     "$source_root/etc/environment.d/91-infinityos-settings.conf"
   for variant in Light Dark; do
-    theme_css="usr/share/themes/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css"
-    install -Dm 0644 "$repo/root/$theme_css" "$source_root/$theme_css"
-  done
-  for gtk in gtk-3.0 gtk-4.0; do
-    theme_dir="usr/share/themes/Orchis-Purple-Dark-Compact/$gtk"
-    install -d "$source_root/$theme_dir"
-    install -m 0644 "$repo/root/$theme_dir/"{gtk.css,gtk-dark.css} "$source_root/$theme_dir/"
+    theme_dir="usr/share/themes/Orchis-Purple-${variant}-Compact"
+    for file in gnome-shell/gnome-shell.css gnome-shell/assets/{toggle-on,more-results}.svg \
+                gtk-2.0/gtkrc gtk-{3,4}.0/{gtk,gtk-dark}.css; do
+      install -Dm 0644 "$repo/root/$theme_dir/$file" "$source_root/$theme_dir/$file"
+    done
   done
   ln -s /usr/share/infinityos/gnome-defaults \
     "$source_root/etc/dconf/db/local.d/00-infinityos"

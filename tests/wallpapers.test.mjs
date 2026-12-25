@@ -55,7 +55,7 @@ test('Chroma offers six paired 4K PNG wallpapers in the GNOME catalog', () => {
   assert.equal(chroma.length, names.length);
   for (const [index, name] of names.entries()) {
     const entry = chroma[index];
-    assert.ok(entry.includes(`<name>${17 + index} Infinity OS — Chroma ${name}</name>`));
+    assert.ok(entry.includes(`<name>${19 + index} Infinity OS — Chroma ${name}</name>`));
     for (const [mode, tag] of [['light', 'filename'], ['dark', 'filename-dark']]) {
       const file = `${mode}-chroma-${name.toLowerCase()}.png`;
       assert.ok(entry.includes(`<${tag}>/usr/share/backgrounds/infinityos/${file}</${tag}>`), file);

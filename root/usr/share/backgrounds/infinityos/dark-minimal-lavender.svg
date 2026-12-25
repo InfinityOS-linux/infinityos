@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1600 900">
+<title>Lavender · dark</title>
+<defs><linearGradient id="base" x2="90%" y2="100%"><stop offset="0.000" stop-color="#101026"/><stop offset="1.000" stop-color="#282347"/></linearGradient><linearGradient id="ink" x1="10%" y1="0%" x2="95%" y2="95%"><stop offset="0.000" stop-color="#594986"/><stop offset="0.333" stop-color="#282347"/><stop offset="0.667" stop-color="#9f88dc"/><stop offset="1.000" stop-color="#594986"/></linearGradient><linearGradient id="rim" x1="0%" y1="85%" x2="100%" y2="15%"><stop offset="0.000" stop-color="#282347"/><stop offset="0.250" stop-color="#594986"/><stop offset="0.500" stop-color="#ffffff"/><stop offset="0.750" stop-color="#9f88dc"/><stop offset="1.000" stop-color="#282347"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#base)"/>
+<circle cx="1230" cy="835" r="750" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1196" cy="823" r="668" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1162" cy="811" r="586" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1128" cy="799" r="504" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1094" cy="787" r="422" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1060" cy="775" r="340" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="1026" cy="763" r="258" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+<circle cx="992" cy="751" r="176" fill="url(#ink)" opacity=".42" stroke="#101026" stroke-width="2"/>
+</svg>

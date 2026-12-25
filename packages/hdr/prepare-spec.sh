@@ -29,8 +29,9 @@ case "$name" in
   gnome-control-center)
     version=51.2.1
     grep -q '^%autosetup -p1 ' "$spec"
-    cp "$here/../gnome-control-center/maccurves-touchpad.patch" "$top/SOURCES/"
-    extra="Provides: gnome-control-center-maccurves = 1\nPatch900: maccurves-touchpad.patch\nRequires: infinityos-hdr-mutter = $run" ;;
+    cp "$here/../gnome-control-center/"{maccurves-touchpad.patch,wallpapers.patch,infinity-wallpapers.inc} "$top/SOURCES/"
+    sed -i '/^%autosetup -p1 /a install -m0644 %{SOURCE902} panels/background/infinity-wallpapers.inc' "$spec"
+    extra="Source902: infinity-wallpapers.inc\nPatch902: wallpapers.patch\nProvides: gnome-control-center-maccurves = 1\nPatch900: maccurves-touchpad.patch\nRequires: infinityos-hdr-mutter = $run" ;;
   *) exit 2 ;;
 esac
 [[ $(awk '/^Version:/ {print $2; exit}' "$spec") == "$version" ]]

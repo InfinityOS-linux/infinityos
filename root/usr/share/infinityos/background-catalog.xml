@@ -102,111 +102,192 @@
     <scolor>#d8c9ed</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>11 Infinity OS — Glass Light</name>
+    <name>11 Infinity OS — Glass</name>
     <filename>/usr/share/backgrounds/infinityos/infinityos-glass-light.jpg</filename>
-    <filename-dark>/usr/share/backgrounds/infinityos/infinityos-glass-light.jpg</filename-dark>
-    <options>zoom</options>
-    <shade_type>solid</shade_type>
-    <pcolor>#f2eaf6</pcolor>
-    <scolor>#c7b0df</scolor>
-  </wallpaper>
-  <wallpaper deleted="false">
-    <name>12 Infinity OS — Glass Dark</name>
-    <filename>/usr/share/backgrounds/infinityos/infinityos-glass-dark.jpg</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/infinityos-glass-dark.jpg</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#100b22</pcolor>
-    <scolor>#261341</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>13 Infinity OS — Topography Light</name>
+    <name>12 Infinity OS — Topography</name>
     <filename>/usr/share/backgrounds/infinityos/infinityos-topography-light.jpg</filename>
-    <filename-dark>/usr/share/backgrounds/infinityos/infinityos-topography-light.jpg</filename-dark>
-    <options>zoom</options>
-    <shade_type>solid</shade_type>
-    <pcolor>#f5eff2</pcolor>
-    <scolor>#b5a1d3</scolor>
-  </wallpaper>
-  <wallpaper deleted="false">
-    <name>14 Infinity OS — Topography Dark</name>
-    <filename>/usr/share/backgrounds/infinityos/infinityos-topography-dark.jpg</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/infinityos-topography-dark.jpg</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#121019</pcolor>
-    <scolor>#332448</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>15 Infinity OS — Prism Light</name>
+    <name>13 Infinity OS — Prism</name>
     <filename>/usr/share/backgrounds/infinityos/infinityos-prism-light.jpg</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/infinityos-prism-light.jpg</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#f0eff4</pcolor>
-    <scolor>#c4b7dc</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>16 Infinity OS — Orbits Dark</name>
+    <name>14 Infinity OS — Deep Orbit</name>
     <filename>/usr/share/backgrounds/infinityos/infinityos-orbits-dark.jpg</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/infinityos-orbits-dark.jpg</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#140d22</pcolor>
-    <scolor>#321b40</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>17 Infinity OS — Chroma Continuum</name>
+    <name>15 Infinity OS — Eclipse</name>
+    <filename>/usr/share/backgrounds/infinityos/space-eclipse.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/space-eclipse.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>16 Infinity OS — Saturn</name>
+    <filename>/usr/share/backgrounds/infinityos/space-saturn.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/space-saturn.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>17 Infinity OS — Nebula</name>
+    <filename>/usr/share/backgrounds/infinityos/space-nebula.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/space-nebula.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>18 Infinity OS — Lunar Horizon</name>
+    <filename>/usr/share/backgrounds/infinityos/space-lunar.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/space-lunar.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>19 Infinity OS — Chroma Continuum</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-continuum.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-continuum.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#f2f4ff</pcolor>
-    <scolor>#000010</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>18 Infinity OS — Chroma Solstice</name>
+    <name>20 Infinity OS — Chroma Solstice</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-solstice.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-solstice.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#fff6fa</pcolor>
-    <scolor>#120014</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>19 Infinity OS — Chroma Tide</name>
+    <name>21 Infinity OS — Chroma Tide</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-tide.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-tide.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#e5fcfa</pcolor>
-    <scolor>#001219</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>20 Infinity OS — Chroma Parallax</name>
+    <name>22 Infinity OS — Chroma Parallax</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-parallax.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-parallax.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#eff2fa</pcolor>
-    <scolor>#0b0e14</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>21 Infinity OS — Chroma Iris</name>
+    <name>23 Infinity OS — Chroma Iris</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-iris.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-iris.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#f3daff</pcolor>
-    <scolor>#10001b</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>22 Infinity OS — Chroma Horizon</name>
+    <name>24 Infinity OS — Chroma Horizon</name>
     <filename>/usr/share/backgrounds/infinityos/light-chroma-horizon.png</filename>
     <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-horizon.png</filename-dark>
     <options>zoom</options>
     <shade_type>solid</shade_type>
-    <pcolor>#e8f1ff</pcolor>
-    <scolor>#000108</scolor>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>25 Infinity OS — Sand</name>
+    <filename>/usr/share/backgrounds/infinityos/light-minimal-sand.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-minimal-sand.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>26 Infinity OS — Graphite</name>
+    <filename>/usr/share/backgrounds/infinityos/light-minimal-graphite.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-minimal-graphite.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>27 Infinity OS — Arctic</name>
+    <filename>/usr/share/backgrounds/infinityos/light-minimal-arctic.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-minimal-arctic.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>28 Infinity OS — Lavender</name>
+    <filename>/usr/share/backgrounds/infinityos/light-minimal-lavender.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-minimal-lavender.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>29 Infinity OS — Liquid Glass</name>
+    <filename>/usr/share/backgrounds/infinityos/light-infinity-liquid-glass.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-infinity-liquid-glass.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>30 Infinity OS — Infinity Aurora</name>
+    <filename>/usr/share/backgrounds/infinityos/light-infinity-aurora.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-infinity-aurora.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>31 Infinity OS — Crystal Loop</name>
+    <filename>/usr/share/backgrounds/infinityos/light-infinity-crystal-loop.svg</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-infinity-crystal-loop.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#17101f</pcolor>
+    <scolor>#0c0912</scolor>
   </wallpaper>
 </wallpapers>

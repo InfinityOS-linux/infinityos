@@ -233,9 +233,15 @@ export default class Smoke extends Extension {
             check(overlay._media && shows(overlay._page, 'System output'), 'key 6 did not open Media');
             check(!overlay._media._play.reactive && !overlay._record.visible, 'unexpected idle Media action');
             overlay._select('Voice');
+            const motionSettings = St.Settings.get();
+            if (motionSettings.enable_animations && motionSettings.reduced_motion !== St.ReducedMotion.REDUCE)
+                check(overlay._page.opacity < 255 && overlay._page.translation_x < 0, 'missing backward tab transition');
             overlay._select('Media');
             overlay._select('Performance');
             await wait();
+            check(overlay._page.opacity === 255 && !overlay._page.translation_x, 'rapid tab transition did not settle');
+            overlay._select('Performance');
+            check(overlay._page.opacity === 255, 'same-tab refresh replayed the transition');
             check(!overlay._media && !overlay._voice && !overlay._loadingMedia &&
                 !shows(overlay._page, 'System output'), 'retired page became active');
             overlay._select('Shortcuts');

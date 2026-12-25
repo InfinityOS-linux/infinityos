@@ -38,7 +38,7 @@ window.light-mode label.snapshot-ok { color: #146343; }
 window.light-mode label.snapshot-warning { color: #87450a; }
 window.infinity-window { background: transparent; }
 window.infinity-window image.config-icon { color: #b6a6d9; }
-window.infinity-window.light-mode image.config-icon { color: #715398; }
+window.infinity-window.light-mode image.config-icon { color: #40368D; }
 window.infinity-window label.config-badge { font-size: 12px; font-weight: 600; color: #c9b9f4; background: rgba(157,133,204,.16); padding: 3px 9px; border-radius: 12px; }
 window.infinity-window.light-mode label.config-badge { color: #593585; }
 window.infinity-window progressbar.config-meter trough, window.infinity-window progressbar.config-meter progress { min-height: 6px; border-radius: 3px; }
@@ -86,7 +86,7 @@ window.infinity-window.light-mode button.infinity-tab,
 window.infinity-window.light-mode button.infinity-tab label,
 window.infinity-window.light-mode button.infinity-tab image { color: #51445f; }
 window.infinity-window.light-mode button.infinity-tab:hover { background: #e5d9f2; }
-window.infinity-window.light-mode button.infinity-tab:checked { background: #604583; border-color: #604583; }
+window.infinity-window.light-mode button.infinity-tab:checked { background: #40368D; border-color: #40368D; }
 window.infinity-window.light-mode button.infinity-tab:checked label,
 window.infinity-window.light-mode button.infinity-tab:checked image { color: #ffffff; }
 window.infinity-window.light-mode button.infinity-close { background: #eee8f5; border-color: #d8cce4; color: #453651; }
@@ -94,7 +94,7 @@ window.infinity-window.light-mode button.infinity-close image { color: #453651; 
 window.infinity-window.light-mode button.infinity-close:hover { background: #e3d8ef; color: #291f36; }
 window.infinity-window.light-mode button.infinity-tab:focus-visible,
 window.infinity-window.light-mode button.infinity-action:focus-visible,
-window.infinity-window.light-mode button.infinity-close:focus-visible { outline: 2px solid #604583; }
+window.infinity-window.light-mode button.infinity-close:focus-visible { outline: 2px solid #40368D; }
 window.infinity-window.light-mode box.infinity-row,
 window.infinity-window.light-mode button.infinity-action { background: #f8f5fb; border-color: #e0d6ea; color: #291f36; }
 window.infinity-window.light-mode button.infinity-action image { color: #291f36; }

@@ -78,14 +78,14 @@ EOF
 
 /* Infinity OS GDM account picker v1 */
 .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item {
-  border: 2px solid #796296;
+  border: 2px solid #7770B7;
   border-radius: 999px;
   padding: 7px;
 }
 .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected,
 .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:hover,
 .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus {
-  border-color: #bb9ce5;
+  border-color: #9991E3;
   box-shadow: none !important;
 }
 /* GDM aligns the button to START. Give it the list width so its label
@@ -119,13 +119,13 @@ EOF
 .login-dialog StPasswordEntry.login-dialog-prompt-entry,
 .unlock-dialog StPasswordEntry.login-dialog-prompt-entry {
   border-radius: 999px;
-  box-shadow: inset 0 0 0 2px #796296;
+  box-shadow: inset 0 0 0 2px #7770B7;
 }
 .login-dialog StPasswordEntry.login-dialog-prompt-entry:hover,
 .login-dialog StPasswordEntry.login-dialog-prompt-entry:focus,
 .unlock-dialog StPasswordEntry.login-dialog-prompt-entry:hover,
 .unlock-dialog StPasswordEntry.login-dialog-prompt-entry:focus {
-  box-shadow: inset 0 0 0 2px #bb9ce5 !important;
+  box-shadow: inset 0 0 0 2px #9991E3 !important;
 }
 EOF
         changed=1
@@ -159,9 +159,14 @@ EOF
 }
 
 .login-dialog StPasswordEntry.login-dialog-prompt-entry:focus {
-  box-shadow: inset 0 0 0 2px #715098 !important;
+  box-shadow: inset 0 0 0 2px #40368D !important;
 }
 EOF
+        changed=1
+    fi
+    # Refresh the accents on already styled login resources, too.
+    if grep -Eq '#(bb9ce5|715098|796296)' "$css"; then
+        sed -i 's/#bb9ce5/#9991E3/g; s/#715098/#40368D/g; s/#796296/#7770B7/g' "$css"
         changed=1
     fi
     patched=$((patched + 1))

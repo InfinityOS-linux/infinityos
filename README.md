@@ -58,13 +58,19 @@ Use **Super** (the Windows key or ⌘ on a Mac keyboard) with these shortcuts.
 
 GNOME saves screenshots under **Pictures → Screenshots** and recordings under **Videos → Screencasts** by default. **Print Screen** still opens the screenshot toolbar, **Shift+Print Screen** captures the desktop, **Alt+Print Screen** captures the active window, and **Ctrl+Alt+Shift+R** opens the recording toolbar.
 
+## Wallpapers
+
+In **Settings → Appearance**, choose Infinity, Classic, Minimal, Space or GNOME. Light and dark versions share a tile. Open it for a full-screen preview, use the star to save a favorite or press **Esc** to leave your wallpaper unchanged. **Apply** follows the desktop light or dark style. **Recently used** keeps your last 12 selections.
+
+The rotation menu cycles through the current collection every 15 minutes, hour or day. Apply one wallpaper to stop rotation. The download menu adds **Outer planets** or **Silk** on request. The downloader verifies the files against their release checksums and stores them in the user's data directory.
+
 ## Infinity GameHub
 
 **Infinity GameHub is the built-in gaming overlay for the GNOME desktop.** Press **Ctrl+Shift+G** with your game in focus to check frame times, adjust game and voice chat volumes separately, or start a recording. Pin a small HUD to keep your counters visible while you play.
 
 To save a highlight after it happens, open **Recording**, choose 30, 60 or 120 seconds, select **Start replay** and pick a window or display in GNOME. When you want to keep a moment, choose **Save clip**. The buffer keeps running, and you can watch the saved replay in **Clips**.
 
-Use **1–6** to switch tabs and **Esc** or **Ctrl+Shift+G** to return to the game. Drag the title bar to reposition GameHub. The next session restores its relative position, independently of the pinned HUD. A violet wave darkens the screen on open and recedes on close unless desktop animations are disabled.
+Use **1–6** to switch tabs and **Esc** or **Ctrl+Shift+G** to return to the game. Drag the title bar to reposition GameHub. The next session restores its relative position, independently of the pinned HUD. A Dusk Violet wave darkens the screen on open and recedes on close. Tabs slide and fade in over 165 ms. Both effects respect reduced motion and the desktop animation setting.
 
 GameHub works over nested Gamescope windows. Standalone Gamescope sessions do not run the GNOME extension. When the built-in HDR launcher runs Gamescope on GNOME, InfinityOS selects the Steam Input layout for the focused Proton game. Switching away, locking or quitting restores normal Steam Input tracking. This leaves your desktop bindings and HDR settings unchanged.
 

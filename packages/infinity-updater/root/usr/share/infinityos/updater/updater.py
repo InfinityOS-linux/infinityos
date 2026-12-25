@@ -53,17 +53,17 @@ button.secondary { background: #322941; color: #f4edff; border-radius: 9px; padd
 button.secondary label { color: #f4edff; }
 .footer { background: #121116; border-top: 1px solid #3b3152; padding: 17px 24px; }
 .update-progress trough { min-height: 5px; background: #322941; border-radius: 999px; }
-.update-progress progress { min-height: 5px; background: #ad82e9; border-radius: 999px; }
+.update-progress progress { min-height: 5px; background: #9991E3; border-radius: 999px; }
 @keyframes infinity-updater-spin { to { transform: rotate(1turn); } }
 window.infinity-updater spinner {
   -gtk-icon-source: none;
   border: 4px solid #3b3152;
-  border-top-color: #ad82e9;
+  border-top-color: #9991E3;
   border-radius: 50%;
 }
 window.infinity-updater spinner:checked { animation: infinity-updater-spin 900ms linear infinite; }
 .state-title { font-size: 22px; font-weight: 700; color: #ffffff; }
-.state-icon { color: #ad82e9; }
+.state-icon { color: #9991E3; }
 window.infinity-updater.light-mode { background: #faf7ff; color: #241b31; }
 window.infinity-updater.light-mode .infinity-results,
 window.infinity-updater.light-mode .infinity-results viewport { background: #faf7ff; }
@@ -86,12 +86,12 @@ window.infinity-updater.light-mode button.secondary:hover { background: #ded2ea;
 window.infinity-updater.light-mode button.secondary:disabled { background: #e8e2ef; color: #665b72; }
 window.infinity-updater.light-mode button.secondary:disabled label { color: #665b72; }
 window.infinity-updater.light-mode button.primary:focus-visible,
-window.infinity-updater.light-mode button.secondary:focus-visible { outline: 2px solid #604583; }
+window.infinity-updater.light-mode button.secondary:focus-visible { outline: 2px solid #40368D; }
 window.infinity-updater.light-mode .footer { background: #faf7ff; border-color: #d7c9e7; }
 window.infinity-updater.light-mode .update-progress trough { background: #ddd1e9; }
-window.infinity-updater.light-mode .update-progress progress { background: #604583; }
-window.infinity-updater.light-mode spinner { border-color: #d7c9e7; border-top-color: #604583; }
-window.infinity-updater.light-mode .state-icon { color: #604583; }
+window.infinity-updater.light-mode .update-progress progress { background: #40368D; }
+window.infinity-updater.light-mode spinner { border-color: #d7c9e7; border-top-color: #40368D; }
+window.infinity-updater.light-mode .state-icon { color: #40368D; }
 window.infinity-updater button.restart { background: #675084; background-image: none; color: #ffffff; border-radius: 9px; padding: 9px 16px; font-weight: 700; }
 window.infinity-updater button.restart label { color: #ffffff; }
 window.infinity-updater button.restart:hover { background: #7b619b; }
@@ -105,7 +105,7 @@ window.infinity-updater.light-mode button.restart label { color: #241833; }
 window.infinity-updater.light-mode button.restart:hover { background: #ddd0ef; }
 window.infinity-updater.light-mode button.restart:disabled { background: #d8cce4; color: #554866; }
 window.infinity-updater.light-mode button.restart:disabled label { color: #554866; }
-window.infinity-updater.light-mode button.restart:focus-visible { outline: 2px solid #604583; }
+window.infinity-updater.light-mode button.restart:focus-visible { outline: 2px solid #40368D; }
 @keyframes infinity-action-glow {
   0%, 100% { box-shadow: 0 0 3px 0 rgba(173, 130, 233, 0.18); }
   50% { box-shadow: 0 0 10px 2px rgba(173, 130, 233, 0.38); }
@@ -163,7 +163,7 @@ window.infinity-updater.shell-backdrop button:focus-visible {
 }
 window.infinity-updater.shell-backdrop.light-mode button:focus-visible {
   outline: none;
-  border-color: #604583;
+  border-color: #40368D;
 }
 window.infinity-updater.shell-backdrop button.primary { padding: 7px 16px; }
 window.infinity-updater.shell-backdrop button.secondary,

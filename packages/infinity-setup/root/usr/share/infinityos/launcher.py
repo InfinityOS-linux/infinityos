@@ -64,7 +64,7 @@ button.infinity-tab { background: transparent; border: 1px solid transparent; bo
 button.infinity-tab label, button.infinity-tab image { color: #adb3c2; }
 button.infinity-tab:hover { background: rgba(255, 255, 255, 0.08); color: #f6f7fb; }
 button.infinity-tab:hover label, button.infinity-tab:hover image { color: #f6f7fb; }
-button.infinity-tab:checked { background: rgba(118, 92, 176, 0.85); border-color: rgba(176, 150, 232, 0.55); color: #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); }
+button.infinity-tab:checked { background: rgba(64, 54, 141, 0.85); border-color: rgba(153, 145, 227, 0.55); color: #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); }
 button.infinity-tab:checked label, button.infinity-tab:checked image { color: #ffffff; }
 button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: -2px; }
 window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(5, 7, 11, 0.34); }
@@ -75,9 +75,9 @@ window.infinity-window.light-mode separator.infinity-top-divider { background: #
 label.infinity-page-title { color: #f5f7fb; font-size: 19px; font-weight: 700; }
 box.infinity-row { background: rgba(8, 8, 8, 0.64); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; padding: 12px 14px; }
 box.infinity-row:hover { background: rgba(16, 16, 16, 0.64); border-color: rgba(255, 255, 255, 0.15); }
-label.infinity-section { color: #c7b4ea; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+label.infinity-section { color: #C2BEF6; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 label.infinity-app-name { color: #f5f7fb; font-weight: 700; }
-label.infinity-app-status { color: #b79de6; font-size: 11px; font-weight: 600; }
+label.infinity-app-status { color: #AEA8F2; font-size: 11px; font-weight: 600; }
 label.infinity-app-status.pending-install { color: #8ce0b3; }
 label.infinity-app-status.pending-remove { color: #ffb4bc; }
 window.infinity-window switch { min-width: 48px; min-height: 26px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.18); transition: all 150ms ease; }
@@ -87,10 +87,10 @@ window.infinity-window switch:checked:hover { background: #8c70ca; }
 window.infinity-window switch:disabled { opacity: 0.42; }
 window.infinity-window switch slider { min-width: 20px; min-height: 20px; margin: 2px; border-radius: 999px; background: #f4f5f8; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42); }
 window.infinity-window.light-mode switch { background: rgba(41, 31, 54, 0.16); border-color: rgba(41, 31, 54, 0.22); }
-window.infinity-window.light-mode switch:checked { background: #604583; border-color: #604583; }
-button.infinity-save { background: #785cb4; border: 1px solid #9b7fd4; color: white; border-radius: 10px; min-width: 124px; min-height: 40px; font-weight: 700; }
+window.infinity-window.light-mode switch:checked { background: #40368D; border-color: #40368D; }
+button.infinity-save { background: #5146A1; border: 1px solid #9991E3; color: white; border-radius: 10px; min-width: 124px; min-height: 40px; font-weight: 700; }
 button.infinity-save label { color: white; }
-button.infinity-save:hover { background: #886bc4; }
+button.infinity-save:hover { background: #6259AF; }
 button.infinity-save:disabled { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.08); color: #8c92a4; }
 button.infinity-save:disabled label { color: #8c92a4; }
 button.infinity-secondary { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; color: #e9ecf4; min-height: 40px; padding: 0 14px; font-weight: 600; }
@@ -102,9 +102,9 @@ button.infinity-close:hover { background: rgba(255, 255, 255, 0.15); color: whit
 box.infinity-footer { background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.09); padding-top: 12px; }
 label.infinity-muted { color: #a7adbd; }
 progressbar.infinity-install-progress trough { min-height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 0 0 22px 22px; }
-progressbar.infinity-install-progress progress { min-height: 5px; background: #9b7fd4; border-radius: 0 0 22px 22px; }
-button.infinity-link { color: #c7b4ea; }
-button.infinity-link label { color: #c7b4ea; }
+progressbar.infinity-install-progress progress { min-height: 5px; background: #9991E3; border-radius: 0 0 22px 22px; }
+button.infinity-link { color: #C2BEF6; }
+button.infinity-link label { color: #C2BEF6; }
 window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
 window.infinity-window.light-mode box.infinity-card { background: #ffffff; border-color: #d5c6e6; color: #291f36; box-shadow: 0 24px 72px rgba(30, 19, 44, 0.22); }
 window.infinity-window.light-mode label.infinity-page-title,
@@ -118,14 +118,14 @@ window.infinity-window.light-mode button.infinity-tab,
 window.infinity-window.light-mode button.infinity-tab label,
 window.infinity-window.light-mode button.infinity-tab image { color: #51445f; }
 window.infinity-window.light-mode button.infinity-tab:hover { background: #e5d9f2; }
-window.infinity-window.light-mode button.infinity-tab:checked { background: #604583; border-color: #604583; }
+window.infinity-window.light-mode button.infinity-tab:checked { background: #40368D; border-color: #40368D; }
 window.infinity-window.light-mode button.infinity-tab:checked label,
 window.infinity-window.light-mode button.infinity-tab:checked image { color: #ffffff; }
 window.infinity-window.light-mode box.infinity-row { background: #f8f5fb; border-color: #e0d6ea; }
 window.infinity-window.light-mode box.infinity-row:hover { background: #f0e9f7; border-color: #baa4cf; }
 window.infinity-window.light-mode label.infinity-section,
 window.infinity-window.light-mode label.infinity-app-status { color: #654287; }
-window.infinity-window.light-mode button.infinity-save { background: #604583; border-color: #604583; }
+window.infinity-window.light-mode button.infinity-save { background: #40368D; border-color: #40368D; }
 window.infinity-window.light-mode button.infinity-save:hover { background: #4d356e; }
 window.infinity-window.light-mode button.infinity-save:disabled { background: #d8cce4; border-color: #d8cce4; color: #554866; }
 window.infinity-window.light-mode button.infinity-save:disabled label { color: #554866; }
@@ -137,10 +137,10 @@ window.infinity-window.light-mode button.infinity-close image { color: #453651; 
 window.infinity-window.light-mode button.infinity-close:hover { background: #e3d8ef; color: #291f36; }
 window.infinity-window.light-mode button.infinity-tab:focus-visible,
 window.infinity-window.light-mode button.infinity-save:focus-visible,
-window.infinity-window.light-mode button.infinity-close:focus-visible { outline: 2px solid #604583; }
+window.infinity-window.light-mode button.infinity-close:focus-visible { outline: 2px solid #40368D; }
 window.infinity-window.light-mode box.infinity-footer { border-color: #e0d6ea; }
 window.infinity-window.light-mode progressbar.infinity-install-progress trough { background: #e4d9ed; }
-window.infinity-window.light-mode progressbar.infinity-install-progress progress { background: #604583; }
+window.infinity-window.light-mode progressbar.infinity-install-progress progress { background: #40368D; }
 window.infinity-window.light-mode button.infinity-link,
 window.infinity-window.light-mode button.infinity-link label { color: #58347d; }
 box.infinity-modal-scrim { background: rgba(4, 6, 10, 0.54); }
@@ -161,8 +161,8 @@ box.infinity-review .dialog-action-box { border-top: 1px solid rgba(255, 255, 25
 box.infinity-review button.review-back { min-width: 96px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #e9ecf4; font-weight: 600; box-shadow: none; background-image: none; }
 box.infinity-review button.review-back:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); }
 box.infinity-review button.review-back label { color: #e9ecf4; }
-box.infinity-review button.review-confirm { min-width: 116px; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #785cb4; border: 1px solid #9b7fd4; color: white; font-weight: 700; box-shadow: none; background-image: none; }
-box.infinity-review button.review-confirm:hover { background: #886bc4; }
+box.infinity-review button.review-confirm { min-width: 116px; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #5146A1; border: 1px solid #9991E3; color: white; font-weight: 700; box-shadow: none; background-image: none; }
+box.infinity-review button.review-confirm:hover { background: #6259AF; }
 box.infinity-review button.review-confirm label { color: white; }
 box.infinity-review .error-header-icon { color: #ffb9be; background: rgba(255, 110, 125, 0.16); border-radius: 12px; padding: 10px; }
 box.infinity-review .error-log { padding: 12px 14px; font-family: monospace; font-size: 12px; }
@@ -182,7 +182,7 @@ box.infinity-review.light-mode .review-note { color: #51445f; background: #f0eaf
 box.infinity-review.light-mode button.review-back { background: #f2edf8; border-color: #d8cce4; color: #3c2e4d; }
 box.infinity-review.light-mode button.review-back:hover { background: #e5d9f2; }
 box.infinity-review.light-mode button.review-back label { color: #3c2e4d; }
-box.infinity-review.light-mode button.review-confirm { background: #604583; border-color: #604583; }
+box.infinity-review.light-mode button.review-confirm { background: #40368D; border-color: #40368D; }
 box.infinity-review.light-mode button.review-confirm:hover { background: #4d356e; }
 box.infinity-review.light-mode button.review-confirm label { color: white; }
 """

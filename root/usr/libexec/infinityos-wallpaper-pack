@@ -1,0 +1,53 @@
+#!/usr/bin/python3 -I
+"""Download only explicitly requested, release-pinned wallpaper pairs."""
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+from urllib.request import urlopen
+
+BASE = "https://raw.githubusercontent.com/InfinityOS-linux/infinityos/main/assets/wallpaper-packs/"
+PACKS = {
+    "planets": {
+        "neptune.jpg": "f5ddbea174c7b4db0807559bdc35a7ab76c7c827435593213e0a2c071ea353ea",
+        "umbra.jpg": "7e0d849d3f7f82e2036285bec96338a8fcdd40e03e69dc069e94dbbe1306040c",
+    },
+    "silk": {
+        "zenith.jpg": "920bded5143bb6c12b099fb632bb251111ee3c74a54f4a760769fb66bbb75b88",
+        "daybreak.jpg": "5f0cafa15c8b1532cf3b85f8a65d908d0e958819c1f74f1d03b405bb224f42fb",
+    },
+}
+LIMIT = 4 * 1024 * 1024
+
+
+def install(pack, folder, fetch=urlopen):
+    files = PACKS[pack]
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        for name, digest in files.items():
+            dest = folder / name
+            if dest.exists():
+                if dest.is_symlink() or not dest.is_file() or dest.stat().st_size > LIMIT:
+                    raise ValueError("Unexpected destination")
+                if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
+                    raise ValueError("Refusing to overwrite a modified wallpaper")
+                continue
+            with fetch(BASE + name, timeout=20) as response:
+                data = response.read(LIMIT + 1)
+            if len(data) > LIMIT or hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("Invalid collection image")
+            (Path(temp) / name).write_bytes(data)
+        # Expose only complete, checked downloads. Never replace a user's file.
+        for image in Path(temp).iterdir():
+            os.link(image, folder / image.name)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in PACKS:
+        sys.exit("Choose planets or silk")
+    home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    try:
+        install(sys.argv[1], home / "infinityos/wallpapers")
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

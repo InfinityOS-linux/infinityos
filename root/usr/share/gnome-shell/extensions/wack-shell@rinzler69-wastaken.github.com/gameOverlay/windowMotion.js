@@ -13,15 +13,34 @@ function paintWave(area) {
         const cx = width / 2, cy = height / 2;
         const ink = new Cairo.RadialGradient(cx, cy, 0, cx, cy, cx);
         for (const [at, red, green, blue, alpha] of [
-            [0, 2, 2, 9, .79], [.80, 2, 2, 9, .79], [.87, 12, 6, 27, .79],
-            [.905, 42, 17, 99, .74], [.929, 95, 37, 206, .76],
-            [.939, 161, 99, 255, .86], [.942, 234, 207, 255, .92],
-            [.945, 181, 135, 255, .74], [.951, 139, 66, 249, .43],
-            [.97, 129, 43, 243, .14], [1, 126, 55, 248, 0],
+            // Dusk Violet, from the deep #40368D band through the #9991E3 rim.
+            [0, 2, 2, 9, .79], [.80, 2, 2, 9, .79], [.87, 11, 12, 31, .79],
+            [.905, 34, 30, 82, .74], [.929, 64, 54, 141, .82],
+            [.939, 153, 145, 227, .90], [.942, 224, 222, 255, .92],
+            [.945, 153, 145, 227, .80], [.951, 113, 104, 199, .46],
+            [.97, 81, 72, 163, .16], [1, 64, 54, 141, 0],
         ]) ink.addColorStopRGBA(at, red / 255, green / 255, blue / 255, alpha);
         cr.setSource(ink);
         cr.paint();
     } finally { cr.$dispose(); }
+}
+
+export function motionEnabled() {
+    const settings = St.Settings.get();
+    return settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE;
+}
+
+// Keep one live page. In particular, never retain a snapshot of the OBS password
+// or wait for an outgoing animation before releasing voice and media resources.
+export function revealTab(page, direction) {
+    page.remove_all_transitions();
+    page.opacity = 255;
+    page.translation_x = 0;
+    if (!motionEnabled()) return;
+    const rtl = page.get_text_direction() === Clutter.TextDirection.RTL;
+    page.translation_x = (rtl ? -1 : 1) * direction * 14 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    page.opacity = 72;
+    page.ease({opacity: 255, translation_x: 0, duration: 165, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
 }
 
 function inert(actor) {
@@ -133,7 +152,7 @@ export class WindowMotion {
     }
 
     show() {
-        if (St.Settings.get().enable_animations) this._animate(true, () => this._settle());
+        if (motionEnabled()) this._animate(true, () => this._settle());
     }
 
     hide(done) {

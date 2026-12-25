@@ -440,7 +440,7 @@ class Wizard(Adw.Application):
 
     def welcome(self):
         title = style(Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER), "wizard-title")
-        title.set_markup(tr('Welcome to Infinity<span foreground="#c5a0f4">OS</span> {version}').format(
+        title.set_markup(tr('Welcome to Infinity<span foreground="#B7B1F7">OS</span> {version}').format(
             version=release_label()).rstrip())
         self.body.append(title)
         self.body.append(style(Gtk.Label(

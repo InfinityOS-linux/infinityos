@@ -100,6 +100,9 @@ export const DockItemDotsOverlay = GObject.registerClass(
       let options = extension.running_indicator_style_options;
       let running_indicator_style = options[extension.running_indicator_style];
       let running_indicator_color = extension.running_indicator_color;
+      // Preserve explicit colors chosen in Dock preferences.
+      if (!extension._customIndicator && extension._lightIndicator)
+        running_indicator_color = [64 / 255, 54 / 255, 141 / 255, 1];
 
       renderer.set_state({
         count: appCount,

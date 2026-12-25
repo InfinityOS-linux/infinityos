@@ -40,8 +40,8 @@
   --infinity-border: #3c3546;
   --infinity-text: #f7f2ff;
   --infinity-muted: #c0b5d0;
-  --infinity-accent: #c7a8f2;
-  --infinity-active: #7552a7;
+  --infinity-accent: #9991E3;
+  --infinity-active: #40368D;
 }
 
 /* PatternFly uses tokens for many nested surfaces. Brand the tokens as well as
@@ -71,17 +71,17 @@ body,
   --pf-t--global--border--color--high-contrast: var(--infinity-border);
   --pf-t--global--border--color--brand--default: var(--infinity-border);
   --pf-t--global--border--color--brand--hover: var(--infinity-accent);
-  --pf-t--global--border--color--brand--clicked: #dfc9ff;
+  --pf-t--global--border--color--brand--clicked: #C5C1F9;
   --pf-t--global--text--color--regular: var(--infinity-text);
   --pf-t--global--text--color--subtle: var(--infinity-muted);
   --pf-t--global--text--color--placeholder: #a99ab9;
   --pf-t--global--text--color--brand--default: var(--infinity-accent);
   --pf-t--global--text--color--brand--hover: #e4d3ff;
-  --pf-t--global--text--color--brand--clicked: #dfc9ff;
+  --pf-t--global--text--color--brand--clicked: #C5C1F9;
   --pf-t--global--text--color--link--default: var(--infinity-accent);
   --pf-t--global--text--color--link--hover: #e4d3ff;
   --pf-t--global--color--brand--default: var(--infinity-active);
-  --pf-t--global--color--brand--hover: #8562b3;
+  --pf-t--global--color--brand--hover: #554AA7;
   --pf-t--global--color--brand--clicked: #684594;
   --pf-t--global--text--color--on-brand--default: #fff;
   --pf-t--global--text--color--on-brand--hover: #fff;
@@ -471,7 +471,7 @@ textarea {
 }
 
 #installation-wizard .pf-v6-c-button.pf-m-primary:hover {
-  background: #8562b3 !important;
+  background: #554AA7 !important;
 }
 
 #installation-wizard .pf-v6-c-button.pf-m-secondary,
@@ -716,8 +716,8 @@ body .pf-v6-c-modal-box .pf-v6-c-button.pf-m-primary {
 
 #app .pf-v6-c-button.pf-m-primary:hover,
 body .pf-v6-c-modal-box .pf-v6-c-button.pf-m-primary:hover {
-  background: #8562b3;
-  border-color: #8562b3;
+  background: #554AA7;
+  border-color: #554AA7;
 }
 
 #app .pf-v6-c-button:is(.pf-m-secondary, .pf-m-tertiary, .pf-m-control),
@@ -1129,7 +1129,7 @@ body:has(#installation-quit-confirm-dialog) .pf-v6-c-backdrop {
 }
 
 #installation-quit-confirm-cancel-btn:hover {
-  background: #8562b3 !important;
+  background: #554AA7 !important;
 }
 
 /* Center 44px controls within the 64px installer header. */
