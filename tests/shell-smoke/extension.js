@@ -33,6 +33,7 @@ import {Integrations} from '../dash2dock-animated@infinityos.org/integrations.js
 import {DashBlur} from '../blur-my-shell@aunetx/components/dash_to_dock.js';
 import {Connections} from '../blur-my-shell@aunetx/conveniences/connections.js';
 import {DockIcon, DockBackground, DockItemDotsOverlay} from '../dash2dock-animated@infinityos.org/dockItems.js';
+import {DockItemList} from '../dash2dock-animated@infinityos.org/dockItemMenu.js';
 import {Animator} from '../dash2dock-animated@infinityos.org/animator.js';
 import {Dot} from '../dash2dock-animated@infinityos.org/apps/dot.js';
 import {PanelBlur} from '../blur-my-shell@aunetx/components/panel.js';
@@ -58,6 +59,62 @@ export default class Smoke extends Extension {
             this.run().catch(error => { console.error(`INFINITY_SMOKE_FAIL ${error.message} ${error.stack}`); });
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    async _testDownloadsFan() {
+        // Model the Wayland surface underneath the Shell artwork. The file
+        // rectangles must reach that surface but gaps must dismiss the fan.
+        const seat = global.stage.get_context().get_backend().get_default_seat();
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const area = new St.Widget({reactive: true, width: global.stage.width, height: global.stage.height});
+        Main.uiGroup.add_child(area);
+        const renderer = new St.Widget({x: 600, y: 700, width: 48, height: 48});
+        area.add_child(renderer);
+        const target = {_icon: {}, _renderer: renderer, _label: new St.Label()};
+        renderer._icon = target._icon;
+        const dock = {
+            _downloadsIcon: target, _monitor: {geometry_scale: 1}, _iconSizeScaledDown: 48,
+            _position: 'bottom', extension: {items_pullout_angle: 1, downloads_icon_rotate_labels: false},
+            _destroyList: Dock.prototype._destroyList, _updateIconEffect() {}, _beginAnimation() {},
+        };
+        const frame = () => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+            resolve(); return GLib.SOURCE_REMOVE;
+        }));
+        const pick = (x, y) => global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+        let leaked = false;
+        area.connect('button-press-event', () => { leaked = true; return Clutter.EVENT_STOP; });
+        seat.inhibit_unfocus();
+        try {
+            const list = dock._list = new DockItemList();
+            list.dock = dock;
+            Main.uiGroup.add_child(list);
+            list.slideIn(target, [{name: 'Open Downloads', icon: 'folder-download'},
+                {name: 'A', icon: 'text-x-generic'}, {name: 'B', icon: 'text-x-generic'}], 72);
+            await frame();
+            list.animate(600);
+            await frame();
+            const [open, ...files] = list._box.get_children();
+            list.handOffRows([[500, 530, 155, 52], [470, 455, 190, 52]], files);
+            await frame();
+            check(pick(620, 550) === area && pick(530, 480) === area, 'Downloads intercepted a native file row');
+            check(pick(624, 659) === open._icon, 'folder action disappeared');
+            for (const [x, y] of [[120, 310], [610, 520], [624, 724]])
+                check(list.contains(pick(x, y)), 'Downloads has an outside click hole');
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), 610, 520);
+            await frame();
+            for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
+                pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+                await frame();
+            }
+            check(list._hidden && !leaked, 'press between file rows did not dismiss Downloads exclusively');
+            list.animate(600);
+            check(!dock._list && renderer.opacity === 255, 'closing Downloads did not restore its launcher');
+        } finally {
+            dock._destroyList();
+            target._label.destroy();
+            area.destroy();
+            seat.uninhibit_unfocus();
+        }
     }
 
     async run() {
@@ -1435,6 +1492,7 @@ export default class Smoke extends Extension {
                 'Night Light must stay hidden in Quick Settings while responding to display settings');
         }
         this.disable();
+        await this._testDownloadsFan();
         // Isolate virtual input from the geometry, menu and GTK checks above.
         // Hold the real pointer still over a Shell surface. Cursor assets can
         // contain many frames yet still appear static in the running compositor.

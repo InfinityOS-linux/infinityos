@@ -5,6 +5,7 @@ import { trySpawnCommandLine } from './utils.js';
 import { DownloadDrag } from './downloadDrag.js';
 import { downloadsFan, folderItemsOrOpen } from './folderClick.js';
 
+import Cairo from 'cairo';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -29,13 +30,32 @@ export const DockItemList = GObject.registerClass(
       this._labels = null;
 
       this.connect('destroy', () => this._dragSource?.destroy());
-      this.connect('button-press-event', (obj, evt) => {
-        if (!this._box || !this._box.get_children().length) {
-          return Clutter.EVENT_PROPAGATE;
-        }
+      this._dismissOnPress(this);
+    }
+
+    _dismissOnPress(actor) {
+      actor.connect('button-press-event', () => {
         this.slideOut();
-        return Clutter.EVENT_PROPAGATE;
+        return Clutter.EVENT_STOP;
       });
+    }
+
+    // Mutter routes a press over a Wayland client directly to that client.
+    // Keep Shell input everywhere except the exact rows owned by DING.
+    handOffRows(rows, items) {
+      const outside = new Cairo.Region();
+      outside.unionRectangle({x: 0, y: 0, width: this.width, height: this.height});
+      for (const [x, y, width, height] of rows)
+        outside.subtractRectangle({x: x - this.x, y: y - this.y, width, height});
+
+      for (let i = 0; i < outside.numRectangles(); i++) {
+        const area = new St.Widget({...outside.getRectangle(i), reactive: true});
+        this._dismissOnPress(area);
+        this.insert_child_at_index(area, 0);
+      }
+      this.reactive = false;
+      for (const item of items)
+        item._icon.reactive = item._label.reactive = false;
     }
 
     static createItem(dock, f) {
@@ -118,10 +138,18 @@ export const DockItemList = GObject.registerClass(
       this.opacity = 0;
 
       let dock = this.dock;
-      this.x = dock._monitor.x;
-      this.y = dock._monitor.y;
-      this.width = dock._monitor.width;
-      this.height = dock._monitor.height;
+      if (target === dock._downloadsIcon) {
+        this.set_size(global.stage.width, global.stage.height);
+        global.stage.connectObject('captured-event', (_, event) => {
+          if (this._hidden || event.type() !== Clutter.EventType.KEY_PRESS || event.get_key_symbol() !== Clutter.KEY_Escape)
+            return Clutter.EVENT_PROPAGATE;
+          this.slideOut();
+          return Clutter.EVENT_STOP;
+        }, this);
+      } else {
+        this.set_position(dock._monitor.x, dock._monitor.y);
+        this.set_size(dock._monitor.width, dock._monitor.height);
+      }
 
       this._hidden = false;
       this.reactive = true;
@@ -221,6 +249,7 @@ export const DockItemList = GObject.registerClass(
     slideOut() {
       if (this._hidden) return;
       this._hidden = true;
+      this.pressed = null;
       this._dragSource?.destroy();
       this._dragSource = null;
       this.reactive = true;

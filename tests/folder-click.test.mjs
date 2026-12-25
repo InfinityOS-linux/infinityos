@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { downloadsFan, fanLabel, folderItemsOrOpen, fanFrame, fanDuration } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
+import { downloadsFan, fanLabel, folderItemsOrOpen, fanFrame, fanDuration, fanTime } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
 
 test('empty Downloads opens the folder', async () => {
   let files;
@@ -98,4 +98,18 @@ test('the Downloads cover opens first and the outermost file leaves before the f
       }
     }
   }
+});
+
+test('dismissal retraces a full or interrupted fan at the opening speed', () => {
+  const end = fanDuration(6);
+  for (const start of [45, 217, end]) {
+    let elapsed = fanTime(0, end, start, false, false);
+    for (let ms = start; ms > 0; ms -= 16) {
+      assert.equal(elapsed, ms);
+      elapsed = fanTime(elapsed, end, 16, true, false);
+    }
+    assert.equal(elapsed, 0);
+  }
+  assert.equal(fanTime(0, end, 16, false, true), end);
+  assert.equal(fanTime(end, end, 16, true, true), 0);
 });

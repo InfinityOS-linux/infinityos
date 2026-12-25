@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -56,25 +55,7 @@ export class DownloadDrag {
       this.timer = 0;
       this.window = actor.meta_window;
       this.unmanaged = this.window.connect('unmanaged', () => list.slideOut());
-      list.reactive = false;
-      for (const item of items)
-        item._icon.reactive = item._label.reactive = false;
-      this.capture = global.stage.connect('captured-event', (_, event) => {
-        if (event.type() === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape) {
-          list.slideOut();
-          return Clutter.EVENT_STOP;
-        }
-        if (event.type() === Clutter.EventType.BUTTON_PRESS) {
-          const [x, y] = event.get_coords();
-          const source = global.stage.get_event_actor(event);
-          if (!(source && list.contains(source)) &&
-              !this.rows.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h)) {
-            list.slideOut();
-            return Clutter.EVENT_STOP;
-          }
-        }
-        return Clutter.EVENT_PROPAGATE;
-      });
+      list.handOffRows(this.rows, items);
       return GLib.SOURCE_REMOVE;
     });
   }
@@ -82,7 +63,6 @@ export class DownloadDrag {
   destroy() {
     if (!this.app) return;
     if (this.timer) GLib.Source.remove(this.timer);
-    if (this.capture) global.stage.disconnect(this.capture);
     if (this.window) this.window.disconnect(this.unmanaged);
     Main.overview.disconnect(this.overview);
     Main.sessionMode.disconnect(this.session);

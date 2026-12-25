@@ -40,6 +40,11 @@ const ease = t => 1 - (1 - clamp(t)) ** 3;
 const spread = count => Math.min(150, (count - 1) * 28);
 export const fanDuration = count => 360 + spread(count);
 
+export function fanTime(elapsed, duration, dt, closing, instant) {
+  if (instant) return closing ? 0 : duration;
+  return Math.max(0, Math.min(duration, elapsed + (closing ? -dt : dt)));
+}
+
 export function fanFrame(ms, count, index) {
   const lag = count > 1 ? spread(count) * (1 - index / (count - 1)) : 0;
   const t = clamp((ms - 100 - lag) / 260);

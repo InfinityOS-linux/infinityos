@@ -2,7 +2,7 @@
 import Gio from 'gi://Gio';
 import Rsvg from 'gi://Rsvg?version=2.0';
 import St from 'gi://St';
-import {fanDuration, fanFrame, fanLabel} from './folderClick.js';
+import {fanDuration, fanFrame, fanLabel, fanTime} from './folderClick.js';
 
 const viewport = new Rsvg.Rectangle({x: 0, y: 0, width: 64, height: 64});
 let artwork;
@@ -83,8 +83,7 @@ export class DownloadsMotion {
     }
     const settings = St.Settings.get();
     const instant = !settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE;
-    const delta = instant ? this.duration : dt * (list._hidden ? 1.55 : 1);
-    this.elapsed = Math.max(0, Math.min(this.duration, this.elapsed + (list._hidden ? -delta : delta)));
+    this.elapsed = fanTime(this.elapsed, this.duration, dt, list._hidden, instant);
     const [left, top] = actor.get_transformed_position();
     const [width, height] = actor.get_transformed_size();
     if (width <= 0 || height <= 0) {
