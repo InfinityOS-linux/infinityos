@@ -1,5 +1,5 @@
 Name:           infinityos-wallpapers
-Version:        1.1.0
+Version:        1.2.0
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS desktop wallpapers
 License:        GPL-3.0-or-later
@@ -42,6 +42,9 @@ rm -f /usr/share/gnome-background-properties/adwaita.xml
 /usr/libexec/infinityos-style-gdm
 
 %changelog
+* Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.2.0-1
+- Add six 4K Chroma wallpapers with light and dark variants
+
 * Tue Oct 20 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.0-1
 - Add six 4K wallpapers and hide the blue GNOME Adwaita chooser tile
 

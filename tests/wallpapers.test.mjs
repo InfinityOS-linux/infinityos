@@ -46,3 +46,23 @@ test('Horyzont is the desktop and live initial setup default', () => {
   assert.ok(read('root/usr/share/infinityos/gnome-defaults')
     .includes("picture-uri='file:///usr/share/backgrounds/infinityos/light-02-horyzont.svg'"));
 });
+
+test('Chroma offers six paired 4K PNG wallpapers in the GNOME catalog', () => {
+  const catalog = read('root/usr/share/infinityos/background-catalog.xml');
+  const chroma = catalog.split('<wallpaper deleted="false">')
+    .filter(entry => entry.includes('Infinity OS — Chroma '));
+  const names = ['Continuum', 'Solstice', 'Tide', 'Parallax', 'Iris', 'Horizon'];
+  assert.equal(chroma.length, names.length);
+  for (const [index, name] of names.entries()) {
+    const entry = chroma[index];
+    assert.ok(entry.includes(`<name>${17 + index} Infinity OS — Chroma ${name}</name>`));
+    for (const [mode, tag] of [['light', 'filename'], ['dark', 'filename-dark']]) {
+      const file = `${mode}-chroma-${name.toLowerCase()}.png`;
+      assert.ok(entry.includes(`<${tag}>/usr/share/backgrounds/infinityos/${file}</${tag}>`), file);
+      const png = readFileSync(join(repo, folder, file));
+      assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', file);
+      assert.equal(png.readUInt32BE(16), 3840, file);
+      assert.equal(png.readUInt32BE(20), 2160, file);
+    }
+  }
+});

@@ -155,4 +155,58 @@
     <pcolor>#140d22</pcolor>
     <scolor>#321b40</scolor>
   </wallpaper>
+  <wallpaper deleted="false">
+    <name>17 Infinity OS — Chroma Continuum</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-continuum.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-continuum.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#f2f4ff</pcolor>
+    <scolor>#000010</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>18 Infinity OS — Chroma Solstice</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-solstice.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-solstice.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#fff6fa</pcolor>
+    <scolor>#120014</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>19 Infinity OS — Chroma Tide</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-tide.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-tide.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#e5fcfa</pcolor>
+    <scolor>#001219</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>20 Infinity OS — Chroma Parallax</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-parallax.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-parallax.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#eff2fa</pcolor>
+    <scolor>#0b0e14</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>21 Infinity OS — Chroma Iris</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-iris.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-iris.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#f3daff</pcolor>
+    <scolor>#10001b</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>22 Infinity OS — Chroma Horizon</name>
+    <filename>/usr/share/backgrounds/infinityos/light-chroma-horizon.png</filename>
+    <filename-dark>/usr/share/backgrounds/infinityos/dark-chroma-horizon.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#e8f1ff</pcolor>
+    <scolor>#000108</scolor>
+  </wallpaper>
 </wallpapers>

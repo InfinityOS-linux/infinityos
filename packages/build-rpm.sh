@@ -9,7 +9,7 @@ case "$package" in
   infinity-updater) version=1.1.2 ;;
   infinityos-fluxcast) version=0.3.2 ;;
   infinityos-repos) version=1.0.0 ;;
-  infinityos-wallpapers) version=1.1.0 ;;
+  infinityos-wallpapers) version=1.2.0 ;;
   infinityos-ramdrive) version=1.1.0 ;;
   infinityos-shell-extensions) version=1.0.0 ;;
   *) echo "Unknown package: $package" >&2; exit 2 ;;
