@@ -47,7 +47,7 @@ export class DownloadsMotion {
     const dock = list.dock;
     const vertical = dock._position === 'left' || dock._position === 'right';
     this.labelsRight = dock._position === 'left';
-    const belowCenter = vertical && list._target._renderer.get_transformed_position()[1] + this.size / 2 >
+    const belowCenter = vertical && (list._target._renderer ?? list._target).get_transformed_position()[1] + this.size / 2 >
       dock._monitor.y + dock._monitor.height / 2;
     const direction = vertical ? (belowCenter ? -1 : 1) : (dock._position === 'top' ? 1 : -1);
     const turn = vertical ? 0 : 2.5 * dock.extension.items_pullout_angle;

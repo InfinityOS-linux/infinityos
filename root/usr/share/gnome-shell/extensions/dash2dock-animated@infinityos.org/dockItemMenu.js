@@ -72,8 +72,19 @@ export const DockItemList = GObject.registerClass(
             return Clutter.EVENT_PROPAGATE;
           const [x, y] = event.get_coords();
           const picked = stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
-          if (!picked || !target.contains(picked))
-            return Clutter.EVENT_PROPAGATE;
+          if (!picked) return Clutter.EVENT_PROPAGATE;
+          if (!target.contains(picked)) {
+            // The magnified icon is a non-reactive clone. Its painted bounds
+            // can extend over the app grid, outside the original hit target.
+            const actor = target._renderer;
+            if (!actor?.mapped || actor._icon !== target._icon ||
+                !(Main.layoutManager.overviewGroup.contains(picked) || dock.contains(picked)))
+              return Clutter.EVENT_PROPAGATE;
+            const [left, top] = actor.get_transformed_position();
+            const [width, height] = actor.get_transformed_size();
+            if (x < left || x >= left + width || y < top || y >= top + height)
+              return Clutter.EVENT_PROPAGATE;
+          }
           target._onClick();
           return Clutter.EVENT_STOP;
         }, target);

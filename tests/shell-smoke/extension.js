@@ -77,12 +77,19 @@ export default class Smoke extends Extension {
         const services = {_downloadFiles: [{name: 'notes', icon: 'text-x-generic', path: '/tmp/notes', index: 0}],
             async checkDownloads() {}};
         const dock = {
-            createItem: () => target, _monitor: {geometry_scale: 1, y: 0, height: global.stage.height},
+            contains: actor => target.contains(actor), createItem: () => target, _monitor: {geometry_scale: 1, y: 0, height: global.stage.height},
             _iconSizeScaledDown: 48, _position: 'bottom', isVertical: Dock.prototype.isVertical,
             extension: {services, file_explorer: () => 'nautilus', items_pullout_angle: 1, downloads_icon_rotate_labels: false},
             _destroyList: Dock.prototype._destroyList, _updateIconEffect() {}, _beginAnimation() {},
         };
         dock._downloadsIcon = DockItemList.createItem(dock, {icon: '_downloadsIcon', items: '_downloadFiles'});
+        let presses = 0, clicks = 0;
+        const open = target._onClick;
+        target._onClick = () => { clicks++; return open(); };
+        global.stage.connectObject('captured-event', (_stage, event) => {
+            if (event.type() === Clutter.EventType.BUTTON_PRESS) presses++;
+            return Clutter.EVENT_PROPAGATE;
+        }, target);
         Main.layoutManager.addChrome(target);
         seat.inhibit_unfocus();
         try {
@@ -100,8 +107,12 @@ export default class Smoke extends Extension {
                     await wait(80);
                 }
                 const list = dock._list;
+                const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, target.x + 24, target.y + 24);
                 check(list?.mapped && !list._hidden && list._box.get_n_children() === count,
-                    'Downloads did not open over the app grid: ' + position);
+                    `Downloads ${position}: picked=${hit} target=${target.mapped} icon=${icon.mapped} ` +
+                    `coords=${icon.get_transformed_position()} size=${icon.get_transformed_size()} ` +
+                    `overview=${Main.overview.visible} modal=${Main.modalCount} clicks=${clicks} unhandled=${presses} ` +
+                    `list=${list} hidden=${list?._hidden} count=${list?._box?.get_n_children()}`);
                 list.animate(210);
                 const settings = St.Settings.get();
                 if (settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE)
