@@ -2,6 +2,36 @@
 import locale
 
 POLISH = {
+    'Filesystem access':
+        'Dostęp do systemu plików',
+    'Add folder…':
+        'Dodaj folder…',
+    'Choose a folder or mounted drive for Codex':
+        'Wybierz folder lub zamontowany dysk dla Codexa',
+    'Allow Codex to edit files in these folders and their subfolders.':
+        'Pozwól Codexowi edytować pliki w tych folderach i ich podfolderach.',
+    'No additional folders.':
+        'Brak dodatkowych folderów.',
+    'Remove':
+        'Usuń',
+    'Unavailable or read-only':
+        'Niedostępny lub tylko do odczytu',
+    'Choose a writable folder other than /.':
+        'Wybierz folder z prawem zapisu inny niż /.',
+    'Restarting InfinityTerminal closes all tabs and stops running commands.':
+        'Ponowne uruchomienie InfinityTerminal zamknie wszystkie karty i przerwie wykonywane polecenia.',
+    'Save and restart InfinityTerminal':
+        'Zapisz i uruchom ponownie InfinityTerminal',
+    'Saved. The Codex tab loaded the folder settings.':
+        'Zapisano. Karta Codexa wczytała ustawienia folderów.',
+    'Saved. Could not confirm that Codex restarted. Try again.':
+        'Zapisano. Nie udało się potwierdzić ponownego uruchomienia Codexa. Spróbuj ponownie.',
+    'Could not read Codex folder settings.':
+        'Nie udało się odczytać ustawień folderów Codexa.',
+    'Could not save Codex folder settings.':
+        'Nie udało się zapisać ustawień folderów Codexa.',
+    'Unsaved changes.':
+        'Niezapisane zmiany.',
     '1 day': '1 dzień',
     'Check usage and choose how your models run.': 'Sprawdzaj zużycie i dostosuj działanie modeli.',
     'Accounts': 'Konta',

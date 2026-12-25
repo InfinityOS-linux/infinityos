@@ -16,6 +16,26 @@ invented token balances. Older clients can omit usage data. Claude exposes auth
 status through its CLI; its usage link opens the provider's account page because
 there is no documented equivalent quota endpoint in its CLI.
 
+### Codex filesystem access
+
+In **AI > Codex > Filesystem access**, choose a project folder or a mounted
+drive. Review the list, then choose **Save and restart InfinityTerminal**.
+This closes every terminal tab and stops running commands. The user service
+starts in the background with the pinned Codex tab selected. InfinityConfig
+waits for the launcher to read the settings. Sign-in and workspace trust
+prompts still apply. Normal terminal starts keep their usual default tab.
+
+The per-user list lives in `$XDG_CONFIG_HOME/infinityos/codex-folders.json`
+(default `~/.config/infinityos`). The launcher passes each available directory
+as a separate `--add-dir` argument. It skips read-only or missing folders,
+changed filesystem IDs and redirected paths. After mounting a disconnected
+drive, save and restart again. If its filesystem ID changed, select it again.
+Removing a folder revokes the extra grant on restart. Existing workspace
+permissions, Linux permissions and Codex policies still apply. Running
+`codex` directly in a shell uses the CLI's own configuration.
+
+### Local models
+
 Local models are listed by Ollama. Apply creates a per-user Ollama alias with the
 chosen context, response limit and temperature, then selects it for new Infinity
 AI sessions. GGUF import adds a model to the list; Apply selects it. Existing

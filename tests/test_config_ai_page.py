@@ -106,6 +106,30 @@ class AiPageTests(unittest.TestCase):
         self.assertIn('Kontekst (tokeny)', labels)
         self.assertIn('Zastosuj ustawienia modelu', labels)
 
+    def test_codex_folders_apply_once_and_remove_offline_paths(self):
+        import config_ai_i18n
+        page = object.__new__(self.ui.AiPage)
+        page.app = SimpleNamespace(status=Gtk.Label())
+        page.job = lambda work, done, error: done(work())
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def click(title):
+            next(w for w in descendants(card)
+                 if isinstance(w, Gtk.Button) and w.get_label() == title).emit('clicked')
+
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')), \
+             patch.object(self.ui.access, 'save_and_restart', return_value=True) as restart:
+            page.chooser = lambda title, action, callback: callback(directory)
+            page.codex_folders(card, {'/offline': 1}, {'/offline': False})
+            click('Usuń')
+            click('Dodaj folder…')
+            click('Dodaj folder…')
+            restart.assert_not_called()
+            click('Zapisz i uruchom ponownie InfinityTerminal')
+            restart.assert_called_once_with(dict([self.ui.access.check_folder(directory)]))
+            self.assertIn('Karta Codexa', page.app.status.get_text())
+
     def test_provider_limits_render_without_inventing_tokens(self):
         page = object.__new__(self.ui.AiPage)
         card, status = Gtk.Box(), Gtk.Label()

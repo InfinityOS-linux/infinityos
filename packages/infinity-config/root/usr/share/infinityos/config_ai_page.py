@@ -11,6 +11,7 @@ from config_ai import (active_local_model, downloaded_local_models, selected_ai,
                        provider_command, local_status, model_parameters, select_local, import_model)
 from config_design_widgets import banner, copy, row_title, section
 from config_ai_i18n import tr
+import config_ai_access as access
 
 STORAGE = '/usr/libexec/infinity-ai-storage'
 
@@ -103,7 +104,7 @@ class AiPage:
             self.poll(check_downloads=False)
         return False
 
-    def job(self, work, done):
+    def job(self, work, done, error=None):
         if self.busy:
             return
         self.busy = True
@@ -116,7 +117,7 @@ class AiPage:
             if generation != self.generation:
                 return False
             self.page.set_sensitive(True)
-            self.app.status.set_text(tr('Operation failed. Check the provider or local service and try again.') if failed
+            self.app.status.set_text(tr(error or 'Operation failed. Check the provider or local service and try again.') if failed
                                      else tr('Saved. New settings apply to new AI sessions.'))
             if not failed:
                 done(result)
@@ -171,6 +172,13 @@ class AiPage:
         except Exception:
             data = None
 
+        if provider == 'codex':
+            try:
+                folders = access.read_folders()
+                available = access.folder_status(folders)
+            except (OSError, ValueError, RecursionError):
+                folders = None
+
         def render():
             if generation != self.generation:
                 return False
@@ -182,6 +190,11 @@ class AiPage:
                     self.local_controls(card, data, imported)
             else:
                 self.account_controls(card, status, provider, data)
+                if provider == 'codex':
+                    if folders is None:
+                        card.append(copy(tr('Could not read Codex folder settings.')))
+                    else:
+                        self.codex_folders(card, folders, available)
             return False
         GLib.idle_add(render)
 
@@ -219,10 +232,66 @@ class AiPage:
         url = 'https://chatgpt.com/codex/settings/usage' if provider == 'codex' else 'https://claude.ai/settings/usage'
         link = Gtk.LinkButton(uri=url, label=tr('Provider usage'), hexpand=True, halign=Gtk.Align.START)
         actions.append(link)
-        choose = button('Choose model in terminal', lambda: self.terminal([str(Path.home() / f'.local/bin/{provider}')]))
+        command = ('/usr/libexec/infinityos/codex-launch' if provider == 'codex'
+                   else str(Path.home() / f'.local/bin/{provider}'))
+        choose = button('Choose model in terminal', lambda: self.terminal([command]))
         choose.set_tooltip_text(tr('Use /model in the provider terminal to select its model.'))
         actions.append(choose)
         card.append(actions)
+
+    def codex_folders(self, card, folders, available):
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+
+        def render():
+            while rows.get_first_child():
+                rows.remove(rows.get_first_child())
+            if not folders:
+                rows.append(copy(tr('No additional folders.')))
+            for name in folders:
+                row = Gtk.Box(spacing=8)
+                label = text(name)
+                label.set_hexpand(True)
+                row.append(label)
+                if not available[name]:
+                    row.append(copy(tr('Unavailable or read-only')))
+                row.append(button('Remove', lambda path=name: remove(path)))
+                rows.append(row)
+
+        def remove(name):
+            del folders[name]
+            render()
+            self.app.status.set_text(tr('Unsaved changes.'))
+
+        def add(name):
+            def added(checked):
+                path, fsid = checked
+                folders[path] = fsid
+                available[path] = True
+                render()
+                self.app.status.set_text(tr('Unsaved changes.'))
+            self.job(lambda: access.check_folder(name), added, 'Choose a writable folder other than /.')
+
+        def choose():
+            self.chooser('Choose a folder or mounted drive for Codex', Gtk.FileChooserAction.SELECT_FOLDER, add)
+
+        def save():
+            def saved(confirmed):
+                self.app.status.set_text(tr('Saved. The Codex tab loaded the folder settings.' if confirmed else
+                                            'Saved. Could not confirm that Codex restarted. Try again.'))
+            self.job(lambda: access.save_and_restart(folders), saved, 'Could not save Codex folder settings.')
+
+        card.append(Gtk.Separator())
+        heading = row_title(tr('Filesystem access'), 'drive-harddisk-symbolic',
+                            copy(tr('Allow Codex to edit files in these folders and their subfolders.')))
+        heading.append(button('Add folder…', choose))
+        card.append(heading)
+        card.append(rows)
+        render()
+        card.append(copy(tr('Restarting InfinityTerminal closes all tabs and stops running commands.')))
+        apply = button('Save and restart InfinityTerminal', save)
+        apply.set_halign(Gtk.Align.END)
+        apply.add_css_class('config-primary')
+        card.append(apply)
 
     def usage(self, card, provider, data):
         limits = mapping(data.get('limits'))

@@ -102,7 +102,7 @@
          const win = Window.new(self, .{
              .title = overrides.title,
          });
-@@ -2592,13 +2659,51 @@
+@@ -2592,13 +2659,52 @@
              .{},
          );
 
@@ -150,6 +150,7 @@
 +            }
 +            // Keep one shell tab available even when CLI tabs are present.
 +            win.newTabForWindow(if (first) parent else null, .{ .pinned = true });
++            if (std.c.getenv("INFINITYOS_FOCUS_CODEX") != null) win.selectInfinityCodex();
 +        } else {
 +            win.newTabForWindow(parent, .{
 +                .command = overrides.command,
@@ -161,7 +162,7 @@
 
          // Estimate the initial window size before presenting so the window
          // manager can position it correctly.
-@@ -2617,6 +2722,17 @@
+@@ -2617,6 +2723,17 @@
      }
 
      pub fn openConfig(self: *Application, value: apprt.action.OpenConfig) bool {
@@ -276,7 +277,7 @@
          // Skip if this is the only tab in the existing window
          if (tab_view.getNPages() <= 1) return false;
 
-@@ -633,6 +682,44 @@
+@@ -633,6 +682,48 @@
          );
          window.as(gtk.Window).present();
          return true;
@@ -285,6 +286,10 @@
 +    fn isInfinity(self: *Self) bool {
 +        _ = self;
 +        return std.mem.eql(u8, std.mem.span(Application.default().as(gio.Application).getApplicationId() orelse ""), "com.infinityos.GhosTTY");
++    }
++
++    pub fn selectInfinityCodex(self: *Self) void {
++        if (self.private().codex_page) |page| self.getTabView().setSelectedPage(page);
 +    }
 +
 +    pub fn ensureInfinityCliTabs(self: *Self) void {
@@ -321,7 +326,7 @@
      }
 
      pub fn toggleTabOverview(self: *Self) void {
-@@ -1543,6 +1630,31 @@
+@@ -1543,6 +1634,31 @@
          self.performBindingAction(.new_tab);
      }
 
@@ -353,7 +358,7 @@
      fn tabOverviewCreateTab(
          _: *adw.TabOverview,
          self: *Self,
-@@ -1603,6 +1715,10 @@
+@@ -1603,6 +1719,10 @@
          _: *gtk.Window,
          self: *Self,
      ) callconv(.c) c_int {
@@ -364,7 +369,7 @@
          if (self.getNeedsConfirmQuit()) {
              // Show a confirmation dialog
              const dialog: *CloseConfirmationDialog = .new(.window);
-@@ -1664,6 +1780,10 @@
+@@ -1664,6 +1784,10 @@
          self: *Self,
      ) callconv(.c) c_int {
          const priv = self.private();
@@ -375,7 +380,7 @@
          const child = page.getChild();
          const tab = gobject.ext.cast(Tab, child) orelse
              return @intFromBool(false);
-@@ -1835,6 +1955,25 @@
+@@ -1835,6 +1959,25 @@
      ) callconv(.c) void {
          const priv = self.private();
          const page = priv.tab_view.getPage(tab.as(gtk.Widget));
@@ -401,7 +406,7 @@
          // TODO: connect close page handler to tab to check for confirmation
          priv.tab_view.closePage(page);
      }
-@@ -1862,7 +2001,17 @@
+@@ -1862,7 +2005,17 @@
          page: ?*adw.TabPage,
          self: *Self,
      ) callconv(.c) void {
@@ -420,7 +425,7 @@
      }
 
      fn surfaceClipboardWrite(
-@@ -2091,6 +2240,49 @@
+@@ -2091,6 +2244,49 @@
          self.performBindingAction(.new_tab);
      }
 
@@ -470,7 +475,7 @@
      fn actionPromptContextTabTitle(
          _: *gio.SimpleAction,
          _: ?*glib.Variant,
-@@ -2341,6 +2533,9 @@
+@@ -2341,6 +2537,9 @@
              // Bindings
              class.bindTemplateChildPrivate("tab_overview", .{});
              class.bindTemplateChildPrivate("tab_bar", .{});

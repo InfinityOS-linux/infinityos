@@ -13,6 +13,9 @@ if [ "${1:-}" != '--service' ]; then
 	gsettings set org.infinityos.GhosTTY show-request "$(date +%s%N)" || exit 1
 else
 	shift
+	if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -f "$XDG_RUNTIME_DIR/infinityos-focus-codex" ]; then
+		IFS= read -r INFINITYOS_FOCUS_CODEX < "$XDG_RUNTIME_DIR/infinityos-focus-codex" && export INFINITYOS_FOCUS_CODEX
+	fi
 fi
 export GHOSTTY_RESOURCES_DIR=/usr/share/ghostty
 if [ "$(systemd-detect-virt)" = parallels ]; then
