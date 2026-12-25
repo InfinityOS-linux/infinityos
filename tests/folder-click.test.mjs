@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { downloadsFan, fanLabel, folderItemsOrOpen, fanFrame, fanDuration, fanTime } from '../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/folderClick.js';
 
-test('empty Downloads opens the folder', async () => {
+test('empty Downloads still animates its Open Downloads action', async () => {
+  const files = await folderItemsOrOpen({items: () => [], refresh: async () => {}, open: null});
+  const action = {name: 'Open Downloads'};
+  assert.deepEqual(downloadsFan(files, action, 48, 1, 200).items, [action]);
+  assert.ok(fanFrame(210, 1, 0).travel > 0 && fanFrame(210, 1, 0).travel < 1);
+});
+
+test('callers with an empty-folder fallback still open the folder', async () => {
   let files;
   let opened = 0;
   const result = await folderItemsOrOpen({

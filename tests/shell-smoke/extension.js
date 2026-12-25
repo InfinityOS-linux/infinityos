@@ -62,6 +62,96 @@ export default class Smoke extends Extension {
         });
     }
 
+    async _testGridDownloads(wait, openGrid) {
+        const seat = global.stage.get_context().get_backend().get_default_seat();
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const target = new St.Widget({x: 600, y: 700, width: 48, height: 48});
+        const icon = new St.Icon({icon_name: 'folder-download', width: 48, height: 48, reactive: true});
+        target.add_child(icon);
+        target._menu = {};
+        target._icon = icon;
+        target._renderer = icon;
+        icon._icon = icon;
+        target._label = new St.Label();
+        const services = {_downloadFiles: [{name: 'notes', icon: 'text-x-generic', path: '/tmp/notes', index: 0}],
+            async checkDownloads() {}};
+        const dock = {
+            contains: actor => target.contains(actor), createItem: () => target, _monitor: {geometry_scale: 1, y: 0, height: global.stage.height},
+            _iconSizeScaledDown: 48, _position: 'bottom', isVertical: Dock.prototype.isVertical,
+            extension: {services, file_explorer: () => 'nautilus', items_pullout_angle: 1, downloads_icon_rotate_labels: false},
+            _destroyList: Dock.prototype._destroyList, _updateIconEffect() {}, _beginAnimation() {},
+        };
+        dock._downloadsIcon = DockItemList.createItem(dock, {icon: '_downloadsIcon', items: '_downloadFiles'});
+        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const corners = settings.get_boolean('enable-hot-corners');
+        const move = async (x, y) => {
+            for (let attempt = 0; attempt < 4; attempt++) {
+                pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+                await wait(80);
+                const [px, py] = global.get_pointer();
+                if (Math.hypot(px - x, py - y) < 2) return;
+            }
+            throw new Error(`Downloads pointer missed ${x},${y}: ${global.get_pointer()}`);
+        };
+        Main.layoutManager.addChrome(target);
+        seat.inhibit_unfocus();
+        try {
+            // The virtual pointer starts at the hot corner. Move it off the
+            // pressure barrier before opening the grid, then check every hit.
+            settings.set_boolean('enable-hot-corners', false);
+            await wait(200);
+            await move(620, 400);
+            openGrid();
+            await wait();
+            check(Main.overview.visible && Main.overview.dash.showAppsButton.checked,
+                'Infinity logo did not open the app grid');
+            for (const [position, count] of [['bottom', 2], ['left', 1]]) {
+                dock._position = position;
+                if (position === 'left') {
+                    services._downloadFiles = [];
+                    target.set_position(10, 620);
+                }
+                await wait(100);
+                await move(target.x + 24, target.y + 24);
+                check(Main.overview.visible, 'Grid closed before the Downloads press');
+                for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
+                    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+                    await wait(80);
+                }
+                const list = dock._list;
+                check(list?.mapped && !list._hidden && list._box.get_n_children() === count,
+                    `Downloads did not open over the app grid: ${position}, overview=${Main.overview.visible}, modal=${Main.modalCount}`);
+                list.animate(210);
+                const settings = St.Settings.get();
+                if (settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE)
+                    check(list._motion.elapsed === 210 && list._motion.elapsed < list._motion.duration,
+                        'Downloads skipped its opening animation in the app grid');
+                list.animate(600);
+                await wait(80);
+                const row = list._box.get_last_child()._icon;
+                const [x, y] = row.get_transformed_position();
+                const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x + 20, y + 20);
+                check(row.reactive && picked === row && !list._dragSource && Main.overview.visible,
+                    'Downloads row is not interactive over the grid');
+                for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+                    keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, state);
+                await wait(100);
+                check(list._hidden && Main.overview.visible && Main.overview.dash.showAppsButton.checked,
+                    'Escape must dismiss Downloads before the app grid');
+                list.animate(600);
+                check(!dock._list, 'Downloads intercepts input after closing');
+            }
+        } finally {
+            dock._destroyList();
+            target._label.destroy();
+            settings.set_boolean('enable-hot-corners', corners);
+            Main.layoutManager.removeChrome(target);
+            target.destroy();
+            seat.uninhibit_unfocus();
+        }
+    }
+
     async _testDownloadsFan() {
         // Model the Wayland surface underneath the Shell artwork. The file
         // rectangles must reach that surface but gaps must dismiss the fan.
@@ -687,9 +777,7 @@ export default class Smoke extends Extension {
             logo, {type: () => Clutter.EventType.BUTTON_RELEASE});
         const overview = Main.overview;
         try {
-            clickLogo();
-            await wait();
-            check(overview.visible && overview.dash.showAppsButton.checked, 'Infinity logo did not open the app grid');
+            await this._testGridDownloads(wait, clickLogo);
             clickLogo();
             await wait();
             check(!overview.visible, 'Infinity logo did not close the app grid');

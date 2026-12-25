@@ -45,9 +45,14 @@ export class DownloadsMotion {
     this.elapsed = 0;
     this.size = list._iconSize;
     const dock = list.dock;
-    const direction = dock._position === 'top' ? 1 : -1;
-    const turn = 2.5 * dock.extension.items_pullout_angle;
-    let dx = 0, dy = direction * this.size * 1.4;
+    const vertical = dock._position === 'left' || dock._position === 'right';
+    this.labelsRight = dock._position === 'left';
+    const belowCenter = vertical && (list._target._renderer ?? list._target).get_transformed_position()[1] + this.size / 2 >
+      dock._monitor.y + dock._monitor.height / 2;
+    const direction = vertical ? (belowCenter ? -1 : 1) : (dock._position === 'top' ? 1 : -1);
+    const turn = vertical ? 0 : 2.5 * dock.extension.items_pullout_angle;
+    let dx = vertical ? (this.labelsRight ? 1 : -1) * this.size * 1.4 : 0;
+    let dy = vertical ? 0 : direction * this.size * 1.4;
     this.items.forEach((item, index) => {
       item._dx = dx;
       item._dy = dy;
@@ -129,7 +134,7 @@ export class DownloadsMotion {
       const [, h] = label.get_preferred_height(w);
       item._label_container.set_position(cx, cy);
       item._label_container.rotation_angle_z = pos.rotation;
-      label.set_position(-w - pos.offset, -h / 2);
+      label.set_position(this.labelsRight ? pos.offset : -w - pos.offset, -h / 2);
       label.opacity = state.label;
       item._icon.reactive = !list._hidden && state.travel > .7;
       label.reactive = !list._hidden && state.label > 0;

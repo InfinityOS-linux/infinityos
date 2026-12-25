@@ -6,7 +6,7 @@ export async function folderItemsOrOpen({ items, prepare, refresh, open }) {
     await refresh();
     files = [...(items() || [])];
   }
-  if (!files.length) {
+  if (!files.length && open) {
     await open();
     return null;
   }
