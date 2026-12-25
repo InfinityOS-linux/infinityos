@@ -62,7 +62,7 @@ export default class Smoke extends Extension {
         });
     }
 
-    async _testGridDownloads(wait) {
+    async _testGridDownloads(wait, openGrid) {
         const seat = global.stage.get_context().get_backend().get_default_seat();
         const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
@@ -83,16 +83,28 @@ export default class Smoke extends Extension {
             _destroyList: Dock.prototype._destroyList, _updateIconEffect() {}, _beginAnimation() {},
         };
         dock._downloadsIcon = DockItemList.createItem(dock, {icon: '_downloadsIcon', items: '_downloadFiles'});
-        let presses = 0, clicks = 0;
+        let presses = 0, clicks = 0, trace = '';
+        Main.overview.connectObject('hiding', () => { trace += ' hiding ' + new Error().stack; }, target);
         const open = target._onClick;
         target._onClick = () => { clicks++; return open(); };
         global.stage.connectObject('captured-event', (_stage, event) => {
-            if (event.type() === Clutter.EventType.BUTTON_PRESS) presses++;
+            if (event.type() === Clutter.EventType.BUTTON_PRESS) {
+                presses++;
+                const [x, y] = event.get_coords();
+                trace += ` press=${x},${y} hit=${global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)} modal=${Main.modalCount} active=${Main.overview.visible}`;
+            }
             return Clutter.EVENT_PROPAGATE;
         }, target);
         Main.layoutManager.addChrome(target);
         seat.inhibit_unfocus();
         try {
+            // Create the dock and virtual input devices before the overview
+            // takes its grab. Adding a keyboard can trigger a Shell relayout.
+            await wait(400);
+            openGrid();
+            await wait();
+            check(Main.overview.visible && Main.overview.dash.showAppsButton.checked,
+                'Infinity logo did not open the app grid');
             for (const [position, count] of [['bottom', 2], ['left', 1]]) {
                 dock._position = position;
                 if (position === 'left') {
@@ -112,7 +124,7 @@ export default class Smoke extends Extension {
                     `Downloads ${position}: picked=${hit} target=${target.mapped} icon=${icon.mapped} ` +
                     `coords=${icon.get_transformed_position()} size=${icon.get_transformed_size()} ` +
                     `overview=${Main.overview.visible} modal=${Main.modalCount} clicks=${clicks} unhandled=${presses} ` +
-                    `list=${list} hidden=${list?._hidden} count=${list?._box?.get_n_children()}`);
+                    `list=${list} hidden=${list?._hidden} count=${list?._box?.get_n_children()} trace=${trace}`);
                 list.animate(210);
                 const settings = St.Settings.get();
                 if (settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE)
@@ -767,10 +779,7 @@ export default class Smoke extends Extension {
             logo, {type: () => Clutter.EventType.BUTTON_RELEASE});
         const overview = Main.overview;
         try {
-            clickLogo();
-            await wait();
-            check(overview.visible && overview.dash.showAppsButton.checked, 'Infinity logo did not open the app grid');
-            await this._testGridDownloads(wait);
+            await this._testGridDownloads(wait, clickLogo);
             clickLogo();
             await wait();
             check(!overview.visible, 'Infinity logo did not close the app grid');
