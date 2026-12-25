@@ -58,14 +58,22 @@ def migrate_utilities(Gio):
     additions = [app for app in UTILITIES_APPS if app not in assigned]
     return not additions or utilities.set_strv('apps', apps + additions)
 
-def retire_icon_preview(data, Gio, GLib, system=Path('/usr/share/icons/InfinityIcons')):
-    """Stop shadowing RPM artwork on the first login with packaged icons."""
-    preview = data / 'infinityos/InfinityIcons-preview'
+def retire_dock_preview(data, share=Path('/usr/share')):
+    """Run only before GNOME Shell discovers extension paths."""
     dock = Path('gnome-shell/extensions/dash2dock-animated@infinityos.org')
-    local_dock = data / dock
-    if (local_dock.is_symlink() and local_dock.readlink() == preview / dock.name
-            and (system.parent.parent / dock / 'downloadsMotion.js').is_file()):
-        local_dock.unlink()
+    local = data / dock
+    preview = data / 'infinityos/InfinityIcons-preview'
+    if not local.is_symlink() or local.readlink() not in (preview / dock.name, preview / 'system-dock'):
+        return
+    if all((share / dock / file).is_file() for file in (
+            'metadata.json', 'extension.js', 'downloadsMotion.js', 'apps/downloads.svg',
+            'schemas/gschemas.compiled')):
+        local.unlink()
+
+
+def retire_icon_preview(data, Gio, GLib, system=Path('/usr/share/icons/InfinityIcons')):
+    """Stop shadowing RPM artwork without changing any live extension paths."""
+    preview = data / 'infinityos/InfinityIcons-preview'
     link = data / 'icons/InfinityIcons'
     if not link.is_symlink() or link.readlink() != preview / 'theme' or not (system / 'index.theme').is_file():
         return
@@ -181,4 +189,7 @@ def main():
     return 0
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    if sys.argv[1:] == ['--retire-dock-preview']:
+        retire_dock_preview(Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')))
+    else:
+        raise SystemExit(main())

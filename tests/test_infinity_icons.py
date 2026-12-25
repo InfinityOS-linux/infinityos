@@ -94,7 +94,10 @@ class InfinityIconsTests(unittest.TestCase):
         svg = ET.parse(art).getroot()
         self.assertEqual([layer.get('id') for layer in svg[1:]], ['back', 'cover'])
         self.assertEqual(svg[-1][-1].get('d'), ICONS['MARKS']['download'])
-        retire = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['retire_icon_preview']
+
+    def test_only_pre_shell_cleanup_can_retire_the_dock(self):
+        funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
+        dock = Path('gnome-shell/extensions/dash2dock-animated@infinityos.org')
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp) / 'data'
             share = Path(tmp) / 'usr/share'
@@ -102,15 +105,34 @@ class InfinityIconsTests(unittest.TestCase):
             preview = data / 'infinityos/InfinityIcons-preview' / dock.name
             link.parent.mkdir(parents=True)
             preview.mkdir(parents=True)
-            system = share / 'icons/InfinityIcons'
+            (preview / 'extension.js').touch()
             link.symlink_to(preview)
-            retire(data, None, None, system)
-            self.assertTrue(link.is_symlink())
-            (share / dock).mkdir(parents=True)
-            (share / dock / 'downloadsMotion.js').touch()
-            retire(data, None, None, system)
+            for name in ('downloadsMotion.js', 'metadata.json', 'apps/downloads.svg',
+                         'schemas/gschemas.compiled', 'extension.js'):
+                funcs['retire_dock_preview'](data, share)
+                self.assertTrue(link.is_symlink(), 'incomplete system dock')
+                asset = share / dock / name
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.touch()
+            # Autostart can run between discovery and the first JS import.
+            selected = link / 'extension.js'
+            funcs['retire_icon_preview'](data, None, None, share / 'icons/InfinityIcons')
+            self.assertTrue(selected.is_file())
+            funcs['retire_dock_preview'](data, share)
             self.assertFalse(link.is_symlink())
             self.assertTrue(preview.is_dir())
+            link.symlink_to(preview.parent / 'system-dock')
+            funcs['retire_dock_preview'](data, share)
+            self.assertFalse(link.is_symlink())
             link.symlink_to(data / 'other')
-            retire(data, None, None, system)
+            funcs['retire_dock_preview'](data, share)
             self.assertTrue(link.is_symlink())
+
+    def test_dock_handoff_runs_before_the_user_shell(self):
+        dropin = 'usr/lib/systemd/user/org.gnome.Shell@user.service.d/55-infinityos-dock.conf'
+        self.assertIn('ExecStartPre=-/usr/libexec/infinityos-enable-desktop-additions --retire-dock-preview',
+                      (ROOT / 'root' / dropin).read_text())
+        for path in ('packages/build-rpm.sh', 'packages/infinityos-shell-extensions/infinityos-shell-extensions.spec'):
+            self.assertIn(dropin, (ROOT / path).read_text())
+        self.assertNotIn('--retire-dock-preview',
+                         (ROOT / 'root/etc/xdg/autostart/infinityos-enable-desktop-additions.desktop').read_text())

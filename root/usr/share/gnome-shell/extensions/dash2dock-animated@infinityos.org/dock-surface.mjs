@@ -15,6 +15,11 @@ export function dockSurfaceLayers(panel, light, blurReady) {
     for (const actor of panel.get_children()) {
         if (!PANEL_LAYERS.has(actor.name) || !actor.visible) continue;
         const color = rgba(actor);
+        // A Shell refresh can leave a light panel overlay alongside the dark
+        // one. Its near-opaque white tint would completely obscure the blur.
+        if (actor.name === 'wackPanelBackdropOverlay' && color[3] > .9 &&
+            Math.min(color[0], color[1], color[2]) > .9)
+            continue;
         color[3] *= actor.opacity / 255;
         layers.push(color);
     }

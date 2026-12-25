@@ -42,3 +42,13 @@ for (const scale of [1, 1.25, 2]) {
         assert.equal(calls.filter(call => call[0] === 'stroke').length, 0);
     });
 }
+
+test('dark dock keeps the blurred backdrop when a stale light overlay survives a refresh', () => {
+    const clear = {red: 0, green: 0, blue: 0, alpha: 0};
+    const stale = actor('wackPanelBackdropOverlay', {red: 250, green: 247, blue: 255, alpha: 245});
+    const dim = actor('wackPanelProximityOverlay', {red: 32, green: 24, blue: 41, alpha: 51});
+    const panel = {...actor('panel', clear), get_children: () => [stale, dim]};
+    assert.deepEqual(dockSurfaceLayers(panel, false, true),
+        [[0, 0, 0, 0], [32 / 255, 24 / 255, 41 / 255, .2]]);
+    assert.deepEqual(dockSurfaceLayers(panel, true, true), [[226 / 255, 222 / 255, 233 / 255, .42]]);
+});
