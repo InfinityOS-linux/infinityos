@@ -61,9 +61,27 @@ export const DockItemList = GObject.registerClass(
     static createItem(dock, f) {
       let file_explorer = dock.extension.file_explorer();
       let target = dock.createItem(f.path);
+      const downloads = f.icon === '_downloadsIcon';
+      if (downloads) {
+        // The overview owns a stage grab. Claim just this launcher before
+        // AppIcon or the app grid handles the same press as an app launch.
+        global.stage.connectObject('captured-event', (stage, event) => {
+          if (!Main.overview.visible || Main.modalCount > 1 || dock._list ||
+              event.type() !== Clutter.EventType.BUTTON_PRESS ||
+              event.get_button() !== Clutter.BUTTON_PRIMARY || !target.mapped)
+            return Clutter.EVENT_PROPAGATE;
+          const [x, y] = event.get_coords();
+          const picked = stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+          if (!picked || !target.contains(picked))
+            return Clutter.EVENT_PROPAGATE;
+          target._onClick();
+          return Clutter.EVENT_STOP;
+        }, target);
+      }
       target._onClick = async () => {
+        const inOverview = Main.overview.visible;
         if (
-          dock._position != DockPosition.BOTTOM &&
+          !downloads && dock._position != DockPosition.BOTTOM &&
           dock._position != DockPosition.TOP
         ) {
           target.activateNewWindow();
@@ -79,10 +97,10 @@ export const DockItemList = GObject.registerClass(
             items: () => dock.extension.services[f.items],
             prepare: f.prepare,
             // The download monitor may still be waiting for its debounce timer.
-            refresh: f.icon === '_downloadsIcon'
+            refresh: downloads
               ? () => dock.extension.services.checkDownloads()
               : null,
-            open: () => {
+            open: downloads ? null : () => {
               const folder = f.folder.includes('://')
                 ? Gio.File.new_for_uri(f.folder)
                 : Gio.File.new_for_path(f.folder);
@@ -93,15 +111,18 @@ export const DockItemList = GObject.registerClass(
           console.error(err);
           return;
         }
-        if (!files || !target._menu) return;
+        if (!files || !target._menu || dock[f.icon] !== target ||
+            inOverview !== Main.overview.visible) return;
         let step;
-        if (f.icon === '_downloadsIcon') {
+        if (downloads) {
           const monitor = dock._monitor;
           const scale = monitor.geometry_scale;
           const size = dock._iconSizeScaledDown * scale;
-          const [, targetY] = target.get_transformed_position();
+          const [, targetY] = (target._renderer ?? target).get_transformed_position();
           // Reserve the first slot and clearance for the dock's hover translation.
-          const room = dock._position === DockPosition.BOTTOM
+          const room = dock.isVertical()
+            ? Math.max(targetY - monitor.y, monitor.y + monitor.height - targetY - size) - size
+            : dock._position === DockPosition.BOTTOM
             ? targetY - monitor.y - 1.5 * size
             : monitor.y + monitor.height - targetY - 3 * size;
           const openFolder = {
@@ -127,7 +148,10 @@ export const DockItemList = GObject.registerClass(
         if (dock._list) return;
         dock._list = new DockItemList();
         dock._list.dock = dock;
-        Main.uiGroup.add_child(dock._list);
+        if (inOverview)
+          Main.layoutManager.addTopChrome(dock._list);
+        else
+          Main.uiGroup.add_child(dock._list);
         dock._list.slideIn(target, files, step);
       };
 
@@ -140,6 +164,9 @@ export const DockItemList = GObject.registerClass(
       let dock = this.dock;
       if (target === dock._downloadsIcon) {
         this.set_size(global.stage.width, global.stage.height);
+        this._inOverview = Main.overview.visible;
+        Main.overview.connectObject(this._inOverview ? 'hiding' : 'showing',
+          () => this.slideOut(), this);
         global.stage.connectObject('captured-event', (_, event) => {
           if (this._hidden || event.type() !== Clutter.EventType.KEY_PRESS || event.get_key_symbol() !== Clutter.KEY_Escape)
             return Clutter.EVENT_PROPAGATE;
@@ -217,6 +244,7 @@ export const DockItemList = GObject.registerClass(
             const click = this.pressed.part === part && !this.pressed.moved && !moved(event);
             this.pressed = null;
             if (click) {
+              if (this._inOverview) Main.overview.hide();
               this.dock._maybeBounce(this._target);
               if (l.type === 'exec') {
                 trySpawnCommandLine(l.exec).catch(console.error);
@@ -241,7 +269,8 @@ export const DockItemList = GObject.registerClass(
     }
 
     enableDrag() {
-      if (this._dragSource) return;
+      // DING lives behind the grid. Keep the Shell rows interactive there.
+      if (this._dragSource || this._inOverview || this._hidden) return;
       const files = this._box.get_children().filter(item => item.file);
       if (files.length) this._dragSource = new DownloadDrag(this, files);
     }
