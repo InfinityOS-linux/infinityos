@@ -1,5 +1,46 @@
 [
   {
+    "id": "gamehub-voice-and-downloads",
+    "date": "2026-12-25",
+    "title": "Voice chat in GameHub and a smoother Downloads dock",
+    "summary": "Press Ctrl+Shift+G to balance your game and voice chat, save a replay or choose what stays on screen. This InfinityOS _02.1 update also brings six Chroma wallpapers and a new way to close Downloads.",
+    "buildSha": "b6fb37378273704074b3db7c802f93348fdf19eb",
+    "changes": [
+      {
+        "title": "Close Downloads with a click",
+        "text": "Click outside the file list, even between rows, and the files fold back into the dock. The animation reverses from wherever you stopped it. You can still drag a file straight from the list."
+      },
+      {
+        "title": "Balance Discord or Vesktop with your game",
+        "text": "Press 5 in GameHub to open Voice. Change game and chat volume separately, move chat to a headset or lower the game automatically while chat plays. Save a mix for each game and include music if you like."
+      },
+      {
+        "title": "Choose when your mic is live",
+        "text": "Set a push-to-talk shortcut or block the current microphone stream locally. Check it again after reconnecting or switching devices. With a compatible Vesktop shortcut socket, you can also toggle mute, deafen or leave a call. Discord controls work locally and leave your in-call mute status unchanged."
+      },
+      {
+        "title": "Make the pinned GameHub your own",
+        "text": "Open Options → Customize to hide unused controls. Under Pinned mini GameHub, choose a layout, position, size, opacity and readings. You can keep an eye on local mic status and viewer counts alongside performance stats."
+      },
+      {
+        "title": "Navigate with a controller",
+        "text": "Enable Gamepad navigation in Shortcuts. Open GameHub with Ctrl+Shift+G, use the D-pad or left stick to move, and press the shoulder buttons to switch tabs. Pause first if the game responds to the same controls."
+      },
+      {
+        "title": "Save up to two minutes of gameplay",
+        "text": "Start Instant replay with a buffer of 30, 60 or 120 seconds. Mark a moment as you play, save the clip and find it later in Clips. Game audio only can isolate a single detected game stream. You can also save an active OBS replay buffer after connecting to OBS."
+      },
+      {
+        "title": "Share a game from the overlay",
+        "text": "Open Sharecast in Options to use Infinity Share or the existing wireless display picker. Approve viewers in Infinity Share, then check the viewer count or stop sharing from GameHub."
+      },
+      {
+        "title": "Try a new desktop look",
+        "text": "Six adaptive 4K Chroma wallpapers join the background collection. InfinityIcons carries the same look across Files, the dock and InfinityApps, with animated folders and a clearer dock backdrop in dark mode."
+      }
+    ]
+  },
+  {
     "id": "infinity-gamehub",
     "date": "2026-12-24",
     "title": "Infinity GameHub is here",
