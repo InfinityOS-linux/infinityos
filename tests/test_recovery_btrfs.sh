@@ -71,7 +71,7 @@ for unit in infinityos-snapper-setup.service infinityos-backups-setup.service; d
     /usr/bin/systemctl --root="$target" is-enabled "$unit"
 done
 chroot "$target" /usr/bin/systemd-analyze verify infinityos-snapper-setup.service infinityos-backups-setup.service \
-    infinityos-liveinstall-boot-setup.service
+    infinityos-liveinstall-boot-setup.service infinityos-backups-prune.timer infinityos-backups-prune.service
 mkdir -p "$target/usr/lib/kernel/install.d"
 cp "$repo/root/usr/lib/kernel/install.d/96-infinityos-esp.install" "$target/usr/lib/kernel/install.d/"
 cp "$repo"/packages/infinity-updater/root/usr/libexec/infinityos-* "$target/usr/libexec/"
@@ -210,6 +210,16 @@ mount "$(findmnt -n -o SOURCE -T "$top" | cut -d '[' -f1)" "$base/boot"
 btrfs subvolume show "$base/boot/var/lib/machines/test guest" >/dev/null
 [[ $(cat "$top/home/test/document") == after ]]
 umount "$base/boot"
+# On a 6 GiB volume only the newest automatic point should survive.
+# A manual capture and its nested companions remain usable.
+first=$(chroot "$target" /usr/libexec/infinityos-backups-snapshot | tail -1)
+last=$(chroot "$target" /usr/libexec/infinityos-backups-snapshot | tail -1)
+chroot "$target" /usr/libexec/infinityos-backups-manage prune
+[[ $first != "$last" && ! -e $target/.snapshots/$first/snapshot ]]
+[[ ! -e $target/.snapshots/nested-$first && ! -e $target/.snapshots/var-in-root-$first ]]
+[[ -d $target/.snapshots/$last/snapshot && -d $target/.snapshots/$number/snapshot ]]
+chroot "$target" /usr/libexec/infinityos-backups-nested check "$number"
+echo 'PASS: automatic retention keeps the latest recovery point and manual backup.'
 # Config and the recovery menu share deletion of complete snapshot pairs.
 chroot "$target" /usr/libexec/infinityos-backups-manage list > "$base/snapshots.json"
 python3 -c 'import json,sys; rows=json.load(open(sys.argv[1])); assert rows["ready"] and all(r["complete"] for r in rows["snapshots"])' "$base/snapshots.json"

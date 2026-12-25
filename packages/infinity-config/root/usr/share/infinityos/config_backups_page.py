@@ -118,6 +118,10 @@ class BackupsPage:
             self.latest.set_text(tr('Last complete backup: {date}').format(date=complete['date']))
         elif result['ready']:
             self.latest.set_text(tr('No complete backup'))
+        if result.get('automatic_limit'):
+            self.latest.set_text(self.latest.get_text() + '\n' +
+                                 tr('Free space: {free:.1f} GiB. Automatic backup limit: {limit}. Manual backups are kept.').format(
+                                     free=result['free_bytes'] / 1024**3, limit=result['automatic_limit']))
         for record in result['snapshots']:
             row = Gtk.Box(spacing=12)
             row.add_css_class('infinity-row')

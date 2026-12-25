@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check available space for InfinityOS backups
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/run/initramfs/live
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

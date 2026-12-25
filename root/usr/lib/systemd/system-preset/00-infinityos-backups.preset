@@ -4,3 +4,4 @@ enable infinityos-snapper-setup.service
 enable infinityos-backups-setup.service
 enable infinityos-backups-entry.service
 enable infinityos-backups-entry.path
+enable infinityos-backups-prune.timer

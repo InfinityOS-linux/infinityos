@@ -39,10 +39,30 @@ are deleted together with their recovery point. Interrupted captures are marked
 incomplete. Separate filesystems mounted below `/var` must still be handled before
 creating a complete backup.
 
-Snapshots use Snapper's number retention policy. Orphaned `/var` companions are
-removed on the next successful backup. Deleting a complete snapshot in the Backups
-menu or InfinityConfig removes both parts. Restored writable roots are retained for recovery and are
-not automatically deleted.
+## Automatic retention
+
+InfinityOS checks available Btrfs space before and after each capture, five
+minutes after boot, and every 15 minutes while running. InfinityConfig shows
+the current limit and available space. This is a count policy, not a byte
+quota. Btrfs shares data until files change.
+
+| Available space | Automatic recovery points |
+| --- | --- |
+| Below 10 GiB | 1 |
+| 10 to below 25 GiB | 2 |
+| 25 to below 50 GiB | 3 |
+| 50 GiB or more | 5 |
+
+Cleanup recognizes automatic pre-update and pre-restore descriptions from
+older installations too. It deletes the oldest eligible complete pairs first,
+including nested companions, waits for Btrfs and rechecks available space.
+It preserves the latest complete automatic point, the selected restore source,
+manual captures, important snapshots, active and default roots and writable
+restored roots. Protected points can temporarily exceed the limit. New
+captures use paired cleanup instead of Snapper's independent number policy.
+If less than 5% of the filesystem or 2 GiB (whichever is smaller) remains
+after cleanup, capture stops and reports the shortfall. No offline transaction
+is installed without a new recovery point.
 
 ## Tests
 
@@ -70,3 +90,12 @@ W **InfinityConfig → Kopie zapasowe** możesz odświeżać listę migawek, spr
 ich daty, opisy i kompletność oraz usuwać je po potwierdzeniu. Operacje wymagają
 uwierzytelnienia administratora. Usunięcie obejmuje system i przypisaną kopię `/var`;
 aktywne migawki są chronione. Tworzenie i przywracanie pozostają w menu rozruchowym.
+
+
+System sprawdza miejsce przed i po utworzeniu kopii, pięć minut po starcie
+i następnie co 15 minut. Poniżej 10 GiB utrzymuje jedną automatyczną kopię,
+od 10 GiB dwie, od 25 GiB trzy, a od 50 GiB pięć. Kopie ręczne i chronione
+są poza limitem. Jeśli po sprzątaniu pozostaje mniej niż 5% miejsca lub 2 GiB
+(obowiązuje mniejsza wartość), tworzenie kopii zatrzymuje się i system podaje,
+ile miejsca trzeba zwolnić. Limit liczby kopii nie gwarantuje stałego zużycia
+miejsca na dysku.

@@ -21,10 +21,22 @@ else
     btrfs subvolume show /var >/dev/null
 fi
 mountpoint -q /.snapshots
+# Keep the selected source available while saving the pre-restore state.
+protect=()
+description="Before offline update"
+if [[ $# -eq 2 && $1 == --restore && $2 =~ ^[1-9][0-9]*$ ]]; then
+    protect=("$2")
+    description="Before restoring snapshot $2"
+elif [[ $# -eq 1 ]]; then
+    description="Manual: $1"
+elif [[ $# -ne 0 ]]; then
+    exit 2
+fi
+/usr/libexec/infinityos-backups-manage before-capture "${protect[@]}"
 exec 9>/run/infinityos-backup.lock
 flock -x 9
 sync
-number=$(snapper -c root create -t single -c number -p -d "System + /var: ${1:-Before offline update}")
+number=$(snapper -c root create -t single -p -d "System + /var: $description")
 [[ $number =~ ^[1-9][0-9]*$ ]] || exit 1
 /usr/libexec/infinityos-backups-nested save "$number"
 if $var_in_root; then
@@ -55,3 +67,8 @@ for nested in /.snapshots/nested-*; do
     [[ $id =~ ^[1-9][0-9]*$ ]] || continue
     if [[ ! -d /.snapshots/$id/snapshot ]]; then /usr/libexec/infinityos-backups-nested delete "$id"; fi
 done
+
+# Paired recovery points have their own retention policy. The cleanup helper
+# takes this same lock, so release it after all companion writes are durable.
+exec 9>&-
+/usr/libexec/infinityos-backups-manage prune "${protect[@]}" || echo 'Backup retention will retry later.' >&2

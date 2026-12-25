@@ -1,0 +1,15 @@
+[Unit]
+Description=Trim old automatic InfinityOS recovery points
+After=infinityos-backups-setup.service local-fs.target
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/run/initramfs/live
+ConditionPathExists=/var/lib/infinityos/backups-ready
+ConditionPathIsMountPoint=/.snapshots
+ConditionPathExists=!/system-update
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/findmnt --noheadings --types btrfs --mountpoint /.snapshots
+ExecStart=/usr/libexec/infinityos-backups-manage prune
+Nice=10
+IOSchedulingClass=idle

@@ -2,6 +2,8 @@
 import locale
 
 POLISH = {
+    'Free space: {free:.1f} GiB. Automatic backup limit: {limit}. Manual backups are kept.':
+        'Wolne miejsce: {free:.1f} GiB. Limit kopii automatycznych: {limit}. Kopie ręczne są zachowywane.',
     'No complete backup': 'Brak pełnej kopii zapasowej',
     'Snapshot status unavailable': 'Stan migawek niedostępny',
     'System snapshots': 'Migawki systemu',

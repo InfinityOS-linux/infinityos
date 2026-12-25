@@ -43,7 +43,9 @@ class BackupsPageTests(unittest.TestCase):
     def test_polish_empty_error_and_paired_snapshot_states(self):
         import config_backups_i18n
         with patch.object(config_backups_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
-            self.page.finish({'ready': True, 'snapshots': []}, None, False)
+            self.page.finish({'ready': True, 'snapshots': [], 'free_bytes': 12 * 1024**3,
+                              'automatic_limit': 2}, None, False)
+            self.assertIn('Limit kopii automatycznych: 2', self.page.latest.get_text())
             self.assertEqual(self.page.rows.get_first_child().get_text(), 'Nie ma jeszcze migawek.')
             self.page.finish({'ready': True, 'snapshots': [dict(number='2', date='2026-11-08', description='Before update', complete=True)]}, None, False)
             self.assertIn("Ostatnia pełna kopia", self.page.latest.get_text())

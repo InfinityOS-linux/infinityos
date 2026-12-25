@@ -1,5 +1,5 @@
 Name:           infinity-updater
-Version:        1.1.3
+Version:        1.1.4
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS update indicator and package updater
 License:        GPL-3.0-or-later
@@ -53,6 +53,8 @@ if [ "$1" -eq 1 ]; then
     systemctl preset infinityos-snapper-setup.service infinityos-backups-setup.service \
         infinityos-backups-entry.service infinityos-backups-entry.path >/dev/null 2>&1 || :
 fi
+# Install the timer on systems upgraded from versions without retention.
+systemctl preset infinityos-backups-prune.timer >/dev/null 2>&1 || :
 # Complete backups are made offline; hourly root-only snapshots cannot restore /var.
 systemctl disable --now snapper-timeline.timer >/dev/null 2>&1 || :
 systemctl enable dnf5-offline-transaction.service >/dev/null 2>&1 || :
@@ -99,6 +101,9 @@ fi
 /usr/lib/systemd/user/graphical-session.target.wants/infinity-nvidia-notice.timer
 
 %changelog
+* Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.4-1
+- Rotate automatic Btrfs recovery points according to available disk space.
+
 * Fri Dec 25 2026 Infinity OS Contributors <noreply@infinityos.eu> - 1.1.3-1
 - Isolate same-base release upgrades from unrelated application repositories.
 

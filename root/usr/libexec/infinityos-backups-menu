@@ -24,7 +24,7 @@ restore_snapshot() (
 	target="$top/infinityos-roots/restore-$(date +%Y%m%d-%H%M%S)-$number"
 	if [[ -e $target ]]; then echo 'Restore destination already exists'; return 1; fi
 	# Keep a recovery point for the exact state before switching the boot root.
-	/usr/libexec/infinityos-backups-snapshot "Before restoring snapshot $number"
+	/usr/libexec/infinityos-backups-snapshot --restore "$number"
 	btrfs subvolume snapshot "$source" "$target"
 	if [[ ! -f /.snapshots/var-in-root-$number ]]; then
 	btrfs subvolume snapshot "/.snapshots/var-$number" "$target-var"
@@ -60,7 +60,7 @@ restore_snapshot() (
 	install -d "$target/usr/lib/systemd/system-preset"
 	cp -a /usr/lib/systemd/system-preset/00-infinityos-backups.preset "$target/usr/lib/systemd/system-preset/"
 	touch "$target/etc/infinityos/refind-installed"
-	systemctl --root="$target" enable infinityos-snapper-setup.service infinityos-backups-setup.service infinityos-backups-entry.service infinityos-backups-entry.path
+	systemctl --root="$target" enable infinityos-snapper-setup.service infinityos-backups-setup.service infinityos-backups-entry.service infinityos-backups-entry.path infinityos-backups-prune.timer
 	root_id=$(btrfs inspect-internal rootid "$target")
 	btrfs subvolume set-default "$root_id" "$top"
 	sync

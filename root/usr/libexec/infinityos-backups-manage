@@ -12,6 +12,29 @@ import xml.etree.ElementTree as ET
 SNAPSHOTS = Path('/.snapshots')
 READY = Path('/var/lib/infinityos/backups-ready')
 LOCK = Path('/run/infinityos-backup.lock')
+GIB = 1024 ** 3
+
+
+def retention_limit(free):
+    if free < 10 * GIB:
+        return 1
+    if free < 25 * GIB:
+        return 2
+    if free < 50 * GIB:
+        return 3
+    return 5
+
+
+def space():
+    fs = os.statvfs(SNAPSHOTS)
+    return fs.f_bavail * fs.f_frsize, fs.f_blocks * fs.f_frsize
+
+
+def automatic(description):
+    # These are the two fixed descriptions used by installed 2.0 and 2.1
+    # systems. New manual captures always have a distinct prefix.
+    return bool(re.fullmatch(r'System \+ /var: Before (?:offline update|restoring snapshot [1-9][0-9]*)',
+                             description))
 
 
 def run(*args):
@@ -48,7 +71,9 @@ def snapshots():
             except subprocess.CalledProcessError:
                 complete = False
         records.append(dict(number=number, date=date, description=description, complete=complete))
-    return {'ready': True, 'snapshots': sorted(records, key=lambda row: int(row['number']), reverse=True)}
+    free, _ = space()
+    return {'ready': True, 'automatic_limit': retention_limit(free), 'free_bytes': free,
+            'snapshots': sorted(records, key=lambda row: int(row['number']), reverse=True)}
 
 
 def delete(number):
@@ -77,13 +102,63 @@ def delete(number):
     (SNAPSHOTS / f'var-in-root-{number}').unlink(missing_ok=True)
 
 
+def read_only(number):
+    directory = SNAPSHOTS / number
+    if directory.is_symlink() or (SNAPSHOTS / f'nested-{number}').is_symlink():
+        return False
+    info = ET.parse(directory / 'info.xml').getroot()
+    if any(entry.findtext('key') == 'important' and entry.findtext('value') == 'yes'
+           for entry in info.findall('userdata')):
+        return False
+    paths = [SNAPSHOTS / number / 'snapshot']
+    companion = SNAPSHOTS / f'var-{number}'
+    if companion.exists():
+        paths.append(companion)
+    return all(not path.is_symlink() and
+               run('btrfs', 'property', 'get', '-ts', str(path), 'ro') == 'ro=true'
+               for path in paths)
+
+
+def prune(protect=None, before_capture=False):
+    if not READY.exists() or not SNAPSHOTS.is_mount():
+        raise ValueError('Snapshot storage is not ready')
+    # Only complete read-only InfinityOS points are eligible. Never count an
+    # incomplete capture as a replacement for the last usable recovery point.
+    eligible = [row['number'] for row in snapshots()['snapshots']
+                if row['complete'] and automatic(row['description']) and read_only(row['number'])]
+    remaining = len(eligible)
+    for number in reversed(eligible[1:]):
+        if remaining <= retention_limit(space()[0]):
+            break
+        if number == protect:
+            continue
+        try:
+            delete(number)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            print(f'Keeping protected or busy recovery point #{number}: {error}', file=sys.stderr)
+            continue
+        remaining -= 1
+        # Btrfs frees shared extents asynchronously. Recheck actual capacity
+        # before deciding whether another complete point needs to go.
+        run('btrfs', 'subvolume', 'sync', str(SNAPSHOTS))
+        print(f'Removed old automatic recovery point #{number}', file=sys.stderr)
+    free, total = space()
+    reserve = min(2 * GIB, total // 20)
+    if before_capture and free < reserve:
+        raise ValueError(f'Not enough free space for a backup. Free at least '
+                         f'{(reserve - free + 2**20 - 1) // 2**20} MiB and retry.')
+
+
 def main(args):
     if os.geteuid() != 0:
         raise ValueError('Administrator authentication is required')
-    if args != ['list'] and not (len(args) == 2 and args[0] == 'delete'):
-        raise ValueError('Usage: infinityos-backups-manage list | delete NUMBER')
     with LOCK.open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if len(args) in (1, 2) and args[0] in ('prune', 'before-capture'):
+            prune(snapshot_id(args[1]) if len(args) == 2 else None, args[0] == 'before-capture')
+            return
+        if args != ['list'] and not (len(args) == 2 and args[0] == 'delete'):
+            raise ValueError('Usage: infinityos-backups-manage list | delete NUMBER | prune | before-capture')
         if args[0] == 'delete':
             delete(args[1])
         print(json.dumps(snapshots()))
@@ -92,6 +167,6 @@ def main(args):
 if __name__ == '__main__':
     try:
         main(sys.argv[1:])
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, ET.ParseError, subprocess.CalledProcessError) as exc:
         print(exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc), file=sys.stderr)
         sys.exit(1)
