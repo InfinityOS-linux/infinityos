@@ -25,6 +25,7 @@ import PanelIndicators from './panelIndicators.js';
 import {BannerEntrance} from './bannerEntrance.js';
 import {CaptureShortcuts} from './captureShortcuts.js';
 import {GameOverlay} from './gameOverlay/overlay.js';
+import {KeyboardOsd} from './keyboardOsd.js';
 import {ClockMenu} from './clockMenu.js';
 import RamdriveRestart from './ramdriveRestart.js';
 import { createWarpButton } from './warpButton.js';
@@ -87,6 +88,7 @@ this._settings.connectObject(
         this._castMenu = new CastMenu(this);
         this._userTray = new UserTray(this._castMenu.item);
         this._panelIndicators = new PanelIndicators();
+        this._keyboardOsd = new KeyboardOsd();
         this._steamInput = new SteamInput();
         this._ramdriveRestart = new RamdriveRestart();
         this._banners = new BannerEntrance();
@@ -128,6 +130,8 @@ this._settings.connectObject(
     }
 
     disable() {
+        this._keyboardOsd?.destroy();
+        this._keyboardOsd = null;
         this._gameOverlay?.destroy();
         this._gameOverlay = null;
         this._captureShortcuts?.destroy();

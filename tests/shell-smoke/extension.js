@@ -10,6 +10,7 @@ import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ClockMenu} from '../wack-shell@rinzler69-wastaken.github.com/clockMenu.js';
 import {GameOverlay} from '../wack-shell@rinzler69-wastaken.github.com/gameOverlay/overlay.js';
+import {KeyboardOsd} from '../wack-shell@rinzler69-wastaken.github.com/keyboardOsd.js';
 import {BannerEntrance} from '../wack-shell@rinzler69-wastaken.github.com/bannerEntrance.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -177,7 +178,7 @@ export default class Smoke extends Extension {
         const monitor = new HardwareMonitor({path: terminal.path, getSettings: () => settings, openPreferences() {}}, () => {});
         this._objects.push({disable: () => monitor.destroy()});
         monitor.sync({x: 0, y: 150, width: 1280}, true);
-        const wait = () => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 750, () => { resolve(); return GLib.SOURCE_REMOVE; }));
+        const wait = (ms = 750) => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { resolve(); return GLib.SOURCE_REMOVE; }));
         Main.overview.hide();
         Main.welcomeDialog?.close();
         await wait();
@@ -388,17 +389,17 @@ export default class Smoke extends Extension {
             const left = at(edgeX - 6), right = at(edgeX + 6);
             return {left, right, contrast: right - left};
         };
-        const checkBackdrop = async (surface, edge, y, label) => {
+        const checkBackdrop = async (surface, edge, y, label, settle = 750) => {
             const field = new St.Widget({width: global.stage.width, height: global.stage.height,
                 style: 'background-color: black;'});
             field.add_child(new St.Widget({x: edge, width: global.stage.width - edge,
                 height: global.stage.height, style: 'background-color: white;'}));
             surface.parent.insert_child_below(field, surface.actor);
             try {
-                await wait();
+                await wait(settle);
                 const blurred = await edgeContrast(edge, y);
                 surface.pipeline.effect.enabled = false;
-                await wait();
+                await wait(settle);
                 const sharp = await edgeContrast(edge, y);
                 check(sharp.contrast > 20 && blurred.contrast + 6 < sharp.contrast,
                     `${label} obscures the wallpaper or lacks blur: ${JSON.stringify({blurred, sharp})}`);
@@ -423,6 +424,41 @@ export default class Smoke extends Extension {
                 try {
                     popups.interface_settings.set_string('gtk-theme', `Orchis-Purple-${variant}-Compact`);
                     popups.interface_settings.set_string('color-scheme', preference);
+                    await wait(200); // Let the new panel height propagate to the work area.
+                    const keyboard = new KeyboardOsd();
+                    const manager = Main.osdWindowManager;
+                    const osd = manager._osdWindows[0];
+                    const row = osd._hbox;
+                    const original = [osd.x_align, osd.y_align, osd.translation_x, osd.translation_y];
+                    const restored = () => !row.has_style_class_name('infinity-osd') &&
+                        [osd.x_align, osd.y_align, osd.translation_x, osd.translation_y].every((v, i) => v === original[i]);
+                    try {
+                        manager.showAll(Gio.ThemedIcon.new('audio-volume-medium-symbolic'), null, .65, 1);
+                        await wait(300);
+                        const [x, y] = row.get_transformed_position();
+                        const surface = popups.surfaces.get(row);
+                        const area = Main.layoutManager.getWorkAreaForMonitor(0);
+                        check(surface?.blur_actor?.mapped && row.get_theme_node().get_background_color().alpha < 255,
+                            `${variant} OSD missing popup blur`);
+                        check(Math.round(x + row.width) === global.stage.width - 16 && Math.round(y) === area.y + 16 &&
+                            row.get_last_child().text === '65%',
+                            `misplaced ${variant} OSD at ${x},${y} width=${row.width}, work y=${area.y}, value=${row.get_last_child().text}`);
+                        await checkBackdrop(surface, Math.round(x + row.width / 2), Math.round(y + 12),
+                            `${variant} keyboard OSD`, 130);
+                        manager.showOne(0, Gio.ThemedIcon.new('display-brightness-symbolic'), null, .8, 1);
+                        check(row.get_last_child().text === '80%', 'stale brightness level');
+                        manager.showAll(Gio.ThemedIcon.new('audio-volume-muted-symbolic'), null, null);
+                        check(row.get_last_child().text === '0%', 'stale muted volume');
+                        manager.showAll(Gio.ThemedIcon.new('audio-volume-overamplified-symbolic'), null, 1.25, 1.5);
+                        check(row.get_last_child().text === '125%', 'overamplification clipped');
+                        manager.showAll(Gio.ThemedIcon.new('input-gaming-symbolic'), 'GameHub', null);
+                        check(restored() && osd._label.text === 'GameHub', 'unrelated OSD was changed');
+                        manager.showAll(Gio.ThemedIcon.new('audio-volume-low-symbolic'), null, .2, 1);
+                    } finally {
+                        keyboard.destroy();
+                        manager.hideAll();
+                    }
+                    check(restored(), 'keyboard OSD survived disable');
                     const clockBox = new St.BoxLayout({style_class: 'unlock-dialog-clock'});
                     const time = new St.Label({style_class: 'unlock-dialog-clock-time', text: '10:56 AM'});
                     const date = new St.Label({style_class: 'unlock-dialog-clock-date', text: 'Tuesday November 24'});

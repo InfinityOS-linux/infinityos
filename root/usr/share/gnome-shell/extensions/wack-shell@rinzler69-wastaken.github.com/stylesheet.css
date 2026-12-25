@@ -575,6 +575,41 @@
 .igo-panel { background-gradient-direction: vertical; background-gradient-start: rgba(15,15,23,0.97); background-gradient-end: rgba(6,7,11,0.98); }
 .igo-tip { background-color: #29253b; border-radius: 8px; padding: 5px 9px; font-size: 13px; color: #faf8ff; }
 .igo-header, .igo-inline, .igo-footer { spacing: 10px; }
+.osd-window.infinity-osd {
+  margin: 0;
+  padding: 0 18px;
+  height: 50px;
+  spacing: 14px;
+  border: 1px solid rgba(220, 216, 255, .21);
+  border-radius: 26px;
+  background-color: #232235;
+  color: #f5f4ff;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, .22);
+}
+.bms-popup-surface-dark .osd-window.infinity-osd {
+  background-color: rgba(15, 14, 30, .56);
+}
+.osd-window.infinity-osd StIcon { icon-size: 24px; icon-shadow: none; color: #9991e3; }
+.osd-window.infinity-osd .infinity-osd-value {
+  margin: 0; min-width: 40px; font-size: 14px; font-weight: 600; text-align: right;
+}
+.osd-window.infinity-osd .level {
+  min-width: 142px; height: 7px; margin: 0;
+  -barlevel-height: 7px;
+  -barlevel-background-color: rgba(231, 228, 255, .21);
+  -barlevel-active-background-color: #9991e3;
+}
+.bms-popup-surface-light .osd-window.infinity-osd {
+  background-color: rgba(250, 248, 255, .70);
+  color: #201f32;
+  border-color: rgba(95, 88, 140, .22);
+}
+.bms-popup-surface-light .osd-window.infinity-osd StIcon { color: #40368d; }
+.bms-popup-surface-light .osd-window.infinity-osd .level {
+  -barlevel-background-color: rgba(53, 46, 104, .17);
+  -barlevel-active-background-color: #40368d;
+}
+
 .igo-brand { color: #B6AFF8; font-size: 34px; font-weight: bold; }
 .igo-title { font-size: 21px; font-weight: 700; }
 .igo-muted, .igo-axis, .igo-note { font-size: 13px; color: #c9c5d9; }
