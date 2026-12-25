@@ -41,7 +41,7 @@ Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start t
 | Storage | Writable Btrfs root, rEFInd, and offline Snapper recovery points covering the system and `/var` |
 | Applications | Firefox, GNOME Software, Flatpak with Flathub, mpv, Proview, InfinityApps, InfinityConfig, InfinityUpdater, and InfinityTerminal |
 | Development | Zsh with Oh My Zsh and a compact purple Powerlevel10k prompt, Iosevka Term in InfinityTerminal |
-| Gaming | GameMode, MangoHud, Gamescope, gamepad support; Steam and Lutris available through InfinityApps |
+| Gaming | [Infinity GameHub](#infinity-gamehub) (**Ctrl+Shift+G**), GameMode, MangoHud, Gamescope and gamepad support. Steam and Lutris are available through InfinityApps. |
 | Hardware | Fedora Intel and AMD graphics support; NVIDIA driver branch selected from the GPU's PCI ID during `x86_64` live installation |
 
 ## Screenshots and screen recording
@@ -60,9 +60,13 @@ GNOME saves screenshots under **Pictures → Screenshots** and recordings under 
 
 ## Infinity GameHub
 
-On the GNOME desktop, InfinityOS selects the Steam Input layout for the focused Proton game when the built-in HDR launcher runs Gamescope. Switching away, locking or quitting restores normal Steam Input tracking. This leaves your desktop bindings and HDR settings unchanged.
+**Infinity GameHub is the built-in gaming overlay for the GNOME desktop.** Press **Ctrl+Shift+G** with your game in focus to check frame times, adjust game and voice chat volumes separately, or start a recording. Pin a small HUD to keep your counters visible while you play.
 
-On the GNOME desktop, focus a game and press **Ctrl+Shift+G**. Press it again or use **Esc** to return to the game. Drag the title bar to reposition GameHub. The next session restores its relative position, independently of the pinned HUD. A violet wave darkens the screen on open and recedes on close unless desktop animations are disabled. Keys **1–6** switch tabs. This works over nested Gamescope windows. Standalone Gamescope sessions do not run the GNOME extension.
+To save a highlight after it happens, open **Recording**, choose 30, 60 or 120 seconds, select **Start replay** and pick a window or display in GNOME. When you want to keep a moment, choose **Save clip**. The buffer keeps running, and you can watch the saved replay in **Clips**.
+
+Use **1–6** to switch tabs and **Esc** or **Ctrl+Shift+G** to return to the game. Drag the title bar to reposition GameHub. The next session restores its relative position, independently of the pinned HUD. A violet wave darkens the screen on open and recedes on close unless desktop animations are disabled.
+
+GameHub works over nested Gamescope windows. Standalone Gamescope sessions do not run the GNOME extension. When the built-in HDR launcher runs Gamescope on GNOME, InfinityOS selects the Steam Input layout for the focused Proton game. Switching away, locking or quitting restores normal Steam Input tracking. This leaves your desktop bindings and HDR settings unchanged.
 
 - **Options → Customize** hides or restores tabs, Clips, Shortcuts, Sharecast and OBS. Hidden tabs keep their number assignments. Choose **Pinned mini GameHub** to set the size, layout, position, opacity and readings, including optional local mic and viewer indicators.
 - **Options → Sharecast** opens Infinity Share or the existing wireless display picker. Approve viewers inside Infinity Share. GameHub shows the viewer count and can stop the session. Hiding Sharecast leaves active sessions running.
