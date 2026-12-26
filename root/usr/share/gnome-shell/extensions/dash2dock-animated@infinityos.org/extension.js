@@ -19,6 +19,7 @@
 
 ('use strict');
 
+import * as LoginManager from 'resource:///org/gnome/shell/misc/loginManager.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
@@ -61,82 +62,71 @@ export default class Dash2DockLiteExt extends Extension {
     d._monitorIndex = monitorIndex;
     d._config = config;
     d.opacity = 0; // animate
-    d.dock();
+    this.docks.push(d);
+    try {
+      d.dock();
+    } catch (error) {
+      this.destroyDocks();
+      throw error;
+    }
     this.dock = d;
-    this.docks.push(this.dock);
     this.listeners = [this.services, ...this.docks];
     this._monitorIndex = 0;
     return d;
   }
 
-  createTheDocks() {
-    this.docks = this.docks ?? [];
-
+  _dockTargets() {
+    const {monitors, primaryIndex} = Main.layoutManager;
     if (Array.isArray(this._config.docks)) {
-      let count = this._config['docks'].length;
-      if (count != this.docks.length) {
-        this.destroyDocks();
+      const targets = [];
+      for (const config of this._config.docks) {
+        const monitor = monitors.find(m =>
+          m.x == config.monitor?.x && m.y == config.monitor?.y);
+        if (monitor) targets.push({index: monitor.index, config});
       }
-      this._config.docks.forEach((dc) => {
-        let index = -1;
-        let d_monitor = dc['monitor'] ?? {};
-        for (let i = 0; i < Main.layoutManager.monitors.length; i++) {
-          let m = Main.layoutManager.monitors[i];
-          if (m.x == d_monitor['x'] && m.y == d_monitor['y']) {
-            index = m.index;
-            break;
-          }
-        }
-        if (index != -1) {
-          this.createDock(index, dc);
-        }
-      });
-      if (this.docks.length === 0) {
-        console.warn('No configured dock monitor is available; using the primary monitor');
-        this.createDock(Main.layoutManager.primaryIndex);
+      if (targets.length) return targets;
+      return [{index: primaryIndex, config: null}];
+    }
+    if (this.multi_monitor_preference == 1)
+      return monitors.map(m => ({index: m.index, config: null}));
+    return [{index: this._queryDisplay(primaryIndex), config: null}];
+  }
+
+  createTheDocks() {
+    const targets = this._dockTargets();
+    // Mutter replaces monitor objects even when the connectors stay the same.
+    // Keep live actors (and their struts) on stage across these changes.
+    if (targets.length === this.docks.length && this.docks.every((dock, i) =>
+      dock.get_stage() && dock._monitorIndex === targets[i].index &&
+      dock._config === targets[i].config)) {
+      this.animate({refresh: true});
+      for (const dock of this.docks) {
+        // Chrome may still be hidden for the previous monitor. Sliding
+        // autohide is independent of actor visibility.
+        if (!dock.visible && dock._monitor && !dock._monitor.inFullscreen &&
+            !dock.autohider._installerOpen() && !dock.autohider._launcherOpen())
+          dock.visible = true;
       }
       return;
     }
 
-    // only one dock
-    if (
-      Main.layoutManager.monitors.length == 1 ||
-      this.multi_monitor_preference == 0
-    ) {
-      if (this.docks.length > 1) {
-        this.destroyDocks();
-      }
-      if (this.docks.length == 0) {
-        this.createDock();
-      }
-      return;
-    }
-
-    if (
-      Main.layoutManager.monitors.length > 0 &&
-      this.multi_monitor_preference == 1
-    ) {
-      let count = Main.layoutManager.monitors.length;
-      if (count != this.docks.length) {
-        this.destroyDocks();
-      }
-
-      for (let i = 0; i < count; i++) {
-        this.createDock(i);
-      }
-    }
+    this.destroyDocks();
+    for (const {index, config} of targets)
+      this.createDock(index, config);
   }
 
   destroyDocks() {
-    (this.docks || []).forEach((dock) => {
+    const retired = this.docks;
+    this.listeners = this.services ? [this.services] : [];
+    this.docks = [];
+    this.dock = null;
+    for (const dock of retired) {
       dock.undock();
       dock.autohider.destroy();
       dock.cancelAnimations();
       dock.destroyDash();
       dock.destroy();
-      this.dock = null;
-    });
-    this.docks = [];
+    }
   }
 
   recreateAllDocks(delay = 750) {
@@ -248,14 +238,8 @@ export default class Dash2DockLiteExt extends Extension {
 
     this._addEvents();
     this._queryDisplay();
-    // this.startUp();
-
+    this._queueDockSync();
     console.log('dash2dock-lite enabled');
-
-    // to allow dynamic imports
-    this._loTimer.runOnce(() => {
-      this.startUp();
-    }, 250);
   }
 
   disable() {
@@ -279,8 +263,6 @@ export default class Dash2DockLiteExt extends Extension {
     this._disableSettings();
 
     this._updateShrink(true);
-    this._updateLayout(true);
-    this._updateAutohide(true);
     this._unloadConfig();
 
     this._showMainOverviewDash(true);
@@ -339,8 +321,8 @@ export default class Dash2DockLiteExt extends Extension {
     } catch (error) {
       console.error('Failed to create Infinity OS dock', error);
     }
-    if (this.docks.length > 0)
-      this._showMainOverviewDash(false);
+    this._showMainOverviewDash(this.docks.length === 0);
+    if (!this.docks.length) return;
     this.checkHide();
     if (!global.infinityosDockEntrancePlayed && Main.sessionMode.currentMode === 'user') {
       global.infinityosDockEntrancePlayed = true;
@@ -353,7 +335,7 @@ export default class Dash2DockLiteExt extends Extension {
           this._entranceSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 690, () => {
             this._entranceSourceId = 0;
             entranceDocks.forEach(dock => {
-              if (dock.get_parent())
+              if (this.docks.includes(dock) && dock.get_stage())
                 dock.ease({ translation_y: 0, duration: 480,
                   mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
             });
@@ -636,7 +618,7 @@ export default class Dash2DockLiteExt extends Extension {
           break;
         }
         case 'multi-monitor-preference':
-          this._updateMultiMonitorPreference();
+          this._queueDockSync();
           break;
         case 'icon-size':
         case 'preferred-monitor': {
@@ -842,6 +824,12 @@ export default class Dash2DockLiteExt extends Extension {
       this
     );
 
+    this._loginManager = LoginManager.getLoginManager();
+    this._loginManager.connectObject('prepare-for-sleep', (_manager, sleeping) => {
+      if (sleeping) this._cancelDockSync();
+      else this._queueDockSync();
+    }, this);
+
     Main.sessionMode.connectObject(
       'updated',
       this._onSessionUpdated.bind(this),
@@ -882,7 +870,7 @@ export default class Dash2DockLiteExt extends Extension {
       // this.startUp.bind(this),
       'monitors-changed',
       () => {
-        this._updateMultiMonitorPreference();
+        this._queueDockSync();
       },
       this
     );
@@ -949,6 +937,9 @@ export default class Dash2DockLiteExt extends Extension {
   }
 
   _removeEvents() {
+    this._cancelDockSync();
+    this._loginManager.disconnectObject(this);
+    this._loginManager = null;
     Shell.WindowTracker.get_default().disconnectObject(this);
     this._appSystem.disconnectObject(this);
     this._appSystem = null;
@@ -1062,7 +1053,7 @@ export default class Dash2DockLiteExt extends Extension {
   }
 
   _onSessionUpdated() {
-    this.animate();
+    this._queueDockSync();
   }
 
   _onCheckServices() {
@@ -1138,12 +1129,31 @@ export default class Dash2DockLiteExt extends Extension {
     }
   }
 
-  _updateMultiMonitorPreference() {
-    // console.log('update monitors');
-    this.destroyDocks();
-    this._loTimer.runOnce(() => {
-      this.startUp();
-    }, 500);
+  _cancelDockSync() {
+    if (this._dockSyncId) {
+      GLib.Source.remove(this._dockSyncId);
+      this._dockSyncId = 0;
+    }
+  }
+
+  _queueDockSync(retries = 4) {
+    this._cancelDockSync();
+    if (Main.sessionMode.currentMode !== 'user' || this._loginManager?.preparingForSleep)
+      return;
+
+    // Coalesce hotplug, wake and unlock. A temporary lack of outputs must
+    // never tear down a working dock or start a dock on monitor -1.
+    this._dockSyncId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+      this._dockSyncId = 0;
+      if (Main.sessionMode.currentMode !== 'user' || this._loginManager?.preparingForSleep)
+        return GLib.SOURCE_REMOVE;
+      const {monitors, primaryIndex} = Main.layoutManager;
+      const ready = monitors[primaryIndex] && monitors.every(m => m.width > 0 && m.height > 0);
+      if (ready) this.startUp();
+      if (retries && (!ready || !this.docks.length))
+        this._queueDockSync(retries - 1);
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   _updateIconResolution(disable) {

@@ -162,14 +162,10 @@ export let Dock = GObject.registerClass(
 
     destroyDash() {
       if (this.dash) {
-        {
-          this._icons = null;
-          this._findIcons();
-          this._icons.forEach((i) => {
-            this._cleanupIcon(i);
-          });
-          this._icons = null;
-        }
+        // _findIcons() can trigger allocation. During teardown the actor
+        // has already left the stage. Other icons clean up on destroy.
+        for (const icon of this._icons ?? []) this._cleanupIcon(icon);
+        this._icons = null;
 
         this._destroyList();
         this.dash.destroy();
@@ -215,6 +211,8 @@ export let Dock = GObject.registerClass(
     }
 
     undock() {
+      this._undocking = true;
+      this.extension._loTimer.cancel(this._debounceBeginAnimateSeq);
       this._destroyList();
       this._endAnimation();
       this._launchingApps?.clear();
@@ -488,9 +486,9 @@ export let Dock = GObject.registerClass(
       if (!this._onChrome) {
         return;
       }
-      Main.layoutManager.removeChrome(this.struts);
-      Main.layoutManager.removeChrome(this);
-      Main.layoutManager.removeChrome(this.dwell);
+      for (const actor of [this.struts, this, this.dwell]) {
+        if (actor.get_parent()) Main.layoutManager.removeChrome(actor);
+      }
       this._onChrome = false;
       this.dash._box.get_parent().remove_effect_by_name('icon-effect');
     }
@@ -1069,6 +1067,8 @@ export let Dock = GObject.registerClass(
     }
 
     layout() {
+      if (this._undocking || !Main.layoutManager.monitors.length || !this.get_stage())
+        return false;
       if (!this.dash || !this.dash.last_child) return;
       if (this.extension.apps_icon_front) {
         this.dash.last_child.text_direction = 2; // RTL
@@ -1291,6 +1291,7 @@ export let Dock = GObject.registerClass(
     }
 
     animate(dt = 15) {
+      if (this._undocking || !this.get_stage()) return;
       if (this._preview) {
         let p = null;
 
@@ -1342,6 +1343,7 @@ export let Dock = GObject.registerClass(
     }
 
     _beginAnimation(caller) {
+      if (this._undocking) return;
       if (this.extension.debug_visual) {
         this.add_style_class_name('hi');
         this.struts.add_style_class_name('hi');
