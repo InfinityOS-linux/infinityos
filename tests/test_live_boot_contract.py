@@ -150,6 +150,15 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertIn("rm -f /etc/dconf/db/infinityos-live", target_setup)
         self.assertIn("rm -f /etc/skel/.config/autostart/infinityos-live-power.desktop", target_setup)
 
+    def test_live_session_skips_both_background_update_entry_points(self):
+        units = REPO / 'packages/infinity-updater/root/usr/lib/systemd/user'
+        for suffix in ('timer', 'service'):
+            with self.subTest(suffix=suffix):
+                unit = (units / f'infinity-updater.{suffix}').read_text()
+                section = unit.split('[Unit]\n', 1)[1].split('\n[', 1)[0].splitlines()
+                self.assertIn('ConditionKernelCommandLine=!rd.live.image', section)
+                self.assertIn('ConditionPathExists=!/run/initramfs/live', section)
+
     def test_new_accounts_start_with_ephemeral_gpaste_history(self):
         setup = (REPO / "config.sh").read_text()
         defaults = (REPO / "root/usr/share/infinityos/gpaste-new-user.d/00-storage").read_text()

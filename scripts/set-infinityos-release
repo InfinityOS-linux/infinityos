@@ -18,12 +18,17 @@ def number(value):
     return tuple(int(part) for part in value.split('.'))
 
 
-def replace_url(path, new_url):
+def replace_url(path, new_url, version=None):
     source = path.read_text(encoding='utf-8')
     updated, count = re.subn(r'https://infinityos-linux\.github\.io/infinityos/rpm/\d+/(?:releases/[^/]+/)?\$basearch/',
                              new_url, source)
     if count != 1:
         raise ValueError(f'Expected one Infinity OS repository URL in {path}')
+    if version is not None:
+        updated, count = re.subn(r'^name=Infinity OS .* - \$basearch$',
+                                 f'name=Infinity OS {version} - $basearch', updated, flags=re.MULTILINE)
+        if count != 1:
+            raise ValueError(f'Expected one Infinity OS repository label in {path}')
     path.write_text(updated, encoding='utf-8')
 
 
@@ -38,7 +43,7 @@ def main(argv):
     if data['fedora_release'] != 45:
         raise ValueError('This release path currently supports Fedora 45 only')
     url = f'https://infinityos-linux.github.io/infinityos/rpm/45/releases/{target}/$basearch/'
-    replace_url(ROOT / 'root/usr/share/infinityos/repos/infinityos.repo', url)
+    replace_url(ROOT / 'root/usr/share/infinityos/repos/infinityos.repo', url, target)
     replace_url(ROOT / 'repositories/infinityos.xml', url)
     data['previous'].append(current)
     data['version'] = target

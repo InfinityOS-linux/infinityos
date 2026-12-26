@@ -1,5 +1,5 @@
 [infinityos]
-name=Infinity OS 45 - $basearch
+name=Infinity OS 2.1 - $basearch
 baseurl=https://infinityos-linux.github.io/infinityos/rpm/45/releases/2.1/$basearch/
 enabled=1
 gpgcheck=1

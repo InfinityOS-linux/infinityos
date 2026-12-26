@@ -34,6 +34,8 @@ class ReleaseManifestTests(unittest.TestCase):
             self.assertEqual((copy / 'root/usr/share/infinityos/image-release-version').read_text(),
                              target + '\n')
             expected = f'https://infinityos-linux.github.io/infinityos/rpm/45/releases/{target}/$basearch/'
+            self.assertIn(f'name=Infinity OS {target} - $basearch',
+                          (copy / 'root/usr/share/infinityos/repos/infinityos.repo').read_text().splitlines())
             for name in ('root/usr/share/infinityos/repos/infinityos.repo',
                          'repositories/infinityos.xml'):
                 self.assertIn(expected, (copy / name).read_text())
@@ -53,6 +55,7 @@ class ReleaseManifestTests(unittest.TestCase):
                if version == '1.0' else
                f'https://infinityos-linux.github.io/infinityos/rpm/{fedora}/releases/{version}/$basearch/')
         repo = (ROOT / 'root/usr/share/infinityos/repos/infinityos.repo').read_text()
+        self.assertIn(f'name=Infinity OS {version} - $basearch', repo.splitlines())
         kiwi = (ROOT / 'repositories/infinityos.xml').read_text()
         self.assertIn(url, repo)
         self.assertIn(url, kiwi)

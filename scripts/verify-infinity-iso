@@ -36,7 +36,8 @@ grep -qx 'IsFinal=True' "$rootpoint/.buildstamp" || {
     echo 'Installer still identifies Infinity OS as a test release' >&2
     exit 1
 }
-python3 - "$rootpoint" "$script_dir/../root/usr/share/infinityos/image-release-version" <<'PY'
+python3 - "$rootpoint" "$script_dir/../root/usr/share/infinityos/image-release-version" \
+    "$script_dir/../releases/stable.json" <<'PY'
 import gzip
 import sys
 from pathlib import Path
@@ -83,12 +84,26 @@ for frame in range(90):
 assert (root / 'usr/lib64/plymouth/script.so').is_file()
 version = (root / 'usr/share/infinityos/image-release-version').read_text().strip()
 assert version == Path(sys.argv[2]).read_text().strip(), 'ISO release differs from source'
+stable = json.loads(Path(sys.argv[3]).read_text())
+assert version == stable['version'], 'ISO would install a different release than the stable channel'
 assert (root / 'etc/infinityos-release').read_text().strip() == version
 major, _, minor = version.partition('.')
 title = f'InfinityOS _{int(major):02d}' + ('' if minor == '0' else '.' + minor)
 os_release = (root / 'etc/os-release').read_text().splitlines()
 assert f'PRETTY_NAME="{title}"' in os_release
 assert f'INFINITYOS_VERSION_ID={version}' in os_release
+fedora = stable['fedora_release']
+assert 'ID=infinityos' in os_release and f'VERSION_ID={fedora}' in os_release
+# Check the actual package configuration that Anaconda copies to disk.
+repo = (root / 'etc/yum.repos.d/infinityos.repo').read_text().splitlines()
+assert f'name=Infinity OS {version} - $basearch' in repo
+assert f'baseurl=https://infinityos-linux.github.io/infinityos/rpm/{fedora}/releases/{version}/$basearch/' in repo
+assert {'enabled=1', 'gpgcheck=1', 'repo_gpgcheck=1'} <= set(repo)
+for suffix in ('timer', 'service'):
+    unit = (root / f'usr/lib/systemd/user/infinity-updater.{suffix}').read_text()
+    conditions = unit.split('[Unit]\n', 1)[1].split('\n[', 1)[0].splitlines()
+    assert 'ConditionKernelCommandLine=!rd.live.image' in conditions
+    assert 'ConditionPathExists=!/run/initramfs/live' in conditions
 webui = root / 'usr/share/cockpit/anaconda-webui'
 assert 'infinityos-installer.css' in (webui / 'index.html').read_text()
 assert 'infinityos-installer-audio.js' in (webui / 'index.html').read_text()

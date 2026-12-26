@@ -1,5 +1,7 @@
 [Unit]
 Description=Check Infinity OS updates periodically
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/run/initramfs/live
 
 [Timer]
 OnStartupSec=2min

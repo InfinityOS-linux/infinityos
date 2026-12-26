@@ -1,5 +1,9 @@
 [Unit]
 Description=Check Infinity OS RPM and Flatpak updates
+# The Shell also starts this unit directly at login. A live session has
+# no installed system to update and must not prompt over Anaconda.
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/run/initramfs/live
 Wants=network-online.target
 After=network-online.target
 
