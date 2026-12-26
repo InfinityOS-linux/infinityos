@@ -305,6 +305,23 @@ export default class Smoke extends Extension {
                 actor.get_children().some(child => shows(child, label));
             check(shows(overlay._panel, 'Infinity GameHub'), 'missing GameHub title');
             check(!overlay._record.visible && !overlay._recordDot.visible, 'idle recording UI on Performance');
+            // First visits should build the final controls in a single pass.
+            // Wait for slow CI helpers without selecting those tabs first.
+            for (let i = 0; i < 40 && (!overlay._caps || !overlay._profile || !overlay._MediaPage); i++)
+                await wait(100);
+            check(overlay._caps && overlay._profile && overlay._MediaPage &&
+                !overlay._media && !overlay._voice && !overlay._recorder && !overlay._obs._worker,
+                'GameHub did not prepare inactive tabs without starting their workers');
+            for (const tab of ['Recording', 'LSFG', 'Media']) {
+                overlay._select(tab);
+                const first = overlay._page.get_first_child();
+                check(first && !overlay._loadingMedia && overlay._pendingDirection == null &&
+                    !shows(overlay._page, 'Checking recording encoders…') &&
+                    !shows(overlay._page, 'Checking Steam and the Vulkan layer…'), 'cold placeholder on ' + tab);
+                await wait(250);
+                check(overlay._page.get_first_child() === first, 'controls replaced during ' + tab + ' transition');
+            }
+            overlay._select('Performance');
             for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
                 gameKeys.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_5, state);
             await wait();

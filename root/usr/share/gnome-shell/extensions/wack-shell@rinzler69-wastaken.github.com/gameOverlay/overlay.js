@@ -309,7 +309,9 @@ export class GameOverlay {
         }, 'igo-button', true, 'view-pin');
         this._layout = () => {
             const w = 604 * scale();
-            const h = Math.max(792 * scale(), this._panel.get_preferred_height(w)[1]);
+            // Reserve room for the recording controls before their probe returns.
+            // Still grow for large text, extra controls or a status message.
+            const h = Math.max(860 * scale(), this._panel.get_preferred_height(w)[1]);
             const factor = Math.min(1, (m.height - 44) / h, (m.width - 44) / w);
             this._motion.layout(w, h, factor);
         };
@@ -319,6 +321,14 @@ export class GameOverlay {
         this._root.grab_key_focus();
         this._refresh();
         this._motion.show();
+        // Start read-only work after the opening frame, never at Shell startup.
+        this._warmup = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._warmup = 0;
+            if (this._enabled('Recording') && !this._recorder) this._probe();
+            if (this._enabled('LSFG') && !this._profile) this._loadProfile(this._window?.get_pid() ?? 0);
+            if (this._enabled('Media')) this._prepareMedia();
+            return GLib.SOURCE_REMOVE;
+        });
         if (this._prefs.controller && this._prefs.showShortcuts) this._syncController();
     }
 
@@ -385,6 +395,10 @@ export class GameOverlay {
     }
 
     close(animate = true) {
+        if (this._warmup) GLib.Source.remove(this._warmup);
+        this._warmup = 0;
+        this._pendingDirection = null;
+        this._loading = this._probing = null;
         this._controller?.destroy();
         this._controller = null;
         this._retirePage();
@@ -469,22 +483,33 @@ export class GameOverlay {
         this._loadingMedia = null;
     }
 
-    // The bundled media controller may be missing on a partial installation.
-    // Keep that dependency out of Shell startup and the other GameHub tabs.
-    async _openMedia() {
-        const placeholder = text(this._page, 'Loading media controls…', 'igo-muted');
-        this._loadingMedia = placeholder;
+    // Import only the optional module. Player and mixer connections belong
+    // exclusively to the visible Media page.
+    async _prepareMedia() {
+        if (this._MediaPage || this._importingMedia || this._mediaError) return;
+        this._importingMedia = true;
         try {
-            const {MediaPage} = await import('./media.js');
-            if (this._loadingMedia !== placeholder) return;
-            placeholder.destroy();
-            this._media = new MediaPage(this._page, this._layout, Boolean(this._recorder && this._prefs.desktop && !this._prefs.gameOnly));
-            this._draw = () => this._media.refreshPosition();
-            this._layout();
+            this._MediaPage = (await import('./media.js')).MediaPage;
         } catch (error) {
-            if (this._loadingMedia !== placeholder) return;
-            this._retirePage();
-            this._draw = null;
+            this._mediaError = error;
+        } finally {
+            this._importingMedia = false;
+        }
+        if (this._loadingMedia) this._select('Media');
+    }
+
+    _openMedia() {
+        if (!this._MediaPage && !this._mediaError) {
+            this._loadingMedia = text(this._page, 'Loading media controls…', 'igo-muted');
+            this._prepareMedia();
+            return;
+        }
+        try {
+            if (this._mediaError) throw this._mediaError;
+            this._media = new this._MediaPage(this._page, this._layout,
+                Boolean(this._recorder && this._prefs.desktop && !this._prefs.gameOnly));
+            this._draw = () => this._media.refreshPosition();
+        } catch (error) {
             this._page.destroy_all_children();
             text(this._page, 'Media controls unavailable. Check the shell extensions package.', 'igo-note');
             console.warn('GameHub media controls:', error.message);
@@ -612,7 +637,21 @@ export class GameOverlay {
         this._layout();
         if (previous !== name && this._grab) {
             const order = [...Object.keys(this._tabs), 'Clips', 'Shortcuts', 'Options', 'Customize', 'Mini', 'Sharecast', 'OBS'];
-            revealTab(this._page, order.indexOf(name) < order.indexOf(previous) ? -1 : 1);
+            this._pendingDirection = order.indexOf(name) < order.indexOf(previous) ? -1 : 1;
+        }
+        // An early click or reopening on the last tab can beat warmup.
+        // Show a loading hint only for slow checks, then reveal real controls once.
+        const waiting = (name === 'Recording' && !this._caps) ||
+            (name === 'LSFG' && !this._profile) || this._loadingMedia;
+        if (waiting && motionEnabled()) {
+            this._pendingDirection ??= 0;
+            this._page.remove_all_transitions();
+            this._page.translation_x = 0;
+            this._page.opacity = 0;
+            this._page.ease({opacity: 255, delay: 150, duration: 100});
+        } else if (this._pendingDirection != null) {
+            revealTab(this._page, this._pendingDirection);
+            this._pendingDirection = null;
         }
     }
 
@@ -747,37 +786,36 @@ export class GameOverlay {
 
     _probe() {
         if (this._probing || this._caps) return;
-        this._probing = true;
+        const root = this._root;
+        this._probing = root;
         const pid = this._window?.get_pid() ?? 0;
         request(this._directory, ['record', 'probe', pid], info => {
-            this._probing = false;
-            if (this._dead) return;
+            if (this._dead || this._root !== root) return;
+            this._probing = null;
             if (pid !== (this._window?.get_pid() ?? 0)) {
                 if (this._panel && this._tab === 'Recording') this._probe();
                 return;
             }
             this._caps = info;
-            if (!info.error && !Object.hasOwn(info.encoders, this._prefs.encoder))
-                this._prefs.encoder = Object.keys(info.encoders)[0] ?? '';
-            if (this._prefs.encoder.includes('av1')) this._prefs.container = 'mkv';
-            if (this._panel && this._tab === 'Recording') this._select('Recording');
-            else if (this._panel) this._refresh();
+            if (this._tab === 'Recording') this._select('Recording');
         });
     }
 
     _recording() {
-        if (this._prefs.showOBS) this._draw = this._obs.page(this._page, true);
         if (!this._caps) {
             text(this._page, 'Checking recording encoders…', 'igo-section');
             this._probe();
             return;
         }
+        if (this._prefs.showOBS) this._draw = this._obs.page(this._page, true);
         const {encoders, error, free, folder} = this._caps;
         if (error || !Object.keys(encoders).length) {
             text(this._page, error || 'No supported video encoder was found.', 'igo-section');
             return;
         }
         const prefs = this._prefs;
+        if (!Object.hasOwn(encoders, prefs.encoder)) prefs.encoder = Object.keys(encoders)[0];
+        if (prefs.encoder.includes('av1')) prefs.container = 'mkv';
         const video = section(this._page, 'Video capture');
         const choices = [
             ['Instant replay', 'replay', replays],
