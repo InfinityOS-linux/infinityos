@@ -41,6 +41,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (marker.parent / 'media-controls-v1').touch()
             (marker.parent / 'security-v1').touch()
             (marker.parent / 'phone-panel-v1').touch()
+            (marker.parent / 'recent-windows-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
             (marker.parent / 'utilities-launchers-v1').touch()
             self.assertEqual(funcs['main'](), 0)
@@ -71,6 +72,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (state / 'desktop-additions-v1').touch()
             (state / 'security-v1').touch()
             (state / 'phone-panel-v1').touch()
+            (state / 'recent-windows-v1').touch()
             (state / 'welcome-folder-v1').touch()
             (state / 'utilities-launchers-v1').touch()
             marker = state / 'media-controls-v1'
@@ -96,6 +98,37 @@ class DesktopAdditionsTests(unittest.TestCase):
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_not_called()
 
+    def test_recent_windows_migration_respects_disabled_extensions_and_user_changes(self):
+        funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
+        uuid = 'recent-windows@infinityos.org'
+        gi = Mock()
+        shell = gi.Gio.Settings.new.return_value
+        disabled = [uuid]
+        shell.get_strv.side_effect = lambda key: ['custom@test'] if key == 'enabled-extensions' else disabled
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'gi.repository': gi}), \
+                patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
+            state = Path(directory) / 'infinityos'
+            state.mkdir()
+            for name in ('desktop-additions', 'phone-panel', 'media-controls', 'security',
+                         'welcome-folder', 'utilities-launchers'):
+                (state / f'{name}-v1').touch()
+            marker = state / 'recent-windows-v1'
+            self.assertEqual(funcs['main'](), 0)
+            shell.set_strv.assert_not_called()
+            marker.unlink()
+            disabled.clear()
+            shell.set_strv.return_value = False
+            self.assertEqual(funcs['main'](), 1)
+            self.assertFalse(marker.exists())
+            shell.set_strv.reset_mock()
+            shell.set_strv.return_value = True
+            self.assertEqual(funcs['main'](), 0)
+            shell.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', uuid])
+            shell.set_strv.reset_mock()
+            self.assertEqual(funcs['main'](), 0)
+            shell.set_strv.assert_not_called()
+
     def test_security_migration_enables_lockscreen_and_system_folder_icons_once(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         enabled = ['panel@test']
@@ -117,6 +150,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
             (state / 'phone-panel-v1').touch()
+            (state / 'recent-windows-v1').touch()
             (state / 'media-controls-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_called_once_with(
@@ -168,7 +202,7 @@ class DesktopAdditionsTests(unittest.TestCase):
                 patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
             state = Path(directory) / 'infinityos'
             state.mkdir()
-            for name in ('desktop-additions', 'phone-panel', 'media-controls', 'security', 'welcome-folder'):
+            for name in ('desktop-additions', 'phone-panel', 'recent-windows', 'media-controls', 'security', 'welcome-folder'):
                 (state / f'{name}-v1').touch()
             marker = state / 'utilities-launchers-v1'
             utilities.set_strv.return_value = False

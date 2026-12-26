@@ -102,6 +102,7 @@ def main():
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
     marker = state / 'desktop-additions-v1'
     media_marker = state / 'media-controls-v1'
+    recent_windows_marker = state / 'recent-windows-v1'
     phone_panel_marker = state / 'phone-panel-v1'
     security_marker = state / 'security-v1'
     welcome_marker = state / 'welcome-folder-v1'
@@ -149,6 +150,12 @@ def main():
             and MEDIA_CONTROLS not in shell.get_strv('disabled-extensions')):
         updated.append(MEDIA_CONTROLS)
 
+    migrate_recent_windows = not recent_windows_marker.exists()
+    recent_windows = 'recent-windows@infinityos.org'
+    if (migrate_recent_windows and recent_windows not in updated
+            and recent_windows not in shell.get_strv('disabled-extensions')):
+        updated.append(recent_windows)
+
     migrate_phone_panel = not phone_panel_marker.exists()
     phone_panel = 'gsconnect-panel@infinityos.org'
     if migrate_phone_panel and phone_panel not in updated and phone_panel not in shell.get_strv('disabled-extensions'):
@@ -178,7 +185,7 @@ def main():
     completed_markers = [path for path, migrated in (
         (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
         (security_marker, migrate_security), (welcome_marker, migrate_welcome),
-        (utilities_marker, migrate_utility_apps),
+        (utilities_marker, migrate_utility_apps), (recent_windows_marker, migrate_recent_windows),
     ) if migrated]
     if completed_markers or updated != enabled:
         Gio.Settings.sync()

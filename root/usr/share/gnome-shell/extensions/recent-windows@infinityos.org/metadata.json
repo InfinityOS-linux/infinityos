@@ -1,0 +1,8 @@
+{
+  "uuid": "recent-windows@infinityos.org",
+  "name": "InfinityOS Alt+Tab",
+  "description": "Switch back to the last focused window with Alt+Tab.",
+  "version": 1,
+  "shell-version": ["51"],
+  "url": "https://github.com/InfinityOS-linux/infinityos"
+}

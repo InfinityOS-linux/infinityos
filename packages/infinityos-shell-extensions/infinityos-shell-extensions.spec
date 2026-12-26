@@ -105,6 +105,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/gnome-shell/extensions/infinity-security@infinityos.org/
 /usr/share/gnome-shell/extensions/media-controller@infinityos.org/
 /usr/share/gnome-shell/extensions/gsconnect-panel@infinityos.org/
+/usr/share/gnome-shell/extensions/recent-windows@infinityos.org/
 /usr/share/gnome-shell/extensions/raccoonlauncher@shimafallah.github.io/
 /usr/bin/infinityos-shell-recover
 /usr/libexec/infinityos-enable-global-menu
