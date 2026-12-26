@@ -1,5 +1,46 @@
 [
   {
+    "id": "2026-12-26-alt-tab-and-recovery",
+    "date": "2026-12-26",
+    "title": "Alt+Tab takes you back to your last window",
+    "summary": "Switch between two windows without cycling through everything else. InfinityOS _02.1 also makes Downloads easier to use from the app grid and adjusts automatic backups to the space left on your drive.",
+    "buildSha": "353f3161a9cd9238ca4ce61890a62a1099c3459e",
+    "changes": [
+      {
+        "title": "Go back and forth with Alt+Tab",
+        "text": "Press Alt+Tab to switch from your editor to your browser. Release Alt, then press Alt+Tab again to return to the editor. To reach another window, keep holding Alt and tap Tab. Add Shift to go backwards."
+      },
+      {
+        "title": "Open Downloads from the app grid",
+        "text": "Click Downloads in the dock while the app grid is open. The files fan out above the grid and respond to clicks. Press Esc to close the list. If the folder is empty, choose Open Downloads to open it in Files."
+      },
+      {
+        "title": "Keep recovery points as space allows",
+        "text": "InfinityConfig shows free space and the current limit of one to five automatic recovery points. As space runs low, InfinityOS removes the oldest eligible points first. It keeps manual snapshots, the latest complete automatic point and the snapshot you chose to restore."
+      },
+      {
+        "title": "Upgrade separately from app updates",
+        "text": "Pending or held app updates no longer block a release upgrade on their own. When moving from 2.0 to 2.1, update InfinityUpdater first if prompted. It checks the signed packages and prepares the upgrade for the next restart."
+      },
+      {
+        "title": "Choose which folders Codex can use",
+        "text": "In InfinityConfig, open AI → Codex → Filesystem access to add a project folder or mounted drive. Finish running commands before choosing Save and restart InfinityTerminal. This closes all terminal tabs and preloads the pinned Codex tab with your new settings."
+      },
+      {
+        "title": "See volume and brightness at a glance",
+        "text": "Use the volume, display brightness or keyboard backlight keys to see the percentage in the top-right corner of the screen."
+      },
+      {
+        "title": "Preview and rotate wallpapers",
+        "text": "Open Settings → Appearance to preview a wallpaper full screen, star a favorite or rotate a collection every 15 minutes, every hour or once a day. You can also download the Outer planets and Silk collections."
+      },
+      {
+        "title": "Move between GameHub tabs",
+        "text": "Press Ctrl+Shift+G to open GameHub with a Dusk Violet transition. Tabs now slide and fade into place. Both effects follow your desktop animation and reduced motion settings."
+      }
+    ]
+  },
+  {
     "id": "gamehub-voice-and-downloads",
     "date": "2026-12-25",
     "title": "Voice chat in GameHub and a smoother Downloads dock",
