@@ -60,6 +60,47 @@ class ShareQualityTests(unittest.TestCase):
             dialog.expire.assert_called_once_with()
 
 
+class ShareScreenTests(unittest.TestCase):
+    def test_screen_selection_after_audio_setup_connects_only_approved_viewers(self):
+        # Exercise the actual initializer so instance data cannot mask the portal callback.
+        Share = share['Share']
+        with patch.object(Share, 'watch_monitors'), patch.object(Share, 'refresh_audio'):
+            dialog = Share()
+        dialog.audio_ready({'desktop': [('Speakers', 'speakers.monitor')], 'mic': []})
+        dialog.mode = share['SCREEN']
+        dialog.viewers = {key: dict(approved=False, row=MagicMock(), approve=MagicMock(), deny=MagicMock())
+                          for key in ('first', 'second', 'pending')}
+        dialog.update = MagicMock()
+        dialog.connect = MagicMock()
+        dialog.send = MagicMock()
+        capture = MagicMock()
+        with patch('threading.Thread') as thread, \
+                patch.dict(Share.pick.__globals__, start_portal_capture=MagicMock(return_value=capture)), \
+                patch.object(share['GLib'], 'idle_add') as idle:
+            dialog.approve('first')
+            dialog.approve('second')
+            thread.assert_called_once_with(target=dialog.pick, daemon=True)
+            dialog.connect.assert_not_called()
+            thread.call_args.kwargs['target']()
+            callback, session = idle.call_args.args
+            callback(session)
+        self.assertIs(dialog.capture, capture)
+        self.assertFalse(dialog.picking)
+        self.assertEqual([call.args for call in dialog.connect.call_args_list], [('first',), ('second',)])
+
+    def test_screen_returned_after_stop_is_released_without_connecting(self):
+        Share = share['Share']
+        dialog = Share.__new__(Share)
+        dialog.done = True
+        capture = MagicMock()
+        close = MagicMock()
+        with patch.dict(Share.pick.__globals__, start_portal_capture=MagicMock(return_value=capture),
+                        close_portal_capture=close), \
+                patch.object(share['GLib'], 'idle_add', side_effect=lambda fn, arg: fn(arg)):
+            dialog.pick()
+        close.assert_called_once_with(capture)
+
+
 class ShareAudioTests(unittest.TestCase):
     def test_device_roles_and_default_order(self):
         def node(name, role):

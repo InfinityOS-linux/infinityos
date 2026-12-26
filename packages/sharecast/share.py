@@ -437,7 +437,7 @@ class Share:
         self.audio_group.set_header_suffix(self.refresh)
         self.inputs = {}
         self.menus = {}
-        self.selected = {}
+        self.audio_targets = {}
         self.allowed = {}
         for kind, title in AUDIO_LABELS.items():
             row = Adw.SwitchRow(title=title, active=False, use_markup=False, subtitle_lines=1)
@@ -636,7 +636,7 @@ class Share:
         if self.done or not self.options.get_visible():
             return
         self.refresh.set_sensitive(True)
-        self.selected.clear()
+        self.audio_targets.clear()
         for kind, choices in devices.items():
             row = self.inputs[kind]
             menu = self.menus[kind]
@@ -663,7 +663,7 @@ class Share:
         if button:
             self.menus[kind].popdown()
         name, target = device
-        self.selected[kind] = target
+        self.audio_targets[kind] = target
         self.inputs[kind].set_subtitle(f'All apps on {name}' if kind == 'desktop' else name)
 
     def has_track(self):
@@ -716,7 +716,7 @@ class Share:
         for kind, row in self.inputs.items():
             self.menus[kind].set_visible(False)
             if self.mode != FILE and row.get_active():
-                self.allowed[kind] = self.selected[kind]
+                self.allowed[kind] = self.audio_targets[kind]
             else:
                 row.set_visible(False)
         self.resolution = self.presets[self.quality.get_selected()]
@@ -888,9 +888,9 @@ class Share:
             GLib.idle_add(self.stop, 'Screen selection was cancelled or unavailable.')
             return
         capture.on_closed = lambda: GLib.idle_add(self.stop, 'Screen capture ended.')
-        GLib.idle_add(self.selected, capture)
+        GLib.idle_add(self.screen_selected, capture)
 
-    def selected(self, capture):
+    def screen_selected(self, capture):
         if self.done:
             close_portal_capture(capture)
             return
