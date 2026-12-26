@@ -1,5 +1,38 @@
 [
   {
+    "id": "2026-12-26-steam-hdr-gamehub-and-glass",
+    "date": "2026-12-26",
+    "title": "Steam and HDR fixes, smoother GameHub tabs and Infinity Glass",
+    "summary": "This update repairs older Steam shortcuts and fixes a desktop crash when an HDR game opens. It also restores Sharecast playback and brings Infinity Glass to search and phone notifications.",
+    "buildSha": "7338598540ebd759ac5664235546c03e0e8be988",
+    "changes": [
+      {
+        "title": "Launch Steam games from an older shortcut",
+        "text": "At sign-in, InfinityOS repairs older Steam shortcuts that skipped the service needed to launch games. This fixes games closing before Proton starts. Custom launch commands and Flatpak shortcuts stay as they are."
+      },
+      {
+        "title": "Keep the desktop running when HDR games open",
+        "text": "Mutter now handles game windows that briefly have no size during startup. This fixes a crash that could sign you out when launching Cyberpunk 2077 through Gamescope. Install the update and restart before playing. Automatic HDR and the Ctrl+Shift+G GameHub overlay remain available."
+      },
+      {
+        "title": "Watch a shared screen after approval",
+        "text": "When a viewer opens your Sharecast invitation and you approve them, playback starts for the selected screen or window. This works with or without shared audio."
+      },
+      {
+        "title": "Switch GameHub tabs without the first jump",
+        "text": "GameHub prepares controls as it opens and keeps the panel steady the first time you visit a tab. You can move between tabs quickly without waiting for each transition to finish."
+      },
+      {
+        "title": "Search from one glass panel",
+        "text": "Press Super+Space (⌘+Space on a Mac keyboard) to find apps, calculate or run a command. The frosted panel expands with your results. If you have a custom box color, reset it in search preferences to see the new tint."
+      },
+      {
+        "title": "Read phone notifications on frosted glass",
+        "text": "GSConnect banners use a softer tint in light and dark themes. The blur follows the banner when you expand it, and reply and dismiss controls stay in place."
+      }
+    ]
+  },
+  {
     "id": "2026-12-26-alt-tab-and-recovery",
     "date": "2026-12-26",
     "title": "Alt+Tab takes you back to your last window",
