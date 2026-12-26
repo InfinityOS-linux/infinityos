@@ -4,8 +4,12 @@
     "date": "2026-12-26",
     "title": "Steam and HDR fixes, smoother GameHub tabs and Infinity Glass",
     "summary": "This update repairs older Steam shortcuts and fixes a desktop crash when an HDR game opens. It also restores Sharecast playback and brings Infinity Glass to search and phone notifications.",
-    "buildSha": "7338598540ebd759ac5664235546c03e0e8be988",
+    "buildSha": "ff539b6185adc974b27d9f1919085ad94bc6d0fa",
     "changes": [
+      {
+        "title": "Install InfinityOS 2.1 directly",
+        "text": "The new ISO installs version 2.1 on a blank drive. Automatic update checks stay quiet during installation and resume after you start the installed system. Fresh installs and upgrades now show the same 2.1 repository label."
+      },
       {
         "title": "Launch Steam games from an older shortcut",
         "text": "At sign-in, InfinityOS repairs older Steam shortcuts that skipped the service needed to launch games. This fixes games closing before Proton starts. Custom launch commands and Flatpak shortcuts stay as they are."
