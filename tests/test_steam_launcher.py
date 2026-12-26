@@ -1,6 +1,7 @@
 """Desktop and TV Steam use the same launcher without losing first-run setup."""
 
 import os
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -13,6 +14,40 @@ DESKTOP = ROOT / 'packages/infinity-setup/steam-desktop.desktop'
 
 
 class SteamLauncherTests(unittest.TestCase):
+    def test_login_repairs_only_direct_runtime_shortcuts(self):
+        repair = runpy.run_path(str(LAUNCHER.with_name('infinityos-enable-desktop-additions')))['repair_steam_shortcut']
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory) / 'Steam User'
+            data = home / 'data'
+            entry = data / 'applications/steam.desktop'
+            entry.parent.mkdir(parents=True)
+            steam = home / '.local/share/Steam'
+            old = (f'Exec=/usr/bin/systemd-run --user --collect "--working-directory={steam}" '
+                   f'--setenv=STEAM_STEAMRT_RECURSION_GUARD=1 '
+                   f'"{steam}/steamrt64/pv-runtime/steam-runtime-steamrt/run" -- "{steam}/steamrt64/steam" ')
+            original = (f'[Desktop Entry]\nName=Steam\n{old}%U\nActions=Library;Custom;\n'
+                        f'[Desktop Action Library]\n{old}steam://open/games\n'
+                        '[Desktop Action Custom]\nExec=custom-launcher -silent\n')
+            self.assertFalse(repair(data, home, LAUNCHER))
+            entry.write_text(original)
+            entry.chmod(0o750)
+            self.assertFalse(repair(data, home, home / 'missing'))
+            self.assertTrue(repair(data, home, LAUNCHER))
+            self.assertEqual(entry.read_text(), original.replace(old, f'Exec={LAUNCHER} '))
+            self.assertEqual(entry.stat().st_mode & 0o777, 0o750)
+            self.assertFalse(repair(data, home, LAUNCHER))
+            for command in ('/usr/bin/steam', 'flatpak run com.valvesoftware.Steam', 'my-custom-steam'):
+                custom = original.replace(old + '%U', f'Exec={command} %U')
+                entry.write_text(custom)
+                self.assertFalse(repair(data, home, LAUNCHER))
+                self.assertEqual(entry.read_text(), custom)
+            target = home / 'custom'
+            target.write_text(original)
+            entry.unlink()
+            entry.symlink_to(target)
+            self.assertFalse(repair(data, home, LAUNCHER))
+            self.assertEqual(target.read_text(), original)
+
     def test_installed_runtime_bypasses_failing_handoff_and_forwards_arguments(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

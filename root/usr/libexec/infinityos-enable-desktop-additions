@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """Enable bundled desktop additions once without resetting existing preferences."""
 import os
+import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 MEDIA_CONTROLS = 'media-controller@infinityos.org'
@@ -97,6 +99,40 @@ def retire_icon_preview(data, Gio, GLib, system=Path('/usr/share/icons/InfinityI
     link.unlink()
 
 
+def repair_steam_shortcut(data, home, launcher=Path('/usr/libexec/infinityos-steam')):
+    """Replace only the old direct runtime command, which skipped Steam's launch service."""
+    entry = data / 'applications/steam.desktop'
+    if not os.access(launcher, os.X_OK) or entry.is_symlink() or not entry.is_file():
+        return False
+    info = entry.stat()
+    if info.st_uid != os.getuid() or not info.st_mode & stat.S_IWUSR:
+        return False
+    steam = home / '.local/share/Steam'
+    old = (f'Exec=/usr/bin/systemd-run --user --collect "--working-directory={steam}" '
+           f'--setenv=STEAM_STEAMRT_RECURSION_GUARD=1 '
+           f'"{steam}/steamrt64/pv-runtime/steam-runtime-steamrt/run" -- "{steam}/steamrt64/steam" ')
+    original = entry.read_bytes()
+    lines = original.decode().splitlines(keepends=True)
+    if not any(line.rstrip('\r\n') == old + '%U' for line in lines):
+        return False
+    for i, line in enumerate(lines):
+        if line.startswith(old):
+            arg = line[len(old):].rstrip('\r\n')
+            if arg == '%U' or (arg.startswith('steam://') and not any(c.isspace() for c in arg)):
+                lines[i] = f'Exec={launcher} ' + line[len(old):]
+
+    # Keep URI handlers, translations, action arguments and executable bits.
+    # Rename atomically so the application menu never reads a partial file.
+    with tempfile.TemporaryDirectory(dir=entry.parent) as directory:
+        updated = Path(directory) / entry.name
+        updated.write_bytes(''.join(lines).encode())
+        updated.chmod(stat.S_IMODE(info.st_mode))
+        if entry.is_symlink() or entry.read_bytes() != original:
+            return False
+        updated.replace(entry)
+    return True
+
+
 def main():
     from gi.repository import Gio, GLib
     state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'infinityos'
@@ -111,6 +147,10 @@ def main():
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
     user_data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+    try:
+        repair_steam_shortcut(user_data, Path.home())
+    except (OSError, UnicodeError) as error:
+        print(f'Could not update the Steam shortcut: {error}', file=sys.stderr)
     try:
         retire_icon_preview(user_data, Gio, GLib)
     except (OSError, GLib.Error, subprocess.CalledProcessError) as error:
