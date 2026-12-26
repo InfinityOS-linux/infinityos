@@ -1,0 +1,71 @@
+diff --git a/src/core/window.c b/src/core/window.c
+--- a/src/core/window.c
++++ b/src/core/window.c
+@@ -2193,16 +2193,16 @@
+   return mtk_rectangle_overlap (&w1rect, &w2rect);
+ }
+
+-static int
++static gint64
+ calculate_region_area (MtkRegion *region)
+ {
+   MtkRegionIterator iter;
+-  int area = 0;
++  gint64 area = 0;
+
+   for (mtk_region_iterator_init (&iter, region);
+        !mtk_region_iterator_at_end (&iter);
+        mtk_region_iterator_next (&iter))
+-    area += iter.rectangle.width * iter.rectangle.height;
++    area += (gint64) iter.rectangle.width * iter.rectangle.height;
+
+   return area;
+ }
+@@ -2225,8 +2225,14 @@
+   g_autoptr (GList) windows = NULL;
+   GList *l;
+   g_autoptr (MtkRegion) region = NULL;
+-  int window_area, intersection_area, visible_area;
++  gint64 window_area, intersection_area, visible_area;
+   MtkRectangle frame_rect;
++
++  /* A Wayland toplevel can be shown before it has a usable size.
++   * There is no coverage to evaluate until a non-empty frame exists. */
++  frame_rect = meta_window_config_get_rect (window->config);
++  if (frame_rect.width <= 0 || frame_rect.height <= 0)
++    return FALSE;
+
+   region = mtk_region_create ();
+   windows = meta_workspace_list_windows (workspace);
+@@ -2234,20 +2240,24 @@
+     {
+       MetaWindow *other_window = l->data;
+
+-      frame_rect = meta_window_config_get_rect (other_window->config);
+       if (other_window->wm_state_above && other_window != window)
+-        mtk_region_union_rectangle (region, &frame_rect);
+-    }
+-
+-  frame_rect = meta_window_config_get_rect (window->config);
+-  window_area = frame_rect.width * frame_rect.height;
++        {
++          MtkRectangle other_rect;
++
++          other_rect = meta_window_config_get_rect (other_window->config);
++          mtk_region_union_rectangle (region, &other_rect);
++        }
++    }
++
++  window_area = (gint64) frame_rect.width * frame_rect.height;
+
+   mtk_region_intersect_rectangle (region, &frame_rect);
+   intersection_area = calculate_region_area (region);
+   visible_area = window_area - intersection_area;
+
+ #define REQUIRED_VISIBLE_AREA_PERCENT 40
+-  if ((100 * visible_area) / window_area > REQUIRED_VISIBLE_AREA_PERCENT)
++  /* Preserve the integer percentage threshold without overflowing at 8K. */
++  if ((int) (100.0 * visible_area / window_area) > REQUIRED_VISIBLE_AREA_PERCENT)
+     return FALSE;
+   else
+     return TRUE;
