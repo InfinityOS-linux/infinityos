@@ -1,3 +1,4 @@
+import Blur from 'gi://Blur';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
@@ -42,6 +43,23 @@ class LauncherOverlay extends St.BoxLayout {
         }));
         Main.uiGroup.add_child(this._backdrop);
 
+        // Keep blur off the text and shadow. The constraint follows the box
+        // as results appear, without blurring the fullscreen input catcher.
+        this._glass = new St.Widget({reactive: false});
+        this._glass.add_constraint(new Clutter.BindConstraint({
+            source: this,
+            coordinate: Clutter.BindCoordinate.ALL,
+        }));
+        this._blur = new Blur.BlurEffect({mode: Blur.BlurMode.BACKGROUND, brightness: 0.84});
+        this._glass.add_effect(this._blur);
+        const context = St.ThemeContext.get_for_stage(global.stage);
+        const resizeBlur = () => {
+            this._blur.radius = 54 * context.scale_factor;
+            this._blur.corner_radius = 23 * context.scale_factor;
+        };
+        context.connectObject('notify::scale-factor', resizeBlur, this);
+        resizeBlur();
+        this._backdrop.add_child(this._glass);
         this._backdrop.add_child(this);
         this._backdrop.hide();
 
@@ -55,15 +73,25 @@ class LauncherOverlay extends St.BoxLayout {
         });
         this.add_child(header);
 
+        header.add_child(new St.Icon({
+            icon_name: 'system-search-symbolic',
+            style_class: 'raccoon-search-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
         this._entry = new St.Entry({
             style_class: 'raccoon-entry',
-            hint_text: 'Search apps, do math, "g something", lock\u2026',
+            hint_text: 'Search apps, calculate, or run a command\u2026',
             can_focus: true,
             x_expand: true,
         });
         header.add_child(this._entry);
 
+        header.add_child(new St.Widget({
+            style_class: 'raccoon-divider',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
         this._settingsButton = new St.Button({
+            accessible_name: 'Search preferences',
             style_class: 'raccoon-settings-button',
             can_focus: false,
             y_align: Clutter.ActorAlign.CENTER,
@@ -127,10 +155,11 @@ class LauncherOverlay extends St.BoxLayout {
         this._isOpen = true;
 
         const monitor = Main.layoutManager.primaryMonitor;
-        this.set_width(BOX_WIDTH);
+        const width = Math.min(BOX_WIDTH, monitor.width - 32);
+        this.set_width(width);
         // Coordinates are relative to the backdrop, whose origin is the stage.
         this.set_position(
-            monitor.x + Math.floor((monitor.width - BOX_WIDTH) / 2),
+            monitor.x + Math.floor((monitor.width - width) / 2),
             monitor.y + Math.floor(monitor.height * 0.18));
 
         this._backdrop.show();
@@ -234,6 +263,7 @@ class LauncherOverlay extends St.BoxLayout {
     _renderResults(results) {
         this._resultsBox.destroy_all_children();
         this._results = results;
+        this._scroll.visible = results.length > 0;
         this._selected = results.length > 0 ? 0 : -1;
 
         results.forEach((result, index) => {
@@ -243,7 +273,11 @@ class LauncherOverlay extends St.BoxLayout {
                 can_focus: false,
             });
 
-            const box = new St.BoxLayout({style_class: 'raccoon-result-box'});
+            const box = new St.BoxLayout({
+                style_class: 'raccoon-result-box',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
+            });
 
             const icon = result.gicon
                 ? new St.Icon({gicon: result.gicon, style_class: 'raccoon-result-icon'})

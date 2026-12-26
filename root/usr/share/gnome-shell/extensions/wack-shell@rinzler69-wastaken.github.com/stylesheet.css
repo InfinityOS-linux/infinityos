@@ -692,3 +692,43 @@
     box-shadow: inset 0 0 0 2px #e6c3ff;
     background-color: rgba(192,148,255,.25);
 }
+
+/* Only tint a phone banner when the Shell popup blur is underneath it.
+ * Preserve the theme's opaque fallback, focus and critical alert borders. */
+.bms-popup-surface-dark .message.notification-banner.infinity-phone-banner {
+  background-color: rgba(25, 41, 49, 0.51);
+  color: #eef8fc;
+}
+
+.bms-popup-surface-dark .message.notification-banner.infinity-phone-banner:hover {
+  background-color: rgba(35, 54, 63, 0.61);
+}
+
+.bms-popup-surface-dark .message.notification-banner.infinity-phone-banner .message-header,
+.bms-popup-surface-dark .message.notification-banner.infinity-phone-banner .event-time {
+  color: #d0e6e8;
+}
+
+.bms-popup-surface-dark .message.notification-banner.infinity-phone-banner .message-box .message-icon.message-themed-icon {
+  color: #b1ffed;
+  background-color: rgba(73, 218, 198, 0.20);
+}
+
+.bms-popup-surface-light .message.notification-banner.infinity-phone-banner {
+  background-color: rgba(231, 252, 249, 0.64);
+  color: #142e34;
+}
+
+.bms-popup-surface-light .message.notification-banner.infinity-phone-banner:hover {
+  background-color: rgba(241, 255, 252, 0.76);
+}
+
+.bms-popup-surface-light .message.notification-banner.infinity-phone-banner .message-header,
+.bms-popup-surface-light .message.notification-banner.infinity-phone-banner .event-time {
+  color: #264a4f;
+}
+
+.bms-popup-surface-light .message.notification-banner.infinity-phone-banner .message-box .message-icon.message-themed-icon {
+  color: #095b58;
+  background-color: rgba(8, 118, 110, 0.15);
+}

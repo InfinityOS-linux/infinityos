@@ -10,10 +10,10 @@
     </key>
 
     <key name="box-color" type="s">
-      <default>'rgba(30,30,35,0.98)'</default>
+      <default>'rgba(25,41,49,0.54)'</default>
       <summary>Launcher box background color</summary>
       <description>CSS color used for the launcher box background. Accepts any
-      CSS color string, e.g. '#1e1e23' or 'rgba(30,30,35,0.98)'.</description>
+      CSS color string, e.g. '#1e1e23' or 'rgba(25,41,49,0.54)'.</description>
     </key>
 
     <key name="enable-apps" type="b">

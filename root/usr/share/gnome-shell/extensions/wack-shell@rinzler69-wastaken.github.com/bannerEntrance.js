@@ -2,8 +2,10 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-// Let Shell move the banner and its blur together. Only mark critical messages,
-// including notifications whose urgency changes while they are on screen.
+const PHONE_APP = 'org.gnome.Shell.Extensions.GSConnect';
+
+// Keep Shell's native banner, actions and single popup blur. Identify phone
+// messages by application ID so a sender's title cannot restyle another app.
 export class BannerEntrance {
     constructor(bin = Main.messageTray._bannerBin) {
         this.bin = bin;
@@ -20,6 +22,10 @@ export class BannerEntrance {
         this._clear();
         this.banner = banner;
         this.notification = notification;
+        const source = notification.source;
+        if (source._appId === PHONE_APP || source.app?.get_id() === PHONE_APP + '.desktop')
+            banner.add_style_class_name('infinity-phone-banner');
+
         const updateUrgency = () => {
             if (notification.urgency === Urgency.CRITICAL)
                 banner.add_style_class_name('infinity-urgent');
@@ -35,6 +41,7 @@ export class BannerEntrance {
         this.notification?.disconnectObject(this);
         this.banner?.disconnectObject(this);
         this.banner?.remove_style_class_name('infinity-urgent');
+        this.banner?.remove_style_class_name('infinity-phone-banner');
         this.notification = null;
         this.banner = null;
     }

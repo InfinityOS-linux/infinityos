@@ -52,8 +52,6 @@ export default class RaccoonLauncherPrefs extends ExtensionPreferences {
     }
 }
 
-const DEFAULT_BOX_COLOR = 'rgba(30,30,35,0.98)';
-
 const ColorRow = GObject.registerClass(
 class ColorRow extends Adw.ActionRow {
     _init(settings, key) {
@@ -95,7 +93,7 @@ class ColorRow extends Adw.ActionRow {
         this._syncing = true;
         const rgba = new Gdk.RGBA();
         if (!rgba.parse(this._settings.get_string(this._key)))
-            rgba.parse(DEFAULT_BOX_COLOR);
+            rgba.parse(this._settings.get_default_value(this._key).get_string()[0]);
         this._button.set_rgba(rgba);
         this._syncing = false;
     }

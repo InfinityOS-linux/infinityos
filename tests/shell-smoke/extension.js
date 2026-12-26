@@ -601,6 +601,7 @@ export default class Smoke extends Extension {
                     popups.track_container(bin);
                     const banners = new BannerEntrance(bin);
                     const phone = new MessageTray.Source({title: 'GSConnect', iconName: 'smartphone-symbolic'});
+                    phone._appId = 'org.gnome.Shell.Extensions.GSConnect';
                     const note = new MessageTray.Notification({source: phone, title: 'Alex', body: 'Hello',
                         iconName: 'mail-unread-symbolic', resident: true});
                     let replies = 0;
@@ -612,7 +613,10 @@ export default class Smoke extends Extension {
                         await wait();
                         check(banner?.notification === note, 'missing native notification');
                         const surface = popups.surfaces.get(banner);
-                        const tintAlpha = banner.get_theme_node().get_background_color().alpha;
+                        const tint = banner.get_theme_node().get_background_color();
+                        const tintAlpha = tint.alpha;
+                        check(banner.has_style_class_name('infinity-phone-banner') && tint.green > tint.red,
+                            variant + ' GSConnect banner missing glass tint');
                         check(surface?.blur_actor?.mapped && tintAlpha > 100 && tintAlpha < 200,
                             `${variant} notification has no translucent backdrop`);
                         const node = banner.get_theme_node();
@@ -1360,9 +1364,23 @@ export default class Smoke extends Extension {
         const raccoon = new Raccoon(metadata('raccoonlauncher@shimafallah.github.io'));
         this._objects.push(raccoon); raccoon.enable();
         raccoon._overlay.open(); check(raccoon._overlay._isOpen, 'Raccoon did not open');
+        const launcher = raccoon._overlay;
+        await wait();
+        const fitsLauncher = () => launcher._glass.mapped && !launcher._glass.reactive &&
+            launcher._glass.x === launcher.x && launcher._glass.y === launcher.y &&
+            launcher._glass.width === launcher.width && launcher._glass.height === launcher.height;
+        check(fitsLauncher() && !launcher._scroll.visible, 'empty launcher glass is misaligned');
+        const entryNode = launcher._entry.get_theme_node();
+        check(entryNode.get_border_width(St.Side.TOP) === 0 && entryNode.get_background_color().alpha === 0,
+            'launcher focus painted a second frame');
+        const emptyHeight = launcher.height;
+        await checkBackdrop({parent: Main.uiGroup, actor: launcher._backdrop, pipeline: {effect: launcher._blur}},
+            Math.round(launcher.x + launcher.width - 109), Math.round(launcher.y + launcher.height / 2), 'launcher');
         raccoon._overlay._entry.set_text('2+3'); await wait();
+        check(fitsLauncher() && launcher.height > emptyHeight, 'launcher blur did not expand with results');
         check(raccoon._overlay._results.some(result => result.name === '5'), 'Raccoon calculator failed');
         raccoon._overlay.close(); check(!raccoon._overlay._grab, 'Raccoon kept modal grab');
+        check(!launcher._glass.mapped, 'closed launcher left a blur on screen');
 
         const {default: Blur} = await import('gi://Blur');
         check(Blur.BlurEffect.list_properties().some(property => property.name === 'corner-radius'), 'native rounded blur unavailable');

@@ -5,29 +5,51 @@
 }
 
 .raccoon-box {
-    padding: 12px;
-    background-color: rgba(30, 30, 35, 0.98);
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 12px 40px 4px rgba(0, 0, 0, 0.5);
-}
-
-.raccoon-entry {
-    font-size: 18px;
-    padding: 10px 14px;
-    border-radius: 10px;
-    color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.06);
+    padding: 12px 14px;
+    background-color: rgba(25, 41, 49, 0.54);
+    border-radius: 23px;
+    border: 1px solid rgba(220, 255, 255, 0.34);
+    box-shadow: 0 12px 32px 2px rgba(0, 0, 0, 0.32);
 }
 
 .raccoon-header {
-    spacing: 8px;
+    min-height: 50px;
+    spacing: 14px;
+    padding-left: 8px;
+}
+
+.raccoon-search-icon {
+    icon-size: 25px;
+    color: #9ff9ea;
+}
+
+.raccoon-entry,
+.raccoon-entry:hover,
+.raccoon-entry:focus {
+    font-size: 19px;
+    padding: 0;
+    margin: 0;
+    border: 0 solid transparent !important;
+    box-shadow: none !important;
+    color: #ffffff;
+    caret-color: #9af7df;
+    background-color: transparent;
+}
+
+.raccoon-entry StLabel.hint-text {
+    color: rgba(239, 249, 250, 0.88);
+}
+
+.raccoon-divider {
+    width: 1px;
+    height: 26px;
+    background-color: rgba(255, 255, 255, 0.21);
 }
 
 .raccoon-settings-button {
-    padding: 8px;
-    border-radius: 10px;
-    color: rgba(255, 255, 255, 0.7);
+    padding: 10px;
+    border-radius: 20px;
+    color: #edffff;
 }
 
 .raccoon-settings-button:hover {
@@ -41,6 +63,8 @@
 
 .raccoon-scroll {
     margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    padding-top: 8px;
     max-height: 360px;
 }
 
@@ -55,7 +79,7 @@
 
 .raccoon-result:hover,
 .raccoon-result.selected {
-    background-color: rgba(120, 150, 255, 0.25);
+    background-color: rgba(162, 247, 234, 0.18);
 }
 
 .raccoon-result-box {
@@ -73,6 +97,6 @@
 
 .raccoon-result-desc {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.79);
 }
 
