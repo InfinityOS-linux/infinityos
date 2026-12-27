@@ -327,6 +327,8 @@ BOOT_POST_EOF
 			sed -i 's@</head>@<link rel="stylesheet" href="infinityos-font.css"></head>@' \
 				/usr/share/cockpit/anaconda-webui/index.html
 		fi
+		test -x /usr/libexec/infinityos-installer-report
+		test -x /usr/bin/curl
 		/usr/bin/python3 /usr/libexec/infinityos-brand-installer
 		# Anaconda opens its own temporary Firefox profile. Allow the installer
 		# music to begin when that window opens, before the first page click.

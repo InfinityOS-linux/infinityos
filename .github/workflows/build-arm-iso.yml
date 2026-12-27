@@ -1,6 +1,11 @@
 name: Build verified InfinityOS ISOs
 on:
   workflow_dispatch:
+    inputs:
+      build_only:
+        description: Keep verified images as artifacts without publishing to R2
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -89,7 +94,7 @@ jobs:
   publish:
     name: Publish verified ISOs to R2
     needs: iso
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.build_only
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

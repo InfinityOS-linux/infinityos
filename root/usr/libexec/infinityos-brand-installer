@@ -113,9 +113,41 @@ source = replace_once_or_present(
     "software installation progress",
 )
 
+# Replace only the critical exception flow. Keep the upstream header, error
+# details, Quit/Reboot action and the separate manual feedback flow intact.
+factory = (WEBUI / "infinityos-installer-report.js").read_text(encoding="utf-8").strip()
+if "function createInstallerReport(" not in factory:
+    raise RuntimeError("Missing installer report component")
+source = replace_once_or_present(
+    source,
+    '},l9=({buttons:t,exception:e,idPrefix:o,title:r,titleIconVariant:l})=>',
+    '},infinityReport=(' + factory + ')(at.default,y,Ee,De,st,'
+    'props=>at.default.createElement(DH,props)),'
+    'l9=({buttons:t,exception:e,idPrefix:o,title:r,titleIconVariant:l})=>',
+    "critical error component",
+)
+source = replace_once_or_present(
+    source,
+    'at.default.createElement(EH,{buttons:t,exception:e,idPrefix:o})',
+    'at.default.createElement(e?infinityReport:EH,{buttons:t,exception:e,idPrefix:o})',
+    "critical error reporting",
+)
+
 polish = WEBUI / "po.pl.js.gz"
 locale = gzip.decompress(polish.read_bytes()).decode("utf-8").rstrip()
 translations = {
+    "Verify the ISO checksum. Then boot from the USB drive and choose “Check media” to test the written copy.": "Sprawdź sumę kontrolną obrazu ISO. Następnie uruchom komputer z pamięci USB i wybierz „Check media”, aby sprawdzić zapisaną kopię.",
+    "Preparing report on this computer…": "Przygotowywanie raportu na tym komputerze…",
+    "Could not prepare a safe report. Nothing was sent.": "Nie udało się przygotować bezpiecznego raportu. Nic nie wysłano.",
+    "Too many reports. Wait a minute before trying again.": "Zbyt wiele raportów. Spróbuj ponownie za minutę.",
+    "Delivery could not be confirmed. Check your connection and try again.": "Nie udało się potwierdzić wysyłki. Sprawdź połączenie i spróbuj ponownie.",
+    "Tracked on GitHub as issue #$0.": "Zgłoszenie na GitHubie ma numer #$0.",
+    "This report will be public on GitHub.": "Ten raport będzie publicznie dostępny na GitHubie.",
+    "Anyone can read it in InfinityOS-linux/infinityos. No account is needed. Only the data below is sent. Error text and logs stay on this computer.": "Każdy może go przeczytać w InfinityOS-linux/infinityos. Konto nie jest wymagane. Wysyłamy tylko poniższe dane. Treść błędu i dzienniki pozostają na tym komputerze.",
+    "The reporting service sees your IP address but leaves it out of the issue.": "Usługa zgłoszeń widzi Twój adres IP, ale nie umieszcza go w zgłoszeniu.",
+    "Review report": "Podejrzyj raport",
+    "Sending…": "Wysyłanie…",
+    "Send public report": "Wyślij publiczny raport",
     MESSAGE: "Naciśnij przycisk poniżej, aby uruchomić ponownie! Wyjmij też USB z instalatorem, nie będzie już potrzebne.",
     "Reboot to installed system": "Uruchom ponownie do zainstalowanego systemu",
     "Language and layout": "Język i układ",

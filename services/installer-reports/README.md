@@ -1,0 +1,101 @@
+# Public installer reports for InfinityOS
+
+This integration targets Anaconda WebUI 90 and uses a separate Cloudflare Worker.
+Only the installer code under `root/` goes into the image.
+
+## Existing InfinityOS 2.1 live session
+
+The collector can run independently on WebUI 90. After a failure and before
+rebooting, run `python3 -I installer-report.py --local` from the directory
+containing a copy of `root/usr/libexec/infinityos-installer-report` named
+`installer-report.py`. It reads available logs and prints JSON to the terminal.
+It makes no network requests. Without permission to read root-owned logs,
+some fields can be unknown. Review the output before sharing it voluntarily.
+This mode has no access to the dialog's error text.
+
+## Before releasing an ISO
+
+1. Set up a dedicated GitHub bot with access to
+   [InfinityOS issues](https://github.com/InfinityOS-linux/infinityos/issues).
+   Give its fine-grained token access to that repository only, with **Issues**
+   set to **Read and write**. Keep the token in the Worker secret store.
+   [GitHub documents the required issue permissions](https://docs.github.com/en/rest/issues/issues#create-an-issue).
+2. In the Cloudflare dashboard, create a D1 database for this service.
+   Run `services/installer-reports/schema.sql` once in its SQL console.
+3. Create a JavaScript module Worker using `worker.mjs` as the entire source.
+   Bind the D1 database as `REPORTS`. Add the bot token as an encrypted secret
+   named `GITHUB_TOKEN`. Use a current compatibility date. No external
+   libraries are needed in production. Keep request bodies and identifying
+   network metadata out of application logs. Review platform logging and
+   retention before enabling traffic.
+4. Deploy the Worker as `installer-reports` on the InfinityOS workers.dev
+   subdomain. Disable unused preview URLs. The installer only posts to
+   `https://installer-reports.infinityos.workers.dev/v1/installer`. If changing it, update the UI
+   asset, verification script and tests together. Restrict abusive traffic at
+   the edge without requiring a browser challenge or user sign-in.
+5. Check the service with an empty JSON object. The expected HTTP status is
+   422 and no issue is created. This checks routing and validation only.
+   Exercise a valid report against a separate staging tracker before release.
+   A valid request against production can create a **public** issue.
+
+   ```sh
+   curl -q -i --header 'Content-Type: application/json' --data '{}' https://installer-reports.infinityos.workers.dev/v1/installer
+   ```
+
+6. Commit the changes and build a fresh live ISO using the repository's normal
+   clean-commit and RPM workflow. Run `scripts/verify-infinity-iso` on that ISO.
+   Test in a disposable VM with a simulated installer failure and verify the
+   preview, offline retry, issue number and Quit. Previously downloaded ISOs
+   keep their existing dialog.
+
+## What becomes public
+
+The installer scans the error locally, reads up to 256 KiB from the end of
+each available root-owned Anaconda log and checks the latest 200 kernel
+messages. The preview and upload use the same structured object. Only the
+InfinityOS release, short image commit, architecture, firmware mode, numeric
+kernel and Anaconda versions, WebUI version, live filesystem type, media check
+boot flag, failure category and recognized signals are allowed. A requested
+media check does not prove that the check passed. The file named
+`LiveOS/squashfs.img` can contain EROFS. The collector reads the mount
+type and recognizes source read errors such as EUCLEAN and EOPNOTSUPP.
+For sender errors in the bundled SOS and InfinityIcons trees it records
+fixed component labels only. Names, device identifiers, paths, raw logs, stack traces
+and free text stay local. Unknown failures can require more information
+through a separate private support channel.
+
+The reporting service handles the sender's network address. The issue shows
+the bot as the author and contains no sender IP. This is account-free
+reporting, not a guarantee of network anonymity. Public issues remain
+visible on GitHub until moderated. No upload happens until the user chooses
+**Send public report**. The separate manual feedback flow is unchanged.
+
+## Operations
+
+The Worker accepts a maximum of 1 KiB of JSON and validates each field.
+It creates the issue title and body itself. D1 stores the canonical report,
+reservation time and resulting issue number. Identical confirmed submissions
+return that issue number for 24 hours. Old rows are removed on the next
+valid submission. A single [D1 transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+reserves capacity before contacting GitHub. Initial global limits allow one
+new reservation per minute, 15 distinct reports per hour and 30 per day.
+Adjust for release volume. Attackers can exhaust this budget. Review abuse
+controls before increasing it.
+
+A timeout after GitHub creates an issue but before the number is recorded
+can lead to a duplicate on retry. The installer never retries automatically.
+Rotate the secret before expiration. Remove the secret to stop submissions.
+Keep control of the domain while these ISOs are in circulation.
+
+## Local verification
+
+From the repository root, with Python 3 and Node.js 22 installed, run the
+following checks. Miniflare is only needed for the Worker test. It intercepts
+outbound requests and simulates GitHub with a dummy token.
+
+```sh
+python3 -m unittest discover -s tests -p 'test_installer*.py'
+node --test tests/installer-*.test.mjs
+npm install --prefix services/installer-reports --no-save --package-lock=false miniflare@4.20260730.0
+node --test services/installer-reports/worker.test.mjs
+```

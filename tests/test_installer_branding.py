@@ -29,6 +29,8 @@ class InstallerBrandingTests(unittest.TestCase):
                 'label:cot("Storage configuration"),steps:[r]'
                 'c<A1?W[c].description:(t=>'
                 'N=jo("In progress"),J=l'
+                '},l9=({buttons:t,exception:e,idPrefix:o,title:r,titleIconVariant:l})=>'
+                'at.default.createElement(EH,{buttons:t,exception:e,idPrefix:o})'
             )
             (webui / "index.js.gz").write_bytes(gzip.compress(source.encode()))
             (webui / "po.pl.js.gz").write_bytes(gzip.compress(
@@ -48,6 +50,8 @@ class InstallerBrandingTests(unittest.TestCase):
                           *(f"infinityos-step-{name}.svg" for name in (
                               "language", "time", "method", "storage", "accounts", "review"))):
                 (webui / asset).write_bytes(b"test asset")
+            (webui / "infinityos-installer-report.js").write_bytes(
+                (CSS.parent / "infinityos-installer-report.js").read_bytes())
             original_html = (webui / "index.html").read_text()
             originals = {name: (webui / name).read_bytes()
                          for name in ("index.js.gz", "po.pl.js.gz")}
@@ -62,6 +66,9 @@ class InstallerBrandingTests(unittest.TestCase):
             for _ in range(2):
                 subprocess.run([sys.executable, str(SCRIPT), str(webui)], check=True)
             result = gzip.decompress((webui / "index.js.gz").read_bytes()).decode()
+            self.assertEqual(result.count("function createInstallerReport("), 1)
+            self.assertEqual(result.count("e?infinityReport:EH"), 1)
+            self.assertIn("Send public report", result)
             self.assertIn('y.spawn(["systemctl","reboot"],{superuser:"require"})', result)
             self.assertIn('jo("Reboot to installed system")+" · "+jo("Remove")+" USB"', result)
             self.assertIn('jo("To infinity and beyond!"))]', result)
@@ -88,6 +95,7 @@ class InstallerBrandingTests(unittest.TestCase):
             self.assertIn('"Quit installer?": [null, "Zakończyć instalację?"]', locale)
             self.assertIn('"Storage configuration": [\n  null,\n  "Konfiguracja"\n ]', locale)
             for english, polish in (
+                ("Send public report", "Wyślij publiczny raport"),
                 ("Reboot to installed system", "Uruchom ponownie do zainstalowanego systemu"),
                 ("Language and layout", "Język i układ"),
                 ("Time and region", "Czas i region"),

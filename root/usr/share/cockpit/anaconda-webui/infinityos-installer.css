@@ -1260,3 +1260,52 @@ body:has(#installation-quit-btn[aria-disabled="true"]) .infinityos-installer-exi
     padding: 8px;
   }
 }
+
+.infinity-report {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.infinity-report [id$="-modal-details"],
+.infinity-report [id$="-modal-details"] *,
+.infinity-report-notice pre {
+  color: var(--infinity-text);
+}
+
+.infinity-report [id$="-modal-details"] {
+  white-space: pre-wrap;
+  max-height: 24vh;
+  overflow: auto;
+  font-family: monospace;
+}
+
+.infinity-report-notice {
+  padding: 1rem;
+  background: var(--infinity-field);
+  border-inline-start: 3px solid var(--infinity-accent);
+  border-radius: 0.5rem;
+}
+
+.infinity-report-notice p,
+.infinity-report-notice details {
+  margin-block-start: 0.5rem;
+}
+
+.infinity-report-notice summary {
+  cursor: pointer;
+  color: #d3cbff;
+  font-weight: 600;
+}
+
+.infinity-report-notice pre {
+  margin-block-start: 0.5rem;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.infinity-report [role="status"]:empty {
+  display: none;
+}

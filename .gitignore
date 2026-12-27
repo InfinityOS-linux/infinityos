@@ -8,3 +8,7 @@ __pycache__/
 *.iso
 *.raw
 *.qcow2
+
+# Local installer report service tests
+.wrangler/
+services/installer-reports/node_modules/

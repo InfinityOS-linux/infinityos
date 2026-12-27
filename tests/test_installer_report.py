@@ -1,0 +1,78 @@
+import os
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = runpy.run_path(str(ROOT / "root/usr/libexec/infinityos-installer-report"))
+collect = MODULE["collect"]
+classify = MODULE["classify"]
+
+
+class InstallerReportTests(unittest.TestCase):
+    def test_only_allowlisted_evidence_leaves_collector(self):
+        secret = "PRIVATE@example.com /home/alice token=SECRET 192.0.2.1 sda SERIAL=12345678"
+        message = ("Failed to install the live image: rsync could not read some files "
+                   "from the installation media (exit code 23). " + secret)
+        exception = {"backendException": {"name": secret, "message": message,
+                                          "contextData": {"context": secret}}}
+        with patch.dict(collect.__globals__, {
+                "command": lambda *args: secret,
+                "live_environment": lambda: ("erofs", "requested"),
+                "log_tail": lambda path: "rsync: [sender] Input/output error " + secret,
+                "metadata": lambda *args: "unknown",
+        }), patch("os.uname", return_value=os.uname_result(
+                ("Linux", secret, "7.3.11-" + secret, secret, secret))):
+            report = collect(exception)
+        self.assertIn(report.pop("firmware"), ("uefi", "bios"))
+        self.assertEqual(report, {
+            "infinityos": "unknown", "build": "unknown", "arch": "unknown",
+            "kernel": "7.3.11", "anaconda": "unknown", "webui": "90",
+            "liveFilesystem": "erofs", "mediaCheck": "requested",
+            "failure": "rsync-23", "signals": ["rsync-sender", "io-error"],
+        })
+
+    def test_live_source_read_errors_survive_teardown_without_identifiers(self):
+        logs = (
+            "rsync: [sender] read errors mapping /run/install/sources/mount-0000-live_os_image/"
+            "usr/lib/python3.15/site-packages/sos/PRIVATE: Structure needs cleaning (117)\n"
+            "rsync: [sender] /usr/share/icons/InfinityIcons/PRIVATE: Operation not supported (95)\n"
+            "rsync error: some files were not transferred (code 23)\nTearDownSourcesTask"
+        )
+        self.assertEqual(classify({}, logs), ("rsync-23", [
+            "rsync-sender", "structure-needs-cleaning", "operation-unsupported",
+            "live-source-error", "sos-read", "infinity-icons-read",
+        ]))
+        with patch.object(Path, "read_text", side_effect=[
+                "58 42 7:0 / /run/rootfsbase ro - erofs /dev/loop0 ro\n",
+                "rd.live.image rd.live.check root=PRIVATE token=SECRET"]):
+            self.assertEqual(MODULE["live_environment"](), ("erofs", "requested"))
+
+    def test_no_raw_fallback_or_stack(self):
+        exception = {"frontendException": {"message": "PRIVATE", "stack": "usb disconnect"}}
+        self.assertEqual(classify(exception, ""), ("webui", []))
+        self.assertEqual(classify({}, ""), ("unknown", []))
+        self.assertEqual(classify({"backendException": {"message": "rsync (kod 23)"}}, ""),
+                         ("rsync-23", []))
+        self.assertEqual(classify({"backendException": {"message": "Storage error"}},
+                                  "rsync: [receiver] No space left on device"),
+                         ("storage", ["rsync-receiver", "disk-full"]))
+
+    def test_untrusted_files_and_unexpected_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "anaconda.log"
+            path.write_text("PRIVATE")
+            link = path.with_suffix(".link")
+            link.symlink_to(path)
+            self.assertEqual(MODULE["log_tail"](link), "")
+            self.assertEqual(MODULE["metadata"](path, r"[a-f0-9]{40}"), "unknown")
+            pipe = path.with_suffix(".fifo")
+            os.mkfifo(pipe)
+            self.assertEqual(MODULE["log_tail"](pipe), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
