@@ -51,6 +51,14 @@ class InstallerReportTests(unittest.TestCase):
                 "rd.live.image rd.live.check root=PRIVATE token=SECRET"]):
             self.assertEqual(MODULE["live_environment"](), ("erofs", "requested"))
 
+    def test_rsync_status_two_is_distinct_from_media_read_failure(self):
+        message = ("Failed to install image: process ['rsync', '--stats', '/PRIVATE/', "
+                   "'/mnt/sysroot'] exited with status 2")
+        self.assertEqual(classify({"backendException": {"message": message}},
+                                  "earlier rsync exited with status 23"), ("rsync-2", []))
+        self.assertEqual(classify({}, message), ("rsync-2", []))
+        self.assertEqual(classify({}, message + "3"), ("rsync-23", []))
+
     def test_no_raw_fallback_or_stack(self):
         exception = {"frontendException": {"message": "PRIVATE", "stack": "usb disconnect"}}
         self.assertEqual(classify(exception, ""), ("webui", []))

@@ -53,7 +53,7 @@ test('installer to Worker to simulated GitHub, with real local D1', async t => {
     assert.doesNotMatch(JSON.stringify(issue), /PRIVATE|test-secret/);
     assert.deepEqual(JSON.parse(issue.body.split('```json\n')[1].split('\n```')[0]), sample);
 
-    const other = { ...sample, failure: 'storage' };
+    const other = { ...sample, failure: 'rsync-2' };
     assert.equal((await send(other)).status, 429);
     await db.prepare('UPDATE reports SET created = created - 61').run();
     status = 403;

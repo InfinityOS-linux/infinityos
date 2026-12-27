@@ -136,6 +136,8 @@ source = replace_once_or_present(
 polish = WEBUI / "po.pl.js.gz"
 locale = gzip.decompress(polish.read_bytes()).decode("utf-8").rstrip()
 translations = {
+    "An internet connection is required to send this report.": "Wysłanie raportu wymaga połączenia z internetem.",
+    "You’re offline. Connect to the internet to send this report.": "Brak połączenia. Połącz się z internetem, aby wysłać raport.",
     "Verify the ISO checksum. Then boot from the USB drive and choose “Check media” to test the written copy.": "Sprawdź sumę kontrolną obrazu ISO. Następnie uruchom komputer z pamięci USB i wybierz „Check media”, aby sprawdzić zapisaną kopię.",
     "Preparing report on this computer…": "Przygotowywanie raportu na tym komputerze…",
     "Could not prepare a safe report. Nothing was sent.": "Nie udało się przygotować bezpiecznego raportu. Nic nie wysłano.",

@@ -1309,3 +1309,20 @@ body:has(#installation-quit-btn[aria-disabled="true"]) .infinityos-installer-exi
 .infinity-report [role="status"]:empty {
   display: none;
 }
+
+.pf-v6-c-modal-box__footer:has(#infinity-report-internet) {
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
+}
+
+#infinity-report-internet {
+  flex-basis: 100%;
+  color: var(--infinity-text);
+  font-weight: 500;
+}
+
+#infinity-report-send:disabled {
+  background: var(--infinity-field);
+  color: var(--infinity-muted);
+  cursor: not-allowed;
+}

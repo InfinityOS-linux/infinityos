@@ -76,9 +76,13 @@ def classify(exception, logs):
     signals = [name for name, pattern in SIGNALS.items() if re.search(pattern, text, re.I)]
     if exception.get("frontendException"):
         failure = "webui"
+    elif re.search(r"\brsync\b.{0,4096}?\b(?:status|code) 2\b", message, re.I | re.S):
+        failure = "rsync-2"
     elif (re.search(r"rsync.*\b23\b", message, re.I) or
           re.search(r"rsync.*(?:code |status )23\b", text, re.I)):
         failure = "rsync-23"
+    elif re.search(r"\brsync\b.*\b(?:status|code) 2\b", text, re.I):
+        failure = "rsync-2"
     elif re.search("rsync|payload|live image", message, re.I) or "rsync-sender" in signals:
         failure = "payload"
     elif re.search(r"grub|\b(?:u?efi)\b|bootloader|refind", message, re.I):

@@ -139,6 +139,8 @@ bundle = gzip.decompress((webui / 'index.js.gz').read_bytes()).decode()
 assert (root / "usr/libexec/infinityos-installer-report").stat().st_mode & 0o111
 assert (root / "usr/bin/curl").exists()
 assert bundle.count("e?infinityReport:EH") == 1
+assert "An internet connection is required to send this report." in bundle
+assert "You’re offline. Connect to the internet to send this report." in bundle
 assert "Send public report" in bundle and "https://installer-reports.infinityos.workers.dev/v1/installer" in bundle
 assert 'y.spawn(["systemctl","reboot"],{superuser:"require"})' in bundle
 assert 'jo("Reboot to installed system")' in bundle

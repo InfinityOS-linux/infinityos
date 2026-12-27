@@ -54,7 +54,7 @@ const fields = {
     webui: /^90$/,
     liveFilesystem: /^(?:erofs|squashfs|ext4|unknown)$/,
     mediaCheck: /^(?:requested|not-requested|unknown)$/,
-    failure: /^(?:rsync-23|webui|payload|bootloader|storage|kickstart|unknown)$/,
+    failure: /^(?:rsync-2|rsync-23|webui|payload|bootloader|storage|kickstart|unknown)$/,
 };
 const signals = [
     'rsync-sender', 'rsync-receiver', 'io-error', 'structure-needs-cleaning',

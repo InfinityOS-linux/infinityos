@@ -69,6 +69,8 @@ class InstallerBrandingTests(unittest.TestCase):
             self.assertEqual(result.count("function createInstallerReport("), 1)
             self.assertEqual(result.count("e?infinityReport:EH"), 1)
             self.assertIn("Send public report", result)
+            self.assertIn("An internet connection is required to send this report.", result)
+            self.assertIn("'aria-describedby': 'infinity-report-internet'", result)
             self.assertIn('y.spawn(["systemctl","reboot"],{superuser:"require"})', result)
             self.assertIn('jo("Reboot to installed system")+" · "+jo("Remove")+" USB"', result)
             self.assertIn('jo("To infinity and beyond!"))]', result)
@@ -96,6 +98,8 @@ class InstallerBrandingTests(unittest.TestCase):
             self.assertIn('"Storage configuration": [\n  null,\n  "Konfiguracja"\n ]', locale)
             for english, polish in (
                 ("Send public report", "Wyślij publiczny raport"),
+                ("An internet connection is required to send this report.",
+                 "Wysłanie raportu wymaga połączenia z internetem."),
                 ("Reboot to installed system", "Uruchom ponownie do zainstalowanego systemu"),
                 ("Language and layout", "Język i układ"),
                 ("Time and region", "Czas i region"),

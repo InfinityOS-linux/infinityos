@@ -28,6 +28,18 @@ function createInstallerReport(React, cockpit, Body, Footer, Button, ErrorDetail
         const [state, setState] = React.useState('preparing');
         const [issue, setIssue] = React.useState(null);
         const sending = React.useRef(false);
+        const [offline, setOffline] = React.useState(navigator.onLine === false);
+
+        React.useEffect(() => {
+            const update = () => setOffline(navigator.onLine === false);
+            window.addEventListener('online', update);
+            window.addEventListener('offline', update);
+            update();
+            return () => {
+                window.removeEventListener('online', update);
+                window.removeEventListener('offline', update);
+            };
+        }, []);
 
         React.useEffect(() => {
             let active = true;
@@ -44,7 +56,7 @@ function createInstallerReport(React, cockpit, Body, Footer, Button, ErrorDetail
         }, []);
 
         async function send() {
-            if (!report || sending.current || issue)
+            if (!report || offline || sending.current || issue)
                 return;
             sending.current = true;
             setState('sending');
@@ -86,9 +98,14 @@ function createInstallerReport(React, cockpit, Body, Footer, Button, ErrorDetail
                             h('pre', { tabIndex: 0 }, JSON.stringify(report, null, 2)))),
                     h('div', { role: 'status' }, status[state]))),
             h(Footer, null,
+                !issue && state !== 'unavailable' && h('div', {
+                    id: 'infinity-report-internet', role: 'status',
+                }, offline ? _('You’re offline. Connect to the internet to send this report.')
+                    : _('An internet connection is required to send this report.')),
                 !issue && state !== 'unavailable' && h(Button, {
                     id: 'infinity-report-send', variant: 'primary', onClick: send,
-                    isDisabled: !report || state === 'sending', isLoading: state === 'sending',
+                    'aria-describedby': 'infinity-report-internet',
+                    isDisabled: !report || offline || state === 'sending', isLoading: state === 'sending',
                 }, state === 'sending' ? _('Sending…') : _('Send public report')),
                 buttons));
     };
