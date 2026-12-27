@@ -49,3 +49,29 @@ While Infinity Launcher is running, including a debug build, it handles Guide
 instead. Tap during play for Resume and End Game, or hold to toggle GameHub.
 You can disable GameHelper in GNOME Extensions. If Steam Input captures Guide,
 the controller must expose it to SDL for these shortcuts to work.
+
+### Controller mouse and keyboard
+
+GameHelper enables mouse controls for recognized game client sign-ins, installers,
+and dialogs. For other windowed desktop prompts, hold **View / Share** for one
+second to switch mouse mode on or off. Release the controls after switching
+windows. A fresh press prevents a button held during launch from clicking a dialog.
+
+| Control | Action |
+| --- | --- |
+| Left stick | Move the cursor |
+| LT / L2 | Slow the cursor for precise movement |
+| Right stick up or down | Scroll |
+| A / Cross, B / Circle | Left click, right click |
+| X / Square | Show or hide the keyboard in mouse mode |
+| View / Share + X / Square | Open the keyboard directly and enable mouse controls |
+
+Click the text field first. The GNOME keyboard opens on the focused window's
+monitor and sends text to that field. Use the left stick and A to select keys.
+The shortcut uses the controller's Back button and west face button as reported
+by SDL. It keeps the desktop accessibility preference unchanged.
+
+Mouse mode is scoped to the current window. It resets on focus changes and
+is disabled on the lock screen, in Infinity Launcher, in fullscreen windows,
+and in recognized games. GameHelper does not grab the physical controller.
+Applications that already read the pad can still receive its original inputs.

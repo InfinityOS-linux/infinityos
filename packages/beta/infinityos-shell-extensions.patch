@@ -20,11 +20,12 @@ index 2fd074a..697e994 100755
          (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js
 new file mode 100644
-index 0000000..86d992e
+index 0000000..e11b25a
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,144 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
++import {PadPointer} from './pointer.js';
 +import {isLauncher, SteamFallback} from './fallback.js';
 +import Gio from 'gi://Gio';
 +import GLib from 'gi://GLib';
@@ -57,7 +58,7 @@ index 0000000..86d992e
 +    enable() {
 +        this._bus = Gio.DBusExportedObject.wrapJSObject(iface, this);
 +        this._bus.export(Gio.DBus.session, '/org/infinity/Launcher');
-+        this._fallback = new SteamFallback(this.path);
++        this._fallback = new SteamFallback(this.path, new PadPointer());
 +    }
 +
 +    disable() {
@@ -169,10 +170,10 @@ index 0000000..86d992e
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
 new file mode 100644
-index 0000000..ebc12d3
+index 0000000..4b9144d
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,129 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Gio from 'gi://Gio';
 +import GLib from 'gi://GLib';
@@ -194,11 +195,15 @@ index 0000000..ebc12d3
 +}
 +
 +export class SteamFallback {
-+    constructor(path) {
++    constructor(path, pointer = null) {
++        this._pointer = pointer;
 +        this._path = path;
 +        this._next = 0;
++        this._retryAt = 0;
 +        Main.sessionMode.connectObject('updated', () => this.sync(), this);
 +        global.display.connectObject('notify::focus-window', () => this.sync(), this);
++        Main.overview?.connectObject?.('showing', () => this.sync(), 'hidden', () => this.sync(), this);
++        global.display?.connectObject('in-fullscreen-changed', () => this.sync(), this);
 +        // Catch client installation, delayed window titles and a minimized
 +        // launcher exiting without changing the focused window.
 +        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
@@ -209,15 +214,30 @@ index 0000000..ebc12d3
 +    }
 +
 +    sync() {
-+        if (!available()) {
++        const pointer = this._pointer;
++        const changed = pointer?.sync();
++        if (changed) {
++            this._tracked?.disconnectObject(this);
++            this._tracked = pointer.window;
++            this._tracked?.connectObject('notify::title', () => this.sync(),
++                'notify::wm-class', () => this.sync(), 'notify::fullscreen', () => this.sync(), this);
++        }
++        // Keep the worker for external dialogs even when Infinity owns Guide.
++        if ((!pointer || pointer.mode === 'off') && !available()) {
 +            this._stop();
 +            return;
 +        }
-+        if (this._child || GLib.get_monotonic_time() < this._next) return;
 +        try {
++            if (this._child) {
++                if (changed)
++                    this._configure();
++                return;
++            }
++            if (GLib.get_monotonic_time() < this._retryAt) return;
 +            const flags = Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE;
 +            const child = Gio.Subprocess.new(['/usr/bin/python3', '-I', this._path + '/guide.py'], flags);
 +            this._child = child;
++            this._configure();
 +            const input = new Gio.DataInputStream({base_stream: child.get_stdout_pipe()});
 +            const read = () => input.read_line_async(0, null, (stream, result) => {
 +                if (child !== this._child) return;
@@ -226,18 +246,26 @@ index 0000000..ebc12d3
 +                catch { /* The worker may have gone away during logout. */ }
 +                if (!line) {
 +                    this._stop();
-+                    this._next = GLib.get_monotonic_time() + 15000000;
++                    this._retryAt = GLib.get_monotonic_time() + 15000000;
 +                    return;
 +                }
 +                read();
 +                if (line === 'hold') this._hold();
++                else this._pointer?.handle(line);
 +            });
 +            read();
 +        } catch (error) {
 +            this._stop();
-+            this._next = GLib.get_monotonic_time() + 15000000;
++            this._retryAt = GLib.get_monotonic_time() + 15000000;
 +            console.warn('Infinity GameHelper: ' + error.message);
 +        }
++    }
++
++    _configure() {
++        if (!this._pointer) return;
++        const message = new TextEncoder().encode(this._pointer.epoch + ' ' + this._pointer.mode + '\n');
++        // One small atomic pipe write. Never stall GNOME on a busy reader.
++        this._child.get_stdin_pipe().write_nonblocking(message, null);
 +    }
 +
 +    _hold() {
@@ -259,6 +287,7 @@ index 0000000..ebc12d3
 +    _stop() {
 +        const child = this._child;
 +        this._child = null;
++        this._pointer?.reset();
 +        if (child) {
 +            try { child.get_stdin_pipe().close(null); }
 +            catch { child.force_exit(); }
@@ -266,6 +295,8 @@ index 0000000..ebc12d3
 +    }
 +
 +    destroy() {
++        this._tracked?.disconnectObject(this);
++        Main.overview?.disconnectObject?.(this);
 +        Main.sessionMode.disconnectObject(this);
 +        global.display.disconnectObject(this);
 +        GLib.Source.remove(this._timer);
@@ -274,12 +305,12 @@ index 0000000..ebc12d3
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
 new file mode 100644
-index 0000000..9b0229b
+index 0000000..b840a30
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,159 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
-+"""Report Guide holds only. A closed stdin means Shell no longer needs us."""
++"""Report Guide holds and pointer actions for the current focused window."""
 +import ctypes as ct
 +import os
 +import runpy
@@ -323,11 +354,90 @@ index 0000000..9b0229b
 +        lib.SDL_free(ids)
 +
 +
++VIEW, X, A, B = 4, 2, 0, 1
++DEADZONE = .20
++
++
++class Pointer:
++    """One controller owns the pointer until it disconnects or focus changes."""
++
++    def __init__(self, mode):
++        self.active = mode == 'auto'
++        self.announced = False
++        self.owner = None
++        self.previous = {}
++        self.view_since = {}
++        self.last = self.scroll_at = 0
++
++    def step(self, ident, buttons, axes, now):
++        if self.owner is not None and ident != self.owner:
++            return []
++        x, y, scroll, trigger = axes
++        radius = (x*x + y*y) ** .5
++        if ident not in self.previous:
++            # Never carry a held button or stick across a focus switch.
++            if not buttons and max(radius, abs(scroll)) < DEADZONE:
++                self.previous[ident] = set()
++            return []
++        new = buttons - self.previous[ident]
++        self.previous[ident] = buttons
++        if VIEW not in buttons:
++            self.view_since.pop(ident, None)
++        elif VIEW in new:
++            self.view_since[ident] = now
++        if X in new and (VIEW in buttons or self.active):
++            self.view_since.pop(ident, None)
++            self.owner = ident
++            self.active = self.announced = True
++            return ['keyboard']
++        if ident in self.view_since and now - self.view_since[ident] >= 1:
++            self.view_since.pop(ident)
++            self.active = not self.active
++            self.announced = self.active
++            self.owner = ident
++            return ['on' if self.active else 'off']
++        if not self.active or VIEW in buttons:
++            return []
++
++        dt = min(.04, now - self.last)
++        self.last = now
++        events = []
++        if A in new or B in new:
++            events.append('left' if A in new else 'right')
++        if radius > DEADZONE:
++            speed = ((min(radius, 1) - DEADZONE) / (1 - DEADZONE)) ** 1.7
++            scale = speed * dt * (300 if trigger > .35 else 1450) / radius
++            events.append(f'move {x*scale:.3f} {y*scale:.3f}')
++        if abs(scroll) < .35:
++            self.scroll_at = 0
++        elif now >= self.scroll_at:
++            self.scroll_at = now + .22 - .16 * abs(scroll)
++            events.append('scroll 0 ' + ('-1' if scroll < 0 else '1'))
++        if events:
++            self.owner = ident
++            if not self.announced:
++                self.announced = True
++                events.insert(0, 'on')
++        return events
++
++
 +def watch(lib, control):
 +    pads = {}
 +    scan = 0
++    epoch, mode, pointer = '0', 'off', None
++    pending = b''
 +    try:
-+        while not select.select([control], [], [], .04 if pads else .5)[0]:
++        while True:
++            interval = (.016 if pointer and pointer.active else .04) if pads else .5
++            if select.select([control], [], [], interval)[0]:
++                data = os.read(control.fileno(), 4096)
++                if not data:
++                    return
++                pending += data
++                while b'\n' in pending:
++                    line, pending = pending.split(b'\n', 1)
++                    epoch, mode = line.decode().split()
++                    pointer = None if mode == 'off' else Pointer(mode)
 +            lib.SDL_UpdateGamepads()
 +            now = time.monotonic()
 +            if now >= scan:
@@ -337,8 +447,17 @@ index 0000000..9b0229b
 +                if not lib.SDL_GamepadConnected(pad):
 +                    lib.SDL_CloseGamepad(pad)
 +                    del pads[ident]
-+                elif hold.step(lib.SDL_GetGamepadButton(pad, GUIDE), now):
++                    if pointer and pointer.owner == ident:
++                        print(epoch, 'off', flush=True)
++                        pointer = Pointer(mode)
++                    continue
++                if hold.step(lib.SDL_GetGamepadButton(pad, GUIDE), now):
 +                    print('hold', flush=True)
++                if pointer:
++                    buttons = {b for b in (VIEW, X, A, B) if lib.SDL_GetGamepadButton(pad, b)}
++                    axes = [lib.SDL_GetGamepadAxis(pad, a) / 32768 for a in (0, 1, 3, 4)]
++                    for event in pointer.step(ident, buttons, axes, now):
++                        print(epoch, event, flush=True)
 +    finally:
 +        for pad, _ in pads.values():
 +            lib.SDL_CloseGamepad(pad)
@@ -351,16 +470,171 @@ index 0000000..9b0229b
 +    watch(controller['library'](), sys.stdin)
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 new file mode 100644
-index 0000000..afdf967
+index 0000000..753e28c
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 @@ -0,0 +1,7 @@
 +{
 +  "uuid": "launcher@infinityos.eu",
 +  "name": "InfinityOS GameHelper",
-+  "description": "Controller shortcuts for Infinity Launcher and GameHub. Hold Guide for Steam Big Picture when the launcher is closed.",
++  "description": "Guide shortcuts, game dialog mouse controls and a focused on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
 +  "shell-version": ["51"],
-+  "version": 2
++  "version": 3
++}
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
+new file mode 100644
+index 0000000..21408d1
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
+@@ -0,0 +1,149 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import Clutter from 'gi://Clutter';
++import Gio from 'gi://Gio';
++import GLib from 'gi://GLib';
++import Meta from 'gi://Meta';
++import Shell from 'gi://Shell';
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++import {Keyboard, KEYBOARD_ANIMATION_TIME} from 'resource:///org/gnome/shell/ui/keyboard.js';
++
++const store = /^(steam(webhelper)?|epicgameslauncher|galaxyclient|gog galaxy|ubisoft connect|upc|uplay|ea(desktop|launcher)|battle\.net|rockstar games launcher|redlauncher)(\.exe)?$/i;
++const game = /^(steam_app_\d+|gamescope|gamescope-session|unityplayer)$/i;
++const prompt = /\b(sign[ -]?in|log[ -]?in|authentication|verify|verification|account linking|link account|cloud (sync|conflict)|installer|setup|eula|license agreement|zaloguj|logowanie|uwierzytelnianie|instalator)\b/i;
++
++function modeFor(win) {
++    if (!win || Main.sessionMode.currentMode !== 'user' || Main.sessionMode.isLocked ||
++        Main.sessionMode.isGreeter || Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL ||
++        GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') || win.is_fullscreen())
++        return 'off';
++    const title = win.get_title() ?? '';
++    const id = win.get_wm_class() ?? '';
++    const type = win.get_window_type();
++    const dialog = type === Meta.WindowType.DIALOG || type === Meta.WindowType.MODAL_DIALOG;
++    if ((!dialog && type !== Meta.WindowType.NORMAL) ||
++        /^Infinity Launcher( \(DEBUG\))?$/.test(title) ||
++        /^(polkit|gnome-shell|org\.gnome\.Shell|xdg-desktop-portal)/i.test(id))
++        return 'off';
++
++    const parent = win.get_transient_for()?.get_wm_class() ?? '';
++    const related = store.test(id) || store.test(parent) || game.test(parent);
++    if (dialog && (related || (game.test(id) && prompt.test(title))))
++        return 'auto';
++    if (game.test(id))
++        return 'off';
++    // Unidentified desktop prompts require an explicit shortcut. Don't
++    // intercept a normal game's controls, even in a borderless window.
++    const app = Shell.WindowTracker.get_default().get_window_app(win);
++    if (!store.test(id) && (win.is_monitor_sized() ||
++        app?.get_app_info()?.get_categories?.()?.split(';').includes('Game')))
++        return 'off';
++    if (prompt.test(title) && (related || /^(wine|.*\.exe$)/i.test(id)))
++        return 'auto';
++    return 'manual';
++}
++
++export class PadPointer {
++    constructor() {
++        this.window = null;
++        this.mode = 'off';
++        this.epoch = 0;
++    }
++
++    sync() {
++        const win = global.display.focus_window;
++        const mode = modeFor(win);
++        if (win === this.window && this.mode === mode)
++            return false;
++        this.reset();
++        this.window = win;
++        this.mode = mode;
++        this.epoch++;
++        return true;
++    }
++
++    reset() {
++        this._closeKeyboard();
++        this._device?.run_dispose();
++        this._device = null;
++    }
++
++    _closeKeyboard() {
++        const actor = this._keyboard;
++        this._keyboard = null;
++        if (actor?.visible)
++            actor.close(true);
++    }
++
++    _toggleKeyboard() {
++        // Use the focused window's monitor, even when the pointer is on a
++        // different screen. Leave the user's accessibility preference alone.
++        if (this._keyboard?.visible || Main.keyboard.visible) {
++            if (Main.keyboard.visible)
++                Main.keyboard.close();
++            this._closeKeyboard();
++            return;
++        }
++        Main.layoutManager.keyboardIndex = this.window.get_monitor();
++        let actor = Main.keyboard.keyboardActor ?? this._temporary;
++        if (!actor) {
++            actor = new Keyboard();
++            // The temporary login keyboard should not switch the user's
++            // IBus engine to Typing Booster or learn from account fields.
++            // Keep Shell's own accessibility keyboard unchanged.
++            if (actor._keyboardController?.setOskCompletion)
++                actor._keyboardController.setOskCompletion = async () => {};
++            this._temporary = actor;
++            // The temporary actor also needs cleanup if Hide was tapped
++            // directly. Allow Shell's hide animation to restore unredirect.
++            actor.connect('visibility-changed', () => {
++                if (actor.visible)
++                    return;
++                if (this._keyboard === actor)
++                    this._keyboard = null;
++                GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, KEYBOARD_ANIMATION_TIME + 50,
++                    () => {
++                        if (this._temporary !== actor || actor.visible)
++                            return;
++                        this._temporary = null;
++                        actor.destroy();
++                    });
++            });
++        }
++        this._keyboard = actor;
++        actor.open(true);
++    }
++
++    handle(line) {
++        const [epoch, action, x, y] = line.split(' ');
++        // Reject queued clicks after switching windows or returning to a game.
++        if (+epoch !== this.epoch || this.mode === 'off' ||
++            global.display.focus_window !== this.window || modeFor(this.window) !== this.mode)
++            return;
++        if (action === 'on' || action === 'off') {
++            if (action === 'off')
++                this.reset();
++            Main.osdWindowManager.showOne(this.window.get_monitor(),
++                new Gio.ThemedIcon({name: 'input-mouse-symbolic'}),
++                action === 'on' ? 'Mouse mode  ·  X  Keyboard' : 'Mouse mode off', null, null);
++            return;
++        }
++        if (action === 'keyboard') {
++            this._toggleKeyboard();
++            return;
++        }
++        this._device ??= global.stage.context.get_backend().get_default_seat()
++            .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
++        const now = GLib.get_monotonic_time();
++        if (action === 'move' && Math.abs(+x) <= 100 && Math.abs(+y) <= 100) {
++            this._device.notify_relative_motion(now, +x, +y);
++        } else if (action === 'left' || action === 'right') {
++            const button = action === 'left' ? Clutter.BUTTON_PRIMARY : Clutter.BUTTON_SECONDARY;
++            this._device.notify_button(now, button, Clutter.ButtonState.PRESSED);
++            this._device.notify_button(now, button, Clutter.ButtonState.RELEASED);
++        } else if (action === 'scroll') {
++            this._device.notify_discrete_scroll(now,
++                +y < 0 ? Clutter.ScrollDirection.UP : Clutter.ScrollDirection.DOWN,
++                Clutter.ScrollSource.WHEEL);
++        }
++    }
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults b/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults
 index a8f2bd0..098c88e 100644

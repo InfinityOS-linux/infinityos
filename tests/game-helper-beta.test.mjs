@@ -110,3 +110,91 @@ test('no activation on lock, absent Steam, TV sessions or modal UI', () => {
     assert.equal(calls.length,1);
     helper.destroy();
 });
+
+test('mouse requires neutral, consumes a View hold once and supports a keyboard chord', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy, sys
+module = runpy.run_path(sys.argv[1])
+Pointer, view, x = [module[key] for key in ('Pointer', 'VIEW', 'X')]
+neutral = (0,0,0,0)
+p = Pointer('manual')
+def step(t, buttons=(), axes=neutral, pad=1):
+    return p.step(pad, set(buttons), axes, t)
+assert step(0, [0]) == [] and step(.1, [0]) == []
+assert step(.2) == [] and step(.3, [0]) == []
+assert step(.4, [view]) == [] and step(1.39, [view]) == []
+assert step(1.4 + .001, [view]) == ['on'] and step(3, [view]) == []
+assert step(3.1) == [] and step(3.2, [0]) == ['left'] and step(3.3, [0]) == []
+assert step(3.4, [1]) == ['right'] and step(3.5, [x]) == ['keyboard']
+assert step(3.6, [x]) == [] and step(3.7) == []
+assert step(3.8, axes=(.1,.1,.1,0)) == []
+fast = step(3.83, axes=(1,0,0,0))
+slow = step(3.86, axes=(1,0,0,1))
+assert 0 < float(slow[0].split()[1]) < float(fast[0].split()[1])
+assert step(4, axes=(0,0,-1,0)) == ['scroll 0 -1']
+assert step(4.01, axes=(0,0,-1,0)) == []
+assert step(5, [view]) == [] and step(6, [view]) == ['off']
+assert step(6.1) == [] and step(6.2, [x]) == []
+assert step(6.3, [view]) == [] and step(6.4, [view,x]) == ['keyboard']
+assert step(7.5, [view]) == [] and p.active
+assert step(8, [0], pad=2) == []
+p = Pointer('auto')
+assert step(0,axes=(1,0,0,0)) == [] and step(.1) == []
+assert step(.2,[0]) == ['on','left']
+`, join(extension,'guide.py')]);
+});
+
+function inputContext() {
+    const calls = [];
+    const win = (id, title, type = 0, parent = null) => ({
+        get_wm_class:()=>id, get_title:()=>title, get_window_type:()=>type,
+        get_transient_for:()=>parent, get_monitor:()=>1,
+        is_fullscreen:()=>false, is_monitor_sized:()=>false,
+    });
+    const global = {display:{focus_window:null}};
+    const Main = {actionMode:1, overview:{visible:false}, sessionMode:{currentMode:'user'},
+        layoutManager:{}, keyboard:{keyboardActor:null, visible:false}};
+    class Keyboard {
+        connect() {}
+        open() { this.visible=true; calls.push('open'); }
+        close() { this.visible=false; calls.push('close'); }
+    }
+    const source = read('pointer.js').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
+    const pointer = vm.runInNewContext(source + '\nnew PadPointer()',
+        {global, Main, GLib:{getenv:()=>null}, Keyboard,
+            Meta:{WindowType:{NORMAL:0,DIALOG:1,MODAL_DIALOG:2}},
+            Shell:{ActionMode:{NORMAL:1},WindowTracker:{get_default:()=>({get_window_app:()=>null})}}});
+    const focus = w => { global.display.focus_window = w; pointer.sync(); return pointer.mode; };
+    return {Main, pointer, win, focus, calls};
+}
+
+test('recognized prompts use mouse mode, games and the launcher do not', () => {
+    const {Main, win, focus} = inputContext();
+    const game = win('steam_app_42','Game');
+    assert.equal(focus(game),'off');
+    assert.equal(focus(win('steam','Steam Sign In')),'auto');
+    assert.equal(focus(win('Example.exe','Setup')),'auto');
+    assert.equal(focus(win('Dialog','Confirm',2,game)),'auto');
+    assert.equal(focus(win('browser','Login')),'manual');
+    assert.equal(focus(win('godot','Infinity Launcher (DEBUG)')),'off');
+    assert.equal(focus({...win('steam','Steam Sign In'), is_fullscreen:()=>true}),'off');
+    Main.sessionMode.isLocked = true;
+    assert.equal(focus(win('steam','Sign In')),'off');
+});
+
+test('keyboard uses the focused monitor and stale actions cannot reach another window', () => {
+    const {Main, pointer, win, focus, calls} = inputContext();
+    focus(win('steam','Sign In'));
+    const epoch = pointer.epoch;
+    pointer.handle(epoch+' keyboard');
+    assert.equal(Main.layoutManager.keyboardIndex,1);
+    assert.deepEqual(calls,['open']);
+    focus(win('steam_app_42','Game'));
+    assert.deepEqual(calls,['open','close']);
+    pointer.handle(epoch+' keyboard');
+    focus(win('browser','Other field'));
+    pointer.handle(epoch+' keyboard');
+    Main.overview.visible=true;
+    pointer.handle(pointer.epoch+' keyboard');
+    assert.deepEqual(calls,['open','close']);
+});
