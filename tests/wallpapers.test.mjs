@@ -35,16 +35,20 @@ test('SVG pairs lead the GNOME 51 sorted wallpaper list', () => {
   }
 });
 
-test('Horyzont is the desktop and live initial setup default', () => {
-  for (const source of [
-    'root/usr/share/infinityos/gnome-defaults',
-    'root/etc/dconf/db/infinityos-initial-setup.d/00-infinityos',
-  ]) {
-    const defaults = read(source);
-    assert.ok(defaults.includes("picture-uri-dark='file:///usr/share/backgrounds/infinityos/dark-02-horyzont.svg'"));
+test('new images use adaptive Chroma Parallax and dark initial setup', () => {
+  const config = read('config.sh');
+  const overlay = config.split("/etc/dconf/db/local.d/02-infinityos-wallpaper << 'EOF'\n")[1]?.split('\nEOF')[0];
+  assert.ok(overlay, 'missing image-only wallpaper defaults');
+  const dark = "'file:///usr/share/backgrounds/infinityos/dark-chroma-parallax.png'";
+  const light = "'file:///usr/share/backgrounds/infinityos/light-chroma-parallax.png'";
+  const background = text => text.split('[org/gnome/desktop/background]\n')[1].split('\n[')[0];
+  const setup = read('root/etc/dconf/db/infinityos-initial-setup.d/00-infinityos');
+  for (const [source, normal] of [[overlay, light], [setup, dark]]) {
+    const keys = background(source).split('\n');
+    assert.ok(keys.includes(`picture-uri=${normal}`));
+    assert.ok(keys.includes(`picture-uri-dark=${dark}`));
   }
-  assert.ok(read('root/usr/share/infinityos/gnome-defaults')
-    .includes("picture-uri='file:///usr/share/backgrounds/infinityos/light-02-horyzont.svg'"));
+  assert.ok(overlay.includes(`[org/gnome/desktop/screensaver]\npicture-uri=${dark}`));
 });
 
 test('Chroma offers six paired 4K PNG wallpapers in the GNOME catalog', () => {

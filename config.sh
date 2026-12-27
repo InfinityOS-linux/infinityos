@@ -99,6 +99,18 @@ EOF
 	install -d /etc/dconf/db/local.d
 	ln -sfn /usr/share/infinityos/gnome-defaults /etc/dconf/db/local.d/00-infinityos
 	ln -sfn /usr/share/infinityos/blur-defaults /etc/dconf/db/local.d/01-infinity-blur
+	# Keep this image default out of RPM updates to existing installations.
+	for variant in light dark; do
+		test -s "/usr/share/backgrounds/infinityos/$variant-chroma-parallax.png"
+	done
+	cat > /etc/dconf/db/local.d/02-infinityos-wallpaper << 'EOF'
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/infinityos/light-chroma-parallax.png'
+picture-uri-dark='file:///usr/share/backgrounds/infinityos/dark-chroma-parallax.png'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/infinityos/dark-chroma-parallax.png'
+EOF
 	install -D -m 0644 /usr/share/infinityos/repos/docker-ce.repo /etc/yum.repos.d/docker-ce.repo
 	install -D -m 0644 /usr/share/infinityos/repos/rounded-blur.repo /etc/yum.repos.d/rounded-blur.repo
 	install -D -m 0644 /usr/share/infinityos/mimeapps.list /etc/xdg/mimeapps.list
