@@ -15,19 +15,21 @@ This mode has no access to the dialog's error text.
 
 ## Before releasing an ISO
 
-1. Set up a dedicated GitHub bot with access to
-   [InfinityOS issues](https://github.com/InfinityOS-linux/infinityos/issues).
-   Give its fine-grained token access to that repository only, with **Issues**
-   set to **Read and write**. Keep the token in the Worker secret store.
-   [GitHub documents the required issue permissions](https://docs.github.com/en/rest/issues/issues#create-an-issue).
-2. In the Cloudflare dashboard, create a D1 database for this service.
-   Run `services/installer-reports/schema.sql` once in its SQL console.
-3. Create a JavaScript module Worker using `worker.mjs` as the entire source.
-   Bind the D1 database as `REPORTS`. Add the bot token as an encrypted secret
-   named `GITHUB_TOKEN`. Use a current compatibility date. No external
-   libraries are needed in production. Keep request bodies and identifying
-   network metadata out of application logs. Review platform logging and
-   retention before enabling traffic.
+1. Use the private [InfinityOS Installer Reports GitHub App](https://github.com/apps/infinityos-installer-reports).
+   Its installation is limited to `InfinityOS-linux/infinityos` with Issues read/write
+   and metadata read. No webhooks or end-user authorization are required.
+   [GitHub documents installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
+2. The D1 database is `infinityos-installer-reports`. When creating a new instance,
+   run `services/installer-reports/schema.sql` once in its SQL console.
+3. Deploy `worker.mjs` as a JavaScript module with the D1 binding `REPORTS`.
+   Keep the production-only `GITHUB_APP` secret encrypted. It contains JSON
+   with `client` (the App client ID), `installation` (numeric installation ID)
+   and `key` (base64 of the PKCS#8 DER private key). Rotate by generating a
+   new App key, updating the secret, testing it and revoking the old key.
+   Never store keys in git, deployment logs, preview settings or the ISO.
+   The Worker obtains short-lived tokens after accepting a reservation.
+   The legacy `GITHUB_TOKEN` fallback is unused in production. No external
+   libraries are needed. Keep invocation logs and request tracing off.
 4. Deploy the Worker as `installer-reports` on the InfinityOS workers.dev
    subdomain. Disable unused preview URLs. The installer only posts to
    `https://installer-reports.infinityos.workers.dev/v1/installer`. If changing it, update the UI
@@ -84,7 +86,7 @@ controls before increasing it.
 
 A timeout after GitHub creates an issue but before the number is recorded
 can lead to a duplicate on retry. The installer never retries automatically.
-Rotate the secret before expiration. Remove the secret to stop submissions.
+Remove the app secret and any fallback token to stop submissions.
 Keep control of the domain while these ISOs are in circulation.
 
 ## Local verification

@@ -1,4 +1,47 @@
 // Cloudflare Worker. Treat every submission as untrusted, even from a released ISO.
+const github = 'https://api.github.com';
+const appHeaders = {
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+    'User-Agent': 'InfinityOS-installer-reports',
+    'CF-Connecting-IP': '0.0.0.0',
+    'X-GitHub-Api-Version': '2026-03-10',
+};
+
+function base64url(bytes) {
+    return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+// Exchange the dedicated GitHub App key only after D1 reserves a submission.
+// The short-lived token is restricted to this repository, with Issues write.
+async function botToken(config) {
+    const { client, installation, key } = JSON.parse(config);
+    if (!Number.isSafeInteger(installation) || installation < 1)
+        throw new Error('Invalid installation');
+    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+    const pkcs8 = Uint8Array.from(atob(key), char => char.charCodeAt(0));
+    const signingKey = await crypto.subtle.importKey('pkcs8', pkcs8, algorithm, false, ['sign']);
+    const now = Math.floor(Date.now() / 1000);
+    const encoder = new TextEncoder();
+    const encode = obj => base64url(encoder.encode(JSON.stringify(obj)));
+    const data = encode({ alg: 'RS256', typ: 'JWT' }) + '.' +
+        encode({ iat: now - 60, exp: now + 300, iss: client });
+    const signature = await crypto.subtle.sign(algorithm, signingKey, encoder.encode(data));
+    const jwt = data + '.' + base64url(new Uint8Array(signature));
+    const result = await fetch(github + '/app/installations/' + installation + '/access_tokens', {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(5000),
+        headers: { ...appHeaders, Authorization: 'Bearer ' + jwt },
+        body: JSON.stringify({ repositories: ['infinityos'], permissions: { issues: 'write' } }),
+    });
+    if (result.status !== 201)
+        throw new Error('App authentication failed');
+    const { token, permissions, repositories } = await result.json();
+    if (!token || permissions?.issues !== 'write' || repositories?.length !== 1 ||
+        repositories[0].full_name !== 'InfinityOS-linux/infinityos')
+        throw new Error('Unexpected bot scope');
+    return token;
+}
+
 const issues = 'https://api.github.com/repos/InfinityOS-linux/infinityos/issues';
 const version = /^(?:unknown|[0-9]{1,3}(?:\.[0-9]{1,3}){1,2})$/;
 const fields = {
@@ -65,18 +108,12 @@ async function publish(report, env) {
     if (inserted.meta.changes !== 1)
         return reply(429, { error: 'busy' });
 
+    const token = env.GITHUB_APP ? await botToken(env.GITHUB_APP) : env.GITHUB_TOKEN;
     const response = await fetch(issues, {
         method: 'POST',
         redirect: 'manual',
         signal: AbortSignal.timeout(12000),
-        headers: {
-            'Authorization': 'Bearer ' + env.GITHUB_TOKEN,
-            'Accept': 'application/vnd.github+json',
-            'Content-Type': 'application/json',
-            'User-Agent': 'InfinityOS-installer-reports',
-            'CF-Connecting-IP': '0.0.0.0',
-            'X-GitHub-Api-Version': '2026-03-10',
-        },
+        headers: { ...appHeaders, Authorization: 'Bearer ' + token },
         body: JSON.stringify({
             title: '[Installer] ' + report.failure + ' · InfinityOS ' + report.infinityos + ' · ' + report.arch,
             body: 'Anonymous installer diagnostics. Signals show symptoms only.\n\n' +
@@ -121,7 +158,7 @@ export default {
         if (!report)
             return reply(422, { error: 'invalid' });
         try {
-            if (env.GITHUB_TOKEN && env.REPORTS)
+            if ((env.GITHUB_APP || env.GITHUB_TOKEN) && env.REPORTS)
                 return await publish(report, env);
         } catch {
             // Keep credentials, upstream errors and request data out of responses and logs.
