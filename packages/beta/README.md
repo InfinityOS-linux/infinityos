@@ -35,3 +35,17 @@ Promotion to `stable` in a later run supersedes the older beta releases, replace
 the regular Settings packages and leaves a signed beta index available.
 The publisher rejects missing architectures, mixed runs, incorrectly marked
 HDR packages and beta releases in the normal input.
+
+## GameHelper for GNOME 51
+
+The beta of `infinityos-shell-extensions` includes **InfinityOS GameHelper**.
+With native Steam installed and Infinity Launcher closed, hold the Xbox,
+PlayStation or Steam Guide button for 750 ms to open Big Picture. A short
+tap does nothing. GameHelper uses the [InfinityOS Steam launcher](../../README.md#hdr-in-steam-games)
+so supported Proton games follow your existing HDR settings. An already-running
+Steam client keeps its original environment until you restart it.
+
+While Infinity Launcher is running, including a debug build, it handles Guide
+instead. Tap during play for Resume and End Game, or hold to toggle GameHub.
+You can disable GameHelper in GNOME Extensions. If Steam Input captures Guide,
+the controller must expose it to SDL for these shortcuts to work.

@@ -1,0 +1,373 @@
+diff --git a/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-enable-desktop-additions b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-enable-desktop-additions
+index 2fd074a..697e994 100755
+--- a/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-enable-desktop-additions
++++ b/packages/infinityos-shell-extensions/root/usr/libexec/infinityos-enable-desktop-additions
+@@ -140,2 +140,3 @@ def main():
+     media_marker = state / 'media-controls-v1'
++    helper_marker = state / 'gamehelper-v1'
+     recent_windows_marker = state / 'recent-windows-v1'
+@@ -198,2 +199,7 @@ def main():
+
++    migrate_helper = not helper_marker.exists()
++    helper = 'launcher@infinityos.eu'
++    if migrate_helper and helper not in updated and helper not in shell.get_strv('disabled-extensions'):
++        updated.append(helper)
++
+     migrate_phone_panel = not phone_panel_marker.exists()
+@@ -225,2 +231,3 @@ def main():
+     completed_markers = [path for path, migrated in (
++        (helper_marker, migrate_helper),
+         (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js
+new file mode 100644
+index 0000000..86d992e
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js
+@@ -0,0 +1,143 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import {isLauncher, SteamFallback} from './fallback.js';
++import Gio from 'gi://Gio';
++import GLib from 'gi://GLib';
++import Shell from 'gi://Shell';
++import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++
++const iface = `<node><interface name="org.infinity.Launcher">
++    <method name="Control">
++        <arg type="s" direction="in" name="action"/>
++        <arg type="s" direction="in" name="steamApp"/>
++        <arg type="s" direction="out" name="result"/>
++    </method>
++</interface></node>`;
++
++// Only the launcher may request a switch. Follow the gdbus client and
++// optional shell wrapper to their actual parent, never a caller-supplied PID.
++function launcherFor(pid, windows) {
++    for (let depth = 0; depth < 2; depth++) {
++        const status = new TextDecoder().decode(GLib.file_get_contents(`/proc/${pid}/status`)[1]);
++        pid = Number(/^PPid:\s+(\d+)$/m.exec(status)?.[1]);
++        if (!pid || pid === 1) break;
++        const win = windows.find(w => w.get_pid() === pid && isLauncher(w));
++        if (win) return win;
++    }
++    return null;
++}
++
++export default class LauncherControls extends Extension {
++    enable() {
++        this._bus = Gio.DBusExportedObject.wrapJSObject(iface, this);
++        this._bus.export(Gio.DBus.session, '/org/infinity/Launcher');
++        this._fallback = new SteamFallback(this.path);
++    }
++
++    disable() {
++        this._fallback?.destroy();
++        this._fallback = null;
++        this._endLaunch();
++        this._bus?.unexport();
++        this._bus = this._launcher = this._target = null;
++    }
++
++    ControlAsync([action, app], invocation) {
++        const reply = result => invocation.return_value(new GLib.Variant('(s)', [result]));
++        if (!['launch', 'show', 'resume', 'toggle', 'finish'].includes(action) || !/^\d{0,10}$/.test(app))
++            return reply('invalid');
++        Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
++            'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
++            new GLib.Variant('(s)', [invocation.get_sender()]), null,
++            Gio.DBusCallFlags.NONE, 1000, null, (bus, result) => {
++                try {
++                    const [pid] = bus.call_finish(result).deepUnpack();
++                    if (!this._bus || Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
++                        return reply('blocked');
++                    const windows = global.get_window_actors().map(a => a.meta_window).filter(Boolean);
++                    const launcher = launcherFor(pid, windows);
++                    if (!launcher) return reply('unavailable');
++                    return reply(this._control(action, app, launcher, windows));
++                } catch (error) {
++                    console.warn(`Infinity Launcher: ${error.message}`);
++                    return reply('unavailable');
++                }
++            });
++    }
++
++    _endLaunch() {
++        if (this._watch) global.display.disconnect(this._watch);
++        if (this._deadline) GLib.Source.remove(this._deadline);
++        this._watch = this._deadline = 0;
++    }
++
++    _launch(launcher) {
++        this._target = null;
++        // A running client may still raise its library despite -silent. Give
++        // back focus once, but leave sign-in, cloud conflicts and games alone.
++        const check = () => {
++            const win = global.display.focus_window;
++            if (!win || win === launcher) return;
++            this._endLaunch();
++            if (/^(steam|steamwebhelper)$/i.test(win.get_wm_class() ?? '') &&
++                win.get_title() === 'Steam' && !win.get_transient_for() &&
++                launcher.get_compositor_private() && Main.actionMode === Shell.ActionMode.NORMAL &&
++                !Main.sessionMode.isLocked && !Main.overview.visible)
++                Main.activateWindow(launcher);
++        };
++        this._watch = global.display.connect('notify::focus-window', check);
++        this._deadline = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 8000, () => {
++            this._deadline = 0;
++            this._endLaunch();
++            return GLib.SOURCE_REMOVE;
++        });
++        check();
++    }
++
++    _control(action, app, launcher, windows) {
++        this._endLaunch();
++        // Use the very same GameHub instance as Ctrl+Shift+G, so closing
++        // with Escape or the keyboard can never desynchronise the toggle.
++        const hub = Main.extensionManager.lookup('wack-shell@rinzler69-wastaken.github.com')
++            ?.stateObj?._gameOverlay;
++        if (!hub?._panel && (Main.actionMode !== Shell.ActionMode.NORMAL || Main.overview.visible))
++            return 'blocked';
++        const current = global.display.focus_window;
++        const game = app && windows.find(w => w.get_wm_class()?.toLowerCase() === 'steam_app_' + app);
++        if (this._launcher !== launcher || !windows.includes(this._target))
++            this._target = null;
++        this._launcher = launcher;
++        if (action === 'launch') {
++            this._launch(launcher);
++            return 'ok';
++        }
++        if (action === 'finish') {
++            const previous = this._target;
++            this._target = null;
++            // Do not drag someone back from another app after they alt-tabbed.
++            if (current && current !== launcher && current !== previous && current !== game &&
++                !/^(steam|steamwebhelper)$/i.test(current.get_wm_class() ?? ''))
++                return 'blocked';
++            if (hub?._panel) hub.close();
++            Main.activateWindow(launcher);
++            return 'ok';
++        }
++        if (current && current !== launcher && !current.is_skip_taskbar())
++            this._target = current;
++        if (action === 'show') {
++            if (hub?._panel) hub.close();
++            Main.activateWindow(launcher);
++            return 'ok';
++        }
++        if (action === 'toggle' && !hub) return 'unavailable';
++        const target = game || this._target;
++        const closing = Boolean(hub?._panel);
++        if (closing) hub.close();
++        if (target) Main.activateWindow(target);
++        if (action === 'toggle' && !closing) {
++            hub.toggle();
++            return hub._panel ? 'ok' : 'unavailable';
++        }
++        return target || closing ? 'ok' : 'unavailable';
++    }
++}
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
+new file mode 100644
+index 0000000..ebc12d3
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
+@@ -0,0 +1,99 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import Gio from 'gi://Gio';
++import GLib from 'gi://GLib';
++import Shell from 'gi://Shell';
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++
++export function isLauncher(win) {
++    return /^Infinity Launcher( \(DEBUG\))?$/.test(win?.get_title() ?? '');
++}
++
++const steam = '/usr/libexec/infinityos-steam';
++
++function available() {
++    return Main.sessionMode.currentMode === 'user' && !Main.sessionMode.isLocked &&
++        !Main.sessionMode.isGreeter && !GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') &&
++        GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
++        GLib.file_test('/usr/bin/steam', GLib.FileTest.IS_EXECUTABLE) &&
++        !global.get_window_actors().some(actor => isLauncher(actor.meta_window));
++}
++
++export class SteamFallback {
++    constructor(path) {
++        this._path = path;
++        this._next = 0;
++        Main.sessionMode.connectObject('updated', () => this.sync(), this);
++        global.display.connectObject('notify::focus-window', () => this.sync(), this);
++        // Catch client installation, delayed window titles and a minimized
++        // launcher exiting without changing the focused window.
++        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
++            this.sync();
++            return GLib.SOURCE_CONTINUE;
++        });
++        this.sync();
++    }
++
++    sync() {
++        if (!available()) {
++            this._stop();
++            return;
++        }
++        if (this._child || GLib.get_monotonic_time() < this._next) return;
++        try {
++            const flags = Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE;
++            const child = Gio.Subprocess.new(['/usr/bin/python3', '-I', this._path + '/guide.py'], flags);
++            this._child = child;
++            const input = new Gio.DataInputStream({base_stream: child.get_stdout_pipe()});
++            const read = () => input.read_line_async(0, null, (stream, result) => {
++                if (child !== this._child) return;
++                let line;
++                try { [line] = stream.read_line_finish_utf8(result); }
++                catch { /* The worker may have gone away during logout. */ }
++                if (!line) {
++                    this._stop();
++                    this._next = GLib.get_monotonic_time() + 15000000;
++                    return;
++                }
++                read();
++                if (line === 'hold') this._hold();
++            });
++            read();
++        } catch (error) {
++            this._stop();
++            this._next = GLib.get_monotonic_time() + 15000000;
++            console.warn('Infinity GameHelper: ' + error.message);
++        }
++    }
++
++    _hold() {
++        // Recheck ownership at dispatch, even if a report was already queued.
++        if (!available() || Main.actionMode !== Shell.ActionMode.NORMAL || Main.overview.visible)
++            return;
++        const now = GLib.get_monotonic_time();
++        if (now < this._next) return;
++        this._next = now + 2500000;
++        try {
++            // The InfinityOS Steam wrapper owns runtime setup and the HDR hook.
++            // The URI works with an existing Steam instance as well as a cold start.
++            Gio.Subprocess.new([steam, '-gamepadui', 'steam://open/bigpicture'], Gio.SubprocessFlags.NONE);
++        } catch (error) {
++            console.warn('Infinity GameHelper: ' + error.message);
++        }
++    }
++
++    _stop() {
++        const child = this._child;
++        this._child = null;
++        if (child) {
++            try { child.get_stdin_pipe().close(null); }
++            catch { child.force_exit(); }
++        }
++    }
++
++    destroy() {
++        Main.sessionMode.disconnectObject(this);
++        global.display.disconnectObject(this);
++        GLib.Source.remove(this._timer);
++        this._stop();
++    }
++}
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
+new file mode 100644
+index 0000000..9b0229b
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++"""Report Guide holds only. A closed stdin means Shell no longer needs us."""
++import ctypes as ct
++import os
++import runpy
++import select
++import sys
++import time
++
++GUIDE = 5  # SDL_GAMEPAD_BUTTON_GUIDE
++HOLD = .75
++
++
++class Hold:
++    """Require a release on connect and after every hold, including hotplug."""
++    def __init__(self):
++        self.armed = False
++        self.since = None
++
++    def step(self, pressed, now):
++        if not pressed:
++            self.armed, self.since = True, None
++        elif self.armed:
++            if self.since is None:
++                self.since = now
++            elif now - self.since >= HOLD:
++                self.armed = False
++                return True
++        return False
++
++
++def discover(lib, pads):
++    count = ct.c_int()
++    ids = lib.SDL_GetGamepads(ct.byref(count))
++    if not ids:
++        return
++    try:
++        for i in range(count.value):
++            ident = ids[i]
++            if ident not in pads and (pad := lib.SDL_OpenGamepad(ident)):
++                pads[ident] = (pad, Hold())
++    finally:
++        lib.SDL_free(ids)
++
++
++def watch(lib, control):
++    pads = {}
++    scan = 0
++    try:
++        while not select.select([control], [], [], .04 if pads else .5)[0]:
++            lib.SDL_UpdateGamepads()
++            now = time.monotonic()
++            if now >= scan:
++                discover(lib, pads)
++                scan = now + 1
++            for ident, (pad, hold) in list(pads.items()):
++                if not lib.SDL_GamepadConnected(pad):
++                    lib.SDL_CloseGamepad(pad)
++                    del pads[ident]
++                elif hold.step(lib.SDL_GetGamepadButton(pad, GUIDE), now):
++                    print('hold', flush=True)
++    finally:
++        for pad, _ in pads.values():
++            lib.SDL_CloseGamepad(pad)
++        lib.SDL_Quit()
++
++
++if __name__ == '__main__':
++    os.environ.setdefault('SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD', '1')
++    controller = runpy.run_path('/usr/libexec/infinityos-game-overlay/controller.py')
++    watch(controller['library'](), sys.stdin)
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
+new file mode 100644
+index 0000000..afdf967
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
+@@ -0,0 +1,7 @@
++{
++  "uuid": "launcher@infinityos.eu",
++  "name": "InfinityOS GameHelper",
++  "description": "Controller shortcuts for Infinity Launcher and GameHub. Hold Guide for Steam Big Picture when the launcher is closed.",
++  "shell-version": ["51"],
++  "version": 2
++}
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults b/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults
+index a8f2bd0..098c88e 100644
+--- a/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults
++++ b/packages/infinityos-shell-extensions/root/usr/share/infinityos/gnome-defaults
+@@ -1,3 +1,3 @@
+ [org/gnome/shell]
+-enabled-extensions=['recent-windows@infinityos.org', 'gsconnect-panel@infinityos.org', 'media-controller@infinityos.org', 'raccoonlauncher@shimafallah.github.io', 'blur-my-shell@aunetx', 'windowIsReady_Remover@nunofarruca@gmail.com', 'appindicatorsupport@rgcjonas.gmail.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ding@rastersoft.com', 'ghostty@infinityos.org', 'infinity-updater@infinityos.org', 'infinity-security@infinityos.org', 'dash2dock-animated@infinityos.org', 'tilingshell@ferrarodomenico.com', 'vertical-workspaces@G-dH.github.com', 'caffeine@patapon.info', 'GPaste@gnome-shell-extensions.gnome.org', 'wack-shell@rinzler69-wastaken.github.com', 'globalmenu@ShiroOSL.github.io']
++enabled-extensions=['launcher@infinityos.eu', 'recent-windows@infinityos.org', 'gsconnect-panel@infinityos.org', 'media-controller@infinityos.org', 'raccoonlauncher@shimafallah.github.io', 'blur-my-shell@aunetx', 'windowIsReady_Remover@nunofarruca@gmail.com', 'appindicatorsupport@rgcjonas.gmail.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ding@rastersoft.com', 'ghostty@infinityos.org', 'infinity-updater@infinityos.org', 'infinity-security@infinityos.org', 'dash2dock-animated@infinityos.org', 'tilingshell@ferrarodomenico.com', 'vertical-workspaces@G-dH.github.com', 'caffeine@patapon.info', 'GPaste@gnome-shell-extensions.gnome.org', 'wack-shell@rinzler69-wastaken.github.com', 'globalmenu@ShiroOSL.github.io']
+ favorite-apps=['org.mozilla.firefox.desktop', 'infinity-setup.desktop', 'org.infinityos.Config.desktop']

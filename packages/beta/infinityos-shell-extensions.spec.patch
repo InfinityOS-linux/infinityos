@@ -1,0 +1,8 @@
+diff --git a/packages/infinityos-shell-extensions/infinityos-shell-extensions.spec b/packages/infinityos-shell-extensions/infinityos-shell-extensions.spec
+index e0c7925..20c6eb6 100644
+--- a/packages/infinityos-shell-extensions/infinityos-shell-extensions.spec
++++ b/packages/infinityos-shell-extensions/infinityos-shell-extensions.spec
+@@ -88,2 +88,3 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
+ %files
++/usr/share/gnome-shell/extensions/launcher@infinityos.eu/
+ /usr/libexec/infinityos-game-overlay/
