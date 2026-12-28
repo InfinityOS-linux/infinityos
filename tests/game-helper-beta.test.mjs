@@ -65,11 +65,11 @@ function setup(apps = {}) {
         calls.push([...args]);
         return {get_stdout_pipe(){}, get_stdin_pipe:()=>({close:()=>stops.push(true)})};
     }}, DataInputStream:class { read_line_async(){} }};
-    const Main = {sessionMode, actionMode:1, overview:{visible:false}};
+    const Main = {sessionMode, actionMode:1, overview:{visible:false},activateWindow:win=>calls.push(win)};
     const source = read('fallback.js').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
     const helper = vm.runInNewContext(source + '\nnew SteamFallback("/helper")',
         {global, GLib, Gio, GioUnix, Main, Shell:{ActionMode:{NORMAL:1}}, console});
-    return {helper, calls, stops, windows, sessionMode, GLib, Main, advance:()=>now+=3000000};
+    return {helper, calls, stops, windows, sessionMode, GLib, Main, global, advance:()=>now+=3000000};
 }
 
 test('standalone Guide opens Steam through the OS HDR wrapper once per hold', () => {
@@ -113,19 +113,19 @@ test('legacy InfinityApps setup aliases never count as a game launcher', () => {
     helper.destroy();
 });
 
-test('normal and debug launchers suppress even queued holds and release the worker', () => {
+test('Guide brings an existing launcher forward even when SDL cannot see the button', () => {
     for (const title of ['Infinity Launcher','Infinity Launcher (DEBUG)']) {
         const {helper,calls,stops,windows} = setup();
-        windows.push({meta_window:{get_title:()=>title}});
+        const win = {get_title:()=>title};
+        windows.push({meta_window:win});
+        helper.sync();
         helper._hold();
-        helper.sync();
-        assert.equal(calls.length,1);
-        assert.equal(stops.length,1);
-        windows.pop();
-        helper.sync();
-        assert.equal(calls[1][0],'/usr/bin/python3');
+        helper._hold();
+        assert.equal(calls[1],win);
+        assert.equal(calls.length,2);
+        assert.equal(stops.length,0);
         helper.destroy();
-        assert.equal(stops.length,2);
+        assert.equal(stops.length,1);
     }
 });
 
@@ -207,7 +207,7 @@ function inputContext() {
         {global, Main, GLib:{getenv:()=>null}, Keyboard, ControllerHints,
             Meta:{WindowType:{NORMAL:0,DIALOG:1,MODAL_DIALOG:2}},
             Shell:{ActionMode:{NORMAL:1},WindowTracker:{get_default:()=>({get_window_app:()=>null})}}});
-    const focus = w => { global.display.focus_window = w; pointer.sync(); return pointer.mode; };
+    const focus = (w, running=true) => { global.display.focus_window = w; pointer.sync(running); return pointer.mode; };
     return {Main, pointer, win, focus, calls};
 }
 
@@ -377,4 +377,89 @@ env = {}
 configure(env, False)
 assert 'SDL_JOYSTICK_HIDAPI_STEAM' not in env
 `, join(extension,'guide.py')]);
+});
+
+test('closing a background launcher hides hints without losing shortcuts or accepting stale events', () => {
+    const {pointer, calls, focus, win} = inputContext();
+    const dialog = win('steam','Steam Sign In',1);
+    assert.equal(focus(dialog,false),'manual');
+    pointer.handle(pointer.epoch+' pad steam');
+    assert.deepEqual(calls,[]);
+    pointer.handle(pointer.epoch+' keyboard');
+    assert.deepEqual(calls,['open']);
+    assert.equal(focus(dialog,true),'auto');
+    const before = pointer.epoch;
+    pointer.handle(before+' pad steam');
+    assert.deepEqual(calls.at(-1),['show','steam',1]);
+    assert.equal(focus(dialog,false),'manual');
+    assert.equal(calls.at(-1),'hide');
+    pointer.handle(before+' pad steam');
+    pointer.handle(pointer.epoch+' pad steam');
+    assert.equal(calls.at(-1),'hide');
+    pointer.handle(pointer.epoch+' keyboard');
+    assert.equal(calls.at(-1),'open');
+    assert.equal(focus(win('editor','File'),false),'manual');
+    assert.equal(pointer.wantsHints,false);
+});
+
+test('both Steam report formats deliver Guide holds, View and X without a virtual pad', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy, sys, os, time
+m=runpy.run_path(sys.argv[1])
+for size, report in [(54,0x42),(46,0x45)]:
+    sample=m['steam_sample']
+    data=bytearray(size)
+    data[0]=report
+    assert sample(data[:-1]) is None
+    hold=m['Hold']()
+    assert not hold.step(5 in sample(data)[0],0)
+    data[4]=1
+    assert sample(data)[0]=={5}
+    assert not hold.step(5 in sample(data)[0],1)
+    assert hold.step(5 in sample(data)[0],1.75)
+    assert not hold.step(5 in sample(data)[0],2.7)
+    p=m['Pointer']('manual',False)
+    p.step(1,set(),(0,0,0,0),0)
+    data[4]=0
+    data[3]=0x40
+    assert p.step(1,*sample(data),1)==[]
+    assert p.step(1,*sample(data),2)==['on']
+    data[2]=4
+    assert p.step(1,*sample(data),2.1)==['keyboard']
+    data[0]=0x43
+    assert sample(data) is None
+reader=m['SteamReports']()
+r,w=os.pipe2(os.O_NONBLOCK)
+reader.open['test']=r
+os.write(w,bytes([0x42])+bytes(53))
+reader.poll(0)
+assert 'test' in reader.live
+reader.poll(.26)
+assert not reader.live
+reader.sync(set())
+os.close(w)
+`,join(extension,'guide.py')]);
+});
+
+test('a late Steam library cannot take back a Guide hold or interrupt other windows', () => {
+    const {helper,calls,windows,global,advance} = setup();
+    const launcher = {get_title:()=>'Infinity Launcher'};
+    windows.push({meta_window:launcher});
+    helper.sync();
+    helper._hold();
+    const steam = title=>({get_title:()=>title,get_wm_class:()=>'steam',get_transient_for:()=>null});
+    global.display.focus_window = steam('Steam Sign In');
+    helper.sync();
+    assert.equal(calls.length,2);
+    global.display.focus_window = steam('Steam');
+    helper.sync();
+    helper.sync();
+    assert.equal(calls[2], launcher);
+    assert.equal(calls.length,3);
+    advance();
+    helper._hold();
+    advance();
+    helper.sync();
+    assert.equal(calls.length,4);
+    helper.destroy();
 });

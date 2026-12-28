@@ -289,10 +289,10 @@ index 0000000..e11b25a
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
 new file mode 100644
-index 0000000..9c37d5b
+index 0000000..07b5184
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,202 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Gio from 'gi://Gio';
 +import GioUnix from 'gi://GioUnix';
@@ -318,24 +318,31 @@ index 0000000..9c37d5b
 +    return null;
 +}
 +
-+function available() {
++function launcherWindow() {
++    return global.get_window_actors().map(actor => actor.meta_window).find(isLauncher);
++}
++
++function available(launcher) {
 +    return Main.sessionMode.currentMode === 'user' && !Main.sessionMode.isLocked &&
 +        !Main.sessionMode.isGreeter && !GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') &&
-+        !global.get_window_actors().some(actor => isLauncher(actor.meta_window)) &&
-+        (launcherApp() !== null || (GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
++        (launcher || launcherApp() !== null || (GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
 +            GLib.file_test('/usr/bin/steam', GLib.FileTest.IS_EXECUTABLE)));
 +}
 +
 +export class SteamFallback {
 +    constructor(path, pointer = null) {
 +        this._pointer = pointer;
++        this._lifetime = {};
 +        this._path = path;
 +        this._next = 0;
 +        this._retryAt = 0;
++        this._guardUntil = 0;
 +        Main.sessionMode.connectObject('updated', () => this.sync(), this);
 +        global.display.connectObject('notify::focus-window', () => this.sync(), this);
 +        Main.overview?.connectObject?.('showing', () => this.sync(), 'hidden', () => this.sync(), this);
 +        global.display?.connectObject('in-fullscreen-changed', () => this.sync(), this);
++        global.window_manager?.connectObject('map', () => this.sync(),
++            'destroy', () => this.sync(), this);
 +        // Catch client installation, delayed window titles and a minimized
 +        // launcher exiting without changing the focused window.
 +        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
@@ -347,15 +354,45 @@ index 0000000..9c37d5b
 +
 +    sync() {
 +        const pointer = this._pointer;
-+        const changed = pointer?.sync();
++        const launcher = launcherWindow();
++        if (this._launcher !== launcher) {
++            this._launcher?.disconnectObject?.(this._lifetime);
++            this._launcher = launcher;
++            launcher?.connectObject?.('unmanaged', () => {
++                if (this._launcher !== launcher) return;
++                // The old window actor may outlive its Meta.Window during
++                // the close animation. Do not let it reopen a guide.
++                this._closing = launcher;
++                this.sync();
++            }, this._lifetime);
++            this._next = 0;
++            this._guardUntil = launcher ?
++                Math.min(this._guardUntil, GLib.get_monotonic_time() + 1500000) : 0;
++        }
++        const running = Boolean(launcher && launcher !== this._closing);
++        // Steam can raise its library on release after a Guide hold. Give
++        // focus back once, never over a sign-in, a game or another app.
++        if (running && this._guardUntil > GLib.get_monotonic_time()) {
++            const win = global.display.focus_window;
++            if (win && win !== launcher && Main.actionMode === Shell.ActionMode.NORMAL &&
++                !Main.sessionMode.isLocked && !Main.overview.visible &&
++                /^(steam|steamwebhelper)$/i.test(win.get_wm_class() ?? '') &&
++                /^(Steam|Steam Big Picture( Mode)?)$/i.test(win.get_title() ?? '') &&
++                !win.get_transient_for()) {
++                this._guardUntil = 0;
++                Main.activateWindow(launcher);
++            }
++        }
++        const changed = pointer?.sync(running);
 +        if (changed) {
 +            this._tracked?.disconnectObject(this);
 +            this._tracked = pointer.window;
 +            this._tracked?.connectObject('notify::title', () => this.sync(),
 +                'notify::wm-class', () => this.sync(), 'notify::fullscreen', () => this.sync(), this);
 +        }
-+        // Keep the worker for external dialogs even when Infinity owns Guide.
-+        if ((!pointer || pointer.mode === 'off') && !available()) {
++        // Steam Input can consume Guide while a game or the launcher has
++        // focus. Keep listening across focus changes, including fullscreen.
++        if ((!pointer || pointer.mode === 'off') && !available(running)) {
 +            this._stop();
 +            this._next = 0;
 +            return;
@@ -397,23 +434,34 @@ index 0000000..9c37d5b
 +    _configure() {
 +        if (!this._pointer) return;
 +        const {epoch, mode, wantsHints} = this._pointer;
-+        const message = new TextEncoder().encode(epoch + ' ' + mode + (wantsHints ? ' hints' : '') + '\n');
++        const message = new TextEncoder().encode(epoch + ' ' + mode + (this._launcher && this._launcher !== this._closing ? ' running' : '') + (wantsHints ? ' hints' : '') + '\n');
 +        // One small atomic pipe write. Never stall GNOME on a busy reader.
 +        this._child.get_stdin_pipe().write_nonblocking(message, null);
 +    }
 +
 +    _hold() {
 +        // Recheck ownership at dispatch, even if a report was already queued.
-+        if (!available() || Main.actionMode !== Shell.ActionMode.NORMAL || Main.overview.visible)
++        const launcher = launcherWindow();
++        if (!available(launcher)) return;
++        const overview = Main.overview.visible && Main.actionMode === Shell.ActionMode.OVERVIEW;
++        if (!overview && (Main.actionMode !== Shell.ActionMode.NORMAL || Main.overview.visible))
 +            return;
 +        const now = GLib.get_monotonic_time();
 +        if (now < this._next) return;
 +        this._next = now + 2500000;
 +        try {
++            if (overview) Main.overview.hide();
++            if (launcher) {
++                this._guardUntil = now + 1500000;
++                if (launcher !== this._closing && global.display.focus_window !== launcher)
++                    Main.activateWindow(launcher);
++                return;
++            }
 +            const app = launcherApp();
 +            if (app) {
 +                // A debug build can take several seconds to produce its first window.
 +                this._next = now + 15000000;
++                this._guardUntil = this._next;
 +                app.launch([], global.create_app_launch_context(0, -1));
 +                return;
 +            }
@@ -437,6 +485,9 @@ index 0000000..9c37d5b
 +
 +    destroy() {
 +        this._tracked?.disconnectObject(this);
++        this._launcher?.disconnectObject?.(this._lifetime);
++        this._launcher = this._closing = null;
++        global.window_manager?.disconnectObject(this);
 +        Main.overview?.disconnectObject?.(this);
 +        Main.sessionMode.disconnectObject(this);
 +        global.display.disconnectObject(this);
@@ -446,18 +497,20 @@ index 0000000..9c37d5b
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
 new file mode 100644
-index 0000000..fe91e88
+index 0000000..d01c9f2
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,390 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Report Guide holds and pointer actions for the current focused window."""
 +import ctypes as ct
 +import os
 +import runpy
 +import select
++import struct
 +import sys
 +import time
++from pathlib import Path
 +
 +GUIDE = 5  # SDL_GAMEPAD_BUTTON_GUIDE
 +HOLD = .75
@@ -650,18 +703,112 @@ index 0000000..fe91e88
 +        return prefix + events
 +
 +
++# Linux hid-steam.c, steam_do_ibex_input_event. The wired, Puck and
++# Bluetooth inputs use the same buttons with two different report lengths.
++def steam_sample(report):
++    if (len(report), report[:1]) not in ((54, b'\x42'), (46, b'\x45')):
++        return None
++    mask = int.from_bytes(report[2:6], 'little')
++    buttons = {button for bit, button in STEAM_BUTTONS if mask & (1 << bit)}
++    left, _, x, y, _, scroll = struct.unpack_from('<6h', report, 6)
++    return buttons, (x / 32768, -y / 32768, -scroll / 32768, left / 32768)
++
++
++STEAM_BUTTONS = ((0, A), (1, B), (2, X), (3, 3), (4, 15), (5, 8), (6, 6),
++                 (7, 16), (8, 18), (9, 10), (10, 12), (11, 14), (12, 13),
++                 (13, 11), (14, VIEW), (15, 7), (16, GUIDE), (17, 17),
++                 (18, 19), (19, 9))
++
++
++def steam_devices():
++    # Steam Input consumes Guide before the virtual gamepad. Only share HID
++    # endpoints already held by this user's Steam client. Opening one first
++    # unregisters the kernel pad. Never open keyboards or write HID reports.
++    try:
++        pid = (Path.home() / '.steam/steam.pid').read_text().strip()
++        if not pid.isdecimal():
++            return set()
++        proc = Path('/proc') / pid
++        if proc.stat().st_uid != os.getuid() or (proc / 'comm').read_text().strip() != 'steam':
++            return set()
++        devices = set()
++        for fd in (proc / 'fd').iterdir():
++            try:
++                path = os.readlink(fd)
++                if not path.startswith('/dev/hidraw') or not path.removeprefix('/dev/hidraw').isdecimal():
++                    continue
++                hid = (Path('/sys/class/hidraw') / Path(path).name / 'device').resolve(strict=True)
++                _, vendor, product = hid.name.split('.')[0].split(':')
++                if vendor != '28DE' or product not in ('1302', '1303', '1304'):
++                    continue
++                if (hid / 'driver').resolve().name != 'hid-steam':
++                    continue
++                devices.add((path, os.stat(fd).st_rdev))
++            except OSError:
++                continue
++        return devices
++    except (OSError, ValueError):
++        return set()
++
++
++class SteamReports:
++    def __init__(self):
++        self.open = {}
++        self.live = {}
++
++    def sync(self, devices):
++        for key in self.open.keys() - devices:
++            os.close(self.open.pop(key))
++        for key in devices - self.open.keys():
++            path, device = key
++            try:
++                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
++                if os.fstat(fd).st_rdev != device:
++                    os.close(fd)
++                    continue
++                self.open[key] = fd
++            except OSError:
++                continue
++
++    def poll(self, now):
++        for key, fd in list(self.open.items()):
++            # Drain a bounded batch at the normal pointer polling interval.
++            # Only the newest state may trigger actions in the focused window.
++            sample = None
++            try:
++                for _ in range(64):
++                    data = os.read(fd, 128)
++                    if not data:
++                        raise OSError()
++                    sample = steam_sample(data) or sample
++            except BlockingIOError:
++                pass
++            except OSError:
++                os.close(self.open.pop(key))
++                continue
++            if sample:
++                old = self.live.get(key)
++                hold = old[0] if old and now - old[1] < .25 else Hold()
++                self.live[key] = hold, now, sample
++        for key, (_, last, _) in list(self.live.items()):
++            if key not in self.open or now - last >= .25:
++                del self.live[key]
++
++
 +def watch(lib, control):
 +    for field, result in [('Vendor', ct.c_uint16), ('Product', ct.c_uint16),
 +                          ('Type', ct.c_int), ('Name', ct.c_char_p)]:
 +        function = getattr(lib, 'SDL_GetGamepad' + field)
 +        function.argtypes, function.restype = [ct.c_void_p], result
 +    pads = {}
++    steam = SteamReports()
++    known = set()
 +    scan = 0
 +    epoch, mode, pointer = '0', 'off', None
 +    pending = b''
 +    try:
 +        while True:
-+            interval = (.016 if pointer and pointer.active else .04) if pads else .5
++            interval = (.016 if pointer and pointer.active else .04) if pads or steam.open else .5
 +            if select.select([control], [], [], interval)[0]:
 +                data = os.read(control.fileno(), 4096)
 +                if not data:
@@ -670,42 +817,62 @@ index 0000000..fe91e88
 +                while b'\n' in pending:
 +                    line, pending = pending.split(b'\n', 1)
 +                    epoch, mode, *flags = line.decode().split()
-+                    pointer = None if mode == 'off' else Pointer(mode, 'hints' in flags)
++                    # Older Shell instances may still request hints for every
++                    # desktop window until logout. Require explicit ownership.
++                    hints = 'running' in flags and 'hints' in flags
++                    if mode == 'auto' and 'running' not in flags:
++                        mode = 'manual'
++                    pointer = None if mode == 'off' else Pointer(mode, hints)
 +            lib.SDL_UpdateGamepads()
 +            now = time.monotonic()
 +            if now >= scan:
 +                discover(lib, pads)
++                steam.sync(steam_devices())
 +                scan = now + 1
++            steam.poll(now)
++            samples = {ident: (hold, 'steam', *values)
++                       for ident, (hold, last, values) in steam.live.items()
++                       if now - last < .10}
++            physical = bool(samples)
 +            for ident, (pad, hold, model) in list(pads.items()):
 +                if not lib.SDL_GamepadConnected(pad):
 +                    lib.SDL_CloseGamepad(pad)
 +                    del pads[ident]
-+                    if pointer:
++                    continue
++                # Do not fire a second click or keyboard chord from the same
++                # Steam Input device translated into a virtual Xbox pad.
++                if (physical and lib.SDL_GetGamepadVendor(pad) == 0x28de
++                        and lib.SDL_GetGamepadProduct(pad) == 0x11ff):
++                    continue
++                keys = BUTTONS if pointer and pointer.hints else (GUIDE, VIEW, X, A, B)
++                buttons = {b for b in keys if lib.SDL_GetGamepadButton(pad, b)}
++                axes = [lib.SDL_GetGamepadAxis(pad, a) / 32768 for a in (0, 1, 3, 4)]
++                samples[ident] = hold, model, buttons, axes
++            if pointer:
++                for ident in known - samples.keys():
++                    if pointer.displayed == ident or pointer.owner == ident:
++                        print(epoch, 'unplug', flush=True)
++                        pointer = Pointer(mode, pointer.hints)
++                    else:
 +                        pointer.previous.pop(ident, None)
 +                        pointer.view_since.pop(ident, None)
-+                        if pointer.displayed == ident or pointer.owner == ident:
-+                            print(epoch, 'unplug', flush=True)
-+                            pointer = Pointer(mode, pointer.hints)
-+                        else:
-+                            pointer.taps.pop(ident, None)
-+                            pointer.pressed_at = {k: v for k, v in pointer.pressed_at.items()
-+                                                  if k[0] != ident}
-+                    continue
-+                if hold.step(lib.SDL_GetGamepadButton(pad, GUIDE), now):
++                        pointer.taps.pop(ident, None)
++                        pointer.pressed_at = {k: v for k, v in pointer.pressed_at.items()
++                                              if k[0] != ident}
++                if samples and pointer.hints and pointer.displayed is None:
++                    first = next((i for i, (_, m, _, _) in samples.items()
++                                  if m not in ('xbox', 'generic')), next(iter(samples)))
++                    for event in pointer.select(first, samples[first][1]):
++                        print(epoch, event, flush=True)
++            known = set(samples)
++            for ident, (hold, model, buttons, axes) in samples.items():
++                if hold.step(GUIDE in buttons, now):
 +                    print('hold', flush=True)
 +                if pointer:
-+                    if pointer.hints and pointer.displayed is None:
-+                        # Prefer a real pad to a translated virtual gamepad.
-+                        first = next((i for i, (_, _, m) in pads.items()
-+                                      if m not in ('xbox', 'generic')), next(iter(pads)))
-+                        for event in pointer.select(first, pads[first][2]):
-+                            print(epoch, event, flush=True)
-+                    keys = BUTTONS if pointer.hints else (VIEW, X, A, B)
-+                    buttons = {b for b in keys if lib.SDL_GetGamepadButton(pad, b)}
-+                    axes = [lib.SDL_GetGamepadAxis(pad, a) / 32768 for a in (0, 1, 3, 4)]
 +                    for event in pointer.step(ident, buttons, axes, now, model):
 +                        print(epoch, event, flush=True)
 +    finally:
++        steam.sync(set())
 +        for pad, _, _ in pads.values():
 +            lib.SDL_CloseGamepad(pad)
 +        lib.SDL_Quit()
@@ -923,7 +1090,7 @@ index 0000000..8e83651
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 new file mode 100644
-index 0000000..38a70a0
+index 0000000..d07f764
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 @@ -0,0 +1,7 @@
@@ -932,14 +1099,14 @@ index 0000000..38a70a0
 +  "name": "InfinityOS GameHelper",
 +  "description": "Controller shortcuts above desktop windows, mouse mode and an on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
 +  "shell-version": ["51"],
-+  "version": 5
++  "version": 6
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
 new file mode 100644
-index 0000000..6b945a1
+index 0000000..a552b57
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,185 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import {ControllerHints} from './hints.js';
 +import Clutter from 'gi://Clutter';
@@ -954,7 +1121,7 @@ index 0000000..6b945a1
 +const game = /^(steam_app_\d+|gamescope|gamescope-session|unityplayer)$/i;
 +const prompt = /\b(sign[ -]?in|log[ -]?in|authentication|verify|verification|account linking|link account|cloud (sync|conflict)|installer|setup|eula|license agreement|zaloguj|logowanie|uwierzytelnianie|instalator)\b/i;
 +
-+function modeFor(win) {
++function modeFor(win, running) {
 +    if (!win || Main.sessionMode.currentMode !== 'user' || Main.sessionMode.isLocked ||
 +        Main.sessionMode.isGreeter || Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL ||
 +        GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') || win.is_fullscreen())
@@ -970,7 +1137,7 @@ index 0000000..6b945a1
 +
 +    const parent = win.get_transient_for()?.get_wm_class() ?? '';
 +    const related = store.test(id) || store.test(parent) || game.test(parent);
-+    if (dialog && (related || (game.test(id) && prompt.test(title))))
++    if (running && dialog && (related || (game.test(id) && prompt.test(title))))
 +        return 'auto';
 +    if (game.test(id))
 +        return 'off';
@@ -980,7 +1147,7 @@ index 0000000..6b945a1
 +    if (!store.test(id) && (win.is_monitor_sized() ||
 +        app?.get_app_info()?.get_categories?.()?.split(';').includes('Game')))
 +        return 'off';
-+    if (prompt.test(title) && (related || /^(wine|.*\.exe$)/i.test(id)))
++    if (running && prompt.test(title) && (related || /^(wine|.*\.exe$)/i.test(id)))
 +        return 'auto';
 +    return 'manual';
 +}
@@ -990,11 +1157,12 @@ index 0000000..6b945a1
 +        this.window = null;
 +        this.mode = 'off';
 +        this.epoch = 0;
++        this._running = false;
 +        this._dismissed = new WeakSet();
 +    }
 +
 +    get wantsHints() {
-+        return this.mode !== 'off' && !this._dismissed.has(this.window);
++        return this._running && this.mode !== 'off' && !this._dismissed.has(this.window);
 +    }
 +
 +    _hideHints() {
@@ -1002,11 +1170,12 @@ index 0000000..6b945a1
 +        this._hints = null;
 +    }
 +
-+    sync() {
++    sync(running = false) {
 +        const win = global.display.focus_window;
-+        const mode = modeFor(win);
-+        if (win === this.window && this.mode === mode)
++        const mode = modeFor(win, running);
++        if (win === this.window && this.mode === mode && this._running === running)
 +            return false;
++        this._running = running;
 +        this.reset();
 +        this.window = win;
 +        this.mode = mode;
@@ -1071,7 +1240,7 @@ index 0000000..6b945a1
 +        const [epoch, action, x, y] = line.split(' ');
 +        // Reject queued clicks after switching windows or returning to a game.
 +        if (+epoch !== this.epoch || this.mode === 'off' ||
-+            global.display.focus_window !== this.window || modeFor(this.window) !== this.mode)
++            global.display.focus_window !== this.window || modeFor(this.window, this._running) !== this.mode)
 +            return;
 +        if (action === 'pad') {
 +            this._model = x;

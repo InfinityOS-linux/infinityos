@@ -46,23 +46,29 @@ With neither installed, it opens Big Picture through the
 [InfinityOS Steam launcher](../../README.md#hdr-in-steam-games) if available.
 A short tap with the launcher closed does nothing.
 
-When Infinity Launcher is running, it handles Guide directly. Hold Steam to
-return to Infinity or tap Guide during play for Resume and End Game.
-You can disable GameHelper in GNOME Extensions. If Steam Input captures Guide,
-the controller must expose it to SDL for these shortcuts to work.
+Hold Steam, Xbox Guide or PS to bring an existing launcher forward. Tap Guide
+during play for Resume and End Game. Ctrl+Shift+G opens GameHub.
+You can disable GameHelper in GNOME Extensions.
 
 ### Controller mouse and keyboard
 
-With a controller connected, GameHelper shows a guide at the bottom of the
+The instruction layer appears only while an Infinity Launcher window exists.
+Closing the launcher hides it immediately. With Infinity closed, View / Share
+and the keyboard chord still work on desktop windows, including Steam dialogs,
+without automatic mouse actions.
+
+With Infinity running and a controller connected, the guide appears on the
 focused monitor above desktop windows and dialogs, including Steam. The guide
 leaves focus and pointer input with the window. It shows the top half of the
 controller and alternates the mouse and keyboard shortcuts every 3.75 seconds.
 Steam Controller, original Steam Controller, Steam Deck, Xbox, PlayStation and
 Switch layouts use different illustrations. Other devices use a generic layout.
-If a driver exposes only a virtual gamepad, the picture follows that mapping.
-When the Linux hid-steam driver is loaded, the worker shares its input device
-with Infinity Launcher. Opening Steam HID directly would remove the gamepad
-from the launcher each time another window gets focus.
+GameHelper shares the kernel gamepad with Infinity. When the native Steam
+client already owns a modern Steam Controller, the worker also reads its
+physical reports in desktop and gamepad layouts. It never writes controller
+settings. It releases those handles when Steam exits. Other pads rely on
+Guide reaching SDL. If a driver exposes only a virtual gamepad, the picture
+follows that mapping.
 
 - Hold **View / Share** for one second to enter mouse mode and dismiss the guide.
   After dismissal, hold it again to toggle mouse mode.
@@ -88,8 +94,8 @@ controls after switching windows to prevent a held button from clicking a dialog
 
 Click the text field first. The GNOME keyboard opens on the focused window's
 monitor and sends text to that field. Use the left stick and A to select keys.
-The shortcut uses the controller's Back button and west face button as reported
-by SDL. It keeps the desktop accessibility preference unchanged.
+The shortcut uses the controller's Back button and west face button.
+It keeps the desktop accessibility preference unchanged.
 
 Mouse mode is scoped to the current window. It resets on focus changes and
 is disabled on the lock screen, in Infinity Launcher, in fullscreen windows,
