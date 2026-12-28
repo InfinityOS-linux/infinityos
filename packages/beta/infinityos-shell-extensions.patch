@@ -446,10 +446,10 @@ index 0000000..9c37d5b
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
 new file mode 100644
-index 0000000..e770a1e
+index 0000000..fe91e88
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,274 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Report Guide holds and pointer actions for the current focused window."""
 +import ctypes as ct
@@ -711,8 +711,17 @@ index 0000000..e770a1e
 +        lib.SDL_Quit()
 +
 +
++def configure_input(env, kernel_steam):
++    env.setdefault('SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD', '1')
++    if kernel_steam:
++        # Opening the Steam HID interface unregisters hid-steam's evdev
++        # gamepad for every other client. Share evdev with the launcher
++        # instead, including while focus changes start or stop this worker.
++        env['SDL_JOYSTICK_HIDAPI_STEAM'] = '0'
++
++
 +if __name__ == '__main__':
-+    os.environ.setdefault('SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD', '1')
++    configure_input(os.environ, os.path.isdir('/sys/bus/hid/drivers/hid-steam'))
 +    controller = runpy.run_path('/usr/libexec/infinityos-game-overlay/controller.py')
 +    watch(controller['library'](), sys.stdin)
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/hints.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/hints.js

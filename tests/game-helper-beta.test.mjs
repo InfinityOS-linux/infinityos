@@ -362,3 +362,19 @@ test('each controller picture places two distinct highlights on the visible half
         if (model === 'steam') assert.match(targets[1].image, />X<\/text>/);
     }
 });
+
+test('GameHelper shares the kernel Steam pad without changing other HID drivers', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy, sys
+configure = runpy.run_path(sys.argv[1])['configure_input']
+env = {'SDL_JOYSTICK_HIDAPI_STEAM':'1','SDL_JOYSTICK_HIDAPI_PS5':'1'}
+configure(env, True)
+assert env['SDL_JOYSTICK_HIDAPI_STEAM'] == '0'
+assert env['SDL_JOYSTICK_HIDAPI_PS5'] == '1'
+assert 'SDL_JOYSTICK_HIDAPI' not in env
+assert env['SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD'] == '1'
+env = {}
+configure(env, False)
+assert 'SDL_JOYSTICK_HIDAPI_STEAM' not in env
+`, join(extension,'guide.py')]);
+});

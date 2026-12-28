@@ -60,6 +60,9 @@ controller and alternates the mouse and keyboard shortcuts every 3.75 seconds.
 Steam Controller, original Steam Controller, Steam Deck, Xbox, PlayStation and
 Switch layouts use different illustrations. Other devices use a generic layout.
 If a driver exposes only a virtual gamepad, the picture follows that mapping.
+When the Linux hid-steam driver is loaded, the worker shares its input device
+with Infinity Launcher. Opening Steam HID directly would remove the gamepad
+from the launcher each time another window gets focus.
 
 - Hold **View / Share** for one second to enter mouse mode and dismiss the guide.
   After dismissal, hold it again to toggle mouse mode.
