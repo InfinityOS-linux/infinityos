@@ -170,12 +170,13 @@ index 0000000..e11b25a
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
 new file mode 100644
-index 0000000..4b9144d
+index 0000000..022bfe7
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,150 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Gio from 'gi://Gio';
++import GioUnix from 'gi://GioUnix';
 +import GLib from 'gi://GLib';
 +import Shell from 'gi://Shell';
 +import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -186,12 +187,24 @@ index 0000000..4b9144d
 +
 +const steam = '/usr/libexec/infinityos-steam';
 +
++function launcherApp() {
++    // Older InfinityApps packages also ship Launcher aliases for the setup tool.
++    for (const id of ['eu.infinityos.InfinityLauncher.Debug.desktop',
++        'eu.infinityos.InfinityLauncher.desktop', 'org.infinityos.Launcher.desktop',
++        'infinity-launcher.desktop']) {
++        const app = GioUnix.DesktopAppInfo.new(id);
++        if (app && GLib.path_get_basename(app.get_executable() ?? '') !== 'infinity-setup')
++            return app;
++    }
++    return null;
++}
++
 +function available() {
 +    return Main.sessionMode.currentMode === 'user' && !Main.sessionMode.isLocked &&
 +        !Main.sessionMode.isGreeter && !GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') &&
-+        GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
-+        GLib.file_test('/usr/bin/steam', GLib.FileTest.IS_EXECUTABLE) &&
-+        !global.get_window_actors().some(actor => isLauncher(actor.meta_window));
++        !global.get_window_actors().some(actor => isLauncher(actor.meta_window)) &&
++        (launcherApp() !== null || (GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
++            GLib.file_test('/usr/bin/steam', GLib.FileTest.IS_EXECUTABLE)));
 +}
 +
 +export class SteamFallback {
@@ -225,6 +238,7 @@ index 0000000..4b9144d
 +        // Keep the worker for external dialogs even when Infinity owns Guide.
 +        if ((!pointer || pointer.mode === 'off') && !available()) {
 +            this._stop();
++            this._next = 0;
 +            return;
 +        }
 +        try {
@@ -276,6 +290,13 @@ index 0000000..4b9144d
 +        if (now < this._next) return;
 +        this._next = now + 2500000;
 +        try {
++            const app = launcherApp();
++            if (app) {
++                // A debug build can take several seconds to produce its first window.
++                this._next = now + 15000000;
++                app.launch([], global.create_app_launch_context(0, -1));
++                return;
++            }
 +            // The InfinityOS Steam wrapper owns runtime setup and the HDR hook.
 +            // The URI works with an existing Steam instance as well as a cold start.
 +            Gio.Subprocess.new([steam, '-gamepadui', 'steam://open/bigpicture'], Gio.SubprocessFlags.NONE);
@@ -470,7 +491,7 @@ index 0000000..b840a30
 +    watch(controller['library'](), sys.stdin)
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 new file mode 100644
-index 0000000..753e28c
+index 0000000..54080c9
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 @@ -0,0 +1,7 @@
@@ -479,7 +500,7 @@ index 0000000..753e28c
 +  "name": "InfinityOS GameHelper",
 +  "description": "Guide shortcuts, game dialog mouse controls and a focused on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
 +  "shell-version": ["51"],
-+  "version": 3
++  "version": 4
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
 new file mode 100644

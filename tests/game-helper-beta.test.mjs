@@ -48,13 +48,19 @@ assert not a.step(False,11) and not a.step(True,12) and a.step(True,13)
 `, join(extension,'guide.py')]);
 });
 
-function setup() {
+function setup(apps = {}) {
     const calls = [], stops = [], windows = [];
     let now = 10000000;
     const sessionMode = {currentMode:'user', connectObject(){}, disconnectObject(){}};
     const global = {display:{connectObject(){},disconnectObject(){}},get_window_actors:()=> windows};
     const GLib = {getenv:()=>null, FileTest:{IS_EXECUTABLE:1}, file_test:()=>true,
         get_monotonic_time:()=>now, timeout_add_seconds:()=>1, Source:{remove(){}}};
+    GLib.path_get_basename = path => path.split('/').pop();
+    global.create_app_launch_context = () => 'context';
+    const GioUnix = {DesktopAppInfo:{new(id) {
+        if (!apps[id]) return null;
+        return {get_executable:()=>apps[id],launch:(_,context)=>calls.push([id,context])};
+    }}};
     const Gio = {SubprocessFlags:{NONE:0}, Subprocess:{new(args) {
         calls.push([...args]);
         return {get_stdout_pipe(){}, get_stdin_pipe:()=>({close:()=>stops.push(true)})};
@@ -62,7 +68,7 @@ function setup() {
     const Main = {sessionMode, actionMode:1, overview:{visible:false}};
     const source = read('fallback.js').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
     const helper = vm.runInNewContext(source + '\nnew SteamFallback("/helper")',
-        {global, GLib, Gio, Main, Shell:{ActionMode:{NORMAL:1}}, console});
+        {global, GLib, Gio, GioUnix, Main, Shell:{ActionMode:{NORMAL:1}}, console});
     return {helper, calls, stops, windows, sessionMode, GLib, Main, advance:()=>now+=3000000};
 }
 
@@ -75,6 +81,35 @@ test('standalone Guide opens Steam through the OS HDR wrapper once per hold', ()
     advance();
     helper._hold();
     assert.equal(calls.length, 2);
+    helper.destroy();
+});
+
+test('Guide prefers registered debug and installed builds, even without Steam', () => {
+    const debug = 'eu.infinityos.InfinityLauncher.Debug.desktop';
+    const installed = 'eu.infinityos.InfinityLauncher.desktop';
+    const apps = {[debug]:'/usr/bin/bash', [installed]:'infinity-launcher'};
+    const {helper,calls,GLib,advance,sessionMode} = setup(apps);
+    GLib.file_test = () => false;
+    calls.shift();
+    sessionMode.isLocked = true;
+    helper._hold();
+    sessionMode.isLocked = false;
+    helper._hold();
+    advance();
+    helper._hold();
+    assert.deepEqual(calls, [[debug,'context']]);
+    delete apps[debug];
+    for (let i=0; i<5; i++) advance();
+    helper._hold();
+    assert.deepEqual(calls[1], [installed,'context']);
+    helper.destroy();
+});
+
+test('legacy InfinityApps setup aliases never count as a game launcher', () => {
+    const {helper,calls} = setup({'org.infinityos.Launcher.desktop':'/usr/bin/infinity-setup',
+        'infinity-launcher.desktop':'infinity-setup'});
+    helper._hold();
+    assert.equal(calls[1][0], '/usr/libexec/infinityos-steam');
     helper.destroy();
 });
 
