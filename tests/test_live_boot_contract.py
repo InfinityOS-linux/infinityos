@@ -109,6 +109,10 @@ class LiveBootContractTests(unittest.TestCase):
         finalizer = (REPO / "scripts/finalize-infinity-iso").read_text()
         self.assertIn("rd.systemd.show_status=false", finalizer)
         self.assertIn('menuentry "Recovery"', finalizer)
+        self.assertEqual(finalizer.count('rd.infinityos.recovery='), 1)
+        recovery = finalizer.split('menuentry "Advanced Recovery Install" {')[1].split('}')[0]
+        self.assertIn('rd.live.image rd.infinityos.recovery=$root_hash:$icons_hash', recovery)
+        self.assertIn('-map "$work/icons.erofs" /LiveOS/icons.erofs', finalizer)
         self.assertIn("plymouth.enable=0 rd.debug", finalizer)
         self.assertIn("rd.systemd.show_status=false",
                       (REPO / "scripts/finalize-infinity-disk").read_text())

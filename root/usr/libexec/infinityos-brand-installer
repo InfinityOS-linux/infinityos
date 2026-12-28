@@ -4,6 +4,7 @@
 import gzip
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -35,6 +36,31 @@ def replace_once_or_present(content, old, new, label):
 version = (WEBUI / "VERSION.txt").read_text(encoding="utf-8").strip()
 if version != "90":
     raise RuntimeError(f"Unsupported Anaconda WebUI version: {version}")
+if len(sys.argv) == 1:
+    from pyanaconda.modules import payloads
+
+    package = Path(payloads.__file__).parent
+    recovery = package / "infinity_recovery.py"
+    shutil.copyfile(Path(__file__).with_name("infinityos-install-recovery.py"), recovery)
+    recovery.chmod(0o644)
+    hooks = (
+        ("source/live_os/initialization.py", "        self._mount_device(device_path)",
+         """        from pyanaconda.modules.payloads.infinity_recovery import mount_live
+        mount_live(self, device_path)"""),
+        ("payload/live_image/installation.py",
+         """            for line in execReadlines(cmd, args):
+                self._parse_rsync_update(line)""",
+         """            from pyanaconda.modules.payloads.infinity_recovery import copy_live
+            copy_live(self, cmd, args, execReadlines)"""),
+    )
+    for relative, original, replacement in hooks:
+        module = package / relative
+        code = module.read_text()
+        if replacement not in code:
+            code = replace_once(code, original, replacement, relative)
+            compile(code, str(module), "exec")
+            module.write_text(code)
+
 for asset in ("infinityos-installer.css", "infinityos-installer-audio.js",
               "infinityos-installer-intro.js", "infinityos-installer-intro-logo.png",
               "infinityos-flag-pl.svg", "infinityos-flag-eu.svg",
@@ -138,7 +164,8 @@ locale = gzip.decompress(polish.read_bytes()).decode("utf-8").rstrip()
 translations = {
     "An internet connection is required to send this report.": "Wysłanie raportu wymaga połączenia z internetem.",
     "You’re offline. Connect to the internet to send this report.": "Brak połączenia. Połącz się z internetem, aby wysłać raport.",
-    "Verify the ISO checksum. Then boot from the USB drive and choose “Check media” to test the written copy.": "Sprawdź sumę kontrolną obrazu ISO. Następnie uruchom komputer z pamięci USB i wybierz „Check media”, aby sprawdzić zapisaną kopię.",
+    "Verify the ISO checksum and write it to another USB drive. If the error returns, test the memory and storage.": "Sprawdź sumę kontrolną obrazu ISO i zapisz go na innej pamięci USB. Jeśli błąd się powtórzy, przetestuj pamięć RAM i dysk.",
+    "Restart from the USB drive and choose “Advanced Recovery Install”. Review the destination again before installing.": "Uruchom ponownie komputer z pamięci USB i wybierz „Advanced Recovery Install”. Przed instalacją ponownie sprawdź dysk docelowy.",
     "Preparing report on this computer…": "Przygotowywanie raportu na tym komputerze…",
     "Could not prepare a safe report. Nothing was sent.": "Nie udało się przygotować bezpiecznego raportu. Nic nie wysłano.",
     "Too many reports. Wait a minute before trying again.": "Zbyt wiele raportów. Spróbuj ponownie za minutę.",

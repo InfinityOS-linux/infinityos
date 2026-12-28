@@ -53,13 +53,13 @@ const fields = {
     anaconda: version,
     webui: /^90$/,
     liveFilesystem: /^(?:erofs|squashfs|ext4|unknown)$/,
-    mediaCheck: /^(?:requested|not-requested|unknown)$/,
+    mediaCheck: /^(?:requested|not-requested|unknown|passed|failed|aborted|recovery-requested|payload-verified|payload-failed)$/,
     failure: /^(?:rsync-2|rsync-23|webui|payload|bootloader|storage|kickstart|unknown)$/,
 };
 const signals = [
     'rsync-sender', 'rsync-receiver', 'io-error', 'structure-needs-cleaning',
     'operation-unsupported', 'live-source-error', 'sos-read', 'infinity-icons-read',
-    'live-filesystem', 'usb-reset',
+    'boot-files-read', 'system-files-read', 'live-filesystem', 'usb-reset',
     'usb-disconnect', 'nvme-timeout', 'disk-full', 'read-only', 'permission-denied',
     'out-of-memory', 'checksum',
 ];

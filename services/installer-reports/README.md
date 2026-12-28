@@ -44,7 +44,9 @@ This mode has no access to the dialog's error text.
    curl -q -i --header 'Content-Type: application/json' --data '{}' https://installer-reports.infinityos.workers.dev/v1/installer
    ```
 
-6. Commit the changes and build a fresh live ISO using the repository's normal
+6. Deploy the updated Worker before releasing an ISO with Advanced Recovery
+   Install. Older Workers reject the new check results and file categories.
+   Commit the changes and build a fresh live ISO using the repository's normal
    clean-commit and RPM workflow. Run `scripts/verify-infinity-iso` on that ISO.
    Test in a disposable VM with a simulated installer failure and verify the
    preview, offline retry, issue number and Quit. Previously downloaded ISOs
@@ -57,11 +59,14 @@ each available root-owned Anaconda log and checks the latest 200 kernel
 messages. The preview and upload use the same structured object. Only the
 InfinityOS release, short image commit, architecture, firmware mode, numeric
 kernel and Anaconda versions, WebUI version, live filesystem type, media check
-boot flag, failure category and recognized signals are allowed. A requested
-media check does not prove that the check passed. The file named
+status, failure category and recognized signals are allowed. `requested` and
+`recovery-requested` mean the boot option was present without a confirmed result.
+The media check can report `passed`, `failed` or `aborted` from the boot journal.
+Recovery reports `payload-verified` or `payload-failed` for the live image check.
+These results do not certify the destination disk or the installation. The file named
 `LiveOS/squashfs.img` can contain EROFS. The collector reads the mount
 type and recognizes source read errors such as EUCLEAN and EOPNOTSUPP.
-For sender errors in the bundled SOS and InfinityIcons trees it records
+For sender errors in SOS, InfinityIcons, boot and system files it records
 fixed component labels only. Names, device identifiers, paths, raw logs, stack traces
 and free text stay local. Unknown failures can require more information
 through a separate private support channel.

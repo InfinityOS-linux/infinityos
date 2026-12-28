@@ -23,6 +23,8 @@ SIGNALS = {
     ),
     "sos-read": r"\[sender\].*/usr/lib/python3\.[0-9]+/site-packages/sos/",
     "infinity-icons-read": r"\[sender\].*/usr/share/icons/InfinityIcons/",
+    "boot-files-read": r"\[sender\].*-live_os_image/boot/",
+    "system-files-read": r"\[sender\].*-live_os_image/(?:etc|usr/(?:s?bin|lib(?:64)?))/",
     "live-filesystem": r"(?:erofs|squashfs).*?(?:error|failed|corrupt)",
     "usb-reset": r"usb .*?(?:reset .*?usb device|device descriptor read.*?error)",
     "usb-disconnect": r"usb disconnect",
@@ -116,7 +118,19 @@ def live_environment():
         pass
     try:
         flags = Path("/proc/cmdline").read_text(errors="replace").split()
-        check = "requested" if "rd.live.check" in flags else "not-requested"
+        check = "not-requested"
+        if any(flag.startswith("rd.infinityos.recovery=") for flag in flags):
+            result = metadata("/run/infinityos-recovery-check", "payload-verified|payload-failed")
+            check = result if result != "unknown" else "recovery-requested"
+        elif "rd.live.check" in flags:
+            check = "requested"
+            journal = command("/usr/bin/journalctl", "-b", "-u", "checkisomd5@*.service",
+                              "-n", "30", "--no-pager", "-o", "cat", "--quiet")
+            results = re.findall(r"The media check is complete, the result is: (PASS|FAIL)\.", journal)
+            if results:
+                check = "passed" if results[-1] == "PASS" else "failed"
+            elif "The media check was aborted." in journal:
+                check = "aborted"
     except OSError:
         check = "unknown"
     return filesystem, check

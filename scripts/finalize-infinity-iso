@@ -32,6 +32,17 @@ mount -o loop,ro "$iso" "$iso_mount"
     echo 'Live kernel or initramfs is missing' >&2; exit 1;
 }
 mount -t erofs -o loop,ro "$iso_mount/LiveOS/squashfs.img" "$root_mount"
+icons=/usr/share/icons/InfinityIcons
+rpm --root "$root_mount" -qf --qf '%{NAME}\n' "$icons/index.theme" | grep -Fxq infinityos-shell-extensions
+mkfs.erofs --quiet "$work/icons.erofs" "$root_mount$icons"
+mount -t erofs -o loop,ro "$work/icons.erofs" "$efi_mount"
+rpm --root "$root_mount" -q --qf '[%{FILENAMES}\t%{FILEDIGESTS}\n]' infinityos-shell-extensions |
+    awk -F '\t' -v prefix="$icons/" 'index($1,prefix)==1 && length($2)==64 {print $2 "  ./" substr($1,length(prefix)+1)}' |
+    (cd "$efi_mount" && sha256sum --quiet -c -)
+"$(dirname "$0")/verify-selinux-labels" "$efi_mount"
+umount "$efi_mount"
+root_hash=$(sha256sum "$iso_mount/LiveOS/squashfs.img" | cut -d' ' -f1)
+icons_hash=$(sha256sum "$work/icons.erofs" | cut -d' ' -f1)
 source="$root_mount/usr/share/rEFInd/refind"
 theme="$root_mount/usr/share/infinityos/refind-theme"
 [[ -s $source/refind_$efi_arch.efi ]] || {
@@ -72,6 +83,7 @@ timeout 10
 default_selection "Launch system"
 scanfor manual
 include infinity-theme/theme.conf
+max_tags 5
 
 menuentry "Launch system" {
     graphics on
@@ -94,6 +106,13 @@ menuentry "Safe graphics" {
     initrd /os/initrd
     options "quiet rhgb loglevel=3 rd.udev.log_level=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 root=live:CDLABEL=$volid rd.live.image nomodeset"
 }
+menuentry "Advanced Recovery Install" {
+    graphics on
+    loader /os/linux
+    icon /EFI/BOOT/infinity-theme/icons/os_infinityos.png
+    initrd /os/initrd
+    options "root=live:CDLABEL=$volid rd.live.image rd.infinityos.recovery=$root_hash:$icons_hash"
+}
 menuentry "Recovery" {
     graphics off
     loader /os/linux
@@ -108,6 +127,7 @@ umount "$efi_mount"
 new="$work/InfinityOS-refind.iso"
 xorriso -indev "$iso" -outdev "$new" \
     -boot_image any discard \
+    -map "$work/icons.erofs" /LiveOS/icons.erofs \
     -find / -wholename /boot/grub2 -exec rm_r -- \
     -find / -wholename "/boot/$arch/loader/grub2" -exec rm_r -- \
     -boot_image any partition_offset=16 \

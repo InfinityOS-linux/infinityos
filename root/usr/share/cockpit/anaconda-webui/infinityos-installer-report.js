@@ -83,12 +83,19 @@ function createInstallerReport(React, cockpit, Body, Footer, Button, ErrorDetail
             sent: cockpit.format(_('Tracked on GitHub as issue #$0.'), issue),
         };
 
+        const sourceReadFailed = report?.failure === 'rsync-23' &&
+            report.signals.includes('rsync-sender') && !report.signals.includes('rsync-receiver');
+        const checkFailed = ['payload-failed', 'failed'].includes(report?.mediaCheck);
+        const usedRecovery = ['recovery-requested', 'payload-verified'].includes(report?.mediaCheck);
+
         return h(React.Fragment, null,
             h(Body, null,
                 h('div', { className: 'infinity-report' },
                     h(ErrorDetails, { exception, idPrefix }),
-                    report?.failure === 'rsync-23' && report.signals.includes('rsync-sender') &&
-                        h('p', null, _('Verify the ISO checksum. Then boot from the USB drive and choose “Check media” to test the written copy.')),
+                    (checkFailed || sourceReadFailed) &&
+                        h('p', null, checkFailed || usedRecovery
+                            ? _('Verify the ISO checksum and write it to another USB drive. If the error returns, test the memory and storage.')
+                            : _('Restart from the USB drive and choose “Advanced Recovery Install”. Review the destination again before installing.')),
                     h('section', { className: 'infinity-report-notice' },
                         h('strong', null, _('This report will be public on GitHub.')),
                         h('p', null, _('Anyone can read it in InfinityOS-linux/infinityos. No account is needed. Only the data below is sent. Error text and logs stay on this computer.')),

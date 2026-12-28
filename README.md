@@ -19,6 +19,14 @@ This repository is the source for the Infinity OS KIWI images, desktop configura
 - [Third-party components](THIRD_PARTY.md) and [redistribution review](docs/REDISTRIBUTION.md) for sources, font licenses, codecs, and driver obligations.
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
 
+## Advanced Recovery Install
+
+If the installer cannot read files from the live image, back up any data you need to keep and verify the downloaded ISO checksum. Boot the USB drive again and choose **Advanced Recovery Install** in the UEFI menu. Keep the USB drive connected. Open the installer and review the destination disk and partitions again. This starts a new installation and can overwrite data.
+
+Recovery checks the live image and uses a RAM copy when there is enough space. It retries a source copy error once and can restore unreadable InfinityIcons files from a separate verified copy on the USB drive. The extra checks take time. If the image fails verification, write a verified ISO to another USB drive. Persistent system file errors or destination write failures stop the installation.
+
+Older images without this menu entry need a new ISO. **Check media** tests the written image. **Recovery** shows boot diagnostics.
+
 ## Security and privacy
 
 InfinityOS scans files locally with **ClamAV** and **YARA**. ClamAV checks for known malware and YARA looks for patterns associated with threats such as cryptominers. Automatic scans run while the screen is locked and pause when you unlock it. Open **InfinityConfig → Security** to run a scan yourself, inspect a finding, or move a file into quarantine. Once you have seen a finding, it stays available for review without opening the window on every login.

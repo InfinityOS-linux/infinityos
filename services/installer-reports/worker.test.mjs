@@ -35,6 +35,7 @@ test('installer to Worker to simulated GitHub, with real local D1', async t => {
     assert.equal((await send({ notes: 'x'.repeat(2048) })).status, 413);
     for (const bad of [{ text: 'PRIVATE' }, { build: 'user@example.com' }, { arch: ['x86_64'] },
         { signals: ['io-error', 'io-error'] }, { signals: ['@PRIVATE'] }, { failure: 'unknown\n@user' },
+        { mediaCheck: 'payload-verified @PRIVATE' },
         { kernel: '192.168.1.1' }, { anaconda: '45.30\n' }, { infinityos: null }]) {
         assert.equal((await send({ ...sample, ...bad })).status, 422);
     }
@@ -53,7 +54,8 @@ test('installer to Worker to simulated GitHub, with real local D1', async t => {
     assert.doesNotMatch(JSON.stringify(issue), /PRIVATE|test-secret/);
     assert.deepEqual(JSON.parse(issue.body.split('```json\n')[1].split('\n```')[0]), sample);
 
-    const other = { ...sample, failure: 'rsync-2' };
+    const other = { ...sample, failure: 'rsync-2', mediaCheck: 'payload-verified',
+        signals: ['system-files-read', 'boot-files-read'] };
     assert.equal((await send(other)).status, 429);
     await db.prepare('UPDATE reports SET created = created - 61').run();
     status = 403;

@@ -44,12 +44,24 @@ class InstallerReportTests(unittest.TestCase):
         )
         self.assertEqual(classify({}, logs), ("rsync-23", [
             "rsync-sender", "structure-needs-cleaning", "operation-unsupported",
-            "live-source-error", "sos-read", "infinity-icons-read",
+            "live-source-error", "sos-read", "infinity-icons-read", "system-files-read",
         ]))
         with patch.object(Path, "read_text", side_effect=[
                 "58 42 7:0 / /run/rootfsbase ro - erofs /dev/loop0 ro\n",
-                "rd.live.image rd.live.check root=PRIVATE token=SECRET"]):
+                "rd.live.image rd.live.check root=PRIVATE token=SECRET"]), \
+                patch.dict(collect.__globals__, command=lambda *args: ""):
             self.assertEqual(MODULE["live_environment"](), ("erofs", "requested"))
+
+    def test_media_result_requires_explicit_evidence(self):
+        for result, expected in (("PASS", "passed"), ("FAIL", "failed")):
+            with patch.object(Path, "read_text", side_effect=["", "rd.live.check"]), \
+                    patch.dict(collect.__globals__, command=lambda *args:
+                               f"The media check is complete, the result is: {result}."):
+                self.assertEqual(MODULE["live_environment"]()[1], expected)
+        for result in ("payload-verified", "payload-failed", "PRIVATE"):
+            with patch.object(Path, "read_text", side_effect=["", "rd.infinityos.recovery=abc", result]):
+                self.assertEqual(MODULE["live_environment"]()[1],
+                                 "recovery-requested" if result == "PRIVATE" else result)
 
     def test_rsync_status_two_is_distinct_from_media_read_failure(self):
         message = ("Failed to install image: process ['rsync', '--stats', '/PRIVATE/', "

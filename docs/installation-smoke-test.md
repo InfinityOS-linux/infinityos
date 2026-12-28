@@ -22,6 +22,23 @@ an installed Infinity OS disk: it can hide a broken installer.
 Record ARM and x86_64 results independently. A successful ARM VM install does
 not validate x86_64 hardware, NVIDIA detection or firmware updates.
 
+## Advanced Recovery Install
+
+Repeat the fresh install and installed audit on each architecture using the
+**Advanced Recovery Install** entry and a new blank disk. Test with both
+limited RAM and enough space for the live image in `/dev/shm` with at least
+4 GiB of available memory left over. Check for `Verified recovery image`
+with `media` or `RAM` in the Anaconda log. Confirm that the default boot
+and diagnostic entries omit `rd.infinityos.recovery=`.
+
+In a disposable VM, change one hex digit of the first recovery digest in
+the boot options. Check that the installer rejects the source before disk
+selection and that the report preview shows `payload-failed` if offered.
+On a test image with a reproducible InfinityIcons read failure, confirm
+that recovery restores the theme, including symlinks and SELinux labels.
+Repeat with a wrong second digest and confirm that the restore fails.
+Do not submit test reports to the public tracker.
+
 ## 2026-10-20 ARM result
 
 - Image: `InfinityOS-44-aarch64-3a68997.iso`, source revision `3a68997`,
