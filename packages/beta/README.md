@@ -53,10 +53,26 @@ the controller must expose it to SDL for these shortcuts to work.
 
 ### Controller mouse and keyboard
 
-GameHelper enables mouse controls for recognized game client sign-ins, installers,
-and dialogs. For other windowed desktop prompts, hold **View / Share** for one
-second to switch mouse mode on or off. Release the controls after switching
-windows. A fresh press prevents a button held during launch from clicking a dialog.
+With a controller connected, GameHelper shows a guide at the bottom of the
+focused monitor above desktop windows and dialogs, including Steam. The guide
+leaves focus and pointer input with the window. It shows the top half of the
+controller and alternates the mouse and keyboard shortcuts every 3.75 seconds.
+Steam Controller, original Steam Controller, Steam Deck, Xbox, PlayStation and
+Switch layouts use different illustrations. Other devices use a generic layout.
+If a driver exposes only a virtual gamepad, the picture follows that mapping.
+
+- Hold **View / Share** for one second to enter mouse mode and dismiss the guide.
+  After dismissal, hold it again to toggle mouse mode.
+- Press **View / Share + X** together to toggle the keyboard. Use **Square** on
+  PlayStation or **Y** on a Switch Pro controller.
+- Hold any other button for one second to close the guide for that window.
+  The Steam / Guide shortcut still takes priority. GameHelper waits for release
+  before sending a short A, B or X tap while the guide is visible. A dismissal
+  hold sends no click. Changing focus or disconnecting the pad clears the guide.
+
+GameHelper already allows pointing in recognized client sign-ins, installers
+and dialogs. For other desktop windows use the explicit shortcut. Release the
+controls after switching windows to prevent a held button from clicking a dialog.
 
 | Control | Action |
 | --- | --- |

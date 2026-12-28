@@ -18,6 +18,125 @@ index 2fd074a..697e994 100755
      completed_markers = [path for path, migrated in (
 +        (helper_marker, migrate_helper),
          (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/controller.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/controller.js
+new file mode 100644
+index 0000000..70e2a95
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/controller.js
+@@ -0,0 +1,113 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Half-height front panels. All coordinates, paths and labels are local;
++// no controller or window strings are interpolated into the SVG.
++const parts = `<defs>
++<linearGradient id="shell" x2="0" y2="1"><stop stop-color="#6c6d7f"/><stop offset=".04" stop-color="#454754"/><stop offset=".26" stop-color="#323440"/><stop offset=".68" stop-color="#20222e"/><stop offset="1" stop-color="#10121b"/></linearGradient>
++<linearGradient id="edge" x2=".24" y2=".97"><stop stop-color="#eee6ff"/><stop offset=".34" stop-color="#817e9a"/><stop offset=".8" stop-color="#3c3a4b"/></linearGradient>
++<linearGradient id="white" x2=".25" y2=".95"><stop stop-color="#fff"/><stop offset=".45" stop-color="#d8dae4"/><stop offset="1" stop-color="#9393a6"/></linearGradient>
++<linearGradient id="face" x2="0" y2="1"><stop stop-color="#535466"/><stop offset=".23" stop-color="#333441"/><stop offset="1" stop-color="#151623"/></linearGradient>
++<radialGradient id="rubber" cx=".46" cy=".29" r=".7"><stop stop-color="#1b1c25"/><stop offset=".69" stop-color="#333541"/><stop offset=".78" stop-color="#171825"/><stop offset=".95" stop-color="#191b27"/><stop offset="1" stop-color="#070814"/></radialGradient>
++<g id="stick"><circle r="49" fill="#0b0c13" stroke="#656574" stroke-width="2"/><circle r="45" fill="url(#face)"/><circle r="38" fill="url(#rubber)" stroke="#050611" stroke-width="3"/><circle r="34" fill="none" stroke="#777689" stroke-dasharray="1 3" stroke-width="2"/><circle r="28" fill="none" stroke="#545463" stroke-width="1.4"/></g>
++<g id="cross"><path d="M-14 -42H14V-14H42V14H14V42H-14V14H-42V-14H-14Z" fill="url(#face)" stroke="#0a0a13" stroke-width="5" stroke-linejoin="round"/><path d="M-10 -38H10M18 -10H38M-38 -10H-18" fill="none" stroke="#737487" stroke-width="2" stroke-linecap="round"/><circle r="9" fill="#20202e"/></g>
++<g id="view" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M-5 3H-10V-8H4V-4"/><rect x="-4" y="-3" width="14" height="11" rx="1"/></g>
++<path id="bars" d="M-7 -5H7M-7 0H7M-7 5H7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
++<path id="share" d="M-7 5L-11 -3M0 3V-7M7 5L11 -3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
++<g id="steam"><circle r="21" fill="url(#face)" stroke="#0e0e17" stroke-width="3"/><g fill="none" stroke="#e0e2ed" stroke-width="2.5"><circle cx="5" cy="-5" r="5.7"/><circle cx="-6" cy="6" r="3.8"/><path d="M-18 1L-6 6L5 -5" stroke-width="4"/></g></g>
++<g id="shoulders"><path d="M57 42L67 14Q70 8 81 7L139 9Q149 9 153 18L159 34Z" fill="url(#face)" stroke="#807d92" stroke-width="1.5"/><path d="M56 42L67 22Q77 17 95 17L153 19" fill="none" stroke="#0a0b12" stroke-width="3"/></g>
++</defs>`;
++
++const use = (id, x, y, scale = 1) =>
++    `<use xlink:href="#${id}" transform="translate(${x} ${y}) scale(${scale})"/>`;
++const group = (x, y, content) => `<g transform="translate(${x} ${y})">${content}</g>`;
++const circle = (r, fill, stroke = '#0c0c14', width = 1.5) =>
++    `<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
++const letter = (text, fill = 'currentColor') =>
++    `<text fill="${fill}" text-anchor="middle" y="7.5" font-size="21" font-family="sans-serif" font-weight="700">${text}</text>`;
++const menu = (x, y) => group(x, y, circle(15, 'url(#face)') + use('bars', 0, 0));
++const shell = (d, light = false) =>
++    `<path d="${d}" stroke="url(#edge)" stroke-width="2.1" fill="url(#${light ? 'white' : 'shell'})"/>`;
++
++function svg(width, height, content, color = '#f2f0ff') {
++    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
++        viewBox="0 0 ${width} ${height}" color="${color}">${parts}${content}</svg>`;
++}
++
++export function artwork(model) {
++    const targets = [];
++    function button(x, y, mark, color = '#f2f0ff') {
++        const cap = circle(18, '#ccb0ff', '#fcf8ff', 2) + mark;
++        targets.push({x, y, image: svg(44, 44, group(22, 22, cap), '#21103a')});
++        return group(x, y, circle(18, 'url(#face)', '#11111a', 2.4) +
++            `<g color="${color}">${mark}</g>`);
++    }
++
++    const ps = model === 'ps4' || model === 'ps5';
++    const white = model === 'ps5';
++    const nintendo = model === 'switch';
++    const original = model === 'original';
++    const shapes = ['M-8 6L0 -8L8 6Z', 'M-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
++        'M-6 -6L6 6M6 -6L-6 6', 'M-6 -6H6V6H-6Z'];
++    const colors = ps ? ['#7de4cd', '#ff9e9d', '#96b6fd', '#ffabd2'] :
++        ['#ffd146', '#fe7361', '#94e879', '#78baff'];
++    function faces(x, y, gap) {
++        return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy], i) => {
++            const color = white ? '#4b4d60' : model === 'xbox' || ps ? colors[i] : '#f0effa';
++            const mark = ps ? `<path d="${shapes[i]}" fill="none" stroke="currentColor"
++                stroke-width="2.6" stroke-linejoin="round"/>` : letter((nintendo ? 'XABY' : 'YBAX')[i]);
++            const cx = x + gap * dx, cy = y + gap * dy;
++            if (i === 3)
++                return button(cx, cy, mark, color);
++            const face = circle(original ? 15 : 18, white ? 'url(#white)' : 'url(#face)',
++                white ? '#727181' : '#0a0a11', 2.4);
++            return group(cx, cy, face + `<g color="${color}">${mark}</g>`);
++        }).join('');
++    }
++
++    let body = use('shoulders', 0, 0) +
++        '<g transform="translate(540 0) scale(-1 1)">' + use('shoulders', 0, 0) + '</g>';
++    if (model === 'steam') {
++        body += shell('M21 245Q20 137 42 57Q48 27 89 26L451 26Q492 27 498 57Q520 137 519 245L480 345H60Z');
++        body += use('cross', 95, 100, .88) + use('stick', 204, 101, .88) +
++            use('stick', 336, 101, .88) + use('steam', 270, 143, .85);
++        body += `<path d="M266 52H274" stroke-linecap="round" stroke="#f8f6ff" stroke-width="4"/>
++            <g stroke="#0a0b10" stroke-width="4" fill="url(#face)">
++            <rect x="68" y="152" width="100" height="96" rx="14" transform="rotate(-13 118 200)"/>
++            <rect x="372" y="152" width="100" height="96" rx="14" transform="rotate(13 422 200)"/></g>`;
++        body += button(149, 53, use('view', 0, 0)) + menu(391, 53) + faces(441, 100, 35);
++    } else if (original) {
++        body += shell('M25 295Q3 208 33 80Q50 11 141 23Q270 39 399 23Q490 11 507 80Q537 208 515 295L330 330H210Z');
++        for (const x of [108, 432])
++            body += group(x, 106, circle(74, '#181923', '#5d5c6e', 2) + circle(68, 'url(#face)'));
++        body += use('cross', 108, 106, 1.05) + use('steam', 270, 74, 1.25) + use('stick', 204, 157, .83);
++        body += button(217, 71, '<path d="M-7 0L4 -7V7Z" fill="currentColor"/>') +
++            menu(323, 71) + faces(317, 139, 29);
++    } else if (ps) {
++        body += shell('M17 267Q23 115 56 56Q72 26 112 26Q270 33 428 26Q468 26 484 56Q517 115 523 267L387 310H153Z', white);
++        body += `<path d="M111 279L153 168Q176 137 179 78L176 29H364L361 78Q364 137 387 168L429 279" fill="#181924"/>
++            <path d="M168 32L184 111Q186 126 201 127H339Q354 126 356 111L372 32" stroke="${white ? '#8290ff' : '#12121c'}" stroke-width="6" fill="none"/>`;
++        body += shell('M166 29H374L352 107Q350 117 337 118H203Q190 117 188 107Z', white);
++        for (let row = 0; row < 3; row++)
++            for (let i = -3; i <= 3; i++)
++                body += group(270 + 6 * i, 132 + 6 * row, circle(1.4, '#89899b', 'none'));
++        body += use('stick', 187, 190, .93) + use('stick', 353, 190, .93) + use('cross', 101, 106, .87);
++        body += button(147, 55, white ? use('share', 0, 0) :
++            '<rect x="-4" y="-9" width="8" height="18" rx="4" fill="currentColor"/>') +
++            menu(393, 55) + faces(439, 106, 35);
++    } else if (model === 'deck') {
++        body += shell('M10 250V65Q10 22 55 22H485Q530 22 530 65V250Z');
++        body += '<rect x="158" y="30" width="224" height="194" rx="9" stroke="#090913" stroke-width="8" fill="#19182a"/>';
++        body += use('cross', 50, 86, .68) + use('stick', 115, 92, .74) + use('stick', 425, 92, .74);
++        body += button(93, 44, use('view', 0, 0)) + menu(447, 44) + faces(488, 86, 28);
++    } else {
++        body += shell('M15 277Q25 169 59 59Q68 23 119 23L210 31Q270 14 330 31L421 23Q472 23 481 59Q515 169 525 277L397 340H143Z');
++        body += use('stick', 123, 97) + use('cross', 200, 169, .92) + use('stick', 340, 169, .91);
++        if (model === 'xbox') {
++            body += group(270, 63, circle(23, '#e1e3ee', '#0c101c', 4) +
++                '<path d="M-19 10Q-17 1 0 -12Q9 -19 14 -16Q1 -10 -19 15M19 10Q17 1 0 -12Q-9 -19 -14 -16Q-1 -10 19 15" fill="#222633"/>');
++        }
++        body += nintendo ? button(210, 73, letter('−')) + group(330, 73, circle(15, 'url(#face)') + letter('+')) :
++            button(226, 100, use('view', 0, 0)) + menu(314, 100);
++        body += faces(417, 97, 37);
++    }
++    return {image: svg(540, 164, body), targets};
++}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/extension.js
 new file mode 100644
 index 0000000..e11b25a
@@ -170,10 +289,10 @@ index 0000000..e11b25a
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
 new file mode 100644
-index 0000000..022bfe7
+index 0000000..9c37d5b
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,151 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Gio from 'gi://Gio';
 +import GioUnix from 'gi://GioUnix';
@@ -277,7 +396,8 @@ index 0000000..022bfe7
 +
 +    _configure() {
 +        if (!this._pointer) return;
-+        const message = new TextEncoder().encode(this._pointer.epoch + ' ' + this._pointer.mode + '\n');
++        const {epoch, mode, wantsHints} = this._pointer;
++        const message = new TextEncoder().encode(epoch + ' ' + mode + (wantsHints ? ' hints' : '') + '\n');
 +        // One small atomic pipe write. Never stall GNOME on a busy reader.
 +        this._child.get_stdin_pipe().write_nonblocking(message, null);
 +    }
@@ -326,10 +446,10 @@ index 0000000..022bfe7
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
 new file mode 100644
-index 0000000..b840a30
+index 0000000..e770a1e
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,265 @@
 +# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Report Guide holds and pointer actions for the current focused window."""
 +import ctypes as ct
@@ -361,6 +481,34 @@ index 0000000..b840a30
 +        return False
 +
 +
++def pad_model(vendor, product, kind, name):
++    # Use SDL's physical identity first. Steam Input can also expose a
++    # virtual Xbox-compatible device without the original controller name.
++    name = name.lower().replace('-', '').replace(' ', '')
++    if vendor == 0x28de and product in (0x1102, 0x1142):
++        return 'original'
++    if 'steamdeck' in name:
++        return 'deck'
++    if (vendor == 0x28de and product in (0x11fc, 0x1302, 0x1303, 0x1304, 0x1305)
++            or 'steamcontroller' in name):
++        return 'steam'
++    if 'dualsense' in name or kind == 6:
++        return 'ps5'
++    if 'dualshock' in name or kind in (4, 5):
++        return 'ps4'
++    if 'switch' in name or 'joycon' in name or kind in (7, 8, 9, 10):
++        return 'switch'
++    if 'xbox' in name or kind in (2, 3):
++        return 'xbox'
++    return 'generic'
++
++
++def identify(lib, pad):
++    return pad_model(lib.SDL_GetGamepadVendor(pad), lib.SDL_GetGamepadProduct(pad),
++                     lib.SDL_GetGamepadType(pad),
++                     (lib.SDL_GetGamepadName(pad) or b'').decode(errors='replace'))
++
++
 +def discover(lib, pads):
 +    count = ct.c_int()
 +    ids = lib.SDL_GetGamepads(ct.byref(count))
@@ -370,19 +518,24 @@ index 0000000..b840a30
 +        for i in range(count.value):
 +            ident = ids[i]
 +            if ident not in pads and (pad := lib.SDL_OpenGamepad(ident)):
-+                pads[ident] = (pad, Hold())
++                pads[ident] = (pad, Hold(), identify(lib, pad))
 +    finally:
 +        lib.SDL_free(ids)
 +
 +
 +VIEW, X, A, B = 4, 2, 0, 1
 +DEADZONE = .20
++BUTTONS = range(26)  # SDL_GAMEPAD_BUTTON_SOUTH through MISC6
 +
 +
 +class Pointer:
 +    """One controller owns the pointer until it disconnects or focus changes."""
 +
-+    def __init__(self, mode):
++    def __init__(self, mode, hints=False):
++        self.hints = hints
++        self.displayed = None
++        self.pressed_at = {}
++        self.taps = {}
 +        self.active = mode == 'auto'
 +        self.announced = False
 +        self.owner = None
@@ -390,7 +543,39 @@ index 0000000..b840a30
 +        self.view_since = {}
 +        self.last = self.scroll_at = 0
 +
-+    def step(self, ident, buttons, axes, now):
++    def select(self, ident, model):
++        if not self.hints or self.displayed == ident:
++            return []
++        self.displayed = ident
++        return ['pad ' + model]
++
++    def _dismiss(self):
++        self.hints = False
++        self.displayed = None
++        self.pressed_at.clear()
++        self.taps.clear()
++        return ['dismiss']
++
++    def _guide(self, ident, buttons, new, now):
++        # While the guide is up, emit a short A/B/X tap on release so a
++        # long press cannot click a focused install/confirmation button.
++        events = []
++        held = self.pressed_at
++        # Test elapsed time before processing release. A release arriving
++        # on the one-second boundary must not be interpreted as a click.
++        if any(key[0] == ident and now - since >= 1 for key, since in held.items()):
++            return self._dismiss()
++        before = bool(held)
++        released = {key for key in held if key[0] == ident and key[1] not in buttons}
++        for key in released:
++            del held[key]
++        for button in new:
++            held[ident, button] = now
++        if before != bool(held):
++            events.append('holding' if held else 'released')
++        return events
++
++    def step(self, ident, buttons, axes, now, model='generic'):
 +        if self.owner is not None and ident != self.owner:
 +            return []
 +        x, y, scroll, trigger = axes
@@ -402,23 +587,45 @@ index 0000000..b840a30
 +            return []
 +        new = buttons - self.previous[ident]
 +        self.previous[ident] = buttons
-+        if VIEW not in buttons:
-+            self.view_since.pop(ident, None)
-+        elif VIEW in new:
++        if VIEW in new:
 +            self.view_since[ident] = now
-+        if X in new and (VIEW in buttons or self.active):
++        chord = VIEW in buttons and X in buttons and (X in new or VIEW in new)
++        if chord or (not self.hints and X in new and self.active):
 +            self.view_since.pop(ident, None)
 +            self.owner = ident
 +            self.active = self.announced = True
-+            return ['keyboard']
++            return (self._dismiss() if self.hints else []) + ['keyboard']
 +        if ident in self.view_since and now - self.view_since[ident] >= 1:
 +            self.view_since.pop(ident)
-+            self.active = not self.active
++            # A prompt may already allow pointing. The advertised hold
++            # confirms mouse mode rather than immediately toggling it off.
++            self.active = self.hints or not self.active
 +            self.announced = self.active
 +            self.owner = ident
-+            return ['on' if self.active else 'off']
++            return (self._dismiss() if self.hints else []) + ['on' if self.active else 'off']
++        if VIEW not in buttons:
++            self.view_since.pop(ident, None)
++        prefix = []
++        if self.hints:
++            if new or radius > DEADZONE or abs(scroll) > .35:
++                prefix += self.select(ident, model)
++            prefix += self._guide(ident, buttons, new, now)
++            if not self.hints:
++                return prefix
++            if self.active:
++                if VIEW in buttons:
++                    self.taps.pop(ident, None)
++                elif new & {A, B, X}:
++                    self.taps[ident] = min(new & {A, B, X})
++                tap = self.taps.get(ident)
++                if tap is not None and tap not in buttons:
++                    self.taps.pop(ident)
++                    self.owner = ident
++                    self.announced = True
++                    return prefix + self._dismiss() + [{A: 'left', B: 'right', X: 'keyboard'}[tap]]
++            new = set()
 +        if not self.active or VIEW in buttons:
-+            return []
++            return prefix
 +
 +        dt = min(.04, now - self.last)
 +        self.last = now
@@ -438,11 +645,16 @@ index 0000000..b840a30
 +            self.owner = ident
 +            if not self.announced:
 +                self.announced = True
-+                events.insert(0, 'on')
-+        return events
++                if not self.hints:
++                    events.insert(0, 'on')
++        return prefix + events
 +
 +
 +def watch(lib, control):
++    for field, result in [('Vendor', ct.c_uint16), ('Product', ct.c_uint16),
++                          ('Type', ct.c_int), ('Name', ct.c_char_p)]:
++        function = getattr(lib, 'SDL_GetGamepad' + field)
++        function.argtypes, function.restype = [ct.c_void_p], result
 +    pads = {}
 +    scan = 0
 +    epoch, mode, pointer = '0', 'off', None
@@ -457,30 +669,44 @@ index 0000000..b840a30
 +                pending += data
 +                while b'\n' in pending:
 +                    line, pending = pending.split(b'\n', 1)
-+                    epoch, mode = line.decode().split()
-+                    pointer = None if mode == 'off' else Pointer(mode)
++                    epoch, mode, *flags = line.decode().split()
++                    pointer = None if mode == 'off' else Pointer(mode, 'hints' in flags)
 +            lib.SDL_UpdateGamepads()
 +            now = time.monotonic()
 +            if now >= scan:
 +                discover(lib, pads)
 +                scan = now + 1
-+            for ident, (pad, hold) in list(pads.items()):
++            for ident, (pad, hold, model) in list(pads.items()):
 +                if not lib.SDL_GamepadConnected(pad):
 +                    lib.SDL_CloseGamepad(pad)
 +                    del pads[ident]
-+                    if pointer and pointer.owner == ident:
-+                        print(epoch, 'off', flush=True)
-+                        pointer = Pointer(mode)
++                    if pointer:
++                        pointer.previous.pop(ident, None)
++                        pointer.view_since.pop(ident, None)
++                        if pointer.displayed == ident or pointer.owner == ident:
++                            print(epoch, 'unplug', flush=True)
++                            pointer = Pointer(mode, pointer.hints)
++                        else:
++                            pointer.taps.pop(ident, None)
++                            pointer.pressed_at = {k: v for k, v in pointer.pressed_at.items()
++                                                  if k[0] != ident}
 +                    continue
 +                if hold.step(lib.SDL_GetGamepadButton(pad, GUIDE), now):
 +                    print('hold', flush=True)
 +                if pointer:
-+                    buttons = {b for b in (VIEW, X, A, B) if lib.SDL_GetGamepadButton(pad, b)}
++                    if pointer.hints and pointer.displayed is None:
++                        # Prefer a real pad to a translated virtual gamepad.
++                        first = next((i for i, (_, _, m) in pads.items()
++                                      if m not in ('xbox', 'generic')), next(iter(pads)))
++                        for event in pointer.select(first, pads[first][2]):
++                            print(epoch, event, flush=True)
++                    keys = BUTTONS if pointer.hints else (VIEW, X, A, B)
++                    buttons = {b for b in keys if lib.SDL_GetGamepadButton(pad, b)}
 +                    axes = [lib.SDL_GetGamepadAxis(pad, a) / 32768 for a in (0, 1, 3, 4)]
-+                    for event in pointer.step(ident, buttons, axes, now):
++                    for event in pointer.step(ident, buttons, axes, now, model):
 +                        print(epoch, event, flush=True)
 +    finally:
-+        for pad, _ in pads.values():
++        for pad, _, _ in pads.values():
 +            lib.SDL_CloseGamepad(pad)
 +        lib.SDL_Quit()
 +
@@ -489,26 +715,224 @@ index 0000000..b840a30
 +    os.environ.setdefault('SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD', '1')
 +    controller = runpy.run_path('/usr/libexec/infinityos-game-overlay/controller.py')
 +    watch(controller['library'](), sys.stdin)
+diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/hints.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/hints.js
+new file mode 100644
+index 0000000..8e83651
+--- /dev/null
++++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/hints.js
+@@ -0,0 +1,191 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import Cairo from 'cairo';
++import Clutter from 'gi://Clutter';
++import GLib from 'gi://GLib';
++import Rsvg from 'gi://Rsvg?version=2.0';
++import St from 'gi://St';
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++import {artwork} from './controller.js';
++
++function drawing(parent, x, y, width, height, paint) {
++    const area = new St.DrawingArea({x, y, width, height, reactive: false});
++    area.connect('repaint', actor => {
++        const cr = actor.get_context();
++        try {
++            paint(cr, ...actor.get_surface_size());
++        } finally {
++            cr.$dispose();
++        }
++    });
++    parent.add_child(area);
++    return area;
++}
++
++function image(parent, x, y, width, height, svg) {
++    const handle = Rsvg.Handle.new_from_data(new TextEncoder().encode(svg));
++    return drawing(parent, x, y, width, height, (cr, w, h) =>
++        handle.render_document(cr, new Rsvg.Rectangle({x: 0, y: 0, width: w, height: h})));
++}
++
++function fade(cr, width, height) {
++    const shade = new Cairo.LinearGradient(0, 0, 0, height);
++    shade.addColorStopRGBA(0, .04, .03, .10, 0);
++    shade.addColorStopRGBA(.49, .03, .02, .08, .89);
++    shade.addColorStopRGBA(1, .015, .012, .04, .99);
++    cr.setSource(shade);
++    cr.paint();
++}
++
++function marker(parent, target, left, top, unit) {
++    const x = left + unit * target.x, y = top + unit * target.y;
++    const r = 22 * unit;
++    const halo = drawing(parent, x - r * 2, y - r * 2, 4 * r, 4 * r, (cr, w) => {
++        const radius = w / 2;
++        const glow = new Cairo.RadialGradient(radius, radius, 0, radius, radius, radius);
++        glow.addColorStopRGBA(0, .72, .53, 1, 1);
++        glow.addColorStopRGBA(.48, .72, .53, 1, .62);
++        glow.addColorStopRGBA(1, .72, .53, 1, 0);
++        cr.setSource(glow);
++        cr.paint();
++    });
++    const ring = drawing(parent, x - r, y - r, 2 * r, 2 * r, (cr, w) => {
++        cr.setSourceRGBA(.84, .74, 1, .98);
++        cr.setLineWidth(w * .065);
++        cr.arc(w / 2, w / 2, w * .46, 0, Math.PI * 2);
++        cr.stroke();
++    });
++    const cap = image(parent, x - r, y - r, r * 2, r * 2, target.image);
++    ring.set_pivot_point(.5, .5);
++    cap.set_pivot_point(.5, .5);
++    return (visible, motion) => {
++        for (const actor of [halo, ring, cap])
++            actor.visible = visible;
++        if (!visible || !motion) return;
++        ring.set_scale(1, 1);
++        ring.opacity = 255;
++        ring.ease({scale_x: 1.93, scale_y: 1.93, opacity: 0, duration: 1160,
++            mode: Clutter.AnimationMode.EASE_OUT_QUAD});
++        cap.set_scale(1.19, 1.19);
++        cap.ease({scale_x: 1, scale_y: 1, duration: 760,
++            mode: Clutter.AnimationMode.EASE_OUT_QUAD});
++    };
++}
++
++// Shell chrome, never a focusable window. Everything including the gradient
++// is click-through, so pointer motion can reach the original dialog.
++export class ControllerHints {
++    constructor(win, model) {
++        this.window = win;
++        this.model = model;
++        this._root = new St.Widget({reactive: false, can_focus: false,
++            layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true});
++        Main.layoutManager.addTopChrome(this._root);
++        try {
++            this._layout();
++            Main.layoutManager.connectObject('monitors-changed', () => this._layout(), this);
++            global.display.connectObject('window-entered-monitor', (_display, _index, window) => {
++                if (window === this.window) this._layout();
++            }, this);
++            this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1250, () => {
++                this._pulse();
++                return GLib.SOURCE_CONTINUE;
++            });
++        } catch (error) {
++            this.destroy();
++            throw error;
++        }
++    }
++
++    _layout() {
++        const monitor = Main.layoutManager.monitors[this.window.get_monitor()];
++        const root = this._root;
++        if (!monitor) {
++            root.hide();
++            return;
++        }
++        root.destroy_all_children();
++        const {x, y, width, height} = monitor;
++        const unit = Math.min(width / 1350, height / 780);
++        const h = Math.round(unit * 340);
++        root.set_position(x, y + height - h);
++        root.set_size(width, h);
++        root.show();
++        drawing(root, 0, 0, width, h, fade);
++        const left = (width - 540 * unit) / 2, top = h - 164 * unit;
++        const pad = artwork(this.model);
++        image(root, left, top, 540 * unit, 164 * unit, pad.image);
++        this._markers = pad.targets.map(target => marker(root, target, left, top, unit));
++        this._lines = ['Hold for 1s for mouse mode', 'Press both to toggle keyboard'].map((text, i) => {
++            const row = new St.BoxLayout({opacity: i ? 0 : 255, style: 'spacing: 12px; color: #faf8ff;'});
++            row.add_child(new St.Icon({icon_name: i ? 'input-keyboard-symbolic' : 'input-mouse-symbolic',
++                icon_size: Math.round(32 * unit), style: 'color: #ccb0ff;'}));
++            row.add_child(new St.Label({text, style: `font-family: IBM Plex Sans, sans-serif;
++                font-size: ${Math.round(30 * unit)}px; font-weight: 500;`}));
++            root.add_child(row);
++            const w = Math.min(width * .96, row.get_preferred_width(-1)[1]);
++            row.set_position((width - w) / 2, top - unit * 62);
++            row.set_width(w);
++            return row;
++        });
++        const close = new St.Label({text: 'Hold any button to close',
++            style: `color: #ded8eb; font-size: ${Math.round(18 * unit)}px;`});
++        root.add_child(close);
++        const max = left - unit * 70;
++        const size = Math.min(max, close.get_preferred_width(-1)[1]);
++        close.set_width(size);
++        const offset = width - size - 40 * unit;
++        close.set_position(offset, h - 58 * unit);
++        const radius = 11 * unit;
++        this._dot = drawing(root, offset - 32 * unit, h - 57 * unit, radius * 2, radius * 2,
++            (cr, w) => {
++                cr.setSourceRGBA(.84, .75, 1, 1);
++                cr.arc(w / 2, w / 2, .44 * w, 0, Math.PI * 2);
++                cr.setLineWidth(.09 * w);
++                cr.stroke();
++                cr.arc(w / 2, w / 2, .11 * w, 0, Math.PI * 2);
++                cr.fill();
++            });
++        this._dot.set_pivot_point(.5, .5);
++        this._beat = 0;
++        this._pulse();
++        if (this._motion) {
++            root.opacity = 0;
++            root.translation_y = 120 * unit;
++            root.ease({opacity: 255, translation_y: 0, duration: 420,
++                mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
++        }
++    }
++
++    _pulse() {
++        if (!this._root.visible) return;
++        const settings = St.Settings.get();
++        this._motion = settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE;
++        const keyboard = this._beat >= 3;
++        for (const [i, line] of this._lines.entries()) {
++            const opacity = Boolean(i) === keyboard ? 255 : 0;
++            if (this._beat % 3 === 0)
++                line.ease({opacity, duration: this._motion ? 180 : 0});
++        }
++        this._markers[0](true, this._motion);
++        this._markers[1](keyboard, this._motion);
++        this._beat = (this._beat + 1) % 6;
++    }
++
++    holding(pressed) {
++        if (!this._dot) return;
++        this._dot.remove_all_transitions();
++        this._dot.set_scale(1, 1);
++        if (pressed && this._motion)
++            this._dot.ease({scale_x: 1.7, scale_y: 1.7, duration: 1000,
++                mode: Clutter.AnimationMode.LINEAR});
++    }
++
++    destroy() {
++        if (this._timer) GLib.Source.remove(this._timer);
++        this._timer = 0;
++        Main.layoutManager.disconnectObject(this);
++        global.display.disconnectObject(this);
++        Main.layoutManager.removeChrome(this._root);
++        this._root.destroy();
++    }
++}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 new file mode 100644
-index 0000000..54080c9
+index 0000000..38a70a0
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 @@ -0,0 +1,7 @@
 +{
 +  "uuid": "launcher@infinityos.eu",
 +  "name": "InfinityOS GameHelper",
-+  "description": "Guide shortcuts, game dialog mouse controls and a focused on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
++  "description": "Controller shortcuts above desktop windows, mouse mode and an on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
 +  "shell-version": ["51"],
-+  "version": 4
++  "version": 5
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
 new file mode 100644
-index 0000000..21408d1
+index 0000000..6b945a1
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,183 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
++import {ControllerHints} from './hints.js';
 +import Clutter from 'gi://Clutter';
 +import Gio from 'gi://Gio';
 +import GLib from 'gi://GLib';
@@ -557,6 +981,16 @@ index 0000000..21408d1
 +        this.window = null;
 +        this.mode = 'off';
 +        this.epoch = 0;
++        this._dismissed = new WeakSet();
++    }
++
++    get wantsHints() {
++        return this.mode !== 'off' && !this._dismissed.has(this.window);
++    }
++
++    _hideHints() {
++        this._hints?.destroy();
++        this._hints = null;
 +    }
 +
 +    sync() {
@@ -572,6 +1006,7 @@ index 0000000..21408d1
 +    }
 +
 +    reset() {
++        this._hideHints();
 +        this._closeKeyboard();
 +        this._device?.run_dispose();
 +        this._device = null;
@@ -629,12 +1064,34 @@ index 0000000..21408d1
 +        if (+epoch !== this.epoch || this.mode === 'off' ||
 +            global.display.focus_window !== this.window || modeFor(this.window) !== this.mode)
 +            return;
++        if (action === 'pad') {
++            this._model = x;
++            if (this.wantsHints && this._hints?.model !== x) {
++                this._hideHints();
++                this._hints = new ControllerHints(this.window, x);
++            }
++            return;
++        }
++        if (action === 'dismiss') {
++            this._dismissed.add(this.window);
++            this._hideHints();
++            return;
++        }
++        if (action === 'unplug') {
++            this.reset();
++            return;
++        }
++        if (action === 'holding' || action === 'released') {
++            this._hints?.holding(action === 'holding');
++            return;
++        }
 +        if (action === 'on' || action === 'off') {
 +            if (action === 'off')
 +                this.reset();
++            const key = {ps4: '□', ps5: '□', switch: 'Y'}[this._model] ?? 'X';
 +            Main.osdWindowManager.showOne(this.window.get_monitor(),
 +                new Gio.ThemedIcon({name: 'input-mouse-symbolic'}),
-+                action === 'on' ? 'Mouse mode  ·  X  Keyboard' : 'Mouse mode off', null, null);
++                action === 'on' ? `Mouse mode  ·  ${key}  Keyboard` : 'Mouse mode off', null, null);
 +            return;
 +        }
 +        if (action === 'keyboard') {

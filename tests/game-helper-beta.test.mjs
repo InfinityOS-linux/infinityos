@@ -194,9 +194,17 @@ function inputContext() {
         open() { this.visible=true; calls.push('open'); }
         close() { this.visible=false; calls.push('close'); }
     }
+    class ControllerHints {
+        constructor(window, model) {
+            this.model = model;
+            calls.push(['show',model,window.get_monitor()]);
+        }
+        holding(value) { calls.push(['holding',value]); }
+        destroy() { calls.push('hide'); }
+    }
     const source = read('pointer.js').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
     const pointer = vm.runInNewContext(source + '\nnew PadPointer()',
-        {global, Main, GLib:{getenv:()=>null}, Keyboard,
+        {global, Main, GLib:{getenv:()=>null}, Keyboard, ControllerHints,
             Meta:{WindowType:{NORMAL:0,DIALOG:1,MODAL_DIALOG:2}},
             Shell:{ActionMode:{NORMAL:1},WindowTracker:{get_default:()=>({get_window_app:()=>null})}}});
     const focus = w => { global.display.focus_window = w; pointer.sync(); return pointer.mode; };
@@ -232,4 +240,125 @@ test('keyboard uses the focused monitor and stale actions cannot reach another w
     Main.overview.visible=true;
     pointer.handle(pointer.epoch+' keyboard');
     assert.deepEqual(calls,['open','close']);
+});
+
+test('controller guide follows the physical layout and waits for a new press', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy, sys
+m = runpy.run_path(sys.argv[1])
+model, Pointer = m['pad_model'], m['Pointer']
+assert model(0x28de,0x1304,12,'Wireless Controller') == 'steam'
+assert model(0x28de,0x1102,0,'Steam Controller') == 'original'
+assert model(0,0,6,'Wireless Controller') == 'ps5'
+assert model(0,0,5,'Wireless Controller') == 'ps4'
+assert model(0,0,7,'Pro Controller') == 'switch'
+assert model(0,0,3,'') == 'xbox'
+assert model(0,0,0,'Other') == 'generic'
+neutral = (0,0,0,0)
+p = Pointer('manual', True)
+assert p.select(1,'steam') == ['pad steam']
+assert p.select(1,'steam') == []
+assert p.step(1,{0},neutral,0) == p.step(1,{0},neutral,2) == []
+assert p.step(1,set(),neutral,3) == p.step(2,set(),neutral,3) == []
+assert p.step(2,{7},neutral,4,'ps5') == ['pad ps5','holding']
+assert p.step(2,set(),neutral,4.6,'ps5') == ['released']
+assert p.step(2,{9},neutral,4.7,'ps5') == ['holding']
+assert p.step(2,{9},neutral,5.6,'ps5') == []
+assert p.step(2,{9},neutral,5.8,'ps5') == ['dismiss']
+assert not p.hints and not p.active
+assert p.select(1,'steam') == []
+`, join(extension,'guide.py')]);
+});
+
+test('hold to close cannot turn into a pointer click and shortcuts take precedence', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy, sys
+m = runpy.run_path(sys.argv[1])
+Pointer, view, x = m['Pointer'], m['VIEW'], m['X']
+def press(t, *buttons):
+    return p.step(1, set(buttons), (0,0,0,0), t, 'steam')
+def start(mode='auto'):
+    global p
+    p = Pointer(mode,True)
+    p.select(1,'steam')
+    assert press(0) == []
+for button in m['BUTTONS']:
+    if button == view:
+        continue
+    start()
+    assert press(1,button) == ['holding']
+    assert press(1.95,button) == []
+    assert press(2,button) == ['dismiss']
+    assert press(2.1,button) == press(2.2) == []
+    assert press(3,0) == ['on','left']
+    start()
+    assert press(1,button) == ['holding'] and press(2) == ['dismiss']
+for button, event in [(0,'left'), (1,'right'), (x,'keyboard')]:
+    start()
+    assert press(1,button) == ['holding']
+    assert press(1.2) == ['released','dismiss',event]
+for mode in ('auto', 'manual'):
+    start(mode)
+    assert press(1, view) == ['holding']
+    assert press(2, view) == ['dismiss','on']
+    assert press(3, view) == [] and p.active
+    assert press(4) == press(5, view) == []
+    assert press(6, view) == ['off']
+    for first in (view, x):
+        start(mode)
+        assert press(1,first) == ['holding']
+        assert press(1.1,view,x) == ['dismiss','keyboard']
+        assert press(2.3,view) == [] and p.active
+`, join(extension,'guide.py')]);
+});
+
+test('dismissal is local to the focused window and lost pads leave no guide', () => {
+    const {pointer, calls, focus, win, Main} = inputContext();
+    const steam = win('steamwebhelper','Steam');
+    focus(steam);
+    const old = pointer.epoch;
+    const event = text => pointer.handle(pointer.epoch+' '+text);
+    assert.ok(pointer.wantsHints);
+    event('pad steam');
+    event('pad steam');
+    event('holding');
+    event('released');
+    event('unplug');
+    assert.deepEqual(calls, [['show','steam',1], ['holding',true], ['holding',false], 'hide']);
+    event('pad ps5');
+    event('dismiss');
+    event('pad ps5');
+    assert.equal(pointer.wantsHints,false);
+    const dialog = win('steam','Sign in',1,steam);
+    focus(dialog);
+    pointer.handle(old+' pad xbox');
+    assert.equal(calls.length,6);
+    assert.ok(pointer.wantsHints);
+    event('pad xbox');
+    assert.deepEqual(calls.at(-1),['show','xbox',1]);
+    focus(steam);
+    assert.equal(calls.at(-1),'hide');
+    assert.equal(pointer.wantsHints,false);
+    focus(dialog);
+    event('pad steam');
+    Main.sessionMode.isLocked = true;
+    pointer.sync();
+    event('pad steam');
+    assert.equal(calls.at(-1),'hide');
+    assert.equal(pointer.mode,'off');
+    assert.match(read('hints.js'), /addTopChrome/);
+    assert.match(read('hints.js'), /reactive: false, can_focus: false/);
+});
+
+test('each controller picture places two distinct highlights on the visible half', () => {
+    const art = vm.runInNewContext(read('controller.js').replace(/^export /gm, '')+'\nartwork');
+    for (const model of ['steam','original','deck','xbox','ps4','ps5','switch','generic']) {
+        const {targets, image} = art(model);
+        assert.equal(targets.length,2);
+        assert.ok(targets[0].x < targets[1].x);
+        assert.ok(targets.every(t=>t.x>20 && t.x<520 && t.y>20 && t.y<=144));
+        assert.match(image, /viewBox="0 0 540 164"/);
+        if (model === 'switch') assert.match(targets[1].image, />Y<\/text>/);
+        if (model === 'steam') assert.match(targets[1].image, />X<\/text>/);
+    }
 });
