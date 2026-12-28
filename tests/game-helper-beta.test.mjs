@@ -49,38 +49,43 @@ assert not a.step(False,11) and not a.step(True,12) and a.step(True,13)
 });
 
 function setup(apps = {}) {
-    const calls = [], stops = [], windows = [];
+    const calls = [], stops = [], windows = [], osds = [], timers = new Map();
     let now = 10000000;
     const sessionMode = {currentMode:'user', connectObject(){}, disconnectObject(){}};
-    const global = {display:{connectObject(){},disconnectObject(){}},get_window_actors:()=> windows};
+    const global = {display:{connectObject(){},disconnectObject(){},get_current_monitor:()=>2},get_window_actors:()=> windows};
     const GLib = {getenv:()=>null, FileTest:{IS_EXECUTABLE:1}, file_test:()=>true,
-        get_monotonic_time:()=>now, timeout_add_seconds:()=>1, Source:{remove(){}}};
+        get_monotonic_time:()=>now, timeout_add_seconds:()=>1, Source:{remove:id=>timers.delete(id)},
+        timeout_add(_, ms, callback){
+            timers.set(2, () => {
+                const repeat = callback();
+                if (!repeat) timers.delete(2);
+                return repeat;
+            });
+            return 2;
+        }, SOURCE_REMOVE:false, SOURCE_CONTINUE:true};
     GLib.path_get_basename = path => path.split('/').pop();
     global.create_app_launch_context = () => 'context';
     const GioUnix = {DesktopAppInfo:{new(id) {
         if (!apps[id]) return null;
-        return {get_executable:()=>apps[id],launch:(_,context)=>calls.push([id,context])};
+        return {get_executable:()=>apps[id],get_icon:()=>id,launch:(_,context)=>calls.push([id,context])};
     }}};
     const Gio = {SubprocessFlags:{NONE:0}, Subprocess:{new(args) {
         calls.push([...args]);
         return {get_stdout_pipe(){}, get_stdin_pipe:()=>({close:()=>stops.push(true)})};
     }}, DataInputStream:class { read_line_async(){} }};
     const Main = {sessionMode, actionMode:1, overview:{visible:false},activateWindow:win=>calls.push(win)};
+    Main.osdWindowManager = {showOne:(...args)=>osds.push(args)};
     const source = read('fallback.js').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
     const helper = vm.runInNewContext(source + '\nnew SteamFallback("/helper")',
-        {global, GLib, Gio, GioUnix, Main, Shell:{ActionMode:{NORMAL:1}}, console});
-    return {helper, calls, stops, windows, sessionMode, GLib, Main, global, advance:()=>now+=3000000};
+        {global, GLib, Gio, GioUnix, Main, Meta:{WindowType:{NORMAL:0}}, Shell:{ActionMode:{NORMAL:1}}, console});
+    return {helper, calls, stops, windows, sessionMode, GLib, Main, global, osds, timers, advance:()=>now+=3000000};
 }
 
-test('standalone Guide opens Steam through the OS HDR wrapper once per hold', () => {
-    const {helper,calls,advance} = setup();
-    assert.deepEqual(calls.shift(), ['/usr/bin/python3','-I','/helper/guide.py']);
+test('Guide never starts Steam when the launcher is unavailable', () => {
+    const {helper,calls,osds} = setup();
     helper._hold();
-    helper._hold();
-    assert.deepEqual(calls, [['/usr/libexec/infinityos-steam','-gamepadui','steam://open/bigpicture']]);
-    advance();
-    helper._hold();
-    assert.equal(calls.length, 2);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(osds, []);
     helper.destroy();
 });
 
@@ -109,7 +114,7 @@ test('legacy InfinityApps setup aliases never count as a game launcher', () => {
     const {helper,calls} = setup({'org.infinityos.Launcher.desktop':'/usr/bin/infinity-setup',
         'infinity-launcher.desktop':'infinity-setup'});
     helper._hold();
-    assert.equal(calls[1][0], '/usr/libexec/infinityos-steam');
+    assert.deepEqual(calls, []);
     helper.destroy();
 });
 
@@ -129,8 +134,8 @@ test('Guide brings an existing launcher forward even when SDL cannot see the but
     }
 });
 
-test('no activation on lock, absent Steam, TV sessions or modal UI', () => {
-    const {helper,calls,sessionMode,GLib,Main} = setup();
+test('no activation on lock, TV sessions or modal UI', () => {
+    const {helper,calls,sessionMode,GLib,Main} = setup({'eu.infinityos.InfinityLauncher.desktop':'infinity-launcher'});
     sessionMode.isLocked = true;
     helper._hold();
     sessionMode.isLocked = false;
@@ -138,9 +143,6 @@ test('no activation on lock, absent Steam, TV sessions or modal UI', () => {
     helper._hold();
     Main.actionMode = 1;
     GLib.getenv = () => 'tv';
-    helper._hold();
-    GLib.getenv = () => null;
-    GLib.file_test = path => path !== '/usr/bin/steam';
     helper._hold();
     assert.equal(calls.length,1);
     helper.destroy();
@@ -441,25 +443,89 @@ os.close(w)
 `,join(extension,'guide.py')]);
 });
 
+function steam(title = 'Steam', extra = {}) {
+    return {get_title:()=>title, get_wm_class:()=>'steam', get_transient_for:()=>null,
+        get_window_type:()=>0, can_minimize:()=>true, minimized:false,
+        minimize(){ this.minimized = true; }, ...extra};
+}
+
+test('Guide keeps the Steam library behind the startup OSD until Infinity maps', () => {
+    const debug = 'eu.infinityos.InfinityLauncher.Debug.desktop';
+    const {helper,calls,global,osds,timers,windows,advance} = setup({[debug]:'launcher'});
+    const library = global.display.focus_window = steam();
+    helper.sync();
+    assert.equal(library.minimized,false);
+    helper._hold();
+    helper._hold();
+    assert.equal(library.minimized,true);
+    assert.deepEqual(calls.slice(1),[[debug,'context']]);
+    assert.deepEqual(osds,[[2,debug,'Infinity Launcher is starting…',null,null]]);
+    const big = steam('Steam Big Picture Mode');
+    helper.sync(big);
+    assert.equal(big.minimized,true);
+    for (const other of [steam('Steam Sign In'),steam('Steam',{get_window_type:()=>1}),
+        steam('Steam',{get_transient_for:()=>library}),steam('Steam',{get_wm_class:()=>'steam_app_1'})]) {
+        helper.sync(other);
+        assert.equal(other.minimized,false);
+    }
+    assert.equal(timers.get(2)(),true);
+    assert.equal(osds.length,2);
+    advance();
+    library.minimized=false;
+    helper.sync();
+    assert.equal(library.minimized,true);
+    windows.push({meta_window:{get_title:()=>'Infinity Launcher (DEBUG)'}});
+    helper.sync();
+    assert.equal(timers.size,0);
+    advance();
+    library.minimized=false;
+    helper.sync();
+    assert.equal(library.minimized,false);
+    helper.destroy();
+});
+
+test('launcher status is bounded and clears on lock or disable', () => {
+    for (const reason of ['timeout','lock','disable']) {
+        const {helper,osds,timers,advance,sessionMode} = setup({'eu.infinityos.InfinityLauncher.desktop':'launcher'});
+        helper._hold();
+        if (reason === 'timeout') {
+            for (let i=0; i<5; i++) advance();
+            assert.equal(timers.get(2)(),false);
+        } else if (reason === 'lock') {
+            sessionMode.isLocked=true;
+            helper.sync();
+            assert.equal(timers.size,0);
+        }
+        helper.destroy();
+        assert.equal(osds.length,1);
+        assert.equal(timers.size,0);
+    }
+});
+
 test('a late Steam library cannot take back a Guide hold or interrupt other windows', () => {
     const {helper,calls,windows,global,advance} = setup();
-    const launcher = {get_title:()=>'Infinity Launcher'};
+    const launcher = {get_title:()=>'Infinity Launcher',get_wm_class:()=>'godot'};
     windows.push({meta_window:launcher});
     helper.sync();
     helper._hold();
-    const steam = title=>({get_title:()=>title,get_wm_class:()=>'steam',get_transient_for:()=>null});
     global.display.focus_window = steam('Steam Sign In');
     helper.sync();
     assert.equal(calls.length,2);
-    global.display.focus_window = steam('Steam');
-    helper.sync();
+    const library = steam();
+    helper.sync(library);
+    assert.equal(library.minimized,true);
+    assert.equal(calls.length,2);
+    // Mutter can focus the window after processing unminimize.
+    global.display.focus_window = library;
     helper.sync();
     assert.equal(calls[2], launcher);
+    global.display.focus_window = launcher;
+    helper.sync();
     assert.equal(calls.length,3);
     advance();
-    helper._hold();
-    advance();
+    global.display.focus_window = steam();
     helper.sync();
-    assert.equal(calls.length,4);
+    assert.equal(calls.length,3);
+    assert.equal(global.display.focus_window.minimized,false);
     helper.destroy();
 });

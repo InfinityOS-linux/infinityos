@@ -42,9 +42,12 @@ The beta of `infinityos-shell-extensions` includes **InfinityOS GameHelper**.
 Hold Guide for 750 ms to start Infinity Launcher. GameHelper checks for a
 registered debug build (`eu.infinityos.InfinityLauncher.Debug.desktop`) first,
 then the installed launcher (`eu.infinityos.InfinityLauncher.desktop`).
-With neither installed, it opens Big Picture through the
-[InfinityOS Steam launcher](../../README.md#hdr-in-steam-games) if available.
-A short tap with the launcher closed does nothing.
+GNOME shows **Infinity Launcher is starting…** until the launcher window
+appears or 15 seconds pass. GameHelper never starts Steam on a Guide hold.
+If Steam Input raises its library or Big Picture during startup, GameHelper
+minimizes that window. Sign-in prompts, dialogs and games stay available.
+With neither launcher installed, GameHelper leaves Guide alone. A short tap
+with the launcher closed does nothing in GameHelper.
 
 Hold Steam, Xbox Guide or PS to bring an existing launcher forward. Tap Guide
 during play for Resume and End Game. Ctrl+Shift+G opens GameHub.

@@ -289,14 +289,15 @@ index 0000000..e11b25a
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
 new file mode 100644
-index 0000000..07b5184
+index 0000000..8ac353e
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/fallback.js
-@@ -0,0 +1,202 @@
+@@ -0,0 +1,239 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import Gio from 'gi://Gio';
 +import GioUnix from 'gi://GioUnix';
 +import GLib from 'gi://GLib';
++import Meta from 'gi://Meta';
 +import Shell from 'gi://Shell';
 +import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 +
@@ -304,7 +305,11 @@ index 0000000..07b5184
 +    return /^Infinity Launcher( \(DEBUG\))?$/.test(win?.get_title() ?? '');
 +}
 +
-+const steam = '/usr/libexec/infinityos-steam';
++function isSteamLibrary(win) {
++    return /^(steam|steamwebhelper)$/i.test(win?.get_wm_class() ?? '') &&
++        /^(Steam|Steam Big Picture( Mode)?)$/i.test(win.get_title() ?? '') &&
++        win.get_window_type() === Meta.WindowType.NORMAL && !win.get_transient_for();
++}
 +
 +function launcherApp() {
 +    // Older InfinityApps packages also ship Launcher aliases for the setup tool.
@@ -325,8 +330,7 @@ index 0000000..07b5184
 +function available(launcher) {
 +    return Main.sessionMode.currentMode === 'user' && !Main.sessionMode.isLocked &&
 +        !Main.sessionMode.isGreeter && !GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') &&
-+        (launcher || launcherApp() !== null || (GLib.file_test(steam, GLib.FileTest.IS_EXECUTABLE) &&
-+            GLib.file_test('/usr/bin/steam', GLib.FileTest.IS_EXECUTABLE)));
++        (launcher || launcherApp() !== null);
 +}
 +
 +export class SteamFallback {
@@ -341,7 +345,8 @@ index 0000000..07b5184
 +        global.display.connectObject('notify::focus-window', () => this.sync(), this);
 +        Main.overview?.connectObject?.('showing', () => this.sync(), 'hidden', () => this.sync(), this);
 +        global.display?.connectObject('in-fullscreen-changed', () => this.sync(), this);
-+        global.window_manager?.connectObject('map', () => this.sync(),
++        global.window_manager?.connectObject('map', (_, actor) => this.sync(actor.meta_window),
++            'unminimize', (_, actor) => this.sync(actor.meta_window),
 +            'destroy', () => this.sync(), this);
 +        // Catch client installation, delayed window titles and a minimized
 +        // launcher exiting without changing the focused window.
@@ -352,7 +357,46 @@ index 0000000..07b5184
 +        this.sync();
 +    }
 +
-+    sync() {
++    _stopStarting() {
++        if (this._starting) GLib.Source.remove(this._starting);
++        this._starting = 0;
++    }
++
++    _showStarting(app) {
++        this._stopStarting();
++        const icon = app.get_icon() ?? new Gio.ThemedIcon({name: 'applications-games-symbolic'});
++        const show = () => Main.osdWindowManager.showOne(global.display.get_current_monitor(),
++            icon, 'Infinity Launcher is starting…', null, null);
++        show();
++        // Keep one GNOME OSD visible through a slow debug build. A window
++        // map normally ends the wait. Also check for a delayed title.
++        this._starting = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1100, () => {
++            if (GLib.get_monotonic_time() >= this._next || launcherWindow() ||
++                Main.sessionMode.isLocked || Main.sessionMode.isGreeter) {
++                this._starting = 0;
++                this.sync();
++                return GLib.SOURCE_REMOVE;
++            }
++            show();
++            return GLib.SOURCE_CONTINUE;
++        });
++    }
++
++    _backgroundSteam(win, launcher) {
++        if (this._guardUntil <= GLib.get_monotonic_time() ||
++            Main.actionMode !== Shell.ActionMode.NORMAL || Main.sessionMode.isLocked ||
++            Main.overview.visible || !isSteamLibrary(win))
++            return;
++        // Steam Input also sees the physical button. Cover both the initial
++        // raise and a second one on release, even before Godot maps a window.
++        const focused = win === global.display.focus_window;
++        if (!win.minimized && win.can_minimize()) win.minimize();
++        // An unminimize request can apply focus after the window was
++        // minimized again. Restore input even when it is already hidden.
++        if (focused && launcher) Main.activateWindow(launcher);
++    }
++
++    sync(shown = null) {
 +        const pointer = this._pointer;
 +        const launcher = launcherWindow();
 +        if (this._launcher !== launcher) {
@@ -370,19 +414,10 @@ index 0000000..07b5184
 +                Math.min(this._guardUntil, GLib.get_monotonic_time() + 1500000) : 0;
 +        }
 +        const running = Boolean(launcher && launcher !== this._closing);
-+        // Steam can raise its library on release after a Guide hold. Give
-+        // focus back once, never over a sign-in, a game or another app.
-+        if (running && this._guardUntil > GLib.get_monotonic_time()) {
-+            const win = global.display.focus_window;
-+            if (win && win !== launcher && Main.actionMode === Shell.ActionMode.NORMAL &&
-+                !Main.sessionMode.isLocked && !Main.overview.visible &&
-+                /^(steam|steamwebhelper)$/i.test(win.get_wm_class() ?? '') &&
-+                /^(Steam|Steam Big Picture( Mode)?)$/i.test(win.get_title() ?? '') &&
-+                !win.get_transient_for()) {
-+                this._guardUntil = 0;
-+                Main.activateWindow(launcher);
-+            }
-+        }
++        const locked = Main.sessionMode.isLocked || Main.sessionMode.isGreeter;
++        if (running || locked) this._stopStarting();
++        if (locked || (launcher && !running)) this._guardUntil = 0;
++        this._backgroundSteam(shown ?? global.display.focus_window, running ? launcher : null);
 +        const changed = pointer?.sync(running);
 +        if (changed) {
 +            this._tracked?.disconnectObject(this);
@@ -451,24 +486,25 @@ index 0000000..07b5184
 +        this._next = now + 2500000;
 +        try {
 +            if (overview) Main.overview.hide();
++            if (launcher && launcher === this._closing) return;
++            this._guardUntil = now + 2500000;
++            this._backgroundSteam(global.display.focus_window, null);
 +            if (launcher) {
-+                this._guardUntil = now + 1500000;
-+                if (launcher !== this._closing && global.display.focus_window !== launcher)
++                if (global.display.focus_window !== launcher)
 +                    Main.activateWindow(launcher);
 +                return;
 +            }
 +            const app = launcherApp();
-+            if (app) {
-+                // A debug build can take several seconds to produce its first window.
-+                this._next = now + 15000000;
-+                this._guardUntil = this._next;
-+                app.launch([], global.create_app_launch_context(0, -1));
++            if (!app || !app.launch([], global.create_app_launch_context(0, -1))) {
++                this._guardUntil = this._next = 0;
 +                return;
 +            }
-+            // The InfinityOS Steam wrapper owns runtime setup and the HDR hook.
-+            // The URI works with an existing Steam instance as well as a cold start.
-+            Gio.Subprocess.new([steam, '-gamepadui', 'steam://open/bigpicture'], Gio.SubprocessFlags.NONE);
++            this._next = now + 15000000;
++            this._guardUntil = this._next;
++            this._showStarting(app);
 +        } catch (error) {
++            this._guardUntil = this._next = 0;
++            this._stopStarting();
 +            console.warn('Infinity GameHelper: ' + error.message);
 +        }
 +    }
@@ -484,6 +520,7 @@ index 0000000..07b5184
 +    }
 +
 +    destroy() {
++        this._stopStarting();
 +        this._tracked?.disconnectObject(this);
 +        this._launcher?.disconnectObject?.(this._lifetime);
 +        this._launcher = this._closing = null;
@@ -1090,7 +1127,7 @@ index 0000000..8e83651
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 new file mode 100644
-index 0000000..d07f764
+index 0000000..0697922
 --- /dev/null
 +++ b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/metadata.json
 @@ -0,0 +1,7 @@
@@ -1099,7 +1136,7 @@ index 0000000..d07f764
 +  "name": "InfinityOS GameHelper",
 +  "description": "Controller shortcuts above desktop windows, mouse mode and an on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
 +  "shell-version": ["51"],
-+  "version": 6
++  "version": 7
 +}
 diff --git a/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js b/packages/infinityos-shell-extensions/root/usr/share/gnome-shell/extensions/launcher@infinityos.eu/pointer.js
 new file mode 100644
