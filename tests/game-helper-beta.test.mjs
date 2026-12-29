@@ -208,7 +208,7 @@ function inputContext() {
     const pointer = vm.runInNewContext(source + '\nnew PadPointer()',
         {global, Main, GLib:{getenv:()=>null}, Keyboard, ControllerHints,
             Meta:{WindowType:{NORMAL:0,DIALOG:1,MODAL_DIALOG:2}},
-            Shell:{ActionMode:{NORMAL:1},WindowTracker:{get_default:()=>({get_window_app:()=>null})}}});
+            Shell:{ActionMode:{NORMAL:1,OVERVIEW:2},WindowTracker:{get_default:()=>({get_window_app:()=>null})}}});
     const focus = (w, running=true) => { global.display.focus_window = w; pointer.sync(running); return pointer.mode; };
     return {Main, pointer, win, focus, calls};
 }
@@ -556,7 +556,7 @@ test('hotplug banner is debounced across transient loss and independent of windo
 import runpy, sys
 c = runpy.run_path(sys.argv[1])['Connections']()
 assert c.update({1:'xbox'}, 0) == []
-assert c.update({1:'xbox'}, 1) == []
+assert c.update({1:'xbox'}, 1) == ['xbox']
 pads = {1:'xbox','steam':'steam'}
 assert c.update(pads, 2) == []
 assert c.update(pads, 2.7) == ['steam']
@@ -566,6 +566,9 @@ assert c.update({}, 7) == []
 assert c.update({3:'ps5'}, 8) == []
 assert c.update({3:'ps5'}, 9) == ['ps5']
 assert c.update({3:'ps5'}, 11) == []
+assert c.update({}, 14) == []
+assert c.update(pads, 15) == []
+assert c.update(pads, 16) == ['xbox','steam']
 `, join(extension,'guide.py')]);
 });
 
@@ -581,7 +584,7 @@ test('connection notice follows physical labels and never interpolates unknown m
     assert.equal(card('constructor'),null);
 });
 
-test('one connection notice on the desktop, none in launcher, games or lock screen', () => {
+test('connection notices work across the unlocked session without requiring the launcher', () => {
     const {helper,global,windows,sessionMode} = setup({'eu.infinityos.InfinityLauncher.desktop':'launcher'});
     const shown = [];
     helper._notice = {show:m=>shown.push(m), destroy(){}};
@@ -594,6 +597,100 @@ test('one connection notice on the desktop, none in launcher, games or lock scre
     global.display.focus_window = null;
     windows.push({meta_window:{get_title:()=>'Infinity Launcher'}});
     helper._connected('ps5');
-    assert.deepEqual(shown, ['ps5']);
+    assert.deepEqual(shown, ['ps5','xbox','ps5']);
+    const standalone = setup();
+    standalone.helper._notice = helper._notice;
+    standalone.helper._connected('steam');
+    assert.equal(shown.at(-1),'steam');
+    standalone.helper.destroy();
     helper.destroy();
+});
+
+test('empty desktop and overview support manual pointing without a tutorial', () => {
+    const {pointer, focus, win, Main} = inputContext();
+    assert.equal(focus(null, false), 'desktop');
+    assert.equal(pointer.wantsHints, false);
+    Main.overview.visible = true;
+    Main.actionMode = 2;
+    assert.equal(focus(win('editor','File')), 'desktop');
+    assert.equal(pointer.wantsHints, false);
+    Main.sessionMode.isLocked = true;
+    assert.equal(focus(null), 'off');
+});
+
+test('manual mouse mode follows desktop focus but never carries a click or enters a game', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy,sys
+m = runpy.run_path(sys.argv[1])
+change = m['next_pointer']
+p = change(None, 'manual', False)
+zero = (0,0,0,0)
+p.step(1, set(), zero, 0)
+p.step(1, {m['VIEW']}, zero, 1)
+assert p.step(1, {m['VIEW']}, zero, 2.1)==['on']
+p = change(p, 'desktop', False)
+assert p.active and p.announced and not p.hints
+assert p.step(1, {m['A']}, zero, 3)==[]
+assert p.step(1, set(), zero, 4)==[]
+assert p.step(1, {m['A']}, zero, 5)==['left']
+assert change(p, 'off', False) is None
+assert not change(change(None,'auto',True),'manual',False).active
+`, join(extension,'guide.py')]);
+});
+
+test('a live Steam controller uses gamepad bindings on desktop and releases them for games', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy,sys
+m = runpy.run_path(sys.argv[1])
+desktop=m['SteamDesktop']()
+events=[]
+desktop.update.__func__.__globals__['steam_client'] = lambda: 'client'
+desktop.send=lambda client, app: events.append((client,app)) or True
+def sample(t,keys=(),active=True):
+    desktop.update(active, {'physical':(None,'steam',set(keys),())}, t)
+desktop.update(True, {}, 0)
+sample(1,active=False)
+assert not events
+sample(2)
+sample(3)
+sample(6)
+assert events == [('client',241100)]*2
+sample(7,[6])
+sample(8,[6])
+sample(8.1)
+sample(8.4)
+assert events == [('client',241100)]*3
+sample(9,active=False)
+sample(10,active=False)
+assert events[-1]==('client',0) and len(events)==4
+sample(11)
+desktop.update(True, {}, 11.1)
+assert events[-1]==('client',241100)
+desktop.update(True, {}, 12.2)
+assert events[-1]==('client',0)
+`,join(extension,'guide.py')]);
+});
+
+test('SDL hotplug queue is pumped before enumerating newly connected pads', () => {
+    execFileSync('python3', ['-I', '-c', `
+import runpy,sys
+g=runpy.run_path(sys.argv[1])
+class SDL:
+    ready=False
+    def SDL_PumpEvents(self): self.ready=True
+    def SDL_FlushEvents(self, start, end): assert self.ready
+    def SDL_GetGamepads(self, count):
+        assert self.ready
+        count._obj.value=1
+        return [13]
+    def SDL_OpenGamepad(self, ident): return 7
+    def SDL_GetGamepadVendor(self, pad): return 0x28de
+    def SDL_GetGamepadProduct(self, pad): return 0x1304
+    def SDL_GetGamepadType(self, pad): return 0
+    def SDL_GetGamepadName(self, pad): return b'Wireless Steam Controller'
+    def SDL_free(self, ids): pass
+pads={}
+g['discover'](SDL(),pads)
+assert pads[13][2]=='steam'
+`, join(extension,'guide.py')]);
 });

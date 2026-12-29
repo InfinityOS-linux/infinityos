@@ -17,8 +17,12 @@ cannot be resolved. In either case, or to reinstall after removal, run
 GNOME adds the icon once on first login or first launch. Unpinning survives upgrades.
 GameHelper prefers that desktop ID, falling back to the debug app when absent.
 Hold PS, Xbox or Steam for about a second to start or focus the launcher.
-On the desktop, connecting a controller shows the matching mouse and keyboard
-shortcuts once. The full tutorial is reserved for launcher sessions. Sign out and
+Each controller connection shows a short card with the matching shortcuts,
+including controllers already connected at login. Hold View or Share for one
+second to toggle mouse mode. Use View + X or the equivalent shown on the card
+for the keyboard. Desktop shortcuts work with the launcher closed. GameHelper
+uses the gamepad profile while handling a Steam Controller on the desktop and
+releases it for gameplay. The full tutorial is reserved for launcher sessions. Sign out and
 back in after updating GameHelper. A locally installed extension with the same
 UUID takes precedence over the system copy.
 

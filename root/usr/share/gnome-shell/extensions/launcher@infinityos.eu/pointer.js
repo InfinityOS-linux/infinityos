@@ -13,10 +13,14 @@ const game = /^(steam_app_\d+|gamescope|gamescope-session|unityplayer)$/i;
 const prompt = /\b(sign[ -]?in|log[ -]?in|authentication|verify|verification|account linking|link account|cloud (sync|conflict)|installer|setup|eula|license agreement|zaloguj|logowanie|uwierzytelnianie|instalator)\b/i;
 
 function modeFor(win, running) {
-    if (!win || Main.sessionMode.currentMode !== 'user' || Main.sessionMode.isLocked ||
-        Main.sessionMode.isGreeter || Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL ||
-        GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') || win.is_fullscreen())
+    if (Main.sessionMode.currentMode !== 'user' || Main.sessionMode.isLocked ||
+        Main.sessionMode.isGreeter || GLib.getenv('INFINITYOS_TV_EXIT_REQUEST'))
         return 'off';
+    if (Main.overview.visible)
+        return Main.actionMode === Shell.ActionMode.OVERVIEW ? 'desktop' : 'off';
+    if (Main.actionMode !== Shell.ActionMode.NORMAL) return 'off';
+    if (!win || win.get_window_type() === Meta.WindowType.DESKTOP) return 'desktop';
+    if (win.is_fullscreen()) return 'off';
     const title = win.get_title() ?? '';
     const id = win.get_wm_class() ?? '';
     const type = win.get_window_type();
@@ -61,7 +65,11 @@ export class PadPointer {
     }
 
     get wantsHints() {
-        return this._running && this.mode !== 'off' && !this._dismissed.has(this.window);
+        return this._running && ['auto', 'manual'].includes(this.mode) && !this._dismissed.has(this.window);
+    }
+
+    _monitor() {
+        return this.mode === 'desktop' ? global.display.get_current_monitor() : this.window.get_monitor();
     }
 
     _hideHints() {
@@ -105,7 +113,7 @@ export class PadPointer {
             this._closeKeyboard();
             return;
         }
-        Main.layoutManager.keyboardIndex = this.window.get_monitor();
+        Main.layoutManager.keyboardIndex = this._monitor();
         let actor = Main.keyboard.keyboardActor ?? this._temporary;
         if (!actor) {
             actor = new Keyboard();
@@ -150,7 +158,7 @@ export class PadPointer {
             return;
         }
         if (action === 'dismiss') {
-            this._dismissed.add(this.window);
+            if (this.window && this.mode !== 'desktop') this._dismissed.add(this.window);
             this._hideHints();
             return;
         }
@@ -166,7 +174,7 @@ export class PadPointer {
             if (action === 'off')
                 this.reset();
             const key = {ps4: '□', ps5: '□', switch: 'Y'}[this._model] ?? 'X';
-            Main.osdWindowManager.showOne(this.window.get_monitor(),
+            Main.osdWindowManager.showOne(this._monitor(),
                 new Gio.ThemedIcon({name: 'input-mouse-symbolic'}),
                 action === 'on' ? `Mouse mode  ·  ${key}  Keyboard` : 'Mouse mode off', null, null);
             return;

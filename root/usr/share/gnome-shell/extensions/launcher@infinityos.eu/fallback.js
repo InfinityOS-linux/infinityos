@@ -49,7 +49,8 @@ export class SteamFallback {
         this._guardUntil = 0;
         Main.sessionMode.connectObject('updated', () => this.sync(), this);
         global.display.connectObject('notify::focus-window', () => this.sync(), this);
-        Main.overview?.connectObject?.('showing', () => this.sync(), 'hidden', () => this.sync(), this);
+        Main.overview?.connectObject?.('showing', () => this.sync(), 'shown', () => this.sync(),
+            'hidden', () => this.sync(), this);
         global.display?.connectObject('in-fullscreen-changed', () => this.sync(), this);
         global.window_manager?.connectObject('map', (_, actor) => this.sync(actor.meta_window),
             'unminimize', (_, actor) => this.sync(actor.meta_window),
@@ -122,7 +123,7 @@ export class SteamFallback {
         const running = Boolean(launcher && launcher !== this._closing);
         const locked = Main.sessionMode.isLocked || Main.sessionMode.isGreeter;
         if (running || locked) this._stopStarting();
-        if (locked || running || Main.overview.visible || global.display.focus_window?.is_fullscreen?.())
+        if (locked)
             this._notice?.destroy();
         if (locked || (launcher && !running)) this._guardUntil = 0;
         this._backgroundSteam(shown ?? global.display.focus_window, running ? launcher : null);
@@ -135,7 +136,8 @@ export class SteamFallback {
         }
         // Steam Input can consume Guide while a game or the launcher has
         // focus. Keep listening across focus changes, including fullscreen.
-        if ((!pointer || pointer.mode === 'off') && !available(running)) {
+        if (locked || Main.sessionMode.currentMode !== 'user' || GLib.getenv('INFINITYOS_TV_EXIT_REQUEST') ||
+            (!pointer && !available(running))) {
             this._stop();
             this._next = 0;
             return;
@@ -148,7 +150,10 @@ export class SteamFallback {
             }
             if (GLib.get_monotonic_time() < this._retryAt) return;
             const flags = Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE;
-            const child = Gio.Subprocess.new(['/usr/bin/python3', '-I', this._path + '/guide.py'], flags);
+            const local = this._path + '/guide.py';
+            const worker = GLib.file_test(local, GLib.FileTest.IS_REGULAR)
+                ? local : '/usr/share/gnome-shell/extensions/launcher@infinityos.eu/guide.py';
+            const child = Gio.Subprocess.new(['/usr/bin/python3', '-I', worker], flags);
             this._child = child;
             this._configure();
             const input = new Gio.DataInputStream({base_stream: child.get_stdout_pipe()});
@@ -159,7 +164,7 @@ export class SteamFallback {
                 catch { /* The worker may have gone away during logout. */ }
                 if (!line) {
                     this._stop();
-                    this._retryAt = GLib.get_monotonic_time() + 15000000;
+                    this._retrySoon();
                     return;
                 }
                 read();
@@ -170,9 +175,19 @@ export class SteamFallback {
             read();
         } catch (error) {
             this._stop();
-            this._retryAt = GLib.get_monotonic_time() + 15000000;
+            this._retrySoon();
             console.warn('Infinity GameHelper: ' + error.message);
         }
+    }
+
+    _retrySoon() {
+        if (this._retry) return;
+        this._retryAt = GLib.get_monotonic_time() + 2000000;
+        this._retry = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+            this._retry = this._retryAt = 0;
+            this.sync();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _configure() {
@@ -184,9 +199,10 @@ export class SteamFallback {
     }
 
     _connected(model) {
-        // The launcher already animates its own connection indicator.
-        if (!available(false) || launcherWindow() || Main.overview.visible ||
-            Main.actionMode !== Shell.ActionMode.NORMAL || global.display.focus_window?.is_fullscreen?.())
+        // The short connection card belongs to the whole desktop session.
+        // Only the larger pointer tutorial depends on a launcher window.
+        if (Main.sessionMode.currentMode !== 'user' || Main.sessionMode.isLocked ||
+            Main.sessionMode.isGreeter || GLib.getenv('INFINITYOS_TV_EXIT_REQUEST'))
             return;
         this._notice?.show(model);
     }
@@ -239,6 +255,7 @@ export class SteamFallback {
     }
 
     destroy() {
+        if (this._retry) GLib.Source.remove(this._retry);
         this._stopStarting();
         this._tracked?.disconnectObject(this);
         this._launcher?.disconnectObject?.(this._lifetime);
