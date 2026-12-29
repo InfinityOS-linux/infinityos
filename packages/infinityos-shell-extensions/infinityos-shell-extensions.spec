@@ -18,6 +18,8 @@ Requires:       python3-tomlkit
 Requires:       python3-websockets >= 15
 Requires:       pulseaudio-utils
 Requires:       SDL3
+# Install alongside GameHelper on the first desktop upgrade. Keep it removable.
+Recommends:     infinity-game-launcher-beta(x86-64)
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
@@ -86,6 +88,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+/usr/share/gnome-shell/extensions/launcher@infinityos.eu/
 /usr/libexec/infinityos-game-overlay/
 /usr/libexec/infinityos-share.py
 /usr/share/infinityos/smoked-share.svg
