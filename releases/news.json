@@ -1,5 +1,30 @@
 [
   {
+    "id": "2026-12-29-chroma-installer",
+    "date": "2026-12-29",
+    "title": "Meet the Chroma installer",
+    "summary": "We’ve merged Chroma into the official InfinityOS 2.1 x64 image build. One download now covers the new wizard and the familiar Anaconda installer. ARM64 keeps its existing installer.",
+    "buildSha": "6d24530c3422621fa3cabb148842a1d04c0f59e9",
+    "changes": [
+      {
+        "title": "From the live desktop to your account",
+        "text": "Chroma opens automatically. Choose a language and keyboard, select a drive and set your username, password and avatar. You can use a controller to navigate. During installation, the current task stays visible below a series of short messages."
+      },
+      {
+        "title": "See what will change on disk",
+        "text": "Format drive erases the entire selected disk. Automatic looks for at least 40 GiB of continuous unallocated space. Custom lets you choose the region, size and an optional home partition. Check the drive name, size and serial number before confirming."
+      },
+      {
+        "title": "One USB drive, two installers",
+        "text": "Use a USB drive of at least 16 GB for x64. With Secure Boot on, Chroma uses signed GRUB. With it off, you get the rEFInd menu and can also open Anaconda from the grayscale Legacy Installer shortcut below Install OS."
+      },
+      {
+        "title": "Already running InfinityOS?",
+        "text": "You can keep your current installation. The new wizard is for fresh installs. The old beta download address now takes you to the main download page."
+      }
+    ]
+  },
+  {
     "id": "2026-12-26-steam-hdr-gamehub-and-glass",
     "date": "2026-12-26",
     "title": "Steam and HDR fixes, smoother GameHub tabs and Infinity Glass",
