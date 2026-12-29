@@ -11,7 +11,13 @@ stage() {
     local title=$1
     shift
     printf 'Launcher Beta: %s\n' "$title"
-    "$@" >/dev/null 2>&1 || { printf 'Failed at %s\n' "$title" >&2; exit 1; }
+    if ! "$@" > /tmp/launcher-stage.log 2>&1; then
+        printf 'Failed at %s\n' "$title" >&2
+        if [ -x /usr/bin/python3 ]; then
+            python3 -I /diagnose.py < /tmp/launcher-stage.log 2>/dev/null || :
+        fi
+        exit 1
+    fi
 }
 stage 'prepare source' cp -a /src/. /work/
 stage 'refresh packages' apt-get update
@@ -21,7 +27,7 @@ stage 'install build tools' apt-get install -y --no-install-recommends \
     libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1 libasound2 libpulse0 \
     libglib2.0-0 libnspr4 libnss3 libxcomposite1 libcups2 libdbus-1-3 libdrm2 \
     libegl1 libxdamage1 libxfixes3 libgbm1 libatk-bridge2.0-0 libgtk-3-0 libxss1 \
-    libxcb-cursor0 libxkbcommon-x11-0 libxtst6 libxshmfence1 libvulkan1
+    libxcb-cursor0 libxkbcommon-x11-0 libxtst6 libxshmfence1 libvulkan1 libx11-xcb1 libxkbfile1 libopengl0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 dbus-x11 xdg-utils
 stage 'install pinned Rust components' rustup component add clippy rustfmt
 stage 'download pinned engine' python3 tools/dev.py fetch-godot
 stage 'build test fixtures' python3 tools/dev.py build-fixtures

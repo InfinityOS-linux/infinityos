@@ -88,6 +88,16 @@ class TestLauncherImport(unittest.TestCase):
         with patch.dict('os.environ', GITLAB_LAUNCHER_TOKEN='example'), patch.dict(importer, urlopen=open_request):
             self.assertEqual(importer['get']('/repository/archive.tar.gz'), b'fixture')
 
+    def test_failure_diagnostics_never_repeat_private_log_lines(self):
+        diagnose = runpy.run_path(ROOT / 'packages/launcher/diagnose.py')
+        message = diagnose['summary'](['+ cargo test --private', 'private text',
+            '  File "/work/private.py", line 19', 'FAIL: private_test (private)',
+            'ImportError: libprivate.so.5: cannot open shared object file'])
+        self.assertIn('cargo test', message)
+        self.assertIn('line 19', message)
+        self.assertIn('ImportError', message)
+        self.assertNotIn('private', message)
+
     def test_no_secret_no_request(self):
         with patch.dict('os.environ', clear=True), self.assertRaisesRegex(RuntimeError, 'GITLAB_LAUNCHER_TOKEN'):
             importer['get']('/repository/archive.tar.gz')

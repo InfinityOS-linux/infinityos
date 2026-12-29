@@ -94,6 +94,7 @@ jobs:
           docker run --rm --security-opt=no-new-privileges -w /work \
             -e REVISION -e BUILD_NUMBER \
             -v "$RUNNER_TEMP/launcher-private:/src:ro" \
+            -v "$PWD/packages/launcher/diagnose.py:/diagnose.py:ro" \
             -v "$PWD/packages/launcher/build.sh:/build.sh:ro" \
             -v "$PWD/.build/launcher-import:/output" \
             rust:1.95.0-bookworm bash /build.sh
