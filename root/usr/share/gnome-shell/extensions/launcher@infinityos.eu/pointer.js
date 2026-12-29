@@ -28,6 +28,14 @@ function modeFor(win, running) {
 
     const parent = win.get_transient_for()?.get_wm_class() ?? '';
     const related = store.test(id) || store.test(parent) || game.test(parent);
+    // Unity's resolution picker can be a normal Proton window with the
+    // same Steam class as the game. Stop forwarding as soon as Play
+    // changes the title, even when the game reuses the same window.
+    const steamApp = /^steam_app_\d+$/i.test(id);
+    const picker = /\sConfiguration\s*$/i.test(title) &&
+        (steamApp || /^(unityplayer|unitywndclass|wine|.+\.exe)$/i.test(id));
+    if ((picker || (steamApp && dialog)) && !win.is_monitor_sized())
+        return running ? 'auto' : 'manual';
     if (running && dialog && (related || (game.test(id) && prompt.test(title))))
         return 'auto';
     if (game.test(id))

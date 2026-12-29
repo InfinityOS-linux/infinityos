@@ -227,6 +227,27 @@ test('recognized prompts use mouse mode, games and the launcher do not', () => {
     assert.equal(focus(win('steam','Sign In')),'off');
 });
 
+test('Unity configuration gets a guide before Play, never over the game', () => {
+    const {pointer, calls, focus, win} = inputContext();
+    const title = '8 Bit Bayonetta Configuration';
+    const picker = win('steam_app_567090', title);
+    assert.equal(focus(picker, false), 'manual');
+    assert.equal(pointer.wantsHints, false);
+    assert.equal(focus(picker), 'auto');
+    const before = pointer.epoch;
+    pointer.handle(before + ' pad steam');
+    assert.deepEqual(calls, [['show', 'steam', 1]]);
+    picker.get_title = () => '8 Bit Bayonetta';
+    assert.equal(focus(picker), 'off');
+    pointer.handle(before + ' keyboard');
+    assert.deepEqual(calls, [['show', 'steam', 1], 'hide']);
+    assert.equal(focus(win('8BB.exe', title)), 'auto');
+    assert.equal(focus(win('steam_app_567090', 'Graphics', 1)), 'auto');
+    assert.equal(focus({...win('steam_app_567090', title), is_monitor_sized:()=>true}), 'off');
+    assert.equal(focus({...win('steam_app_567090', title), is_fullscreen:()=>true}), 'off');
+    assert.equal(focus(win('gamescope', title)), 'off');
+});
+
 test('keyboard uses the focused monitor and stale actions cannot reach another window', () => {
     const {Main, pointer, win, focus, calls} = inputContext();
     focus(win('steam','Sign In'));
