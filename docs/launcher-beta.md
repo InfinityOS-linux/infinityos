@@ -25,14 +25,15 @@ UUID takes precedence over the system copy.
 ## Build and update path
 
 GitLab remains the private source of the launcher. GitHub Actions reads the
-head of `matul/infinity-launcher` on `feature/heroic-parity` and downloads the
-archive by full commit ID. No GitLab runner, GitHub source mirror or GitLab job
+head of `matul/infinity-launcher` on `master` and downloads the archive by full
+commit ID. Merge launcher releases into that branch for the next scheduled
+check. No GitLab runner, GitHub source mirror or GitLab job
 artifacts are needed. Restrict changes to that branch to trusted release
 maintainers. Its code runs during builds and ships to users.
 
 Configure `GITLAB_LAUNCHER_TOKEN` in the InfinityOS Actions repository secrets
 using a GitLab project token with Reporter access and only `read_api`. Renew it
-before expiration. Only main and pushes to the exact `review/launcher-beta`
+before expiration. Only InfinityOS main and pushes to the exact `review/launcher-beta`
 branch run this integration. Pull requests and other review branches skip it.
 The integration preview builds and verifies the pair without uploading or
 signing it. Only main can sign and publish.
