@@ -2,7 +2,7 @@ import io
 import json
 from pathlib import Path
 import runpy
-import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,61 +13,84 @@ importer = runpy.run_path(ROOT / 'packages/launcher/import.py')['main'].__global
 
 
 class TestLauncherImport(unittest.TestCase):
-    def setUp(self):
-        self.pipeline = dict(ref=importer['REF'], id=123, sha='a' * 40, status='success', source='push')
-        self.jobs = [dict(name=name, id=index, ref=importer['REF'], pipeline=dict(id=123),
-                          status='success', commit=dict(id=self.pipeline['sha']))
-                     for index, name in enumerate(importer['JOBS'], 1)]
+    sha = 'a' * 40
 
-    def api(self, path, limit=None):
-        if path.startswith('/pipelines?'):
-            self.assertIn('source=push', path)
-            self.assertIn('ref=feature%2Fheroic-parity', path)
-            return json.dumps([self.pipeline]).encode()
-        return {
-            '/pipelines/123': json.dumps(self.pipeline).encode(),
-            '/pipelines/123/jobs?per_page=100': json.dumps(self.jobs).encode(),
-            '/jobs/1/artifacts/rpm/launcher.rpm': b'launcher',
-            '/jobs/2/artifacts/rpm/engine.rpm': b'engine',
-        }[path]
+    def test_selects_exact_branch_and_validates_revision(self):
+        branch = dict(name=importer['REF'], commit=dict(id=self.sha))
+        with patch.dict(importer, get=lambda path: json.dumps(branch) if
+                        path == '/repository/branches/feature%2Fheroic-parity' else b'{}'):
+            self.assertEqual(importer['latest'](), self.sha)
+            for key, value in [('name', 'main'), ('commit', {'id': self.sha + '\nother=bad'})]:
+                with patch.dict(branch, {key: value}), self.assertRaises(ValueError):
+                    importer['latest']()
 
-    def test_schedule_detects_only_newer_builds(self):
-        with patch.dict(importer, get=self.api), patch.object(sys, 'argv', ['import.py', 'check']):
-            for published in (0, 122, 123, 124):
-                with patch.dict(importer, published=lambda: published), patch('sys.stdout', new=io.StringIO()) as out:
-                    if published > 123:
-                        with self.assertRaisesRegex(ValueError, 'roll back'):
-                            importer['main']()
-                    else:
-                        importer['main']()
-                        self.assertEqual(out.getvalue().splitlines(),
-                                         ['pipeline=123', 'changed=' + str(published < 123).lower()])
-
-    def test_no_other_ref_or_source(self):
-        for key, value in [('source', 'web'), ('ref', 'main'), ('status', 'failed'),
-                           ('sha', 'unknown'), ('id', -1)]:
+    def test_schedule_keeps_existing_build_until_source_changes(self):
+        for previous, changed, build in [(None, True, 123), ((120, 'b'*40, '1.0.0'), True, 123),
+                                         ((120, self.sha, '1.0.0'), False, 120)]:
+            with patch.dict(importer, latest=lambda: self.sha, published=lambda: previous), \
+                    patch('sys.stdout', new=io.StringIO()) as out:
+                importer['plan'](123, False)
+                self.assertEqual(out.getvalue().splitlines()[:3],
+                                 ['revision=' + self.sha, 'changed=' + str(changed).lower(), f'build={build}'])
+        with patch.dict(importer, latest=lambda: self.sha, published=lambda: (124, self.sha, '1.0.0')):
             with self.assertRaises(ValueError):
-                importer['check_pipeline']({**self.pipeline, key: value})
+                importer['plan'](123, False)
+            with patch('sys.stdout', new=io.StringIO()) as out:
+                importer['plan'](123, True)
+                self.assertIn('changed=true', out.getvalue())
 
-    def test_consistent_artifact_pair(self):
-        with tempfile.TemporaryDirectory() as work, patch.dict(importer, get=self.api):
-            folder = Path(work) / 'pair'
-            importer['fetch'](123, folder)
-            self.assertEqual((folder / 'revision').read_text().strip(), self.pipeline['sha'])
-            for kind in ('launcher', 'engine'):
-                self.assertEqual((folder / f'{kind}.rpm').read_bytes(), kind.encode())
+    def test_marker_rejects_malformed_or_extra_values(self):
+        for marker in ['12 a 1.0.2\n', f'12 {self.sha} 1.0.0\nbad=true\n', '123\n']:
+            with patch.dict(importer, urlopen=lambda *a, **k: io.BytesIO(marker.encode())), \
+                    self.assertRaises(ValueError):
+                importer['published']()
 
-    def test_rejects_mixed_jobs(self):
-        with tempfile.TemporaryDirectory() as work, patch.dict(importer, get=self.api):
-            for key, value in [('ref', 'other'), ('pipeline', {'id': 42}), ('status', 'failed'),
-                               ('commit', {'id': 'b' * 40})]:
-                with patch.dict(self.jobs[1], {key: value}), self.assertRaises(ValueError):
-                    importer['fetch'](123, Path(work) / key)
-                self.assertFalse((Path(work) / key / 'revision').exists())
+    def archive(self, extra=None):
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode='w:gz') as archive:
+            for name in ['Cargo.lock', 'tools/dev.py', 'packaging/rpm/build.py']:
+                item = tarfile.TarInfo('launcher-abc/' + name)
+                item.size = 3
+                item.mode = 0o755
+                archive.addfile(item, io.BytesIO(b'foo'))
+            if extra:
+                archive.addfile(extra)
+        return data.getvalue()
+
+    def test_fetch_pinned_archive_without_pipeline(self):
+        def get(path, limit):
+            self.assertEqual(path, '/repository/archive.tar.gz?sha=' + self.sha)
+            return self.archive()
+        with tempfile.TemporaryDirectory() as work, patch.dict(importer, get=get):
+            dest = Path(work) / 'private'
+            importer['fetch'](self.sha, dest)
+            self.assertEqual((dest / 'tools/dev.py').read_bytes(), b'foo')
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o700)
+
+    def test_rejects_archive_escape_links_and_multiple_roots(self):
+        link = tarfile.TarInfo('launcher-abc/link')
+        link.type = tarfile.SYMTYPE
+        link.linkname = 'Cargo.lock'
+        for extra in [tarfile.TarInfo('/absolute'), tarfile.TarInfo('launcher-abc/../bad'),
+                      tarfile.TarInfo('second-root/bad'), link]:
+            with tempfile.TemporaryDirectory() as work, patch.dict(importer, get=lambda *a: self.archive(extra)):
+                with self.assertRaises(ValueError):
+                    importer['fetch'](self.sha, Path(work) / 'private')
+                self.assertFalse((Path(work) / 'bad').exists())
+
+    def test_token_not_forwarded_to_archive_redirects(self):
+        def open_request(request, timeout):
+            self.assertEqual(request.get_header('Private-token'), 'example')
+            self.assertFalse(request.headers)
+            response = io.BytesIO(b'fixture')
+            response.url = request.full_url
+            return response
+        with patch.dict('os.environ', GITLAB_LAUNCHER_TOKEN='example'), patch.dict(importer, urlopen=open_request):
+            self.assertEqual(importer['get']('/repository/archive.tar.gz'), b'fixture')
 
     def test_no_secret_no_request(self):
         with patch.dict('os.environ', clear=True), self.assertRaisesRegex(RuntimeError, 'GITLAB_LAUNCHER_TOKEN'):
-            importer['get']('/pipelines')
+            importer['get']('/repository/archive.tar.gz')
 
     def test_desktop_profiles_only_x86(self):
         profiles = ElementTree.parse(ROOT / 'teams/workstation.xml')

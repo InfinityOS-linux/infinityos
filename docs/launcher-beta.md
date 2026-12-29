@@ -22,42 +22,46 @@ shortcuts once. The full tutorial is reserved for launcher sessions. Sign out an
 back in after updating GameHelper. A locally installed extension with the same
 UUID takes precedence over the system copy.
 
-## Before merging the distribution change
+## Build and update path
 
-1. Restrict changes to the GitLab project `matul/infinity-launcher` branch
-   `feature/heroic-parity`, including its CI definition and runners, to trusted
-   release maintainers. Code from that branch will run on users' computers.
-   Confirm that the latest successful push retains both job artifacts and that
-   the public payload, licenses and corresponding source are ready for release.
-2. Configure **GITLAB_LAUNCHER_TOKEN** in the InfinityOS GitHub Actions repository
-   secrets. Use a project-scoped read-only token with Reporter access and
-   `read_api`. Keep the latest successful artifacts available beyond their normal
-   expiration. No GitHub signing credentials belong in GitLab.
-3. Check both jobs on the approved push. The `bootstrap` job exports
-   `rpm/launcher.rpm` with release `1.infinityos.<pipeline ID>`. The
-   `launcher-engine` job exports `rpm/engine.rpm`. Keep app versions
-   nondecreasing. To upgrade Godot, update the pinned version, release and binary
-   digest in the launcher packaging and in `packages/launcher/import.py` together.
+GitLab remains the private source of the launcher. GitHub Actions reads the
+head of `matul/infinity-launcher` on `feature/heroic-parity` and downloads the
+archive by full commit ID. No GitLab runner, GitHub source mirror or GitLab job
+artifacts are needed. Restrict changes to that branch to trusted release
+maintainers. Its code runs during builds and ships to users.
 
-## Update path
+Configure `GITLAB_LAUNCHER_TOKEN` in the InfinityOS Actions repository secrets
+using a GitLab project token with Reporter access and only `read_api`. Renew it
+before expiration. Only main and pushes to the exact `review/launcher-beta`
+branch run this integration. Pull requests and other review branches skip it.
+The integration preview builds and verifies the pair without uploading or
+signing it. Only main can sign and publish.
 
-Only the main branch imports private artifacts or signs RPMs. Review branches run
-the source tests without the GitLab secret. On main the repository workflow checks
-for new successful push pipelines every two hours and on each repository build.
-The daily Fedora desktop check keeps its own schedule. The x86_64
-`launcher-build` marker records the published pipeline number for scheduling.
-A check that finds no changes skips the scheduled rebuild.
+The workflow checks every two hours on main and on each repository build.
+The daily Fedora desktop check keeps its own schedule. The launcher job
+extracts regular files in the runner's temporary directory. A disposable
+container receives the source, commit ID and Actions run number. It runs the
+launcher checks, builds the release, tests relocation and creates two RPMs.
+The GitLab secret is scoped to the API steps. Compiler and test output is
+discarded. Public logs identify the failing stage. Reproduce failures locally
+from the same revision using the steps in `packages/launcher/build.sh`.
+No source archives, build caches or private logs are uploaded.
 
-The import job checks both job IDs against one pipeline and commit. A separate
-step checks the package headers, file list, executable modes, pinned engine, app
-revision and release before the signing job runs. The publisher requires both
-packages, signs the RPMs and repository metadata, and includes them only in the
-normal x86_64 repository. A missing token, expired artifact, invalid pair or lower
-pipeline ID stops publication. The previous published repository remains in use.
-After fixing a failed import, rerun the repository workflow on main.
+A separate Fedora container checks headers, files, executable modes, pinned
+engine, revision and release. A new launcher build uses
+`1.infinityos.<GitHub workflow run number>`. The x86_64 `launcher-build`
+marker stores the build number, commit ID and version. If the commit is
+unchanged, other OS updates reuse the published RPMs after verifying their
+signatures and payloads. Missing credentials, malformed archives, failed
+checks, downgrades and invalid signatures stop publication. Fix the issue
+and start a new workflow run on main. The previous repository remains live.
+
+Keep app versions nondecreasing. To upgrade Godot, update the version,
+release and binary digest in the private launcher packaging and in
+`packages/launcher/import.py` together. Review the public binary payload,
+licenses and corresponding source before enabling distribution.
 
 Verify the signed repository before building the first image. On an existing
 x86_64 system, check that `dnf upgrade --assumeno` proposes the launcher and
 engine with the desktop update. Confirm the next approved push appears in
-InfinityUpdater and leaves a manually removed dock icon unpinned. The x86_64 ISO verifier also checks both RPMs, the executable, icon and
-desktop file.
+InfinityUpdater and leaves a manually removed dock icon unpinned. The x86_64 ISO verifier also checks both RPMs, the executable, icon and desktop file.

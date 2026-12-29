@@ -94,7 +94,10 @@ for arch in aarch64 x86_64; do
       if [[ $component == beta ]]; then
         launcher_release=$(rpm -qp --qf '%{RELEASE}' "${launcher_rpms[0]}")
         [[ $launcher_release =~ ^1\.infinityos\.([1-9][0-9]*)$ ]] || exit 1
-        printf '%s\n' "${BASH_REMATCH[1]}" > "$dir/launcher-build"
+        launcher_build=${BASH_REMATCH[1]}
+        launcher_version=$(rpm -qp --qf '%{VERSION}' "${launcher_rpms[0]}")
+        [[ $LAUNCHER_REVISION =~ ^[0-9a-f]{40}$ ]] || exit 1
+        printf '%s %s %s\n' "$launcher_build" "$LAUNCHER_REVISION" "$launcher_version" > "$dir/launcher-build"
       fi
     done
     compgen -G "$rpms/gamescope-*.x86_64.rpm" >/dev/null || {
