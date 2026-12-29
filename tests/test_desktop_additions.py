@@ -45,6 +45,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (marker.parent / 'recent-windows-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
             (marker.parent / 'utilities-launchers-v1').touch()
+            (marker.parent / 'chromium-folder-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
             gi.Gio.Settings.new.assert_called_once_with('org.gnome.shell')
@@ -77,6 +78,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (state / 'recent-windows-v1').touch()
             (state / 'welcome-folder-v1').touch()
             (state / 'utilities-launchers-v1').touch()
+            (state / 'chromium-folder-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
             self.assertFalse(marker.exists())
@@ -118,7 +120,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state = Path(directory) / 'infinityos'
             state.mkdir()
             for name in ('desktop-additions', 'gamehelper', 'recent-windows', 'phone-panel', 'media-controls',
-                         'security', 'welcome-folder', 'utilities-launchers'):
+                         'security', 'welcome-folder', 'utilities-launchers', 'chromium-folder'):
                 if name != target:
                     (state / f'{name}-v1').touch()
             marker = state / f'{target}-v1'
@@ -178,6 +180,14 @@ class DesktopAdditionsTests(unittest.TestCase):
             shell.set_strv.assert_not_called()
             folder.set_strv.assert_not_called()
 
+    def test_system_defaults_group_launcher_chromium_only(self):
+        defaults = configparser.ConfigParser()
+        defaults.read(ROOT / 'root/usr/share/infinityos/gnome-defaults')
+        apps = ast.literal_eval(defaults['org/gnome/desktop/app-folders/folders/System']['apps'])
+        self.assertEqual(apps.count('chromium-browser.desktop'), 1)
+        self.assertNotIn('org.chromium.Chromium.desktop', apps)
+        self.assertNotIn('eu.infinityos.InfinityLauncher.desktop', apps)
+
     def test_utilities_defaults_include_warp_and_nvidia_and_hide_fluxcast(self):
         defaults = configparser.ConfigParser()
         defaults.read(ROOT / 'root/usr/share/infinityos/gnome-defaults')
@@ -191,20 +201,26 @@ class DesktopAdditionsTests(unittest.TestCase):
         self.assertNotIn('fluxcast.desktop', apps)
 
     def test_utilities_migration_adds_launchers_to_custom_list_once(self):
+        self.check_folder_migration('Utilities', 'utilities-launchers-v1', 'app.drey.Warp.desktop')
+
+    def test_chromium_migration_adds_to_custom_system_list_once(self):
+        self.check_folder_migration('System', 'chromium-folder-v1', 'chromium-browser.desktop')
+
+    def check_folder_migration(self, target, migration, app):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
-        shell, folders, utilities, graphics = Mock(), Mock(), Mock(), Mock()
+        shell, folders, folder, graphics = Mock(), Mock(), Mock(), Mock()
         shell.get_strv.return_value = []
-        folders.get_strv.return_value = ['Utilities', 'Graphics']
-        utilities.get_strv.side_effect = {
+        folders.get_strv.return_value = [target, 'Graphics']
+        folder.get_strv.side_effect = {
             'apps': ['org.gnome.Logs.desktop'],
             'excluded-apps': ['nvidia-settings.desktop'],
         }.__getitem__
-        graphics.get_strv.return_value = ['nvidia-settings.desktop']
+        graphics.get_strv.side_effect = {'apps': ['nvidia-settings.desktop'], 'excluded-apps': []}.__getitem__
         gi = Mock()
         gi.Gio.Settings.new.side_effect = {'org.gnome.shell': shell,
                                            'org.gnome.desktop.app-folders': folders}.__getitem__
         gi.Gio.Settings.new_with_path.side_effect = (
-            lambda schema, path: {'Utilities': utilities, 'Graphics': graphics}[path.strip('/').split('/')[-1]]
+            lambda schema, path: {target: folder, 'Graphics': graphics}[path.strip('/').split('/')[-1]]
         )
 
         with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'gi.repository': gi}), \
@@ -213,20 +229,23 @@ class DesktopAdditionsTests(unittest.TestCase):
             state.mkdir()
             for name in ('desktop-additions', 'gamehelper', 'phone-panel', 'recent-windows', 'media-controls', 'security', 'welcome-folder'):
                 (state / f'{name}-v1').touch()
-            marker = state / 'utilities-launchers-v1'
-            utilities.set_strv.return_value = False
+            marker = state / migration
+            for other in ('utilities-launchers-v1', 'chromium-folder-v1'):
+                if other != migration:
+                    (state / other).touch()
+            folder.set_strv.return_value = False
             self.assertEqual(funcs['main'](), 1)
             self.assertFalse(marker.exists())
 
-            utilities.set_strv.reset_mock()
-            utilities.set_strv.return_value = True
+            folder.set_strv.reset_mock()
+            folder.set_strv.return_value = True
             self.assertEqual(funcs['main'](), 0)
-            utilities.set_strv.assert_called_once_with('apps', ['org.gnome.Logs.desktop', 'app.drey.Warp.desktop'])
+            folder.set_strv.assert_called_once_with('apps', ['org.gnome.Logs.desktop', app])
             self.assertTrue(marker.exists())
 
-            utilities.set_strv.reset_mock()
+            folder.set_strv.reset_mock()
             self.assertEqual(funcs['main'](), 0)
-            utilities.set_strv.assert_not_called()
+            folder.set_strv.assert_not_called()
 
     def test_utilities_migration_leaves_default_settings_and_removed_folders_alone(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
@@ -234,13 +253,35 @@ class DesktopAdditionsTests(unittest.TestCase):
         gio.Settings.new.return_value.get_strv.return_value = ['Utilities']
         utilities = gio.Settings.new_with_path.return_value
         utilities.get_user_value.return_value = None
-        self.assertTrue(funcs['migrate_utilities'](gio))
+        utilities.get_strv.return_value = []
+        self.assertTrue(funcs['migrate_folder_apps'](gio, 'Utilities', funcs['UTILITIES_APPS']))
         utilities.set_strv.assert_not_called()
 
         gio.Settings.new.return_value.get_strv.return_value = ['System']
         gio.Settings.new_with_path.reset_mock()
-        self.assertTrue(funcs['migrate_utilities'](gio))
+        self.assertTrue(funcs['migrate_folder_apps'](gio, 'Utilities', funcs['UTILITIES_APPS']))
         gio.Settings.new_with_path.assert_not_called()
+
+    def test_chromium_migration_respects_existing_placement_and_exclusions(self):
+        migrate = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['migrate_folder_apps']
+        gio, system, browsers = Mock(), Mock(), Mock()
+        gio.Settings.new.return_value.get_strv.return_value = ['System', 'Browsers']
+        gio.Settings.new_with_path.side_effect = lambda schema, path: system if path.endswith('/System/') else browsers
+        chromium = 'chromium-browser.desktop'
+        for apps, excluded, elsewhere in (([chromium], [], []), ([], [chromium], []), ([], [], [chromium])):
+            system.get_strv.side_effect = {'apps': apps, 'excluded-apps': excluded}.__getitem__
+            browsers.get_strv.side_effect = {'apps': elsewhere, 'excluded-apps': []}.__getitem__
+            self.assertTrue(migrate(gio, 'System', (chromium,)))
+            system.set_strv.assert_not_called()
+            browsers.set_strv.assert_not_called()
+
+        # A custom Browsers folder may coexist with a System folder that
+        # inherits the new defaults. Exclude only the duplicate shortcut.
+        system.get_user_value.return_value = None
+        system.get_strv.side_effect = {'apps': [chromium], 'excluded-apps': ['other.desktop']}.__getitem__
+        browsers.get_strv.side_effect = {'apps': [chromium], 'excluded-apps': []}.__getitem__
+        self.assertTrue(migrate(gio, 'System', (chromium,)))
+        system.set_strv.assert_called_once_with('excluded-apps', ['other.desktop', chromium])
 
     def test_migration_is_additive_and_does_not_replace_custom_shortcuts(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))

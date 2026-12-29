@@ -44,6 +44,8 @@ glib-compile-schemas --strict "$GSETTINGS_SCHEMA_DIR"
 export INFINITY_DING_CSS="$repo/root/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/stylesheet.css"
 export INFINITY_PHONE_OVERLAY="$repo/root/usr/share/infinityos/gsconnect-overlays"
 export INFINITY_PHONE_REPLY_TEST="$repo/tests/gsconnect-reply.gjs"
+export INFINITY_ALERT_CSS="$repo/root/usr/share/infinityos/gtk4-menus.css"
+export INFINITY_ALERT_TEST="$repo/tests/alert-backdrop.gjs"
 export INFINITY_DING_TEST="$repo/tests/ding-menu-backdrop.gjs"
 export INFINITY_FOLDER_TEST="$repo/tests/ding-folders.gjs"
 export INFINITY_DOCK_SOURCE_TEST="$repo/tests/ding-dock-source.gjs"
@@ -81,13 +83,21 @@ dbus-run-session -- bash -euo pipefail -c '
                 gjs -m "$INFINITY_PHONE_REPLY_TEST"
             WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_DOCK_SOURCE_TEST"
             WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_FOLDER_TEST"
-            for mode in DARK LIGHT; do
-                log="$XDG_RUNTIME_DIR/ding-$mode.log"
-                WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode" 2>"$log" || { tail -80 "$log"; exit 1; }
+            check_blur() {
+                local surface=$1 mode=$2
+                shift 2
+                local log="$XDG_RUNTIME_DIR/$surface-$mode.log"
+                WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$@" 2>"$log" || { tail -80 "$log"; exit 1; }
                 if ! grep -Eq "set_blur_region\(wl_region[#@]" "$log"; then
                     grep -E "background_effect|xdg_popup|Gjs-" "$log" | tail -60 || true
-                    echo "Desktop menu did not request compositor blur in $mode mode"; exit 1
+                    echo "$surface did not request compositor blur in $mode mode"; exit 1
                 fi
+            }
+            for mode in DARK LIGHT; do
+                check_blur desktop-menu "$mode" "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode"
+                for presentation in window sheet; do
+                    check_blur "alert-$presentation" "$mode" "$INFINITY_ALERT_TEST" "$INFINITY_ALERT_CSS" "$mode" "$presentation"
+                done
             done
             exit 0
         fi

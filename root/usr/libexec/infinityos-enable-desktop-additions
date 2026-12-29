@@ -43,22 +43,29 @@ def configure_preview(user_data, *, use_gl, service):
 def app_folder(Gio, folder_id):
     return Gio.Settings.new_with_path(f'{APP_FOLDERS_SCHEMA}.folder', f'{APP_FOLDER_PATH}{folder_id}/')
 
-def migrate_utilities(Gio):
+def migrate_folder_apps(Gio, target, candidates):
+    """Extend custom app lists once. Unmodified folders inherit the new defaults."""
     folders = Gio.Settings.new(APP_FOLDERS_SCHEMA).get_strv('folder-children')
-    if 'Utilities' not in folders:
+    if target not in folders:
         return True
 
-    utilities = app_folder(Gio, 'Utilities')
-    if utilities.get_user_value('apps') is None:
-        return True
-
-    apps = utilities.get_strv('apps')
-    assigned = set(apps) | set(utilities.get_strv('excluded-apps'))
+    folder = app_folder(Gio, target)
+    apps = folder.get_strv('apps')
+    excluded = folder.get_strv('excluded-apps')
+    elsewhere = set()
     for folder_id in folders:
-        if folder_id != 'Utilities':
-            assigned.update(app_folder(Gio, folder_id).get_strv('apps'))
-    additions = [app for app in UTILITIES_APPS if app not in assigned]
-    return not additions or utilities.set_strv('apps', apps + additions)
+        if folder_id != target:
+            other = app_folder(Gio, folder_id)
+            elsewhere.update(set(other.get_strv('apps')) - set(other.get_strv('excluded-apps')))
+
+    if folder.get_user_value('apps') is None:
+        # Keep inheriting defaults, but don't duplicate a shortcut already
+        # placed in another folder before it became a default here.
+        duplicates = [app for app in candidates if app in apps and app in elsewhere and app not in excluded]
+        return not duplicates or folder.set_strv('excluded-apps', excluded + duplicates)
+
+    additions = [app for app in candidates if app not in apps and app not in excluded and app not in elsewhere]
+    return not additions or folder.set_strv('apps', apps + additions)
 
 def retire_dock_preview(data, share=Path('/usr/share')):
     """Run only before GNOME Shell discovers extension paths."""
@@ -143,6 +150,7 @@ def main():
     phone_panel_marker = state / 'phone-panel-v1'
     security_marker = state / 'security-v1'
     welcome_marker = state / 'welcome-folder-v1'
+    chromium_marker = state / 'chromium-folder-v1'
     utilities_marker = state / 'utilities-launchers-v1'
     shell = Gio.Settings.new('org.gnome.shell')
     enabled = list(shell.get_strv('enabled-extensions'))
@@ -222,14 +230,18 @@ def main():
         if updated_apps != folder_apps and not folder.set_strv('apps', updated_apps):
             return 1
 
+    migrate_chromium = not chromium_marker.exists()
+    if migrate_chromium and not migrate_folder_apps(Gio, 'System', ('chromium-browser.desktop',)):
+        return 1
+
     migrate_utility_apps = not utilities_marker.exists()
-    if migrate_utility_apps and not migrate_utilities(Gio):
+    if migrate_utility_apps and not migrate_folder_apps(Gio, 'Utilities', UTILITIES_APPS):
         return 1
 
     if updated != enabled and not shell.set_strv('enabled-extensions', updated):
         return 1
     completed_markers = [path for path, migrated in (
-        (helper_marker, migrate_helper),
+        (helper_marker, migrate_helper), (chromium_marker, migrate_chromium),
         (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
         (security_marker, migrate_security), (welcome_marker, migrate_welcome),
         (utilities_marker, migrate_utility_apps), (recent_windows_marker, migrate_recent_windows),

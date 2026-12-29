@@ -21,7 +21,7 @@ folder-children=['System', 'Utilities', 'YaST', 'Pardus']
 [org/gnome/desktop/app-folders/folders/System]
 name='X-GNOME-Shell-System.directory'
 translate=true
-apps=['org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'org.gnome.Logs.desktop', 'org.freedesktop.MalcontentControl.desktop', 'org.gnome.SystemMonitor.desktop', 'com.infinityos.GhosTTY.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop', 'org.infinityos.Welcome.desktop']
+apps=['org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'org.gnome.Logs.desktop', 'org.freedesktop.MalcontentControl.desktop', 'org.gnome.SystemMonitor.desktop', 'com.infinityos.GhosTTY.desktop', 'org.infinityos.ClamAV.desktop', 'org.infinityos.Yara.desktop', 'org.infinityos.Welcome.desktop', 'chromium-browser.desktop']
 
 [org/gnome/desktop/app-folders/folders/Utilities]
 name='X-GNOME-Shell-Utilities.directory'

@@ -4,6 +4,9 @@ The game library uses the package name `infinity-game-launcher-beta` and desktop
 `eu.infinityos.InfinityLauncher.desktop`. The legacy `infinity-launcher` name belongs
 to Infinity Setup. Both Infinity GNOME images include the game library on x86_64.
 
+Chromium installs alongside Launcher Beta. Its shortcut appears in **System**
+in the app grid. The separate Chromium Flatpak keeps its own placement.
+
 On existing x86_64 desktops, the first update of `infinityos-shell-extensions`
 that includes GameHelper recommends Launcher Beta. With the default DNF settings,
 InfinityUpdater installs the launcher and its engine in that same transaction.

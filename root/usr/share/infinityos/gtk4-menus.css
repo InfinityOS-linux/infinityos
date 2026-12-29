@@ -1,19 +1,39 @@
 @media (prefers-contrast: no-preference) {
-    popover.menu {
-        --infinity-menu-tint: rgba(226, 222, 233, 0.82);
+    :root {
+        --infinity-glass-tint: rgba(226, 222, 233, 0.82);
     }
-    popover.menu > contents,
-    popover.menu > arrow {
-        background-image: none;
-        background-color: var(--infinity-menu-tint);
-    }
+
+    /* Libadwaita presents the same alert as a window without a parent
+     * (e.g. Empty Trash from the dock) or as a sheet inside the app. */
+    window.dialog-window.alert.csd:not(.solid-csd),
+    dialog-host > dialog.alert sheet,
+    window.messagedialog.csd:not(.solid-csd),
+    window.dialog.message.csd:not(.solid-csd),
     popover.menu > contents {
+        background: var(--infinity-glass-tint);
         backdrop-filter: blur(28px);
         border-radius: 18px;
     }
+
+    window.dialog-window.alert.csd:not(.solid-csd),
+    dialog-host > dialog.alert sheet,
+    window.messagedialog.csd:not(.solid-csd),
+    window.dialog.message.csd:not(.solid-csd) {
+        outline: 1px solid alpha(currentColor, 0.14);
+        outline-offset: -1px;
+    }
+
+    window.dialog.message.csd:not(.solid-csd) .titlebar {
+        background: transparent;
+        box-shadow: none;
+    }
+
+    popover.menu > arrow {
+        background: var(--infinity-glass-tint);
+    }
 }
 @media (prefers-color-scheme: dark) {
-    popover.menu {
-        --infinity-menu-tint: rgba(7, 6, 12, 0.70);
+    :root {
+        --infinity-glass-tint: rgba(7, 6, 12, 0.70);
     }
 }
