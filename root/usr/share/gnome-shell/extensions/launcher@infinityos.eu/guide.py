@@ -5,6 +5,7 @@ import os
 import runpy
 import select
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -60,6 +61,11 @@ def identify(lib, pad):
 
 
 def discover(lib, pads):
+    # Gamepad events are disabled because we poll buttons. SDL_UpdateGamepads
+    # alone can leave Linux hotplug events pending after Steam takes over a
+    # receiver or hands it back. This worker owns its SDL queue exclusively.
+    lib.SDL_PumpEvents()
+    lib.SDL_FlushEvents(0, 0xffff)
     count = ct.c_int()
     ids = lib.SDL_GetGamepads(ct.byref(count))
     if not ids:
@@ -87,6 +93,7 @@ class Pointer:
         self.pressed_at = {}
         self.taps = {}
         self.active = mode == 'auto'
+        self.manual = False
         self.announced = False
         self.owner = None
         self.previous = {}
@@ -150,6 +157,7 @@ class Pointer:
             # A prompt may already allow pointing. The advertised hold
             # confirms mouse mode rather than immediately toggling it off.
             self.active = self.hints or not self.active
+            self.manual = self.active
             self.announced = self.active
             self.owner = ident
             return (self._dismiss() if self.hints else []) + ['on' if self.active else 'off']
@@ -217,16 +225,25 @@ STEAM_BUTTONS = ((0, A), (1, B), (2, X), (3, 3), (4, 15), (5, 8), (6, 6),
                  (18, 19), (19, 9))
 
 
+def steam_client():
+    try:
+        pid = (Path.home() / '.steam/steam.pid').read_text().strip()
+        if pid.isdecimal():
+            proc = Path('/proc') / pid
+            if proc.stat().st_uid == os.getuid() and (proc / 'comm').read_text().strip() == 'steam':
+                return proc
+    except OSError:
+        pass
+    return None
+
+
 def steam_devices():
     # Steam Input consumes Guide before the virtual gamepad. Only share HID
     # endpoints already held by this user's Steam client. Opening one first
     # unregisters the kernel pad. Never open keyboards or write HID reports.
     try:
-        pid = (Path.home() / '.steam/steam.pid').read_text().strip()
-        if not pid.isdecimal():
-            return set()
-        proc = Path('/proc') / pid
-        if proc.stat().st_uid != os.getuid() or (proc / 'comm').read_text().strip() != 'steam':
+        proc = steam_client()
+        if proc is None:
             return set()
         devices = set()
         for fd in (proc / 'fd').iterdir():
@@ -246,6 +263,61 @@ def steam_devices():
         return devices
     except (OSError, ValueError):
         return set()
+
+
+class SteamDesktop:
+    """Keep Steam Input from also emitting desktop XTest mouse and key events."""
+
+    def __init__(self):
+        self.active = None
+        self.retry = self.refresh = self.seen = 0
+        self.menu = None
+
+    def send(self, client, app):
+        remote = Path.home() / '.steam/root/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-steam-remote'
+        if not client or client != steam_client() or not remote.is_file():
+            return False
+        try:
+            # Use only the running client's IPC utility. Never launch Steam.
+            return subprocess.run([remote, '-silent', f'steam://forceinputappid/{app}'],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=.35).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def release(self):
+        if self.active:
+            self.send(self.active, 0)
+        self.active = self.menu = None
+        self.retry = self.refresh = self.seen = 0
+
+    def update(self, desktop, reports, now):
+        if not desktop:
+            self.release()
+            return
+        if not reports:
+            if self.active and now - self.seen > 1:
+                self.release()
+            return
+        self.seen = now
+        # A long Menu press can restore Steam's desktop layout without a
+        # focus change. Reapply the gamepad template once after the switch.
+        if any(6 in buttons for _, _, buttons, _ in reports.values()):
+            if self.menu is None:
+                self.menu = now
+        elif self.menu is not None:
+            if now - self.menu >= .6:
+                self.refresh = now + .15
+            self.menu = None
+        if now < self.retry or (self.active and (not self.refresh or now < self.refresh)):
+            return
+        client = steam_client()
+        if self.send(client, 241100):
+            # Steam can load its initial desktop profile after connecting.
+            self.refresh = now + 4 if not self.active else 0
+            self.active = client
+        else:
+            self.retry = now + 2
 
 
 class SteamReports:
@@ -292,21 +364,32 @@ class SteamReports:
                 del self.live[key]
 
 
+def next_pointer(previous, mode, hints):
+    if mode == 'off':
+        return None
+    pointer = Pointer(mode, hints)
+    if previous and previous.manual:
+        # Keep explicit mouse mode across desktop focus changes. Re-arm
+        # buttons from neutral so a held press never clicks the new window.
+        pointer.active = pointer.manual = pointer.announced = True
+        pointer.owner = previous.owner
+        pointer.hints = False
+    return pointer
+
+
 class Connections:
-    """Ignore startup enumeration, brief HID gaps and Steam Input mirrors."""
+    """Announce stable pads at login and hotplug, ignoring brief HID gaps."""
 
     def __init__(self):
         self.live = {}
-        self.initial = True
 
     def update(self, models, now):
         for ident, model in models.items():
             previous = self.live.get(ident)
             if not previous or previous[0] != model:
-                self.live[ident] = [model, now, now, self.initial]
+                self.live[ident] = [model, now, now, False]
             else:
                 previous[2] = now
-        self.initial = False
         for ident in list(self.live):
             if now - self.live[ident][2] > 2:
                 del self.live[ident]
@@ -319,12 +402,15 @@ class Connections:
 
 
 def watch(lib, control):
+    lib.SDL_PumpEvents.argtypes, lib.SDL_PumpEvents.restype = [], None
+    lib.SDL_FlushEvents.argtypes, lib.SDL_FlushEvents.restype = [ct.c_uint32, ct.c_uint32], None
     for field, result in [('Vendor', ct.c_uint16), ('Product', ct.c_uint16),
                           ('Type', ct.c_int), ('Name', ct.c_char_p)]:
         function = getattr(lib, 'SDL_GetGamepad' + field)
         function.argtypes, function.restype = [ct.c_void_p], result
     pads = {}
     steam = SteamReports()
+    desktop = SteamDesktop()
     known = set()
     connections = Connections()
     scan = 0
@@ -346,7 +432,7 @@ def watch(lib, control):
                     hints = 'running' in flags and 'hints' in flags
                     if mode == 'auto' and 'running' not in flags:
                         mode = 'manual'
-                    pointer = None if mode == 'off' else Pointer(mode, hints)
+                    pointer = next_pointer(pointer, mode, hints)
             lib.SDL_UpdateGamepads()
             now = time.monotonic()
             if now >= scan:
@@ -358,6 +444,7 @@ def watch(lib, control):
                        for ident, (hold, last, values) in steam.live.items()
                        if now - last < .10}
             physical = bool(samples)
+            desktop.update(pointer is not None, samples, now)
             for ident, (pad, hold, model) in list(pads.items()):
                 if not lib.SDL_GamepadConnected(pad):
                     lib.SDL_CloseGamepad(pad)
@@ -408,6 +495,7 @@ def watch(lib, control):
                     for event in pointer.step(ident, buttons, axes, now, model):
                         print(epoch, event, flush=True)
     finally:
+        desktop.release()
         steam.sync(set())
         for pad, _, _ in pads.values():
             lib.SDL_CloseGamepad(pad)
