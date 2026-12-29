@@ -40,6 +40,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             marker.touch()
             (marker.parent / 'media-controls-v1').touch()
             (marker.parent / 'security-v1').touch()
+            (marker.parent / 'gamehelper-v1').touch()
             (marker.parent / 'phone-panel-v1').touch()
             (marker.parent / 'recent-windows-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
@@ -71,6 +72,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
             (state / 'security-v1').touch()
+            (state / 'gamehelper-v1').touch()
             (state / 'phone-panel-v1').touch()
             (state / 'recent-windows-v1').touch()
             (state / 'welcome-folder-v1').touch()
@@ -98,9 +100,14 @@ class DesktopAdditionsTests(unittest.TestCase):
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_not_called()
 
+    def test_gamehelper_migration(self):
+        self.check_extension_migration('launcher@infinityos.eu', 'gamehelper')
+
     def test_recent_windows_migration_respects_disabled_extensions_and_user_changes(self):
+        self.check_extension_migration('recent-windows@infinityos.org', 'recent-windows')
+
+    def check_extension_migration(self, uuid, target):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
-        uuid = 'recent-windows@infinityos.org'
         gi = Mock()
         shell = gi.Gio.Settings.new.return_value
         disabled = [uuid]
@@ -110,10 +117,11 @@ class DesktopAdditionsTests(unittest.TestCase):
                 patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
             state = Path(directory) / 'infinityos'
             state.mkdir()
-            for name in ('desktop-additions', 'phone-panel', 'media-controls', 'security',
-                         'welcome-folder', 'utilities-launchers'):
-                (state / f'{name}-v1').touch()
-            marker = state / 'recent-windows-v1'
+            for name in ('desktop-additions', 'gamehelper', 'recent-windows', 'phone-panel', 'media-controls',
+                         'security', 'welcome-folder', 'utilities-launchers'):
+                if name != target:
+                    (state / f'{name}-v1').touch()
+            marker = state / f'{target}-v1'
             self.assertEqual(funcs['main'](), 0)
             shell.set_strv.assert_not_called()
             marker.unlink()
@@ -149,6 +157,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state = Path(directory) / 'infinityos'
             state.mkdir()
             (state / 'desktop-additions-v1').touch()
+            (state / 'gamehelper-v1').touch()
             (state / 'phone-panel-v1').touch()
             (state / 'recent-windows-v1').touch()
             (state / 'media-controls-v1').touch()
@@ -202,7 +211,7 @@ class DesktopAdditionsTests(unittest.TestCase):
                 patch.dict('os.environ', {'XDG_STATE_HOME': directory, 'XDG_DATA_HOME': directory}):
             state = Path(directory) / 'infinityos'
             state.mkdir()
-            for name in ('desktop-additions', 'phone-panel', 'recent-windows', 'media-controls', 'security', 'welcome-folder'):
+            for name in ('desktop-additions', 'gamehelper', 'phone-panel', 'recent-windows', 'media-controls', 'security', 'welcome-folder'):
                 (state / f'{name}-v1').touch()
             marker = state / 'utilities-launchers-v1'
             utilities.set_strv.return_value = False

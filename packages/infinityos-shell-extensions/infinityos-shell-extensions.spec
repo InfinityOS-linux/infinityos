@@ -86,6 +86,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+/usr/share/gnome-shell/extensions/launcher@infinityos.eu/
 /usr/libexec/infinityos-game-overlay/
 /usr/libexec/infinityos-share.py
 /usr/share/infinityos/smoked-share.svg
