@@ -1,5 +1,38 @@
 [
   {
+    "id": "2026-12-29-launcher-beta",
+    "date": "2026-12-29",
+    "title": "Infinity Launcher Beta comes to the x64 desktop",
+    "summary": "Open your game library from the dock or with your controller. GameHelper shows the shortcuts for your pad when it connects, even with the launcher closed.",
+    "buildSha": "9135d7ca7addb398d2d79e3ea3a2c6ca1704c690",
+    "changes": [
+      {
+        "title": "One place for your games",
+        "text": "The x64 image includes Infinity Launcher Beta. Choose Integrations to connect a store, or add a game from your PC. Each integration has its own icon. If startup takes a moment after an update, a notification lets you know the launcher is preparing your library."
+      },
+      {
+        "title": "Back to the first game",
+        "text": "Tap B while browsing the main row to jump to the beginning. With the default sort, installed games come first. Hold B to open the grid or list at the game you’re browsing. Your filters and sort order stay in place."
+      },
+      {
+        "title": "Desktop controls for your pad",
+        "text": "On an Xbox or Steam Controller, hold View for one second to toggle mouse mode. Press View + X for the on-screen keyboard. On DualSense, hold Create for mouse mode or press Create + Square for the keyboard. Both shortcuts work on the desktop with the launcher closed. Hold Xbox, Steam or PS to open the launcher on x64."
+      },
+      {
+        "title": "Steam downloads and setup windows",
+        "text": "Installation progress has more room in the top bar. When a game opens a supported Unity graphics or resolution picker before play, GameHelper shows how to use your controller to move the pointer and select Play."
+      },
+      {
+        "title": "New x64 and ARM64 downloads",
+        "text": "The x64 Chroma download is 6.39 GB and still fits on an 8 GB USB drive. The ARM64 download is 6.01 GB. Both images include the updated GameHelper. Launcher Beta is available on x64 only."
+      },
+      {
+        "title": "Already running InfinityOS?",
+        "text": "Open InfinityUpdater → System packages and apply the updates. Sign out and back in once to load the new GameHelper. Launcher Beta comes through the regular x64 repository, so you can leave Beta Updates off."
+      }
+    ]
+  },
+  {
     "id": "2026-12-29-chroma-wifi",
     "date": "2026-12-29",
     "title": "A smaller x64 download and Wi-Fi at first sign-in",
