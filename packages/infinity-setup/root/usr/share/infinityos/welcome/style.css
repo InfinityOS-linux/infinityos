@@ -75,3 +75,9 @@ window.wizard { background: transparent; color: #f6f2fa; }
 .wizard .error { color: #ffb9c9; }
 
 .wizard .provider .detail, .wizard .tile .detail { font-weight: 400; }
+.wizard .wifi-list { background: #211e28; border: 1px solid #3b3445; border-radius: 14px; }
+.wizard .wifi-row { background: transparent; padding: 10px 15px; min-height: 31px; border: none; box-shadow: none; border-radius: 12px; }
+.wizard .wifi-row + .wifi-row { border-top: 1px solid #37313f; border-radius: 0; }
+.wizard .wifi-row:hover, .wizard .wifi-row:focus-visible { background: #32293f; }
+.wizard .wifi-connected { font-size: 13px; font-weight: 600; color: #8de5cb; }
+.wizard .wifi-row .accent { color: #cfb2ff; }

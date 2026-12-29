@@ -4,14 +4,18 @@ set -euo pipefail
 export LC_ALL=C
 seq=$1 lang=$2 zone=$3 keys=$4 extra=$5
 archive=/run/initramfs/live/Chroma/system.tar.zst
-[[ $EUID == 0 && -s $archive && -e /run/infinityos-chroma/installer ]]
+[[ $EUID == 0 && -e /run/infinityos-chroma/installer ]]
 disk=${CHROMA_TARGET:?}
 prefix=$disk
 if [[ -f $(dirname "$0")/pc-image ]]; then
+    source=${CHROMA_SOURCE:?}
+    [[ $source == /run/chroma-source.* && $(findmnt -no FSTYPE -M "$source") == erofs ]]
+    [[ ,$(findmnt -no OPTIONS -M "$source"), == *,ro,* ]]
     grep -qw 'rd.infinityos.pc=1' /proc/cmdline
     [[ $disk =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[1-9][0-9]*)$ ]]
     if [[ $disk == /dev/nvme* ]]; then prefix+=p; fi
 else
+    [[ -s $archive ]]
     [[ $disk == /dev/vda && $(systemd-detect-virt --vm) =~ ^(kvm|qemu)$ ]]
     [[ $(lsblk -dnro SERIAL /dev/vda) == CHROMA-BETA ]]
 fi
@@ -66,8 +70,13 @@ fi
 mount -o "$home_options" "$home_dev" "$target/home"
 mount "$boot_dev" "$target/boot"
 echo 'CHROMA:Installing system files'
-tar --numeric-owner --same-owner --same-permissions --xattrs --xattrs-include='*' --acls --selinux \
-    --zstd -C "$target" -xf "$archive"
+attrs=(--numeric-owner --xattrs --xattrs-include='*' --acls --selinux)
+if [[ -f $(dirname "$0")/pc-image ]]; then
+    tar "${attrs[@]}" --one-file-system -C "$source" -cf - . |
+        tar "${attrs[@]}" --same-owner --same-permissions -C "$target" -xf -
+else
+    tar "${attrs[@]}" --same-owner --same-permissions --zstd -C "$target" -xf "$archive"
+fi
 mkdir -p "$target/boot/efi"
 mount -o umask=0077 "$efi_dev" "$target/boot/efi"
 mkdir -p "$target/boot/efi/EFI"

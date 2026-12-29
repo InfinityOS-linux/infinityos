@@ -95,7 +95,7 @@ assert f'PRETTY_NAME="{title}"' in os_release
 assert f'INFINITYOS_VERSION_ID={version}' in os_release
 fedora = stable['fedora_release']
 assert 'ID=infinityos' in os_release and f'VERSION_ID={fedora}' in os_release
-# Check the actual package configuration that Anaconda copies to disk.
+# Check the actual package configuration that the installer copies to disk.
 repo = (root / 'etc/yum.repos.d/infinityos.repo').read_text().splitlines()
 assert f'name=Infinity OS {version} - $basearch' in repo
 assert f'baseurl=https://infinityos-linux.github.io/infinityos/rpm/{fedora}/releases/{version}/$basearch/' in repo
@@ -105,73 +105,81 @@ for suffix in ('timer', 'service'):
     conditions = unit.split('[Unit]\n', 1)[1].split('\n[', 1)[0].splitlines()
     assert 'ConditionKernelCommandLine=!rd.live.image' in conditions
     assert 'ConditionPathExists=!/run/initramfs/live' in conditions
-webui = root / 'usr/share/cockpit/anaconda-webui'
-assert 'infinityos-installer.css' in (webui / 'index.html').read_text()
-assert 'infinityos-installer-audio.js' in (webui / 'index.html').read_text()
-assert 'infinityos-installer-intro.js' in (webui / 'index.html').read_text()
-assert 'id="infinityos-installer-intro"' in (webui / 'index.html').read_text()
-assert 'class="infinityos-intro-loader"' in (webui / 'index.html').read_text()
-assert (webui / 'infinityos-installer-audio.js').stat().st_size > 1000
-assert (webui / 'infinityos-installer-intro.js').stat().st_size > 1000
-assert 'window.localStorage.getItem(storageKey)' in (webui / 'infinityos-installer-intro.js').read_text()
-assert 'infinityos-installer-intro-start' in (webui / 'infinityos-installer-audio.js').read_text()
-assert (webui / 'infinityos-installer-intro-logo.png').stat().st_size > 1000
-assert (webui / 'infinityos-flag-pl.svg').stat().st_size > 100
-assert (webui / 'infinityos-flag-eu.svg').stat().st_size > 100
-assert (root / 'usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/installerDim.js').stat().st_size > 1000
-assert 'infinityos-liveinst-dim-' in (root / 'usr/libexec/infinityos-liveinst').read_text()
-installer_controls = (webui / 'infinityos-installer-audio.js').read_text()
-assert 'anaconda-wizard-step-anaconda-screen-language' in installer_controls
-assert 'infinityos-installer-exit' in installer_controls
-assert (webui / 'infinityos-installer-music.mp3').stat().st_size > 1_000_000
-for asset in ('infinityos-installer-mark.svg', 'infinityos-installer-mascot.png',
-              'infinityos-installer-globe.png',
-              *(f'infinityos-plex-{weight}.woff2' for weight in (
-                  'regular', 'medium', 'semibold', 'bold')),
-              *(f'infinityos-step-{name}.svg' for name in (
-                  'language', 'time', 'method', 'storage', 'accounts', 'review'))):
-    assert (webui / asset).stat().st_size > 100
-firefox_live_prefs = (root / 'usr/share/anaconda/firefox-theme/live/user.js').read_text()
-assert 'user_pref("media.autoplay.default", 0);' in firefox_live_prefs
-assert 'user_pref("browser.tabs.inTitlebar", 0);' in firefox_live_prefs
-assert 'MOZ_GTK_TITLEBAR_DECORATION=system' in (
-    root / 'usr/libexec/anaconda/webui-desktop').read_text()
-bundle = gzip.decompress((webui / 'index.js.gz').read_bytes()).decode()
-assert (root / "usr/libexec/infinityos-installer-report").stat().st_mode & 0o111
-payloads, = root.glob("usr/lib*/python3.*/site-packages/pyanaconda/modules/payloads")
-assert (payloads / "infinity_recovery.py").read_bytes() == (root / "usr/libexec/infinityos-install-recovery.py").read_bytes()
-assert "mount_live(self, device_path)" in (payloads / "source/live_os/initialization.py").read_text()
-assert "copy_live(self, cmd, args, execReadlines)" in (payloads / "payload/live_image/installation.py").read_text()
-assert (root / "usr/bin/curl").exists()
-assert bundle.count("e?infinityReport:EH") == 1
-assert "An internet connection is required to send this report." in bundle
-assert "Advanced Recovery Install" in bundle
-assert "You’re offline. Connect to the internet to send this report." in bundle
-assert "Send public report" in bundle and "https://installer-reports.infinityos.workers.dev/v1/installer" in bundle
-assert 'y.spawn(["systemctl","reboot"],{superuser:"require"})' in bundle
-assert 'jo("Reboot to installed system")' in bundle
-assert 'When reboot begins, remove the installation USB before the next boot.' in bundle
-locale = gzip.decompress((webui / 'po.pl.js.gz').read_bytes()).decode()
-assert 'Naciśnij przycisk poniżej, aby uruchomić ponownie! Wyjmij też USB z instalatorem, nie będzie już potrzebne.' in locale
-assert '"Reboot to installed system": [null, "Uruchom ponownie do zainstalowanego systemu"]' in locale
-for english, polish in (
-    ('Language and layout', 'Język i układ'),
-    ('Time and region', 'Czas i region'),
-    ('Installation destination', 'Miejsce instalacji'),
-    ('Security', 'Bezpieczeństwo'),
-    ('User', 'Użytkownik'),
-    ('Summary', 'Podsumowanie'),
-):
-    assert f'("{english}")' in bundle
-    assert f'"{english}": [null, "{polish}"]' in locale
-css = (webui / 'infinityos-installer.css').read_text()
-assert 'url("infinityos-installer-globe.png")' in css
-assert '.feedback-section' in css
-assert 'padding-block: 18px' in css
-assert ':has(#installation-back-btn)' in css
-assert '#installation-quit-confirm-dialog' in css
-assert '#toggle-kebab' in css
-assert '.installation-page--loading' in css
+for asset in ('wifi.py', 'assets/wifi.svg'):
+    assert (root / 'usr/share/infinityos/welcome' / asset).is_file()
+if platform.machine() == 'x86_64':
+    for path in ('usr/share/applications/liveinst.desktop', 'usr/bin/liveinst',
+                 'usr/sbin/anaconda', 'usr/libexec/infinityos-liveinst',
+                 'usr/share/cockpit/anaconda-webui/index.html'):
+        assert not (root / path).exists(), path
+else:
+    webui = root / 'usr/share/cockpit/anaconda-webui'
+    assert 'infinityos-installer.css' in (webui / 'index.html').read_text()
+    assert 'infinityos-installer-audio.js' in (webui / 'index.html').read_text()
+    assert 'infinityos-installer-intro.js' in (webui / 'index.html').read_text()
+    assert 'id="infinityos-installer-intro"' in (webui / 'index.html').read_text()
+    assert 'class="infinityos-intro-loader"' in (webui / 'index.html').read_text()
+    assert (webui / 'infinityos-installer-audio.js').stat().st_size > 1000
+    assert (webui / 'infinityos-installer-intro.js').stat().st_size > 1000
+    assert 'window.localStorage.getItem(storageKey)' in (webui / 'infinityos-installer-intro.js').read_text()
+    assert 'infinityos-installer-intro-start' in (webui / 'infinityos-installer-audio.js').read_text()
+    assert (webui / 'infinityos-installer-intro-logo.png').stat().st_size > 1000
+    assert (webui / 'infinityos-flag-pl.svg').stat().st_size > 100
+    assert (webui / 'infinityos-flag-eu.svg').stat().st_size > 100
+    assert (root / 'usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/installerDim.js').stat().st_size > 1000
+    assert 'infinityos-liveinst-dim-' in (root / 'usr/libexec/infinityos-liveinst').read_text()
+    installer_controls = (webui / 'infinityos-installer-audio.js').read_text()
+    assert 'anaconda-wizard-step-anaconda-screen-language' in installer_controls
+    assert 'infinityos-installer-exit' in installer_controls
+    assert (webui / 'infinityos-installer-music.mp3').stat().st_size > 1_000_000
+    for asset in ('infinityos-installer-mark.svg', 'infinityos-installer-mascot.png',
+                  'infinityos-installer-globe.png',
+                  *(f'infinityos-plex-{weight}.woff2' for weight in (
+                      'regular', 'medium', 'semibold', 'bold')),
+                  *(f'infinityos-step-{name}.svg' for name in (
+                      'language', 'time', 'method', 'storage', 'accounts', 'review'))):
+        assert (webui / asset).stat().st_size > 100
+    firefox_live_prefs = (root / 'usr/share/anaconda/firefox-theme/live/user.js').read_text()
+    assert 'user_pref("media.autoplay.default", 0);' in firefox_live_prefs
+    assert 'user_pref("browser.tabs.inTitlebar", 0);' in firefox_live_prefs
+    assert 'MOZ_GTK_TITLEBAR_DECORATION=system' in (
+        root / 'usr/libexec/anaconda/webui-desktop').read_text()
+    bundle = gzip.decompress((webui / 'index.js.gz').read_bytes()).decode()
+    assert (root / "usr/libexec/infinityos-installer-report").stat().st_mode & 0o111
+    payloads, = root.glob("usr/lib*/python3.*/site-packages/pyanaconda/modules/payloads")
+    assert (payloads / "infinity_recovery.py").read_bytes() == (root / "usr/libexec/infinityos-install-recovery.py").read_bytes()
+    assert "mount_live(self, device_path)" in (payloads / "source/live_os/initialization.py").read_text()
+    assert "copy_live(self, cmd, args, execReadlines)" in (payloads / "payload/live_image/installation.py").read_text()
+    assert (root / "usr/bin/curl").exists()
+    assert bundle.count("e?infinityReport:EH") == 1
+    assert "An internet connection is required to send this report." in bundle
+    assert "Advanced Recovery Install" in bundle
+    assert "You’re offline. Connect to the internet to send this report." in bundle
+    assert "Send public report" in bundle and "https://installer-reports.infinityos.workers.dev/v1/installer" in bundle
+    assert 'y.spawn(["systemctl","reboot"],{superuser:"require"})' in bundle
+    assert 'jo("Reboot to installed system")' in bundle
+    assert 'When reboot begins, remove the installation USB before the next boot.' in bundle
+    locale = gzip.decompress((webui / 'po.pl.js.gz').read_bytes()).decode()
+    assert 'Naciśnij przycisk poniżej, aby uruchomić ponownie! Wyjmij też USB z instalatorem, nie będzie już potrzebne.' in locale
+    assert '"Reboot to installed system": [null, "Uruchom ponownie do zainstalowanego systemu"]' in locale
+    for english, polish in (
+        ('Language and layout', 'Język i układ'),
+        ('Time and region', 'Czas i region'),
+        ('Installation destination', 'Miejsce instalacji'),
+        ('Security', 'Bezpieczeństwo'),
+        ('User', 'Użytkownik'),
+        ('Summary', 'Podsumowanie'),
+    ):
+        assert f'("{english}")' in bundle
+        assert f'"{english}": [null, "{polish}"]' in locale
+    css = (webui / 'infinityos-installer.css').read_text()
+    assert 'url("infinityos-installer-globe.png")' in css
+    assert '.feedback-section' in css
+    assert 'padding-block: 18px' in css
+    assert ':has(#installation-back-btn)' in css
+    assert '#installation-quit-confirm-dialog' in css
+    assert '#toggle-kebab' in css
+    assert '.installation-page--loading' in css
 PY
 [[ $(cat "$rootpoint/usr/lib/modules-load.d/infinityos-ntsync.conf") == ntsync ]] || {
     echo 'NTSYNC is not enabled by default' >&2; exit 1;
@@ -189,15 +197,13 @@ for required in \
     usr/libexec/infinityos-refind-config \
     usr/libexec/infinityos-remove-obsolete-efi-loaders \
     usr/libexec/infinityos-live-power \
-    usr/libexec/infinityos-liveinst \
     etc/skel/.config/autostart/infinityos-live-power.desktop \
     usr/lib/systemd/system/infinityos-liveinstall-boot-setup.service \
     usr/lib/systemd/system/infinityos-snapper-setup.service \
     usr/lib/systemd/system/infinityos-backups-setup.service \
     usr/lib/systemd/system-preset/00-infinityos-backups.preset \
     usr/share/dnf5/vendors.d/40-infinityos.conf \
-    usr/lib/kernel/install.d/96-infinityos-esp.install \
-    usr/share/anaconda/interactive-defaults.ks; do
+    usr/lib/kernel/install.d/96-infinityos-esp.install; do
     [[ -f "$rootpoint/$required" ]] || {
         echo "Installed boot setup missing from ISO: $required" >&2
         exit 1
@@ -217,47 +223,6 @@ done
     echo 'Infinity OS desktop audit is not executable' >&2
     exit 1
 }
-[[ -x "$rootpoint/usr/libexec/infinityos-liveinst" ]] || {
-    echo 'Live installer terminal guard is not executable' >&2
-    exit 1
-}
-grep -Fqx 'Exec=/usr/libexec/infinityos-liveinst' \
-    "$rootpoint/usr/share/applications/liveinst.desktop" || {
-    echo 'Live installer does not guard InfinityTerminal' >&2
-    exit 1
-}
-grep -Fqx 'Exec=/usr/libexec/infinityos-liveinst --restore-terminal' \
-    "$rootpoint/etc/xdg/autostart/infinityos-live-terminal-restore.desktop" || {
-    echo 'Live session does not restore InfinityTerminal after installer interruption' >&2
-    exit 1
-}
-grep -Fqx 'Icon=infinity-installer' \
-    "$rootpoint/usr/share/applications/liveinst.desktop" || {
-    echo 'Live installer is missing its Infinity OS icon' >&2
-    exit 1
-}
-[[ -s "$rootpoint/usr/share/icons/hicolor/256x256/apps/infinity-installer.png" ]] || {
-    echo 'Infinity OS installer icon is missing from ISO' >&2
-    exit 1
-}
-[[ -s "$rootpoint/usr/share/icons/hicolor/256x256/apps/infinityos-welcome.png" ]] || {
-    echo 'Infinity OS welcome logo is missing from ISO' >&2
-    exit 1
-}
-grep -Fqx 'Icon=infinity-installer' \
-    "$rootpoint/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop" || {
-    echo 'Live welcome dock icon does not match installer icon' >&2
-    exit 1
-}
-grep -Fq "iconName: 'infinityos-welcome'" \
-    "$rootpoint/usr/share/anaconda/gnome/fedora-welcome" || {
-    echo 'Live welcome dialog does not use the Infinity logo' >&2
-    exit 1
-}
-grep -Fq '// Infinity OS Horizon' "$rootpoint/usr/share/anaconda/gnome/fedora-welcome" || {
-    echo 'Live welcome animation is missing' >&2
-    exit 1
-}
 [[ -s "$rootpoint/usr/share/plymouth/themes/infinityos/horizon-89.png" ]] || {
     echo 'Horizon boot frames are missing' >&2
     exit 1
@@ -266,26 +231,72 @@ grep -Fq '// Infinity OS Horizon' "$rootpoint/usr/share/anaconda/gnome/fedora-we
     echo 'Installed boot retry marker missing from ISO' >&2
     exit 1
 }
-grep -Fqx '%post --erroronfail --log=/var/log/infinityos-boot-install.log' \
-    "$rootpoint/usr/share/anaconda/interactive-defaults.ks" || {
-    echo 'Installer can silently finish without rEFInd' >&2
-    exit 1
-}
-grep -Fqx '/usr/libexec/infinityos-liveinstall-boot-setup' \
-    "$rootpoint/usr/share/anaconda/interactive-defaults.ks" || {
-    echo 'Installer is missing the rEFInd conversion command' >&2
-    exit 1
-}
-if grep -Fqx 'bootloader --location=none' "$rootpoint/usr/share/anaconda/interactive-defaults.ks"; then
-    echo 'Anaconda cannot create the required EFI partition' >&2
-    exit 1
-fi
-if [[ $(uname -m) == x86_64 ]]; then
-    grep -Fq '/usr/libexec/infinityos-install-nvidia /mnt/sysroot' \
-        "$rootpoint/usr/share/anaconda/interactive-defaults.ks" || {
-        echo 'Installer is missing the NVIDIA hardware detection hook' >&2
+if [[ $(uname -m) != x86_64 ]]; then
+    [[ -x "$rootpoint/usr/libexec/infinityos-liveinst" ]] || {
+        echo 'Live installer terminal guard is not executable' >&2
         exit 1
     }
+    grep -Fqx 'Exec=/usr/libexec/infinityos-liveinst' \
+        "$rootpoint/usr/share/applications/liveinst.desktop" || {
+        echo 'Live installer does not guard InfinityTerminal' >&2
+        exit 1
+    }
+    grep -Fqx 'Exec=/usr/libexec/infinityos-liveinst --restore-terminal' \
+        "$rootpoint/etc/xdg/autostart/infinityos-live-terminal-restore.desktop" || {
+        echo 'Live session does not restore InfinityTerminal after installer interruption' >&2
+        exit 1
+    }
+    grep -Fqx 'Icon=infinity-installer' \
+        "$rootpoint/usr/share/applications/liveinst.desktop" || {
+        echo 'Live installer is missing its Infinity OS icon' >&2
+        exit 1
+    }
+    [[ -s "$rootpoint/usr/share/icons/hicolor/256x256/apps/infinity-installer.png" ]] || {
+        echo 'Infinity OS installer icon is missing from ISO' >&2
+        exit 1
+    }
+    [[ -s "$rootpoint/usr/share/icons/hicolor/256x256/apps/infinityos-welcome.png" ]] || {
+        echo 'Infinity OS welcome logo is missing from ISO' >&2
+        exit 1
+    }
+    grep -Fqx 'Icon=infinity-installer' \
+        "$rootpoint/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop" || {
+        echo 'Live welcome dock icon does not match installer icon' >&2
+        exit 1
+    }
+    grep -Fq "iconName: 'infinityos-welcome'" \
+        "$rootpoint/usr/share/anaconda/gnome/fedora-welcome" || {
+        echo 'Live welcome dialog does not use the Infinity logo' >&2
+        exit 1
+    }
+    grep -Fq '// Infinity OS Horizon' "$rootpoint/usr/share/anaconda/gnome/fedora-welcome" || {
+        echo 'Live welcome animation is missing' >&2
+        exit 1
+    }
+    grep -Fqx '%post --erroronfail --log=/var/log/infinityos-boot-install.log' \
+        "$rootpoint/usr/share/anaconda/interactive-defaults.ks" || {
+        echo 'Installer can silently finish without rEFInd' >&2
+        exit 1
+    }
+    grep -Fqx '/usr/libexec/infinityos-liveinstall-boot-setup' \
+        "$rootpoint/usr/share/anaconda/interactive-defaults.ks" || {
+        echo 'Installer is missing the rEFInd conversion command' >&2
+        exit 1
+    }
+    if grep -Fqx 'bootloader --location=none' "$rootpoint/usr/share/anaconda/interactive-defaults.ks"; then
+        echo 'Anaconda cannot create the required EFI partition' >&2
+        exit 1
+    fi
+    grep -Fqx 'mkdir -p "$EFI_HOME"' "$rootpoint/usr/sbin/gen_grub_cfgstub" || {
+        echo 'Installer cannot create the Infinity OS EFI directory' >&2
+        exit 1
+    }
+else
+    packages=$(rpm --root "$rootpoint" -qa --qf '%{NAME}\n')
+    if grep -Eq '^anaconda(-|$)' <<< "$packages"; then
+        echo 'Unexpected Anaconda packages on x64' >&2
+        exit 1
+    fi
     gamescope_release=$(rpm --root "$rootpoint" -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' gamescope) || {
         echo 'Gamescope package is missing or its RPM metadata cannot be read' >&2
         exit 1
@@ -295,10 +306,6 @@ if [[ $(uname -m) == x86_64 ]]; then
         exit 1
     }
 fi
-grep -Fqx 'mkdir -p "$EFI_HOME"' "$rootpoint/usr/sbin/gen_grub_cfgstub" || {
-    echo 'Installer cannot create the Infinity OS EFI directory' >&2
-    exit 1
-}
 case $(uname -m) in
     x86_64) efi_arch=x64; fallback=BOOTX64.EFI ;;
     aarch64) efi_arch=aa64; fallback=BOOTAA64.EFI ;;

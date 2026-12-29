@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="246" height="125" viewBox="0 0 300 150" fill="none">
+      <defs>
+       <radialGradient id="cw-halo"><stop stop-color="#5a51be" stop-opacity=".42"/><stop offset=".68" stop-color="#584297" stop-opacity=".16"/><stop offset="1" stop-color="#3d3471" stop-opacity="0"/></radialGradient>
+       <linearGradient id="cw-prism" x2="1" y2=".23"><stop stop-color="#ffda91"/><stop offset=".19" stop-color="#91ffe3"/><stop offset=".49" stop-color="#77ceff"/><stop offset=".73" stop-color="#b09bff"/><stop offset="1" stop-color="#f6adff"/></linearGradient>
+       <linearGradient id="cw-fill" x2="0" y2="1"><stop stop-color="#9987e3" stop-opacity=".25"/><stop offset="1" stop-color="#6350ae" stop-opacity=".025"/></linearGradient>
+       <filter id="cw-glow" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="5.6"/></filter>
+       <path id="cw-spark" d="M0 -8Q1 -1 7 0Q1 1 0 8Q-1 1 -7 0Q-1 -1 0 -8" fill="#efe9ff"/>
+       <path id="cw-a" d="M91 59Q150 6 209 59"/>
+       <path id="cw-b" d="M110 79Q150 43 190 79"/>
+       <path id="cw-c" d="M130 98Q150 79 170 98"/>
+      </defs>
+      <ellipse cx="151" cy="79" rx="142" ry="76" fill="url(#cw-halo)"/>
+      <g transform="rotate(-17 150 80)">
+       <ellipse cx="150" cy="80" rx="123" ry="39" stroke="#887bc0" opacity=".23"/>
+       <path d="M29 73C8 123 217 139 269 86" stroke="url(#cw-prism)" stroke-width="1.35"/>
+       <circle cx="42" cy="97" r="3.3" fill="#9cecf9"/><circle cx="265" cy="66" r="2.7" fill="#ebadff"/>
+      </g>
+      <path d="M87 59Q150 2 213 59L150 121Z" fill="url(#cw-fill)"/>
+      <g stroke="url(#cw-prism)" stroke-linecap="round">
+       <g stroke-width="13" filter="url(#cw-glow)" opacity=".55"><use xlink:href="#cw-a"/><use xlink:href="#cw-b"/><use xlink:href="#cw-c"/></g>
+       <g stroke-width="10"><use class="air c" href="#cw-a"/><use class="air b" href="#cw-b"/><use class="air" href="#cw-c"/></g>
+      </g>
+      <circle cx="150" cy="116" r="10" fill="#b3a1ff" filter="url(#cw-glow)"/>
+      <circle cx="150" cy="116" r="7" fill="#efe2ff"/>
+      <g transform="translate(73 47)"><use xlink:href="#cw-spark" class="star"/></g>
+      <g transform="translate(234 95) scale(.8)"><use xlink:href="#cw-spark" class="star"/></g>
+      <circle cx="192" cy="21" r="1.6" fill="#ffe1b9"/><circle cx="86" cy="111" r="2.2" fill="#c6abff"/>
+     </svg>

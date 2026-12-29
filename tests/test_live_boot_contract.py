@@ -56,7 +56,8 @@ class LiveBootContractTests(unittest.TestCase):
         verifier = (REPO / "scripts/verify-infinity-iso").read_text()
         self.assertIn("if grep -Fqx 'bootloader --location=none'", verifier)
         self.assertIn("cat >> /usr/share/anaconda/interactive-defaults.ks <<'BOOT_POST_EOF'", setup)
-        self.assertIn("cat >> /usr/share/anaconda/interactive-defaults.ks <<'NVIDIA_POST_EOF'", setup)
+        self.assertIn('rpm -e "${legacy_packages[@]}"', setup)
+        self.assertIn("Unexpected Anaconda packages on x64", verifier)
         self.assertNotIn("cat > /usr/share/anaconda/post-scripts/91-infinityos-boot.ks", setup)
         self.assertNotIn("Infinity OS boot setup deferred to first boot", setup)
 

@@ -38,10 +38,8 @@ for image in "$loader/linux" "$app"/secure/*.efi; do
     pesign -S -i "$image" 2>&1 | grep -Ei 'signer.s common name|signature [0-9]+|^issuer common name'
 done
 (cd "$app/secure"; sha256sum shimx64.efi grubx64.efi mmx64.efi >SHA256SUMS)
-tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux --one-file-system -C root -cf - . |
-    zstd -T0 -3 -o system.tar.zst
-zstd -t system.tar.zst
-sha256sum system.tar.zst >"$app/system.sha256"
+# The read-only EROFS image is both the live root and the install source.
+(cd live; sha256sum LiveOS/squashfs.img) >"$app/system.sha256"
 bytes=$(( $(stat -c %s "$loader/linux") + $(stat -c %s "$loader/initrd") + 96*1024*1024 ))
 truncate -s "$(( (bytes+1048575)/1048576 ))M" esp.img
 mkfs.vfat -F32 -n CHROMAEFI esp.img
@@ -53,7 +51,7 @@ mcopy -i esp.img "$loader"/{linux,initrd} ::/os/
 umount root
 umount live
 xorriso -indev "$base" -outdev "$name" -padding 0 -compliance iso_9660_level=3 \
-    -boot_image any discard -map updates /updates -map system.tar.zst /Chroma/system.tar.zst \
+    -boot_image any discard -map updates /updates \
     -map grub.cfg /EFI/BOOT/grub.cfg -map grub.cfg /boot/grub2/grub.cfg \
     -map "$app/secure/grubx64.efi" /EFI/BOOT/grubx64.efi \
     -map "$app/secure/shimx64.efi" /EFI/BOOT/BOOTX64.EFI \
@@ -71,7 +69,9 @@ mount -t iso9660 -o loop,ro,nodev,nosuid,noexec "$name" live
 diff -r updates live/updates
 cmp grub.cfg live/EFI/BOOT/grub.cfg
 cmp grub.cfg live/boot/grub2/grub.cfg
-(cd live/Chroma; sha256sum -c "../$app/system.sha256")
+[[ ! -e live/Chroma/system.tar.zst && ! -e live/$app/legacy-installer.desktop ]]
+[[ -f live/updates/etc/xdg/autostart/org.fedoraproject.welcome-screen.desktop ]]
+(cd live; sha256sum -c "$app/system.sha256")
 umount live
 mkdir efi
 xorriso -osirrox on -indev "$name" -extract_boot_images efi

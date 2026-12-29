@@ -4,7 +4,9 @@ from pathlib import Path
 import gi
 from gi.repository import GLib
 
-TRACK = Path('/usr/share/cockpit/anaconda-webui/infinityos-installer-music.mp3')
+TRACK = Path(__file__).with_name('infinityos-installer-music.mp3')
+if not TRACK.exists():  # Earlier VM-only fixtures
+    TRACK = Path('/usr/share/cockpit/anaconda-webui') / TRACK.name
 
 
 def level(seconds, duration):

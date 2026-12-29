@@ -134,11 +134,11 @@ class NvidiaInstallerTests(unittest.TestCase):
             prepare.assert_called_once_with(root)
             self.assertFalse(marker.exists())
 
-    def test_installer_fails_instead_of_enabling_background_retry(self):
-        hook = (ROOT / "config.sh").read_text().split("<<'NVIDIA_POST_EOF'", 1)[1].split("NVIDIA_POST_EOF", 1)[0]
-        self.assertIn("--erroronfail", hook)
-        self.assertIn("/usr/libexec/infinityos-install-nvidia /mnt/sysroot", hook)
-        self.assertNotIn("infinityos-nvidia-retry.service", hook)
+    def test_chroma_install_does_not_require_a_network_driver_download(self):
+        self.assertNotIn("NVIDIA_POST_EOF", (ROOT / "config.sh").read_text())
+        deploy = (ROOT / "installer/beta/deploy").read_text()
+        self.assertNotIn("infinityos-install-nvidia", deploy)
+        self.assertNotIn("infinityos-nvidia-retry.service", deploy)
 
     def test_non_nvidia_machine_does_not_install_driver(self):
         with tempfile.TemporaryDirectory() as directory:

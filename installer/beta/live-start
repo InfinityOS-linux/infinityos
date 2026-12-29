@@ -18,6 +18,5 @@ shortcut() {
     mkdir -p -- "$desktop" || exit 1
     umask 022
     shortcut install-os 'Install OS' 32,56
-    shortcut legacy-installer 'Legacy Installer' 32,184
 ) &
 exec "$app/launch" chroma

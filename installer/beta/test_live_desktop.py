@@ -1,14 +1,16 @@
-"""Test live launchers without starting either real installer."""
+"""Test live launchers without starting the installer."""
 import fcntl
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess as sp
 import tempfile
 import unittest
 
+from unittest.mock import patch
+
 import account
+import engine
 
 BASE = Path(__file__).resolve().parent
 
@@ -21,20 +23,11 @@ class LiveDesktop(unittest.TestCase):
         self.assertEqual(len(photos), 8)
         self.assertTrue(all(photo.startswith(b'\xff\xd8') and photo.endswith(b'\xff\xd9') for photo in photos))
 
-    def test_legacy_icon(self):
-        shape = (BASE/'install-os.svg').read_text()
-        mono = (BASE/'legacy-installer.svg').read_text()
-        color = r'#[0-9a-f]{6}'
-        self.assertEqual(re.sub(color, '', shape), re.sub(color, '', mono))
-        for value in re.findall(color, mono):
-            self.assertEqual(value[1:3] * 3, value[1:])
-
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.app = Path(temp.name)
-        for file in ('install-os.desktop', 'legacy-installer.desktop'):
-            shutil.copyfile(BASE/file, self.app/file)
+        shutil.copyfile(BASE/'install-os.desktop', self.app/'install-os.desktop')
         self.env = dict(os.environ, PATH=f'{self.app}:/usr/bin:/bin', HOME=str(self.app))
         for name, script in {
             'xdg-user-dir': 'echo "$HOME/Desktop"',
@@ -55,33 +48,43 @@ class LiveDesktop(unittest.TestCase):
             sp.run(['bash','-c',self.script('live-start')], env=self.env, check=True, capture_output=True)
             self.assertTrue((self.app/'Desktop/Install OS.desktop').is_file())
             text = (self.app/'metadata').read_text()
-            self.assertEqual(text.count('metadata::trusted true'), 2)
+            self.assertEqual(text.count('metadata::trusted true'), 1)
             self.assertIn('Install OS.desktop metadata::nautilus-icon-position 32,56', text)
-            self.assertIn('Legacy Installer.desktop metadata::nautilus-icon-position 32,184', text)
-            target = self.app/'Desktop/Legacy Installer.desktop'
+            self.assertEqual(len(list((self.app/'Desktop').iterdir())), 1)
+            target = self.app/'Desktop/Install OS.desktop'
             if run:
                 self.assertEqual(target.read_text(), 'existing')
             else:
-                self.assertEqual(target.read_bytes(), (BASE/'legacy-installer.desktop').read_bytes())
+                self.assertEqual(target.read_bytes(), (BASE/'install-os.desktop').read_bytes())
                 target.write_text('existing')
 
-    def test_lock_and_secure_boot(self):
-        flag = self.app/'flag'
-        script = re.sub(r'flag=/sys/.*', 'flag='+str(flag), self.script('launch'))
-        script = script.replace('/usr/libexec/infinityos-liveinst', 'echo LEGACY').replace(
-            '/usr/bin/python3 -I', 'echo CHROMA')
+    def test_exclusive_launcher(self):
+        script = self.script('launch').replace('/usr/bin/python3 -I', 'echo CHROMA')
 
         def run(mode):
             return sp.run(['bash','-c',script,'test',mode], env=self.env,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True)
 
-        flag.write_bytes(b'attr\x01')
-        self.assertIn('Secure Boot', run('legacy'))
-        flag.write_bytes(b'attr\x00')
-        self.assertEqual(run('legacy').strip(), 'LEGACY')
+        self.assertEqual(run('legacy').returncode, 2)
+        self.assertIn('CHROMA', run('chroma').stdout)
         with (self.app/'install-os.desktop').open() as guard:
-            fcntl.flock(guard, fcntl.LOCK_SH)
-            self.assertIn('Close Install OS', run('legacy'))
-            self.assertIn('CHROMA', run('chroma'))
             fcntl.flock(guard, fcntl.LOCK_EX)
-            self.assertIn('Close Legacy Installer', run('chroma'))
+            self.assertIn('already open', run('chroma').stdout)
+
+    def test_single_live_filesystem(self):
+        builder = (BASE/'pc/from-release').read_text()
+        self.assertIn('! -e live/Chroma/system.tar.zst', builder)
+        self.assertIn('LiveOS/squashfs.img', builder)
+        self.assertNotIn('legacy-installer', (BASE/'pc/stage').read_text())
+
+    def test_wrong_live_kernel_unmounts_before_disk_changes(self):
+        root = self.app/'source'
+        root.mkdir()
+        with patch.object(engine, 'PC', True), patch.object(engine.tempfile, 'mkdtemp', return_value=str(root)), \
+                patch.object(engine.sp, 'run') as command:
+            with self.assertRaisesRegex(ValueError, 'live kernel'):
+                with engine.install_source():
+                    self.fail('Mismatched kernel reached disk preparation')
+        self.assertIn('loop,ro,nodev,nosuid,noexec', command.call_args_list[0].args[0])
+        command.assert_called_with(['umount', str(root)], check=True)
+        self.assertFalse(root.exists())

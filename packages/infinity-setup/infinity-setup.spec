@@ -18,6 +18,8 @@ Requires:       python3-gobject
 Requires:       libadwaita >= 1.7
 Requires:       gnome-online-accounts
 Requires:       gnome-control-center
+Requires:       NetworkManager-libnm
+Requires:       NetworkManager-wifi
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
 Requires:       gtk4

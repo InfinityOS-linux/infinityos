@@ -186,17 +186,37 @@ EOF
 		if rpm -q systemd-boot-unsigned >/dev/null 2>&1; then
 			rpm -e systemd-boot-unsigned
 		fi
-		# livesys creates liveuser on first boot and copies /etc/skel then.
-		# Pause InfinityTerminal only while Anaconda is open.
-		installer_desktop=/usr/share/applications/liveinst.desktop
-		test -f "$installer_desktop"
-		test -x /usr/libexec/infinityos-liveinst
-		grep -qx 'Exec=liveinst' "$installer_desktop"
-		sed -i 's@^Exec=liveinst$@Exec=/usr/libexec/infinityos-liveinst@' "$installer_desktop"
-		grep -qx 'Exec=/usr/libexec/infinityos-liveinst' "$installer_desktop"
-		grep -q '^Icon=' "$installer_desktop"
-		sed -i 's/^Icon=.*/Icon=infinity-installer/' "$installer_desktop"
-		grep -qx 'Icon=infinity-installer' "$installer_desktop"
+		if [[ $(uname -m) == x86_64 ]]; then
+			# KIWI shares the LiveInstall bootstrap with ARM. Drop its installer
+			# transaction in the disposable x64 root, with RPM dependency checks.
+			legacy=$(rpm -qa --qf '%{NAME}\n' | awk '/^anaconda(-|$)|^(kdump-anaconda-addon|slitherer|libreport-anaconda)$/')
+			if [[ -n $legacy ]]; then
+				mapfile -t legacy_packages <<< "$legacy"
+				rpm -e "${legacy_packages[@]}"
+			fi
+			# Chroma carries its live-only artwork and audio in /updates.
+			rm -f /usr/share/cockpit/anaconda-webui/infinityos-* \
+				/etc/xdg/autostart/infinityos-live-terminal-restore.desktop \
+				/usr/libexec/infinityos-{liveinst,brand-installer,installer-report,patch-welcome,install-recovery.py} \
+				/etc/anaconda/profile.d/infinityos.conf
+			test ! -e /usr/share/applications/liveinst.desktop
+			test ! -e /usr/bin/liveinst
+			for tool in tar mount mkfs.vfat mkfs.ext4 mkfs.btrfs sfdisk efibootmgr flock; do
+				command -v "$tool"
+			done
+		else
+			# livesys creates liveuser on first boot and copies /etc/skel then.
+			# Pause InfinityTerminal only while Anaconda is open.
+			installer_desktop=/usr/share/applications/liveinst.desktop
+			test -f "$installer_desktop"
+			test -x /usr/libexec/infinityos-liveinst
+			grep -qx 'Exec=liveinst' "$installer_desktop"
+			sed -i 's@^Exec=liveinst$@Exec=/usr/libexec/infinityos-liveinst@' "$installer_desktop"
+			grep -qx 'Exec=/usr/libexec/infinityos-liveinst' "$installer_desktop"
+			grep -q '^Icon=' "$installer_desktop"
+			sed -i 's/^Icon=.*/Icon=infinity-installer/' "$installer_desktop"
+			grep -qx 'Icon=infinity-installer' "$installer_desktop"
+		fi
 		install -d /etc/skel/.config/autostart
 		cat > /etc/skel/.config/autostart/infinityos-live-power.desktop << 'EOF'
 [Desktop Entry]
@@ -210,6 +230,9 @@ EOF
 		# Autostart remains a fallback for stale liveuser power settings.
 		install -d /etc/dconf/db/infinityos-live.d
 		cat > /etc/dconf/db/infinityos-live.d/00-power << 'EOF'
+[org/gnome/shell]
+welcome-dialog-last-shown-version='4294967295'
+
 [org/gnome/desktop/session]
 idle-delay=uint32 0
 
@@ -255,7 +278,7 @@ FIREFOX_LIVE_POLICY
 		sed -i "s/^PRETTY_NAME=.*/PRETTY_NAME=\"$installer_name\"/" /etc/os-release
 		grep -Fqx "PRETTY_NAME=\"$installer_name\"" /etc/os-release
 		if [[ "$(uname -m)" == x86_64 || "$(uname -m)" == aarch64 ]]; then
-			# Anaconda copies the live root to the target. Keep a pending marker
+			# Both installers copy the live root to the target. Keep a pending marker
 			# until the post script finishes; the retry unit needs both this marker
 			# and a mounted target ESP before it can run.
 			install -d /etc/infinityos
@@ -269,10 +292,6 @@ FIREFOX_LIVE_POLICY
 enable infinityos-liveinstall-boot-setup.service
 EOF
 		fi
-		# Anaconda selects its profile from os-release. With ID=infinityos it
-		# otherwise falls back to EFI/default, where the packaged shim is absent.
-		test -f /etc/anaconda/profile.d/infinityos.conf
-		chmod 0644 /etc/anaconda/profile.d/infinityos.conf
 		cat > /.buildstamp << 'EOF'
 [Main]
 Product=Infinity OS
@@ -280,79 +299,76 @@ Version=45
 IsFinal=True
 EOF
 		chmod 0644 /.buildstamp
-		welcome=/usr/share/anaconda/gnome/fedora-welcome
-		welcome_desktop=/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop
-		test -f "$welcome" && test -f "$welcome_desktop"
-		grep -Eq "iconName: '(fedora-logo-icon|infinityos-logo|infinity-installer|infinityos-welcome)'" "$welcome"
-		sed -i -e "s/iconName: 'fedora-logo-icon'/iconName: 'infinityos-welcome'/" \
-			-e "s/iconName: 'infinityos-logo'/iconName: 'infinityos-welcome'/" \
-			-e "s/iconName: 'infinity-installer'/iconName: 'infinityos-welcome'/" "$welcome"
-		grep -Fq "iconName: 'infinityos-welcome'" "$welcome"
-		python3 /usr/libexec/infinityos-patch-welcome "$welcome"
-		sed -i -e 's/^Name=Welcome to Fedora$/Name=Welcome to Infinity OS/' \
-			-e 's/^Icon=fedora-logo-icon$/Icon=infinity-installer/' \
-			-e 's/^Icon=infinityos-logo$/Icon=infinity-installer/' \
-			-e '/^Name\[/d' "$welcome_desktop"
-		grep -Fqx 'Icon=infinity-installer' "$welcome_desktop"
 		# Live media mounts its root dynamically; disk-image UUIDs must not reach the ISO.
 		: > /etc/fstab
-		# Anaconda must create an ESP and kernel metadata. The post script
-		# replaces its EFI loader with rEFInd before reporting success.
-		if [[ "$(uname -m)" == x86_64 || "$(uname -m)" == aarch64 ]]; then
-			# Keep Anaconda's UEFI bootloader enabled while it partitions the
-			# destination. Disabling it also suppresses the required ESP. The
-			# post script replaces its EFI loader with rEFInd before success.
-			# Fedora's gen_grub_cfgstub assumes the EFI vendor directory already
-			# exists. Its package creates EFI/fedora, but our Anaconda profile uses
-			# EFI/infinityos. Create that directory in the installer target.
-			cfgstub=/usr/sbin/gen_grub_cfgstub
-			test -f "$cfgstub"
-			if ! grep -Fqx 'mkdir -p "$EFI_HOME"' "$cfgstub"; then
-				grep -Fqx 'EFI_HOME=$2' "$cfgstub"
-				sed -i '/^EFI_HOME=\$2$/a mkdir -p "$EFI_HOME"' "$cfgstub"
-			fi
-			# Anaconda parses interactive-defaults.ks for liveinst, but no
-			# longer calls appendPostScripts(). Put required hooks in the file it
-			# actually reads so success requires a working rEFInd install.
-			cat >> /usr/share/anaconda/interactive-defaults.ks <<'BOOT_POST_EOF'
+		if [[ $(uname -m) != x86_64 ]]; then
+			# Anaconda selects its profile from os-release. With ID=infinityos it
+			# otherwise falls back to EFI/default, where the packaged shim is absent.
+			test -f /etc/anaconda/profile.d/infinityos.conf
+			chmod 0644 /etc/anaconda/profile.d/infinityos.conf
+			welcome=/usr/share/anaconda/gnome/fedora-welcome
+			welcome_desktop=/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop
+			test -f "$welcome" && test -f "$welcome_desktop"
+			grep -Eq "iconName: '(fedora-logo-icon|infinityos-logo|infinity-installer|infinityos-welcome)'" "$welcome"
+			sed -i -e "s/iconName: 'fedora-logo-icon'/iconName: 'infinityos-welcome'/" \
+				-e "s/iconName: 'infinityos-logo'/iconName: 'infinityos-welcome'/" \
+				-e "s/iconName: 'infinity-installer'/iconName: 'infinityos-welcome'/" "$welcome"
+			grep -Fq "iconName: 'infinityos-welcome'" "$welcome"
+			python3 /usr/libexec/infinityos-patch-welcome "$welcome"
+			sed -i -e 's/^Name=Welcome to Fedora$/Name=Welcome to Infinity OS/' \
+				-e 's/^Icon=fedora-logo-icon$/Icon=infinity-installer/' \
+				-e 's/^Icon=infinityos-logo$/Icon=infinity-installer/' \
+				-e '/^Name\[/d' "$welcome_desktop"
+			grep -Fqx 'Icon=infinity-installer' "$welcome_desktop"
+			# Anaconda must create an ESP and kernel metadata. The post script
+			# replaces its EFI loader with rEFInd before reporting success.
+			if [[ $(uname -m) == aarch64 ]]; then
+				# Keep Anaconda's UEFI bootloader enabled while it partitions the
+				# destination. Disabling it also suppresses the required ESP. The
+				# post script replaces its EFI loader with rEFInd before success.
+				# Fedora's gen_grub_cfgstub assumes the EFI vendor directory already
+				# exists. Its package creates EFI/fedora, but our Anaconda profile uses
+				# EFI/infinityos. Create that directory in the installer target.
+				cfgstub=/usr/sbin/gen_grub_cfgstub
+				test -f "$cfgstub"
+				if ! grep -Fqx 'mkdir -p "$EFI_HOME"' "$cfgstub"; then
+					grep -Fqx 'EFI_HOME=$2' "$cfgstub"
+					sed -i '/^EFI_HOME=\$2$/a mkdir -p "$EFI_HOME"' "$cfgstub"
+				fi
+				# Anaconda parses interactive-defaults.ks for liveinst, but no
+				# longer calls appendPostScripts(). Put required hooks in the file it
+				# actually reads so success requires a working rEFInd install.
+				cat >> /usr/share/anaconda/interactive-defaults.ks <<'BOOT_POST_EOF'
 %post --erroronfail --log=/var/log/infinityos-boot-install.log
 /usr/libexec/infinityos-liveinstall-boot-setup
 %end
 BOOT_POST_EOF
-		fi
-		# PatternFly's dark token set is selected on the document root.
-		sed -i 's/<html lang="en">/<html lang="en" class="pf-v6-theme-dark">/' /usr/share/cockpit/anaconda-webui/index.html
-		grep -q '</head>' /usr/share/cockpit/anaconda-webui/index.html
-		if ! grep -q 'infinityos-font.css' /usr/share/cockpit/anaconda-webui/index.html; then
-			sed -i 's@</head>@<link rel="stylesheet" href="infinityos-font.css"></head>@' \
-				/usr/share/cockpit/anaconda-webui/index.html
-		fi
-		test -x /usr/libexec/infinityos-installer-report
-		test -x /usr/bin/curl
-		/usr/bin/python3 /usr/libexec/infinityos-brand-installer
-		# Anaconda opens its own temporary Firefox profile. Allow the installer
-		# music to begin when that window opens, before the first page click.
-		firefox_live_prefs=/usr/share/anaconda/firefox-theme/live/user.js
-		test -f "$firefox_live_prefs"
-		if ! grep -Fq 'user_pref("media.autoplay.default", 0);' "$firefox_live_prefs"; then
-			printf '%s\n' 'user_pref("media.autoplay.default", 0);' >> "$firefox_live_prefs"
-		fi
-		# Fedora hides Firefox chrome for Anaconda. Use the native window title
-		# bar so the installer can be moved by dragging it.
-		webui_desktop=/usr/libexec/anaconda/webui-desktop
-		grep -Fq 'MOZ_GTK_TITLEBAR_DECORATION=client' "$webui_desktop"
-		sed -i 's/MOZ_GTK_TITLEBAR_DECORATION=client/MOZ_GTK_TITLEBAR_DECORATION=system/' "$webui_desktop"
-		if ! grep -Fq 'user_pref("browser.tabs.inTitlebar", 0);' "$firefox_live_prefs"; then
-			printf '%s\n' 'user_pref("browser.tabs.inTitlebar", 0);' >> "$firefox_live_prefs"
-		fi
-		if [[ "$(uname -m)" == "x86_64" ]]; then
-			# Detect the target PC while Anaconda still has access to its PCI devices.
-			# Do not finish installation until the target NVIDIA module is bootable.
-			cat >> /usr/share/anaconda/interactive-defaults.ks <<'NVIDIA_POST_EOF'
-%post --nochroot --erroronfail --log=/mnt/sysroot/var/log/infinityos-nvidia-install.log
-/usr/libexec/infinityos-install-nvidia /mnt/sysroot
-%end
-NVIDIA_POST_EOF
+			fi
+			# PatternFly's dark token set is selected on the document root.
+			sed -i 's/<html lang="en">/<html lang="en" class="pf-v6-theme-dark">/' /usr/share/cockpit/anaconda-webui/index.html
+			grep -q '</head>' /usr/share/cockpit/anaconda-webui/index.html
+			if ! grep -q 'infinityos-font.css' /usr/share/cockpit/anaconda-webui/index.html; then
+				sed -i 's@</head>@<link rel="stylesheet" href="infinityos-font.css"></head>@' \
+					/usr/share/cockpit/anaconda-webui/index.html
+			fi
+			test -x /usr/libexec/infinityos-installer-report
+			test -x /usr/bin/curl
+			/usr/bin/python3 /usr/libexec/infinityos-brand-installer
+			# Anaconda opens its own temporary Firefox profile. Allow the installer
+			# music to begin when that window opens, before the first page click.
+			firefox_live_prefs=/usr/share/anaconda/firefox-theme/live/user.js
+			test -f "$firefox_live_prefs"
+			if ! grep -Fq 'user_pref("media.autoplay.default", 0);' "$firefox_live_prefs"; then
+				printf '%s\n' 'user_pref("media.autoplay.default", 0);' >> "$firefox_live_prefs"
+			fi
+			# Fedora hides Firefox chrome for Anaconda. Use the native window title
+			# bar so the installer can be moved by dragging it.
+			webui_desktop=/usr/libexec/anaconda/webui-desktop
+			grep -Fq 'MOZ_GTK_TITLEBAR_DECORATION=client' "$webui_desktop"
+			sed -i 's/MOZ_GTK_TITLEBAR_DECORATION=client/MOZ_GTK_TITLEBAR_DECORATION=system/' "$webui_desktop"
+			if ! grep -Fq 'user_pref("browser.tabs.inTitlebar", 0);' "$firefox_live_prefs"; then
+				printf '%s\n' 'user_pref("browser.tabs.inTitlebar", 0);' >> "$firefox_live_prefs"
+			fi
 		fi
 	fi
 fi

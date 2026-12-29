@@ -2,6 +2,32 @@
 from gi.repository import GLib
 
 POLISH = {
+    "Connect to Wi-Fi": "Połącz się z Wi-Fi",
+    "Get online to add your accounts and download apps.": "Połącz się z internetem, aby dodać konta i pobrać aplikacje.",
+    "Looking for networks…": "Wyszukiwanie sieci…",
+    "Network changes are disabled in preview.": "W podglądzie nie można zmieniać ustawień sieci.",
+    "Open Wi-Fi from the desktop menu.": "Otwórz ustawienia Wi-Fi z menu pulpitu.",
+    "Could not change Wi-Fi. Check your network settings.": "Nie udało się zmienić stanu Wi-Fi. Sprawdź ustawienia sieci.",
+    "No fresh scan yet. Try again in a moment.": "Brak nowych wyników. Spróbuj ponownie za chwilę.",
+    "Connect": "Połącz",
+    "Skip for now": "Pomiń na razie",
+    "Already connected to a network.": "Połączenie z siecią jest aktywne.",
+    "No Wi-Fi adapter found. You can continue offline.": "Nie wykryto karty Wi-Fi. Możesz kontynuować bez internetu.",
+    "Network settings": "Ustawienia sieci",
+    "Wi-Fi is disabled by a hardware switch or airplane mode.": "Wi-Fi jest wyłączone przełącznikiem sprzętowym lub przez tryb samolotowy.",
+    "Wi-Fi is off. Turn it on to see nearby networks.": "Włącz Wi-Fi, aby zobaczyć dostępne sieci.",
+    "No networks found.": "Nie znaleziono sieci.",
+    "Join another network…": "Połącz z inną siecią…",
+    "Scanning…": "Wyszukiwanie…",
+    "Rescan": "Szukaj ponownie",
+    "Connected": "Połączono",
+    "Open": "Otwarta",
+    "Use the saved connection for this network.": "Użyj zapisanych ustawień tej sieci.",
+    "This network is open. Anyone nearby can join it.": "Ta sieć jest otwarta. Każdy w zasięgu może się z nią połączyć.",
+    "Password": "Hasło",
+    "Check the Wi-Fi password and try again.": "Sprawdź hasło Wi-Fi i spróbuj ponownie.",
+    "Connecting…": "Łączenie…",
+    "Could not connect. Check the password or open Network settings.": "Nie udało się połączyć. Sprawdź hasło lub otwórz ustawienia sieci.",
     "Android was removed. Select Android again before adding Google Play.":
         "Usunięto system Android. Wybierz go ponownie przed dodaniem Google Play.",
     "TV Mode is installed. Open Steam from the desktop to finish its first update.":

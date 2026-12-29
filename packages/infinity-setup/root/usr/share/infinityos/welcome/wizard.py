@@ -18,6 +18,7 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Goa, Graphene, Gst, Gtk, Pango
 
 from welcome_i18n import tr
+from wifi import WifiPage
 from systems import GOOGLE_PLAY, PHONE, SYSTEM_DIR, apply_choices, available_mail_clients, catalog, tv_available
 import launcher_shared as shared
 from welcome_mail import MAIL_CLIENTS, connected_mail
@@ -60,8 +61,8 @@ PHONE_CHOICE = {PHONE: ("GSConnect", "phone-platforms.svg")}
 CHOICES = {"Android": RUNTIMES["Android"], GOOGLE_PLAY: ("Google services", "droidloom-gapps.svg"),
            "Windows": RUNTIMES["Windows"], **TV_CHOICES, **PHONE_CHOICE,
            **{name: ("Email", app_id + ".png") for name, app_id in MAIL_CLIENTS.items()}}
-PAGE_COUNT = 9
-REVIEW_PAGE = PAGE_COUNT - 1
+(WELCOME, WIFI, ACCOUNTS, SYSTEMS, TV, PHONE_PAGE, SECURITY, TERMINAL, TEAM, REVIEW_PAGE) = range(10)
+PAGE_COUNT = REVIEW_PAGE + 1
 CENTER = Gtk.Align.CENTER
 VERTICAL = Gtk.Orientation.VERTICAL
 
@@ -125,7 +126,9 @@ class Wizard(Adw.Application):
         super().__init__(application_id="org.infinityos.Welcome" + suffix)
         self.preview = preview
         self.fullscreen = fullscreen or not preview
-        self.page = 0
+        self.page = WELCOME
+        self.wifi = None
+        self.connect("shutdown", self.close_wifi)
         self.phone_platform = "Android"
         self.selected = set()
         self.installed_choices = set()
@@ -209,6 +212,8 @@ class Wizard(Adw.Application):
         bar.append(file_icon(ASSETS / "org.infinityos.Welcome.png", 34))
         bar.append(label("InfinityOS", "wordmark"))
         bar.append(spacer())
+        self.step = label("", "team")
+        bar.append(self.step)
         self.mute = style(Gtk.ToggleButton(icon_name="audio-volume-medium-symbolic",
                                            valign=CENTER, tooltip_text=tr("Mute music")), "music-control")
         self.mute.update_property([Gtk.AccessibleProperty.LABEL], [tr("Mute music")])
@@ -302,14 +307,14 @@ class Wizard(Adw.Application):
             if manager is None:
                 self.account_error = tr("GNOME Online Accounts is unavailable.")
                 self.update_providers()
-                if self.page == 1:
+                if self.page == ACCOUNTS:
                     self.show_error(self.account_error)
                 return
             for key, *_ in PROVIDERS:
                 manager.call_is_supported_provider(key, None, self.provider_ready, key)
         except GLib.Error as error:
             self.account_error = error.message
-            if self.page == 1:
+            if self.page == ACCOUNTS:
                 self.render()
 
     def provider_ready(self, manager, result, key):
@@ -328,7 +333,7 @@ class Wizard(Adw.Application):
         self.mail_accounts = mail
         if not mail and not self.busy and not self.complete:
             self.selected.difference_update(MAIL_CLIENTS)
-        if self.page == 1 and self.mail_option:
+        if self.page == ACCOUNTS and self.mail_option:
             self.refresh_mail_option()
         elif self.page == REVIEW_PAGE and changed and not self.busy and not self.complete:
             self.render()
@@ -364,7 +369,13 @@ class Wizard(Adw.Application):
         self.notice.set_visible(True)
         self.scroll.get_vadjustment().set_value(0)
 
+    def close_wifi(self, *_):
+        if self.wifi:
+            self.wifi.close()
+            self.wifi = None
+
     def render(self, transition=Gtk.StackTransitionType.NONE):
+        self.close_wifi()
         # Keep the outgoing page intact while GTK animates the incoming one.
         name = "second" if self.pages.get_visible_child_name() == "first" else "first"
         content = self.pages.get_child_by_name(name)
@@ -373,21 +384,21 @@ class Wizard(Adw.Application):
         self.scroll.get_vadjustment().set_value(0)
         self.provider_rows.clear()
         self.mail_option = None
-        if self.page in (0, 5, 6, 7):
+        if self.page in (WELCOME, SECURITY, TERMINAL, TEAM):
             hero = style(Gtk.Overlay(height_request=166, overflow=Gtk.Overflow.HIDDEN), "hero")
             picture = Gtk.Picture.new_for_paintable(hero_texture("orbit.jpg"))
             picture.set_content_fit(Gtk.ContentFit.COVER)
             # An overlay image contributes no intrinsic size to the card.
             hero.set_child(Gtk.Box())
             hero.add_overlay(picture)
-            if self.page == 7:
+            if self.page == TEAM:
                 mark = Gtk.Box(spacing=8, halign=CENTER, valign=CENTER)
                 mark.append(style(icon("infinity-config", 118), "team-config-art"))
                 mark.append(style(icon("infinity-setup", 132), "team-apps-art"))
             else:
-                artwork = {0: "infinity.png", 5: "security-art.svg", 6: "terminal-handle.svg"}
+                artwork = {WELCOME: "infinity.png", SECURITY: "security-art.svg", TERMINAL: "terminal-handle.svg"}
                 mark = Gtk.Picture.new_for_paintable(hero_texture(artwork[self.page]))
-                if self.page == 0:
+                if self.page == WELCOME:
                     mark.set_size_request(190, 100)
                     mark.set_halign(CENTER)
                     mark.set_valign(CENTER)
@@ -400,17 +411,19 @@ class Wizard(Adw.Application):
         self.body = style(Gtk.Box(orientation=VERTICAL, spacing=12), "body")
         content.append(self.body)
         self.notice = label("", "error", visible=False, selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
-        if self.page == 0:
+        if self.page == WELCOME:
             self.welcome()
-        elif self.page == 1:
+        elif self.page == WIFI:
+            self.wifi = WifiPage(self)
+        elif self.page == ACCOUNTS:
             self.accounts()
-        elif self.page == 2:
+        elif self.page == SYSTEMS:
             self.systems()
-        elif self.page == 3:
+        elif self.page == TV:
             self.tv_modes()
-        elif self.page == 4:
+        elif self.page == PHONE_PAGE:
             self.phone()
-        elif self.page == 5:
+        elif self.page == SECURITY:
             self.body.append(label("InfinityOS is secured by default.", "wizard-title"))
             self.body.append(label("Linux is known for being safe. Still, it’s better to be sure - "
                                    "and we’ve got you covered.", "message"))
@@ -419,7 +432,7 @@ class Wizard(Adw.Application):
             self.body.append(label("The InfinityOS team believes that an operating system is inherently "
                                    "personal and private. Accordingly, we do not engage in user tracking, "
                                    "data collection, or any invasive practices.", "message"))
-        elif self.page == 6:
+        elif self.page == TERMINAL:
             self.body.append(label("InfinityTerminal, at your service.", "wizard-title"))
             shortcut = label("", "muted")
             shortcut.set_markup(tr("Drag the top handle or hit <b>Super + T</b> to drop it in anytime."))
@@ -429,7 +442,7 @@ class Wizard(Adw.Application):
                                  "or local models. Pick your poison in <b>InfinityApps</b>."))
             self.body.append(agents)
             self.body.append(label("Plus, check out the cool built-in widgets!", "message"))
-        elif self.page == 7:
+        elif self.page == TEAM:
             self.team_message()
         else:
             self.review()
@@ -549,7 +562,7 @@ class Wizard(Adw.Application):
         if not self.complete and "Android" not in self.selected | installed:
             self.selected.discard(GOOGLE_PLAY)
         # Leave an installation or launch error visible until the user acts.
-        if self.page in (1, 2, 3, 4, REVIEW_PAGE):
+        if self.page in (ACCOUNTS, SYSTEMS, TV, PHONE_PAGE, REVIEW_PAGE):
             error = self.notice.get_text() if self.page == REVIEW_PAGE and self.notice.get_visible() else None
             self.render()
             if error:
@@ -805,15 +818,17 @@ class Wizard(Adw.Application):
 
     def footer(self):
         self.back_btn.set_visible(self.page > 0 and (self.preview or not self.complete))
-        self.back_btn.set_sensitive(not self.busy)
-        self.next_btn.set_sensitive(not self.busy)
-        self.dots.set_tooltip_text(tr("Step {page} of {total}").format(page=self.page + 1, total=PAGE_COUNT))
+        enabled = not self.busy and (not self.wifi or self.wifi.pending is None)
+        self.back_btn.set_sensitive(enabled)
+        self.next_btn.set_sensitive(enabled)
+        self.step.set_text(tr("Step {page} of {total}").format(page=self.page + 1, total=PAGE_COUNT))
+        self.dots.set_tooltip_text(self.step.get_text())
         for i, dot in enumerate(self.dots):
             if i == self.page:
                 dot.add_css_class("current")
             else:
                 dot.remove_css_class("current")
-        action = "Next"
+        action = self.wifi.action() if self.wifi else "Next"
         if self.complete:
             action = "Close"
         elif self.page == REVIEW_PAGE:
@@ -821,7 +836,9 @@ class Wizard(Adw.Application):
         self.next_btn.set_label(tr(action))
 
     def back(self, *_):
-        if self.page == 0 or self.busy or (self.complete and not self.preview):
+        if self.page == WELCOME or self.busy or (self.complete and not self.preview):
+            return
+        if self.wifi and (self.wifi.pending is not None or self.wifi.back()):
             return
         self.complete = False
         self.page -= 1
@@ -833,6 +850,8 @@ class Wizard(Adw.Application):
             return
         if self.complete:
             self.window.close()
+        elif self.wifi and self.wifi.selected:
+            self.wifi.connect()
         elif self.page < REVIEW_PAGE:
             self.page += 1
             self.results = {}

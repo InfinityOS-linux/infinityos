@@ -1,5 +1,5 @@
 """One-shot guest service. Only the live user can request a reviewed install."""
-import fcntl
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -10,6 +10,7 @@ import socket
 import struct
 import subprocess as sp
 import sys
+import tempfile
 import threading
 import traceback
 
@@ -26,7 +27,7 @@ if PC:
 targets = {}
 selected = None
 
-ARCHIVE = Path('/run/initramfs/live/Chroma/system.tar.zst')
+SOURCE = Path('/run/initramfs/live') / ('LiveOS/squashfs.img' if PC else 'Chroma/system.tar.zst')
 SOCKET = '/run/infinityos-chroma/installer'
 lock = threading.Lock()
 status = {'phase': 'Checking installation files', 'progress': 0}
@@ -105,8 +106,8 @@ def inspect():
 
 
 def fingerprint():
-    st = ARCHIVE.stat()
-    if 'ro' not in output('findmnt', '-no', 'OPTIONS', '-T', str(ARCHIVE)).split(','):
+    st = SOURCE.stat()
+    if 'ro' not in output('findmnt', '-no', 'OPTIONS', '-T', str(SOURCE)).split(','):
         raise ValueError('A read-only installation ISO is required.')
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
 
@@ -118,7 +119,7 @@ def check():
             preflight()
         ident = (None if PC else inspect(), fingerprint())
         sha = hashlib.sha256()
-        with ARCHIVE.open('rb') as stream:
+        with SOURCE.open('rb') as stream:
             while chunk := stream.read(8 * 1024**2):
                 sha.update(chunk)
                 with lock:
@@ -147,32 +148,54 @@ def drive_list():
         for key, ((_,disk,_),_) in targets.items()])
 
 
-def install(args, choice, account):
-    with open('/run/infinityos-chroma/install.log', 'w') as log, (APP/'install-os.desktop').open() as guard:
+@contextmanager
+def install_source():
+    if not PC:
+        yield None
+        return
+    # Mount the pristine image in the service's private namespace before
+    # modifying the target. Never recurse into the running desktop overlay.
+    root = Path(tempfile.mkdtemp(prefix='chroma-source.', dir='/run'))
+    try:
+        sp.run(['mount', '-t', 'erofs', '-o', 'loop,ro,nodev,nosuid,noexec',
+                str(SOURCE), str(root)], check=True)
         try:
-            # Keep Anaconda out even if the wizard closes mid-install.
-            fcntl.flock(guard, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            if identity != (inspect(), fingerprint()):
-                raise ValueError('Storage changed. Restart the live session.')
-            update('Preparing disk')
-            env = os.environ.copy()
-            nodes = storage.apply(identity[0], choice, inspect, env)
-            env['CHROMA_TARGET'] = selected or storage.DEVICE
-            username, avatar, password = account
-            cmd = ['bash', str(APP/'deploy'), identity[0][0], *args, username, avatar, *nodes]
-            with sp.Popen(cmd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.STDOUT, text=True,
-                          errors='replace') as proc:
-                for line in proc.stdout:
-                    log.write(line)
-                    log.flush()
-                    if line.strip() == 'CHROMA:Creating account':
-                        # Deliver the secret only when the target chpasswd is about to read it.
-                        proc.stdin.write(f'{username}:{password}\n')
-                        proc.stdin.close()
-                    if line.startswith('CHROMA:'):
-                        update(line[7:].strip())
-            if proc.returncode:
-                raise RuntimeError('Installation stopped. The selected disk may have changed.')
+            if not (root/'usr/lib/modules'/os.uname().release/'vmlinuz').is_file():
+                raise ValueError('The installation image does not match the live kernel.')
+            yield str(root)
+        finally:
+            sp.run(['umount', str(root)], check=True)
+    finally:
+        root.rmdir()
+
+
+def install(args, choice, account):
+    with open('/run/infinityos-chroma/install.log', 'w') as log:
+        try:
+            with install_source() as source:
+                if identity != (inspect(), fingerprint()):
+                    raise ValueError('Storage changed. Restart the live session.')
+                update('Preparing disk')
+                env = os.environ.copy()
+                if source:
+                    env['CHROMA_SOURCE'] = source
+                nodes = storage.apply(identity[0], choice, inspect, env)
+                env['CHROMA_TARGET'] = selected or storage.DEVICE
+                username, avatar, password = account
+                cmd = ['bash', str(APP/'deploy'), identity[0][0], *args, username, avatar, *nodes]
+                with sp.Popen(cmd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.STDOUT, text=True,
+                              errors='replace') as proc:
+                    for line in proc.stdout:
+                        log.write(line)
+                        log.flush()
+                        if line.strip() == 'CHROMA:Creating account':
+                            # Deliver the secret only when the target chpasswd is about to read it.
+                            proc.stdin.write(f'{username}:{password}\n')
+                            proc.stdin.close()
+                        if line.startswith('CHROMA:'):
+                            update(line[7:].strip())
+                if proc.returncode:
+                    raise RuntimeError('Could not finish installing. Check the installation log before retrying. The target may be partially written.')
             update('done')
         except Exception as exc:
             traceback.print_exc(file=log)
