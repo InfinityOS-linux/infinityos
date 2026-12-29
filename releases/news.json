@@ -1,5 +1,38 @@
 [
   {
+    "id": "2026-12-29-chroma-wifi",
+    "date": "2026-12-29",
+    "title": "A smaller x64 download and Wi-Fi at first sign-in",
+    "summary": "The x64 image fits on an 8 GB USB drive. Chroma finds Windows on dual-boot PCs, desktop setup offers Wi-Fi in step 2, and the dock recovers from interrupted updates.",
+    "buildSha": "4a4791f6bc9a5c4174c43d93aded8118fb48fde2",
+    "changes": [
+      {
+        "title": "One system image on the USB",
+        "text": "The x64 download is 5.92 GB, down from 10.12 GB. The live desktop and Chroma share one copy of InfinityOS. Chroma verifies it before changing your disk. If you close the installer, reopen Install OS on the desktop. ARM64 keeps its existing installer."
+      },
+      {
+        "title": "Connect when you’re ready",
+        "text": "After signing in, choose a nearby network in step 2 and enter its password. For hidden or enterprise networks, choose Join another network. You can also skip this step and connect later from Quick Settings."
+      },
+      {
+        "title": "Windows in the boot menu",
+        "text": "Chroma looks for Windows Boot Manager and supported Linux loaders on internal EFI partitions. To add a missing entry after installation, open InfinityConfig → Tweaks → Boot menu → Scan and add. Restart to see it in rEFInd or the signed GRUB menu."
+      },
+      {
+        "title": "Dock recovery after setup and app updates",
+        "text": "The dock keeps its icons while applications update and redraws after setup closes. If an icon fails to load or the dock loses its contents, it can recover without a restart."
+      },
+      {
+        "title": "Droidloom on NVIDIA laptops",
+        "text": "Desktop setup and InfinityApps now check for NVIDIA display controllers even if the driver hasn’t created a render device. If a driver is needed, review the offer to install it, restart and retry Android in InfinityApps. Secure Boot requires a trusted driver."
+      },
+      {
+        "title": "Already running InfinityOS?",
+        "text": "Apply the updates in InfinityUpdater and sign out and back in once to load the new dock. To retry Droidloom, open InfinityApps → Windows & Android → Android. You can keep your current installation."
+      }
+    ]
+  },
+  {
     "id": "2026-12-29-chroma-installer",
     "date": "2026-12-29",
     "title": "Meet the Chroma installer",
