@@ -20,7 +20,7 @@ def summary(lines):
                 if phase in line:
                     last = phase
                     break
-        for category in ('ModuleNotFoundError', 'PermissionError', 'FileNotFoundError',
+        for category in ('TypeError', 'ModuleNotFoundError', 'PermissionError', 'FileNotFoundError',
                          'RuntimeError', 'ValueError', 'ImportError', 'AttributeError',
                          'AssertionError', 'TimeoutExpired', 'HTTPError', 'URLError',
                          'No matching distribution', 'No space left', 'No such file',

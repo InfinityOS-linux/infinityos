@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Executed inside a disposable runner container with no credentials.
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND=noninteractive INFINITY_RPM_BUILD=1
 export GODOT_BIN=/work/.tools/godot/godot
 export CI_COMMIT_SHA="$REVISION" CI_PIPELINE_ID="$BUILD_NUMBER"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
@@ -24,10 +24,10 @@ stage 'refresh packages' apt-get update
 stage 'install build tools' apt-get install -y --no-install-recommends \
     python3 python3-venv rpm desktop-file-utils binutils ca-certificates openssl \
     gcc-mingw-w64-x86-64 libfontconfig1 libwayland-client0 libxkbcommon0 libx11-6 \
-    libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1 libasound2 libpulse0 \
-    libglib2.0-0 libnspr4 libnss3 libxcomposite1 libcups2 libdbus-1-3 libdrm2 \
-    libegl1 libxdamage1 libxfixes3 libgbm1 libatk-bridge2.0-0 libgtk-3-0 libxss1 \
-    libxcb-cursor0 libxkbcommon-x11-0 libxtst6 libxshmfence1 libvulkan1 libx11-xcb1 libxkbfile1 libopengl0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 dbus-x11 xdg-utils
+    libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1 libasound2t64 libpulse0 \
+    libglib2.0-0t64 libnspr4 libnss3 libxcomposite1 libcups2t64 libdbus-1-3 libdrm2 \
+    libegl1 libxdamage1 libxfixes3 libgbm1 libatk-bridge2.0-0t64 libgtk-3-0t64 libxss1 \
+    libxcb-cursor0 libxkbcommon-x11-0 libxtst6 libxshmfence1 libvulkan1 libx11-xcb1 libxkbfile1 libopengl0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 dbus-x11 xdg-utils chromium
 stage 'install pinned Rust components' rustup component add clippy rustfmt
 stage 'download pinned engine' python3 tools/dev.py fetch-godot
 stage 'build test fixtures' python3 tools/dev.py build-fixtures

@@ -97,7 +97,7 @@ jobs:
             -v "$PWD/packages/launcher/diagnose.py:/diagnose.py:ro" \
             -v "$PWD/packages/launcher/build.sh:/build.sh:ro" \
             -v "$PWD/.build/launcher-import:/output" \
-            rust:1.95.0-bookworm bash /build.sh
+            rust:1.95.0-trixie bash /build.sh
       - name: Remove private checkout
         if: always() && env.CHANGED == 'true'
         run: rm -rf -- "$RUNNER_TEMP/launcher-private"
