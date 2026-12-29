@@ -18,9 +18,9 @@ class TestLauncherImport(unittest.TestCase):
     def test_selects_exact_branch_and_validates_revision(self):
         branch = dict(name=importer['REF'], commit=dict(id=self.sha))
         with patch.dict(importer, get=lambda path: json.dumps(branch) if
-                        path == '/repository/branches/feature%2Fheroic-parity' else b'{}'):
+                        path == '/repository/branches/main' else b'{}'):
             self.assertEqual(importer['latest'](), self.sha)
-            for key, value in [('name', 'main'), ('commit', {'id': self.sha + '\nother=bad'})]:
+            for key, value in [('name', 'feature/heroic-parity'), ('commit', {'id': self.sha + '\nother=bad'})]:
                 with patch.dict(branch, {key: value}), self.assertRaises(ValueError):
                     importer['latest']()
 

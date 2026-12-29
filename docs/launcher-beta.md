@@ -25,8 +25,9 @@ UUID takes precedence over the system copy.
 ## Build and update path
 
 GitLab remains the private source of the launcher. GitHub Actions reads the
-head of `matul/infinity-launcher` on `feature/heroic-parity` and downloads the
-archive by full commit ID. No GitLab runner, GitHub source mirror or GitLab job
+head of `matul/infinity-launcher` on `main` and downloads the archive by full
+commit ID. Merge launcher releases into that branch for the next scheduled
+check. No GitLab runner, GitHub source mirror or GitLab job
 artifacts are needed. Restrict changes to that branch to trusted release
 maintainers. Its code runs during builds and ships to users.
 
