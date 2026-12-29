@@ -91,13 +91,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .build/launcher-import
-          docker run --rm --security-opt=no-new-privileges -w /work \
+          # Build the toolchain without sending the workspace or private source to BuildKit.
+          docker build --build-arg BUILDER_UID="$(id -u)" -t launcher-builder - < packages/launcher/Dockerfile
+          # Bubblewrap needs nested namespaces. Use an unprivileged user, no
+          # capabilities, no credential mounts and only the RPM output writable.
+          docker run --rm --cap-drop ALL --security-opt=no-new-privileges \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
             -e REVISION -e BUILD_NUMBER \
             -v "$RUNNER_TEMP/launcher-private:/src:ro" \
             -v "$PWD/packages/launcher/diagnose.py:/diagnose.py:ro" \
             -v "$PWD/packages/launcher/build.sh:/build.sh:ro" \
             -v "$PWD/.build/launcher-import:/output" \
-            rust:1.95.0-trixie bash /build.sh
+            launcher-builder bash /build.sh
       - name: Remove private checkout
         if: always() && env.CHANGED == 'true'
         run: rm -rf -- "$RUNNER_TEMP/launcher-private"
