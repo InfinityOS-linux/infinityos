@@ -857,6 +857,9 @@ class Wizard(Adw.Application):
             self.results = {}
             self.render(Gtk.StackTransitionType.SLIDE_LEFT)
             self.next_btn.grab_focus()
+        elif (not self.preview and "Android" in self.selected and "Android" not in self.installed_choices
+              and shared.offer_android_driver(self.window)):
+            return
         else:
             self.busy = True
             self.next_btn.set_sensitive(False)

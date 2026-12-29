@@ -1176,6 +1176,9 @@ class InfinityApps(Gtk.Application):
         def respond(window, response):
             window.destroy()
             if response == Gtk.ResponseType.ACCEPT:
+                if any(active and item.kind == "droidloom" for item, active in changes):
+                    if shared.offer_android_driver(self.window):
+                        return
                 self._start_install(changes, tv_changes)
 
         dialog.connect("response", respond)

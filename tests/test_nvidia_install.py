@@ -36,6 +36,26 @@ class NvidiaInstallerTests(unittest.TestCase):
         self.assertEqual(installer.driver_branch([], data), "none")
         self.assertEqual(installer.driver_branch([("0020", True)], data), "unsupported")
 
+    def test_droidloom_setup_checks_secure_boot_and_avoids_driver_removals(self):
+        catalog = CATALOG.read_text()
+        with patch.object(Path, 'read_bytes', return_value=b'attr\x01') as firmware, \
+             patch.object(Path, 'read_text', return_value=catalog), \
+             patch.object(Path, 'is_mount', return_value=True), patch.object(Path, 'exists', return_value=False), \
+             patch.object(installer, 'detected_cards', return_value=[('25A2', False)]) as cards, \
+             patch.object(installer, 'dnf', return_value=True) as dnf, \
+             patch.object(installer, 'prepare_boot', return_value=True) as boot:
+            with self.assertRaisesRegex(RuntimeError, 'Secure Boot'):
+                installer.prepare_droidloom()
+            dnf.assert_not_called()
+            firmware.return_value = b'attr\x00'
+            installer.prepare_droidloom()
+            dnf.assert_called_once_with(Path('/'), 'install', *installer.CURRENT)
+            boot.assert_called_once_with(Path('/'))
+            cards.return_value = [('0FC6', False)]
+            with self.assertRaisesRegex(RuntimeError, '555'):
+                installer.prepare_droidloom()
+            self.assertEqual(dnf.call_count, 1)
+
     def test_boot_gpu_is_selected_when_more_than_one_nvidia_card_exists(self):
         with tempfile.TemporaryDirectory() as directory:
             sysfs = Path(directory)

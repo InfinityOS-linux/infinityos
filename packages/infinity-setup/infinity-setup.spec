@@ -113,6 +113,8 @@ fi
 /usr/share/infinityos/launcher_phone.py
 /usr/share/infinityos/launcher_shared.py
 /usr/share/infinityos/launcher_android.py
+/usr/libexec/infinityos-install-nvidia
+/usr/share/infinityos/nvidia-legacy-gpus.json
 /usr/share/infinityos/infinityos_droidloom.cil
 /usr/share/infinityos/__pycache__/launcher*.pyc
 /usr/share/infinityos/launcher-icons/

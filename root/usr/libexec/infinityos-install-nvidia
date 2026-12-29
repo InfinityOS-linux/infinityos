@@ -129,6 +129,37 @@ def configure(sysroot, sysfs=Path("/sys/bus/pci/devices"), catalog_path=CATALOG)
     return True
 
 
+def prepare_droidloom():
+    """Explicit desktop request. Never remove drivers or change firmware trust."""
+    flag = Path("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+    if flag.read_bytes()[4:] != b"\x00":
+        raise RuntimeError("Secure Boot requires an NVIDIA driver signed by a trusted key. "
+                           "Set up a signed driver first, restart, then retry Android in InfinityApps.")
+    if not Path("/boot/efi").is_mount() or Path("/run/initramfs/live").exists():
+        raise RuntimeError("Start the installed system with its EFI partition mounted before installing a driver.")
+    cards = detected_cards()
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    branches = {driver_branch([card], catalog) for card in cards}
+    if branches == {"current"}:
+        packages = CURRENT
+    elif branches == {"580"}:
+        packages = ("akmod-nvidia-580xx", "xorg-x11-drv-nvidia-580xx")
+    else:
+        raise RuntimeError("These GPUs need a compatible NVIDIA driver version 555 or newer. "
+                           "Automatic driver setup is unavailable for this configuration.")
+    root = Path("/")
+    if not dnf(root, "install", *packages):
+        raise RuntimeError("NVIDIA driver installation failed. Check your connection and RPM Fusion packages.")
+    if not prepare_boot(root):
+        raise RuntimeError("Could not verify the NVIDIA kernel modules. Check /var/cache/akmods/nvidia/ before restarting.")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--droidloom"]:
+        try:
+            prepare_droidloom()
+        except (OSError, ValueError, RuntimeError) as error:
+            sys.exit(str(error))
+        sys.exit(0)
     target = Path(sys.argv[1]) if len(sys.argv) == 2 else Path("/")
     raise SystemExit(0 if configure(target) else 1)

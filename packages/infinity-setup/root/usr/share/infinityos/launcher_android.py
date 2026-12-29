@@ -43,7 +43,7 @@ DOWNLOAD_PREFIX = "https://github.com/denialwm/droidloom/releases/download/packa
 SUPPORTED_ARCHES = ("x86_64", "aarch64")
 SUPPORTED_GPUS = {
     "amdgpu", "i915", "xe", "nvidia",
-    "msm", "msm_dpu", "msm_mdp5", "panthor", "panfrost",
+    "msm", "msm_dpu", "msm_mdp5", "adreno", "panthor", "panfrost",
 }
 HOST_DEPENDENCY_GROUPS = (
     ("mesa-dri-drivers", "mesa-dri-drivers-freeworld"),
@@ -181,14 +181,73 @@ def ensure_binder():
         )
 
 
+def _attribute(path):
+    try:
+        return path.read_text().strip().lower()
+    except OSError:
+        return ""
+
+
+def _driver(device):
+    try:
+        return (device / "driver").resolve(strict=True).name
+    except (OSError, RuntimeError):
+        return ""
+
+
 def supported_gpu_available(drm=Path("/sys/class/drm")):
-    drivers = set()
-    for node in Path(drm).glob("renderD*/device/driver"):
-        try:
-            drivers.add(node.resolve().name)
-        except OSError:
+    """Match the render drivers Droidloom itself can actually use."""
+    for node in Path(drm).glob("renderD[0-9]*"):
+        if not node.name[7:].isdigit():
             continue
-    return bool(drivers.intersection(SUPPORTED_GPUS))
+        device = node / "device"
+        driver = _driver(device)
+        if driver == "nvidia":
+            major = _attribute(device / "driver/module/version").split(".", 1)[0]
+            if major.isdecimal() and int(major) < 555:
+                continue
+        if driver in SUPPORTED_GPUS:
+            return True
+    return False
+
+
+def nvidia_displays(pci=Path("/sys/bus/pci/devices")):
+    # Include 3D controllers on hybrid laptops, even without a render node.
+    # A companion audio or USB function on the same board is not a GPU.
+    return [dev for dev in Path(pci).glob("*")
+            if _attribute(dev / "vendor") == "0x10de" and
+            re.fullmatch(r"0x03[0-9a-f]{4}", _attribute(dev / "class"))]
+
+
+def nvidia_setup_needed():
+    if supported_gpu_available():
+        return False
+    devices = nvidia_displays()
+    for dev in devices:
+        driver = _driver(dev)
+        if driver == "nvidia":
+            major = _attribute(dev / "driver/module/version").split(".", 1)[0]
+            if not major.isdecimal() or int(major) >= 555:
+                return False  # Try the installed DRM module first.
+        elif driver not in ("", "nouveau"):
+            return False
+    return bool(devices)
+
+
+def require_gpu():
+    if supported_gpu_available():
+        return
+    devices = nvidia_displays()
+    if not devices:
+        raise RuntimeError("Droidloom needs a supported graphics driver with an active render device.")
+    if any(_driver(dev) == "nvidia" for dev in devices):
+        # The PCI driver can be loaded before the DRM module creates its node.
+        subprocess.run(["modprobe", "nvidia_drm"], check=False, capture_output=True)
+        subprocess.run(["udevadm", "settle", "--timeout=5"], check=False, capture_output=True)
+        if supported_gpu_available():
+            return
+    raise RuntimeError("NVIDIA detected. Droidloom needs NVIDIA driver 555 or newer and an active DRM render device. "
+                       "Check the driver, restart, then retry Android in InfinityApps.")
 
 
 def read_json(path):
@@ -1006,10 +1065,7 @@ def initialize(*, update_only=False):
             print("Droidloom is already up to date.", flush=True)
             return
     ensure_binder()
-    if not supported_gpu_available():
-        raise RuntimeError(
-            "Droidloom requires an AMD, Intel, NVIDIA, Qualcomm Adreno or Arm Mali GPU."
-        )
+    require_gpu()
     prev_files = previous.get("files") if isinstance(previous.get("files"), dict) else {}
     reuse_base = (
         previous.get("base_version") == packages["droidloom-base"]["version"]

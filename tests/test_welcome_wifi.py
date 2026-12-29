@@ -47,7 +47,7 @@ class WifiTests(unittest.TestCase):
             if key == 'open':
                 self.assertIsNone(auth)
             else:
-                self.assertEqual(auth.props.psk_flags, wifi.NM.SettingSecretFlags.AGENT_OWNED)
+                self.assertEqual(auth.props.psk_flags, wifi.NM.SettingSecretFlags.NONE)
 
     def test_unknown_and_enterprise_networks_go_to_settings(self):
         self.assertEqual(wifi.security(self.ap(wifi.SEC.KEY_MGMT_802_1X)), 'settings')

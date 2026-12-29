@@ -32,6 +32,59 @@ def catalog():
     return backend, apps
 
 
+def offer_android_driver(window):
+    """Offer a separate, opt-in driver transaction before applying app changes."""
+    from launcher_android import nvidia_setup_needed
+    if not nvidia_setup_needed():
+        return False
+
+    from gi.repository import Gtk
+    from launcher_i18n import tr
+
+    def finished(dialog, message):
+        dialog.destroy()
+        Gtk.AlertDialog(message=tr("NVIDIA graphics"), detail=tr(message)).show(window)
+        return False
+
+    def prepare(dialog):
+        try:
+            result = subprocess.run(["pkexec", "/usr/libexec/infinityos-install-nvidia", "--droidloom"],
+                                    text=True, errors="replace", stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
+            message = ("Driver prepared. Restart your computer, then select Android in InfinityApps or retry desktop setup."
+                       if result.returncode == 0 else
+                       result.stderr.strip().splitlines()[-1] if result.stderr.strip() else
+                       "Driver setup was cancelled or failed.")
+        except OSError as exc:
+            message = str(exc)
+        GLib.idle_add(finished, dialog, message)
+
+    def respond(alert, result):
+        try:
+            if alert.choose_finish(result) != 1:
+                return
+        except GLib.Error:
+            return
+        dialog = Gtk.Window(transient_for=window, modal=True, deletable=False, resizable=False,
+                            title=tr("NVIDIA graphics"))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
+                      margin_top=26, margin_bottom=26, margin_start=32, margin_end=32)
+        box.append(Gtk.Spinner(spinning=True, height_request=32))
+        box.append(Gtk.Label(label=tr("Preparing the driver and boot files. This can take several minutes."),
+                             max_width_chars=42, wrap=True))
+        dialog.set_child(box)
+        dialog.present()
+        threading.Thread(target=prepare, args=(dialog,), daemon=True).start()
+
+    alert = Gtk.AlertDialog(
+        message=tr("Install the NVIDIA driver first?"),
+        detail=tr("NVIDIA graphics detected. Droidloom needs driver 555 or newer. Install the proprietary driver "
+                  "from RPM Fusion and rebuild the boot files? Restart afterwards and select Android again. "
+                  "Your app changes have not been applied."),
+        buttons=[tr("Cancel"), tr("Install driver")], cancel_button=0, default_button=0)
+    alert.choose(window, None, respond)
+    return True
+
+
 def phone_settings(display):
     entry = Gio.DesktopAppInfo.new("org.infinityos.AndroidPhoneConnect.desktop")
     if not entry or not entry.launch([], display.get_app_launch_context()):

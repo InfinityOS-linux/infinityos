@@ -75,7 +75,9 @@ def profile(network, password):
         auth = NM.SettingWirelessSecurity.new()
         auth.props.key_mgmt = network.security
         auth.props.psk = password
-        auth.props.psk_flags = NM.SettingSecretFlags.AGENT_OWNED
+        # Keep the profile user-restricted and let NetworkManager store the
+        # key. A locked GNOME keyring would otherwise prompt for the PSK twice.
+        auth.props.psk_flags = NM.SettingSecretFlags.NONE
         connection.add_setting(auth)
     return connection
 
@@ -193,6 +195,7 @@ class WifiPage:
             self.refresh()
 
     def scan(self, *_):
+        self.wizard.notice.set_visible(False)
         self.scan_until = time.monotonic() + 4
         for device in self.devices:
             device.request_scan_async(self.cancel, self.scanned)
@@ -203,7 +206,7 @@ class WifiPage:
             device.request_scan_finish(result)
         except GLib.Error:
             # NetworkManager can rate-limit rescans. Cached results remain usable.
-            if not self.cancel.is_cancelled():
+            if not self.cancel.is_cancelled() and not self.selected and not device.get_access_points():
                 self.error("No fresh scan yet. Try again in a moment.")
 
     def online(self):
@@ -230,7 +233,8 @@ class WifiPage:
         demo = self.wizard.preview
         if not demo and not self.client and not self.failed:
             return True
-        devices = [d for d in self.client.get_devices() if isinstance(d, NM.DeviceWifi) and d.get_managed()] if self.client else []
+        devices = [d for d in self.client.get_devices() if isinstance(d, NM.DeviceWifi) and d.get_managed()
+                   and d.get_mode() != getattr(NM, "80211Mode").AP] if self.client else []
         if devices and devices != self.devices and self.client.wireless_get_enabled():
             self.scan_until = time.monotonic() + 4
             for dev in devices:

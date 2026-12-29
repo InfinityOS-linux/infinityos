@@ -4,6 +4,20 @@ import locale
 
 
 POLISH = {
+    "NVIDIA graphics": "Grafika NVIDIA",
+    "Install driver": "Zainstaluj sterownik",
+    "Install the NVIDIA driver first?": "Najpierw zainstalować sterownik NVIDIA?",
+    "NVIDIA graphics detected. Droidloom needs driver 555 or newer. Install the proprietary driver "
+    "from RPM Fusion and rebuild the boot files? Restart afterwards and select Android again. "
+    "Your app changes have not been applied.":
+        "Wykryto kartę NVIDIA. Droidloom wymaga sterownika 555 lub nowszego. Zainstalować własnościowy sterownik "
+        "z RPM Fusion i przebudować pliki rozruchowe? Następnie uruchom komputer ponownie i wybierz Androida. "
+        "Zmiany w aplikacjach nie zostały jeszcze wprowadzone.",
+    "Preparing the driver and boot files. This can take several minutes.":
+        "Przygotowywanie sterownika i plików rozruchowych. To może potrwać kilka minut.",
+    "Driver prepared. Restart your computer, then select Android in InfinityApps or retry desktop setup.":
+        "Sterownik jest gotowy. Uruchom komputer ponownie i wybierz Androida w InfinityApps lub ponów konfigurację pulpitu.",
+    "Driver setup was cancelled or failed.": "Anulowano instalację sterownika lub wystąpił błąd.",
     'Model settings apply to new sessions.': 'Ustawienia modelu będą używane w nowych sesjach.',
     'Install custom versions for native Steam and Flatpak.': 'Zainstaluj dodatkowe wersje dla natywnego Steama i Flatpaka.',
     'Some changes require administrator authentication.': 'Niektóre zmiany wymagają uwierzytelnienia administratora.',

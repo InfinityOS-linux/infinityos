@@ -246,6 +246,8 @@ elif [[ "$package" == infinity-setup ]]; then
     "$work/source/$package-$version/usr/share/licenses/infinity-setup/COPYING"
   install -m 0644 "$repo/root/usr/share/licenses/infinity-setup/UsbXbox360Dxe-LICENSE" \
     "$work/source/$package-$version/usr/share/licenses/infinity-setup/UsbXbox360Dxe-LICENSE"
+  install -m 0644 "$repo/root/usr/share/infinityos/nvidia-legacy-gpus.json" "$work/source/$package-$version/usr/share/infinityos/"
+  install -m 0755 "$repo/root/usr/libexec/infinityos-install-nvidia" "$work/source/$package-$version/usr/libexec/"
   install -m 0755 "$repo/root/usr/libexec/infinityos-tv-control" \
     "$repo/root/usr/libexec/infinityos-steam" \
     "$repo/root/usr/libexec/infinityos-steam-hdr" \
