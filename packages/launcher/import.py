@@ -15,7 +15,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 API = 'https://gitlab.com/api/v4/projects/matul%2Finfinity-launcher'
-REF = 'main'
+REF = 'master'
 APP = 'infinity-game-launcher-beta'
 ENGINE = 'infinity-game-launcher-godot'
 BASE = f'/usr/libexec/{APP}'
