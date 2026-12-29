@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run in a private scratch directory containing linux, initrd and root.erofs.
+set -euo pipefail
+cp "$(dirname "$0")/pack-init" pack-init
+cp initrd pack.img
+truncate -s %4 pack.img
+printf 'pack-init\n' | cpio --quiet -o -H newc --owner=0:0 >> pack.img
+truncate -s 0 system.tar.zst
+truncate -s 12G system.tar.zst
+timeout 15m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 6 -m 4096 -nic none \
+    -kernel linux -initrd pack.img -append 'rdinit=/pack-init console=ttyS0 quiet panic=1' \
+    -display none -serial stdio -monitor none -no-reboot \
+    -drive file=root.erofs,if=virtio,format=raw,readonly=on \
+    -drive file=system.tar.zst,if=virtio,format=raw | tee pack.log
+grep -q CHROMA_PACKED pack.log
+size=$(awk '/^[0-9]+ bytes .*copied/{print $1}' pack.log)
+[[ $size =~ ^[0-9]+$ ]]
+truncate -s "$size" system.tar.zst
+zstd -t system.tar.zst
+sha256sum system.tar.zst > system.sha256

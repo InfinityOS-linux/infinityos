@@ -1,0 +1,51 @@
+#!/usr/bin/python3 -I
+"""Keep the signed GRUB menu in sync with InfinityOS kernel, TV and recovery changes."""
+from pathlib import Path
+import os
+import re
+import sys
+import tempfile
+
+
+def render(config, esp):
+    # Parse only the manual entries produced by infinityos-refind-config.
+    # Refuse unexpected paths instead of turning configuration into GRUB commands.
+    default = re.search(r'^default_selection "([^"]+)"$', config, re.M)[1]
+    entries = []
+    for title, body in re.findall(r'^menuentry "([^"]+)" \{\n(.*?)^\}', config, re.S | re.M):
+        if title not in ('Launch system', 'Emulation', 'Steam', 'Recovery', 'Backups'):
+            raise ValueError('unknown menu entry')
+        options = re.search(r'^    options "([^"\n]+)"$', body, re.M)[1]
+        args = ' '.join("'" + arg.replace("'", "'\\''") + "'" for arg in options.split())
+        pairs = re.findall(r'^ +loader /os/vmlinuz-([a-zA-Z0-9._+-]+)\n(?: +icon [^\n]+\n)? +initrd /os/initramfs-\1\.img$', body, re.M)
+        if not pairs or body.count('loader ') != len(pairs):
+            raise ValueError('missing kernel or mismatched initramfs')
+        for index, version in enumerate(pairs):
+            name = title if index == 0 else 'Kernel ' + version
+            kernel = f'/os/vmlinuz-{version}'
+            initrd = f'/os/initramfs-{version}.img'
+            if not all((esp / p[1:]).stat().st_size for p in (kernel, initrd)):
+                raise ValueError('empty boot payload')
+            entries.append((name, f"menuentry '{name}' {{\n  linux {kernel} {args}\n  initrd {initrd}\n}}\n"))
+    names = [name for name, _ in entries]
+    if not {'Launch system','Recovery','Backups',default}.issubset(names):
+        raise ValueError('missing required boot entry')
+    return f"set default={names.index(default)}\nset timeout=5\n" + ''.join(e for _, e in entries)
+
+
+def write(esp):
+    config = (esp/'EFI/refind/refind.conf').read_text()
+    menu = render(config, esp)
+    for folder in ('fedora', 'BOOT'):
+        dest = esp/'EFI'/folder/'grub.cfg'
+        if dest.exists() and dest.read_text() == menu:
+            continue
+        with tempfile.NamedTemporaryFile(mode='w', dir=dest.parent, delete=False) as f:
+            f.write(menu)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(f.name, dest)
+
+
+if __name__ == '__main__':
+    write(Path(sys.argv[1]))

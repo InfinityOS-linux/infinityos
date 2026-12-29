@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# No shared storage. Never overwrite an existing VM.
+set -euo pipefail
+cd "$(dirname "$0")"
+iso=InfinityOS-2.1-Chroma-Installer-VM-Beta-x86_64.iso
+firmware=/usr/share/edk2/ovmf
+mode=${1:-install}
+machine=${2:-chroma-vm}
+[[ $machine =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
+args=()
+controller=()
+if [[ ${3:-} == --controller ]]; then
+    dev=$(realpath -e -- "${4:?Missing gamepad device}")
+    [[ $dev =~ ^/dev/input/event[0-9]+$ && -c $dev && -r $dev ]] || { echo "Expected a readable evdev device."; exit 1; }
+    attrs=$(udevadm info -q property -n "$dev")
+    if ! grep -qx 'ID_INPUT_JOYSTICK=1' <<< "$attrs" || grep -Eq '^ID_INPUT_(KEYBOARD|MOUSE|TOUCHPAD|TOUCHSCREEN)=1' <<< "$attrs"; then
+        echo 'Only a dedicated joystick event device is supported.'
+        exit 1
+    fi
+    echo "QEMU will use $dev exclusively until this VM closes."
+    controller=(-device "virtio-input-host-pci,evdev=$dev")
+fi
+case $mode in
+  install|layout)
+    [[ -s $iso && -r $firmware/OVMF_VARS.fd && -w /dev/kvm ]] || {
+        echo 'Place the ISO beside this launcher. Fedora QEMU, KVM and edk2-ovmf are required.'; exit 1; }
+    mkdir "$machine" || { echo "Use $0 boot $machine to boot this VM or $0 install another-name to create a fresh one."; exit 1; }
+    cp "$firmware/OVMF_VARS.fd" "$machine/vars.fd"
+    if [[ $mode == layout ]]; then
+        # A completely new sparse fixture, with two filesystems and two usable gaps.
+        raw="$machine/sample.raw"
+        truncate -s 128G "$raw"
+        printf 'label: gpt\nstart=2048,size=37746688,type=L,name="Archive"\nstart=132120576,size=8388608,type=L,name="Photos"\n' | sfdisk --quiet "$raw"
+        mkdir "$machine/example"
+        echo 'Keep this file when installing InfinityOS.' > "$machine/example/Keep.txt"
+        mkfs.ext4 -q -b 4096 -L Archive -d "$machine/example" -E offset=1048576,nodiscard "$raw" 4718336
+        mkfs.ext4 -q -b 4096 -L Photos -d "$machine/example" -E offset=67645734912,nodiscard "$raw" 1048576
+        qemu-img convert -f raw -O qcow2 "$raw" "$machine/system.qcow2"
+        rm -- "$raw"
+    else
+        qemu-img create -f qcow2 "$machine/system.qcow2" 48G
+    fi
+    args=(-drive "media=cdrom,readonly=on,file=$iso,format=raw" -boot once=d)
+    ;;
+  boot)
+    [[ -f $machine/vars.fd && -f $machine/system.qcow2 ]] || { echo "No such VM. Run $0 install $machine first."; exit 1; }
+    ;;
+  *) echo "Usage: $0 [install|layout|boot] [machine-name]"; exit 2 ;;
+esac
+exec qemu-system-x86_64 -name 'InfinityOS Chroma VM Beta' -machine q35,accel=kvm \
+  -cpu host -smp 6 -m 8192 -vga virtio -usb -device usb-tablet -nic user,model=virtio-net-pci \
+  -drive "if=pflash,format=raw,unit=0,file=$firmware/OVMF_CODE.fd,readonly=on" \
+  -drive "if=pflash,format=raw,unit=1,file=$machine/vars.fd" \
+  -drive "file=$machine/system.qcow2,if=none,id=os,format=qcow2" \
+  -device virtio-blk-pci,drive=os,serial=CHROMA-BETA "${args[@]}" "${controller[@]}"

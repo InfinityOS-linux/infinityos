@@ -1,0 +1,247 @@
+"""Exercise the GTK wizard on a test display, without a disk, daemon or gamepad."""
+import os
+import unittest
+from layout import geometry, suggested, GIB
+from unittest.mock import Mock, patch
+
+
+@unittest.skipUnless(os.environ.get('CHROMA_TEST_DISPLAY') == '1', 'Run on a test GTK display')
+class WizardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from ui import Gtk, Gio
+        cls.app = Gtk.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
+        cls.app.register(None)
+
+    def setUp(self):
+        from ui import Gamepad, Wizard
+        with patch.object(Gamepad, 'connect', return_value=False), patch.object(Wizard, 'poll', return_value=False):
+            self.win = Wizard(self.app)
+        self.addCleanup(self.win.destroy)
+        self.win.motion = False
+        self.win.status = dict(phase='ready', disk=geometry(48 * GIB), token='review')
+        self.win.send = Mock()
+        self.pad = self.win.pad
+        self.pad.pad = True
+        self.win.go(1)
+
+    def press(self, sequence):
+        for key in sequence.split():
+            self.pad.input(key)
+
+    def test_controller_defaults_and_cancel(self):
+        self.press('accept accept right')
+        self.assertEqual(self.win.lang, 'Polski')
+        self.assertEqual(self.win.key, 'pl')
+        self.assertEqual(self.win.zone, 'Europe/Warsaw')
+        self.assertTrue(self.win.secondary())
+        self.press('back')
+        self.assertEqual(self.win.lang, 'English (US)')
+        self.assertEqual(self.win.zone, 'America/New_York')
+        self.assertFalse(self.win.secondary())
+        self.press('accept right accept right right accept')
+        self.assertFalse(self.win.secondary())
+        self.press('right accept')
+        self.assertTrue(self.win.editing)
+        self.win.send.assert_not_called()
+
+    def fill_account(self):
+        self.assertEqual(self.win.step, 4)
+        for field, text in zip(self.win.profile.fields, ('chromatest', 'test only', 'test only')):
+            field.set_text(text)
+        self.assertTrue(self.win.next.is_sensitive())
+        self.win.go(5)
+        self.assertEqual(self.win.step, 5)
+
+    def test_pc_drive_selection(self):
+        win = self.win
+        win.status = dict(phase='select',token='pick',
+                          drives=[dict(key='key',title='NVMe SSD',gib=48)])
+        win.go(3)
+        self.assertFalse(win.next.get_visible())
+        self.press('accept')
+        win.send.assert_called_once_with(dict(op='select',key='key',token='pick'))
+        win.status = dict(phase='ready',token='selected',
+                          disk=dict(geometry(48*GIB),device='/dev/nvme0n1',title='NVMe SSD'))
+        win.refresh()
+        self.assertEqual(win.editor.choice['mode'],'auto')
+        self.assertTrue(win.next.get_visible())
+        win.editor.switch(win,'erase')
+        win.go(4)
+        self.fill_account()
+        self.assertIn('/dev/nvme0n1',win.erase_check.get_label())
+        self.assertFalse(win.confirmed())
+
+    def test_language_animation(self):
+        from ui import GLib
+        self.win.motion = True
+        self.win.present()
+        self.win.go(2)
+        globe = self.win.globe
+        self.assertTrue(globe.tick)
+        self.win.language('日本語')
+        self.win.language('Polski')
+        self.assertIs(self.win.globe, globe)
+        self.assertEqual(globe.locale, 'pl_PL')
+        self.assertEqual(self.win.zone, 'Europe/Warsaw')
+        context = GLib.MainContext.default()
+        deadline = GLib.get_monotonic_time() + 4000000
+        while globe.tick and GLib.get_monotonic_time() < deadline:
+            context.iteration(False)
+            GLib.usleep(4000)
+        self.assertFalse(globe.tick)
+        self.assertEqual(globe.progress, 1)
+        self.win.manual(editing=True)
+        self.assertFalse(globe.tick)
+        self.win.go(1)
+        self.win.go(2)
+        self.assertIsNot(self.win.globe, globe)
+        self.assertEqual(self.win.globe.label_state(), ("pl_PL", 1.))
+
+    def test_controller_typing(self):
+        from ui import GLib
+        self.win.go(3)
+        self.win.go(4)
+        self.win.present()
+        context = GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        self.press('accept accept right accept')
+        self.assertEqual(self.win.profile.username, 'qw')
+        self.press('previous back')
+        self.assertEqual(self.win.profile.username, 'q')
+        self.assertIsNone(self.pad.keyboard)
+        self.press('right accept up up accept down down accept back')
+        self.assertEqual(self.win.profile.password, 'Q')
+        self.assertFalse(self.win.next.is_sensitive())
+        self.win.send.assert_not_called()
+
+    def test_account_required_and_avatar(self):
+        self.win.go(3)
+        self.win.go(5)
+        self.assertEqual(self.win.step, 4)
+        self.assertFalse(self.win.next.is_sensitive())
+        self.pad.index = 1
+        self.press('down up accept')
+        self.assertEqual(self.win.profile.avatar,'gamepad')
+        name, password, repeat = self.win.profile.fields
+        name.set_text('root')
+        password.set_text('test only')
+        repeat.set_text('test only')
+        self.assertFalse(self.win.next.is_sensitive())
+        name.set_text('chromatest')
+        repeat.set_text('not matching')
+        self.assertFalse(self.win.next.is_sensitive())
+        self.fill_account()
+        self.assertEqual(self.win.profile.avatar,'gamepad')
+        self.win.go(6)
+        self.assertEqual(self.win.profile.password, '')
+        self.assertFalse(self.win.profile.fields)
+        self.win.send.assert_not_called()
+
+    def test_format_requires_explicit_confirmation(self):
+        self.win.status['disk'].update(gaps=[], kept=[[2048,48*GIB-4096,1]])
+        self.win.go(3)
+        self.assertIsNone(self.win.editor.choice)
+        self.assertFalse(self.win.next.is_sensitive())
+        self.press('accept')
+        self.assertEqual(self.win.editor.choice['mode'],'erase')
+        self.win.go(4)
+        self.fill_account()
+        self.win.arm_at = 0
+        self.win.commit()
+        self.win.send.assert_not_called()
+        self.press('right accept')
+        self.assertTrue(self.win.confirmed())
+        self.press('back')
+        self.win.go(5)
+        self.assertFalse(self.win.confirmed())
+        self.win.arm_at = 0
+        self.press('right accept right accept')
+        self.win.send.assert_called_once()
+        self.assertIs(self.win.send.call_args.args[0]['erase_confirmed'], True)
+
+    def test_controller_review_needs_deliberate_choice(self):
+        self.press('accept left accept accept')
+        self.fill_account()
+        self.assertEqual(self.pad.index, 0)
+        self.press('accept')
+        self.assertEqual(self.win.step, 4)
+        self.press('right right right right accept right accept')
+        self.win.send.assert_not_called()
+        self.win.arm_at = 0
+        self.win.refresh()
+        self.press('accept accept')
+        self.win.send.assert_called_once_with(dict(op='install', account=self.win.profile.data(), erase_confirmed=False, layout=suggested(self.win.status['disk']), token='review', lang='English (US)',
+                                                   key='us', zone='America/New_York', extra=True))
+
+    def test_blocked_or_changed_disk(self):
+        self.win.status = dict(phase='blocked', message='Requires an empty disk')
+        self.win.go(3)
+        self.press('accept')
+        self.assertEqual(self.win.step, 3)
+        self.win.status = dict(phase='ready', token='first', disk=geometry(48*GIB))
+        self.win.refresh()
+        self.press('accept')
+        self.fill_account()
+        self.win.arm_at = 0
+        self.win.status['token'] = 'another'
+        self.win.refresh()
+        self.press('right accept')
+        self.win.commit()
+        self.win.send.assert_not_called()
+
+    def test_custom_layout_and_review(self):
+        self.win.go(3)
+        editor = self.win.editor
+        editor.switch(self.win, 'custom')
+        editor.size.set_value(46)
+        editor.separate.set_active(True)
+        editor.home.set_value(5)
+        self.assertEqual(editor.choice['home'], 5*GIB)
+        self.win.go(4)
+        self.fill_account()
+        self.assertEqual(self.win.reviewed['size'], 46*GIB)
+        self.win.go(3)
+        self.assertEqual(editor.home.get_value(), 5)
+        editor.switch(self.win,'auto')
+        self.assertEqual(editor.choice, suggested(editor.disk))
+        self.win.send.assert_not_called()
+
+    def test_controller_gap_and_sizes(self):
+        self.win.status['disk'] = dict(sectors=128*GIB, kept=[[45*GIB, 23*GIB, 1]],
+            gaps=[[2048,45*GIB-2048],[68*GIB,60*GIB-2048]])
+        self.win.go(3)
+        self.press('right right right accept')
+        editor = self.win.editor
+        self.assertEqual(editor.choice['mode'], 'custom')
+        self.press('right accept left accept')
+        self.assertEqual(editor.choice['start'], 2048)
+        self.press('right accept left accept')
+        self.assertEqual(editor.choice['size'], 44*GIB)
+        self.press('right accept')
+        self.assertEqual(editor.choice['home'], 4*GIB)
+        self.press('left accept right back')
+        self.assertEqual(editor.choice['size'], 44*GIB)
+        self.win.send.assert_not_called()
+
+    def test_all_steps_and_motion(self):
+        from ui import Reveal, Gtk
+        reveal = Reveal(Gtk.Label(label='Test'), 250, 950, 24, .1)
+        self.assertTrue(reveal.update(249))
+        self.assertEqual(reveal.get_opacity(), 0)
+        self.assertTrue(reveal.update(725))
+        self.assertTrue(0 < reveal.get_opacity() < 1)
+        self.assertFalse(reveal.update(1200))
+        self.assertEqual(reveal.get_opacity(), 1)
+        for phase in ('done','failed'):
+            self.win.status = dict(phase=phase)
+            self.win.go(6)
+            self.assertFalse(self.pad.items)
+            self.win.go(7)
+            self.assertEqual(len(self.pad.items), 1)
+        self.win.send.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

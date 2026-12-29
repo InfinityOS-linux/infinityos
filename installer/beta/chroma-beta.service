@@ -1,0 +1,12 @@
+[Unit]
+Description=InfinityOS Chroma beta installer
+ConditionKernelCommandLine=rd.live.image
+After=livesys.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/libexec/infinityos-chroma/engine.py
+PrivateMounts=true
+Restart=on-failure
+StandardOutput=journal+console
+TimeoutStopSec=15min

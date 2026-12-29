@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install OS
+Comment=Choose a drive and install InfinityOS
+Exec=/usr/bin/python3 -I /usr/libexec/infinityos-chroma/ui.py
+Icon=/usr/libexec/infinityos-chroma/install-os.svg
+Terminal=false
+Categories=System;
+StartupNotify=true

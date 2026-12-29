@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>InfinityOS · Chroma installer beta</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at 10% 0%,#422469,transparent 65%),#0d0b12;color:#f7f2ff;font:18px/1.6 "IBM Plex Sans",system-ui,sans-serif;min-height:100vh}
+main{max-width:680px;margin:auto;padding:10vh 6vw}
+h1{font-size:clamp(38px,7vw,68px);line-height:1.04;letter-spacing:-.04em;margin:.4em 0}
+a,small{color:#d5c5ff}a{display:inline-block;margin:8px 12px 8px 0}
+.primary{padding:12px 22px;background:#c8b7ff;color:#211633;font-weight:600;text-decoration:none;border-radius:14px}
+code{font-size:14px;overflow-wrap:anywhere}p{color:#e0d7ef}
+</style>
+<main>
+<small>InfinityOS 2.1 Chroma · x86_64 · VM beta</small>
+<h1>Try the new installer</h1>
+<p>For a disposable QEMU virtual machine only. Use free space or erase the entire virtual drive. Create your administrator account before installation. Keep this experimental image away from physical disks.</p>
+<a class="primary" href="{{url}}">Download beta ISO</a>
+<a href="{{launcher}}" download>Get the QEMU launcher</a>
+<p>On Fedora with QEMU, KVM and edk2-ovmf, save both downloads together. Check the ISO checksum and run <code>bash run-vm install</code>. After shutdown, use <code>bash run-vm boot</code>.</p>
+<details><summary>Test the partition editor</summary>
+<p>Run <code>bash run-vm layout partition-test</code> for a fresh VM with two sample partitions and two free regions. Format drive deletes both sample partitions. Automatic uses the larger free region. Custom lets you choose a region, reserve space, or split off a home partition. After shutdown, run <code>bash run-vm boot partition-test</code>.</p>
+</details>
+<details><summary>Optional controller support</summary>
+<p>Save the <a href="{{controller}}" download>controller launcher</a> beside the regular launcher. Run <code>bash run-vm-controller</code> to list devices. Run <code>bash run-vm-controller /dev/input/eventN</code> with your gamepad’s number for a new VM. QEMU takes exclusive control of that device until the VM closes. Use the D-pad to move, A to select and B to go back.</p>
+</details>
+<details><summary>ISO SHA-256</summary><code>{{sha256}}</code></details>
+<p><a href="https://www.infinityos.eu/download">Get the stable release with Anaconda →</a></p>
+</main>
+</html>

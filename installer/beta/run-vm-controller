@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Explicitly attach just one evdev joystick to QEMU. Never take a keyboard or mouse.
+set -euo pipefail
+cd "$(dirname "$0")"
+if [[ $# -lt 1 ]]; then
+    echo "Usage: $0 /dev/input/eventN [install|layout|boot] [machine-name]"
+    echo "Joystick devices:"
+    for js in /sys/class/input/js*/device; do
+        [[ -r $js/name ]] || continue
+        for dev in "$js"/event*; do
+            printf '/dev/input/%s   %s\n' "${dev##*/}" "$(cat "$js/name")"
+        done
+    done
+    exit 0
+fi
+exec bash ./run-vm "${2:-install}" "${3:-chroma-pad}" --controller "$1"

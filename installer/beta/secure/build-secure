@@ -1,0 +1,79 @@
+#!/bin/bash
+# Non-root, x86_64-only remaster of the reviewed VM Beta 5. No private keys.
+set -euo pipefail
+export LC_ALL=C
+src=$(cd "$(dirname "$0")" && pwd)
+base=$(realpath "${1:?Beta 5 ISO required}")
+out=$(realpath "${2:?Empty output directory required}")
+name=InfinityOS-2.1-Chroma-SecureBoot-VM-x86_64.iso
+[[ -d $out && ! -e $out/$name ]]
+work=$(mktemp -d "$out/.secure.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+echo "b1c4703f6a7d4983bf10428a475b97139c35c178ac0eedd2673d6b747d310e1b  $base" | sha256sum --check
+fedora=https://dl.fedoraproject.org/pub/fedora/linux
+for pkg in releases/45/Everything/x86_64/os/Packages/s/shim-x64-16.1-7.x86_64.rpm \
+           updates/45/Everything/x86_64/Packages/g/grub2-efi-x64-2.12-84.fc45.x86_64.rpm; do
+    if [[ -n ${FEDORA_RPM_DIR:-} ]]; then
+        cp "$FEDORA_RPM_DIR/${pkg##*/}" .
+    else
+        curl --fail --location --proto '=https' --retry 2 -o "${pkg##*/}" "$fedora/$pkg"
+    fi
+done
+sha256sum --check <<'HASHES'
+04b7132d6316bff71427120b6aba85eb4490b2621ccb2f2559bd321ccb25f028  shim-x64-16.1-7.x86_64.rpm
+d2c96cf86d39ed0c8eb041bea2bd7c0373a1bc420784486120c94127c1c65a87  grub2-efi-x64-2.12-84.fc45.x86_64.rpm
+HASHES
+for pkg in *.rpm; do
+    rpmkeys -Kv "$pkg" | grep -F '4f50a6114cd5c6976a7f1179655a4b02f577861e: OK'
+    rpm2cpio "$pkg" | cpio --quiet -idmu './usr/lib/efi/*'
+done
+mkdir secure
+cp usr/lib/efi/grub2/*/EFI/fedora/grubx64.efi usr/lib/efi/shim/*/EFI/fedora/{shimx64.efi,mmx64.efi} secure/
+cp "$src"/{SHA256SUMS,infinityos-signed-install,infinityos-signed-menu} secure/
+cp "$src"/../../../root/usr/libexec/{infinityos-liveinstall-boot-setup,infinityos-refind-config} secure/
+(cd secure; sha256sum --check SHA256SUMS)
+grub2-script-check "$src/live.cfg"
+xorriso -osirrox on -indev "$base" -extract /boot/x86_64/loader/linux linux -extract /boot/x86_64/loader/initrd initrd
+echo '55ab4cdce90e775929e026bd124233b9bbab1dec8d1304614976453a2e1fd852  linux' | sha256sum --check
+app=/updates/usr/libexec/infinityos-chroma
+xorriso -indev "$base" -outdev "$name" -compliance iso_9660_level=3 \
+    -map "$src/../deploy" "$app/deploy" -map "$src/../engine.py" "$app/engine.py" \
+    -map "$src/../storage.py" "$app/storage.py" -map "$src/../disk_view.py" "$app/disk_view.py" \
+    -map "$src/../ui.py" "$app/ui.py" -map "$src/../globe.py" "$app/globe.py" \
+    -map "$src/../land.json" "$app/land.json" \
+    -map "$src/../language.svg" "$app/language.svg" \
+    -map secure "$app/secure" -map "$src/live.cfg" /EFI/BOOT/grub.cfg \
+    -map "$src/live.cfg" /boot/grub2/grub.cfg \
+    -map secure/grubx64.efi /EFI/BOOT/grubx64.efi \
+    -map secure/shimx64.efi /EFI/BOOT/BOOTX64.EFI \
+    -map secure/mmx64.efi /EFI/BOOT/mmx64.efi \
+    -uid 0 -gid 0 -boot_image any replay -commit
+# Replace only the newly built image's appended El Torito ESP. Validate its
+# actual extent instead of depending on the input image's sector addresses.
+sfdisk --json "$name" >layout.json
+read -r start sectors < <(python3 - "$name" <<'PY'
+import json, os, sys
+table=json.load(open('layout.json'))['partitiontable']
+iso, esp=table['partitions']
+assert table['label']=='gpt' and table['sectorsize']==512
+assert esp['type'].upper()=='C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
+assert iso['start']+iso['size'] <= esp['start'] and esp['size']>620000
+assert (esp['start']+esp['size'])*512 <= os.stat(sys.argv[1]).st_size
+print(esp['start'],esp['size'])
+PY
+)
+truncate -s "$((sectors*512))" esp.img
+mkfs.fat -F32 -n CHROMAEFI esp.img
+mmd -i esp.img ::/EFI ::/EFI/BOOT ::/os
+mcopy -i esp.img secure/shimx64.efi ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i esp.img secure/{mmx64.efi,grubx64.efi} ::/EFI/BOOT/
+mcopy -i esp.img "$src/live.cfg" ::/EFI/BOOT/grub.cfg
+mcopy -i esp.img linux initrd ::/os/
+dd if=esp.img of="$name" bs=1M seek="$((start*512))B" conv=notrunc status=none
+cmp -n "$((sectors*512))" esp.img "$name" 0 "$((start*512))"
+implantisomd5 --force "$name"
+checkisomd5 "$name"
+sha256sum "$name" > "$name.sha256"
+cp "$src/run-secure-vm" "$out/"
+mv -n "$name" "$name.sha256" "$out/"

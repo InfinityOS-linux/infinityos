@@ -12,8 +12,20 @@ systemctl enable infinityos-snapper-setup.service infinityos-backups-setup.servi
     snapper-cleanup.timer
 [[ -d /sys/firmware/efi ]] || { echo 'UEFI boot is required' >&2; exit 1; }
 [[ $(findmnt -n -M /boot/efi -o FSTYPE) == vfat ]] || { echo 'EFI system partition required' >&2; exit 1; }
+signed=no
+if [[ ${1:-} == --signed-vm || ${1:-} == --signed-pc ]]; then
+    [[ -x /usr/libexec/infinityos-signed-install && -x /usr/libexec/infinityos-signed-menu ]]
+    [[ $(uname -m) == x86_64 ]]
+    if [[ $1 == --signed-vm ]]; then
+        [[ $(systemd-detect-virt --vm) =~ ^(kvm|qemu)$ ]]
+    else
+        grep -qw 'rd.infinityos.pc=1' /proc/cmdline
+        [[ ${CHROMA_TARGET:-} =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[1-9][0-9]*)$ ]]
+    fi
+    signed=yes
+fi
 secure_boot=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
-if [[ -f $secure_boot && $(od -An -tu1 -j 4 -N 1 "$secure_boot" | tr -d ' ') == 1 ]]; then
+if [[ $signed == no && -f $secure_boot && $(od -An -tu1 -j 4 -N 1 "$secure_boot" | tr -d ' ') == 1 ]]; then
     echo 'Disable Secure Boot before installing unsigned Infinity OS rEFInd media' >&2
     exit 1
 fi
@@ -58,13 +70,24 @@ install -m 0644 "$kernel" "$esp/os/.vmlinuz-$version.tmp"
 install -m 0644 "$initrd" "$esp/os/.initramfs-$version.img.tmp"
 mv -f "$esp/os/.vmlinuz-$version.tmp" "$esp/os/vmlinuz-$version"
 mv -f "$esp/os/.initramfs-$version.img.tmp" "$esp/os/initramfs-$version.img"
-/usr/libexec/infinityos-refind-install "$esp"
+if [[ $signed == yes ]]; then
+    # Keep the shared menu metadata for Snapper and TV mode. The executable
+    # boot chain in this variant contains no unsigned rEFInd loader.
+    install -d "$esp/EFI/refind/infinity-theme"
+    cp -a /usr/share/infinityos/refind-theme/. "$esp/EFI/refind/infinity-theme/"
+else
+    /usr/libexec/infinityos-refind-install "$esp"
+fi
 /usr/libexec/infinityos-refind-config "$esp"
 grep -Fq 'menuentry "Backups"' "$esp/EFI/refind/refind.conf"
 cmp "$esp/EFI/refind/refind.conf" "$esp/EFI/BOOT/refind.conf"
 /usr/libexec/infinityos-remove-obsolete-efi-loaders
 # RPM erasure must not be able to remove the firmware fallback installed above.
-/usr/libexec/infinityos-refind-install "$esp" --activate
+if [[ $signed == yes ]]; then
+    /usr/libexec/infinityos-signed-install
+else
+    /usr/libexec/infinityos-refind-install "$esp" --activate
+fi
 
 # Fedora enables bootctl maintenance during installation. It must not
 # recreate EFI/loader or change the boot path after switching to rEFInd.
@@ -80,7 +103,9 @@ done
 systemctl mask --force "${obsolete_units[@]}"
 
 # Drop entries for the obsolete loaders on this installation's EFI partition.
-/usr/libexec/infinityos-refind-install "$esp" --remove-obsolete-entries
+if [[ $signed == no ]]; then
+    /usr/libexec/infinityos-refind-install "$esp" --remove-obsolete-entries
+fi
 
 # Only remove firmware-visible GRUB and systemd-boot paths after rEFInd is
 # complete. The fallback EFI/BOOT path above survives lost NVRAM entries.

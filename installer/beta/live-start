@@ -1,0 +1,19 @@
+#!/bin/bash
+# Called only by the live welcome autostart. Never trust a pre-existing launcher.
+app=/usr/libexec/infinityos-chroma
+(
+    desktop=$(xdg-user-dir DESKTOP) || desktop="$HOME/Desktop"
+    [[ -n $desktop && $desktop != "$HOME" && -d /run/initramfs/live ]] || exit 0
+    mkdir -p -- "$desktop" || exit 1
+    target="$desktop/Install OS.desktop"
+    umask 022
+    set -C
+    cat "$app/install-os.desktop" > "$target" || exit 0
+    chmod 755 "$target" || exit 1
+    for attempt in 1 2 3; do
+        cmp -s "$app/install-os.desktop" "$target" || exit 1
+        gio set "$target" metadata::trusted true && exit 0
+        sleep 1
+    done
+) &
+exec /usr/bin/python3 -I "$app/ui.py"

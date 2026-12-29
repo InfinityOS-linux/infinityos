@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tray" x2=".28" y2="1"><stop stop-color="#dbcaff"/><stop offset="1" stop-color="#7853df"/></linearGradient>
+    <linearGradient id="body" x2="0" y2="1"><stop stop-color="#593bb8"/><stop offset="1" stop-color="#282047"/></linearGradient>
+    <linearGradient id="arrow" x2=".65" y2="1"><stop stop-color="#f6efff"/><stop offset="1" stop-color="#bfadff"/></linearGradient>
+  </defs>
+  <rect x="7" y="76" rx="14" width="114" height="42" fill="url(#body)" stroke="#ae96ff" stroke-width="3"/>
+  <path d="M8 83L20 43Q22 35 33 35H95Q106 35 108 43L120 83Q117 77 107 77H21Q11 77 8 83" fill="url(#tray)" stroke="#cebfff" stroke-width="3"/>
+  <path d="M53 9H75V42H93L64 71 35 42H53Z" stroke="#432387" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M53 9H75V42H93L64 71 35 42H53Z" fill="url(#arrow)" stroke="#faf7ff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M22 97C22 86 43 108 43 97S22 108 22 97" fill="none" stroke="#ede5ff" stroke-width="4"/>
+  <circle cx="102" cy="97" r="5" fill="#98ffff"/>
+</svg>

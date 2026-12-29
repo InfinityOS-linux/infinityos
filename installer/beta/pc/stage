@@ -1,0 +1,19 @@
+#!/bin/bash
+# Overlay shared by the local remaster and the independent beta branch builder.
+set -euo pipefail
+src=$(cd "$(dirname "$0")/.." && pwd)
+version=${1:?version}
+[[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+dest=updates/usr/libexec/infinityos-chroma
+mkdir -p "$dest/secure"
+install -m 0644 "$src"/{engine,hardware,storage,layout,ui,disk_view,globe,account,locale_data,profile_view,pad,widgets}.py "$dest"
+install -m 0644 "$src"/{deploy,install-os.desktop,land.json,style.css,install-os.svg,language.svg,disk.svg,review.svg} "$dest"
+install -m 0755 "$src/live-start" "$dest/"
+echo pc-beta > "$dest/pc-beta"
+install -m 0755 "$src"/secure/infinityos-* "$src"/../../root/usr/libexec/{infinityos-liveinstall-boot-setup,infinityos-refind-config} "$dest/secure"
+install -D -m 0644 "$src/chroma-beta.service" updates/usr/lib/systemd/system/chroma-beta.service
+install -D -m 0644 "$src/chroma.conf" updates/usr/lib/systemd/system/multi-user.target.d/chroma.conf
+mkdir -p updates/usr/share/anaconda/gnome
+sed 's/VM Beta/PC Beta/g' "$src/chroma.desktop" >updates/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop
+sed "s/rd.live.image/rd.live.image rd.infinityos.pc=1/g;s/Start InfinityOS 2.1 Chroma/Start InfinityOS $version Chroma PC Beta/" "$src/secure/live.cfg" >grub.cfg
+grub2-script-check grub.cfg

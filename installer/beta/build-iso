@@ -1,0 +1,16 @@
+#!/bin/bash
+# Non-root remaster. No changes to the stable KIWI profile or Anaconda.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+base=$(realpath "${1:?stable ISO}")
+expected=${2:?stable SHA256}
+out=$(realpath -m "${3:?output ISO}")
+[[ -f $base && ! -e $out && $expected =~ ^[0-9a-f]{64}$ ]]
+work=$(mktemp -d "$(dirname "$out")/.chroma.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+echo "$expected  $base" | sha256sum -c -
+xorriso -osirrox on -indev "$base" -extract /LiveOS/squashfs.img root.erofs \
+    -extract /boot/x86_64/loader/linux linux -extract /boot/x86_64/loader/initrd initrd
+"$src/pack"
+"$src/compose" "$base" "$out"

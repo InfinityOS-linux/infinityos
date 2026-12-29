@@ -1,0 +1,114 @@
+name: Build InfinityOS PC beta
+on:
+  push:
+    branches: [beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinityos-pc-beta
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify Chroma PC beta (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check installer and boot contracts
+        run: |
+          set -euo pipefail
+          for script in installer/beta/{deploy,pc/stage,pc/from-release,secure/infinityos-signed-install}; do
+            bash -n "$script"
+          done
+          python3 -m unittest discover -s installer/beta
+      - name: Fetch and verify the official x64 base
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          mkdir -p "$RUNNER_TEMP/pc/output"
+          python3 installer/beta/pc/fetch-base.py "$RUNNER_TEMP/pc/base.iso"
+      - name: Assemble the live USB and verify the embedded installer, archive and EFI partition
+        run: |
+          set -euo pipefail
+          sudo modprobe erofs
+          docker run --rm --privileged -e GITHUB_SHA \
+            -v "$PWD:/work:ro" -v "$RUNNER_TEMP/pc:/build" -w /work fedora:45 bash -euo pipefail -c '
+              dnf -y install xorriso isomd5sum dosfstools mtools tar zstd util-linux diffutils findutils \
+                grub2-tools grub2-efi-x64 shim-x64 pesign erofs-utils
+              installer/beta/pc/from-release /build/base.iso /build/output
+            '
+          cd "$RUNNER_TEMP/pc/output"
+          sha256sum --check *.iso.sha256
+          md5sum --check *.iso.md5
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Chroma-PC-beta-x86_64-${{ github.sha }}
+          path: ${{ runner.temp }}/pc/output/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Promote verified PC beta to R2
+    needs: build
+    if: github.ref == 'refs/heads/beta' && !contains(github.event.head_commit.message, '[build only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare disposable runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          python3 -m venv "$RUNNER_TEMP/uploader"
+          "$RUNNER_TEMP/uploader/bin/python" -m pip install 'boto3>=1.36,<2'
+      - uses: actions/download-artifact@v7
+        with:
+          name: Chroma-PC-beta-x86_64-${{ github.sha }}
+          path: ${{ runner.temp }}/beta
+      - name: Prevent stale reruns and verify both checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/beta"
+          images=(InfinityOS-*-Chroma-Installer-PC-Beta-x86_64-"${GITHUB_SHA:0:7}"-*.iso)
+          [[ ${#images[@]} == 1 && -f ${images[0]} ]]
+          sha256sum --check "${images[0]}.sha256"
+          md5sum --check "${images[0]}.md5"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Upload the ISO and both checksums before replacing the beta manifest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+          AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '10'
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          test "$R2_BUCKET" = infinityos-releases
+          test "$R2_PUBLIC_URL" = https://pub-e469fa86a4a44e72bc57e09b9a85eb81.r2.dev
+          "$RUNNER_TEMP/uploader/bin/python" installer/beta/publish.py \
+            "$RUNNER_TEMP"/beta/*.iso "$RUNNER_TEMP/manifest" --upload-beta
+      - name: Verify the public release
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/beta"
+          url=$(jq -er .url "$RUNNER_TEMP/manifest/latest.json")
+          curl -fsS --retry 4 "$R2_PUBLIC_URL/beta/installer/pc/latest.json" | cmp - "$RUNNER_TEMP/manifest/latest.json"
+          curl -fsS --retry 4 "$url.sha256" | cmp - ./*.iso.sha256
+          curl -fsS --retry 4 "$url.md5" | cmp - ./*.iso.md5
+          curl -fsSI --retry 4 "$url" | tr -d '\r' | grep -Fxi "Content-Length: $(stat -c %s ./*.iso)"
+          echo '[Download PC beta](https://www.infinityos.eu/download/beta)' >> "$GITHUB_STEP_SUMMARY"

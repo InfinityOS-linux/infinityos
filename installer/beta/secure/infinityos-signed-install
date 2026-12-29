@@ -1,0 +1,27 @@
+#!/bin/bash
+# Called only on a newly formatted ESP in the signed beta.
+set -euo pipefail
+esp=/boot/efi
+payload=/usr/share/infinityos/signed-boot
+[[ $(uname -m) == x86_64 && $(findmnt -n -M "$esp" -o FSTYPE) == vfat ]]
+(cd "$payload"; sha256sum --check SHA256SUMS)
+for folder in fedora BOOT; do
+    dest="$esp/EFI/$folder"
+    install -d "$dest"
+    loader=shimx64.efi
+    if [[ $folder == BOOT ]]; then loader=BOOTX64.EFI; fi
+    install -m 0644 "$payload/shimx64.efi" "$dest/$loader"
+    for file in grubx64.efi mmx64.efi; do
+        install -m 0644 "$payload/$file" "$dest/$file"
+        cmp "$payload/$file" "$dest/$file"
+    done
+    cmp "$payload/shimx64.efi" "$dest/$loader"
+done
+touch "$esp/EFI/fedora/chroma-signed"
+/usr/libexec/infinityos-signed-menu "$esp"
+cmp "$esp/EFI/fedora/grub.cfg" "$esp/EFI/BOOT/grub.cfg"
+esp_device=$(findmnt -n -M "$esp" -o SOURCE)
+disk=$(lsblk -dnro PKNAME "$esp_device")
+part=$(lsblk -dnro PARTN "$esp_device")
+[[ /dev/$disk == "${CHROMA_TARGET:?}" && $part =~ ^[1-9][0-9]*$ ]]
+efibootmgr -c -d "/dev/$disk" -p "$part" -L 'InfinityOS Chroma' -l '\EFI\fedora\shimx64.efi'
