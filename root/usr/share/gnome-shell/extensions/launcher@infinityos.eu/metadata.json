@@ -3,5 +3,5 @@
   "name": "InfinityOS GameHelper",
   "description": "Controller shortcuts above desktop windows, mouse mode and an on-screen keyboard. Hold View for mouse mode or press View + X for the keyboard.",
   "shell-version": ["51"],
-  "version": 8
+  "version": 9
 }
