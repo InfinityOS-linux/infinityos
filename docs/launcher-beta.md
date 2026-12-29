@@ -39,8 +39,8 @@ signing it. Only main can sign and publish.
 
 The workflow checks every two hours on main and on each repository build.
 The daily Fedora desktop check keeps its own schedule. The launcher job
-extracts regular files in the runner's temporary directory. A disposable
-container receives the source, commit ID and Actions run number. It runs the
+extracts regular files in the runner's temporary directory. A dedicated non-admin
+account on a disposable VM receives the source, commit ID and Actions run number. It runs the
 launcher checks, builds the release, tests relocation and creates two RPMs.
 The GitLab secret is scoped to the API steps. Compiler and test output is
 discarded. Public logs identify the failing stage. Reproduce failures locally

@@ -86,26 +86,16 @@ jobs:
         env:
           GITLAB_LAUNCHER_TOKEN: ${{ secrets.GITLAB_LAUNCHER_TOKEN }}
         run: python3 -I packages/launcher/import.py fetch
-      - name: Test and package in a credential-free container
+      - name: Test and package as an isolated build user
         if: env.CHANGED == 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p .build/launcher-import
-          # Build the toolchain without sending the workspace or private source to BuildKit.
-          docker build --build-arg BUILDER_UID="$(id -u)" -t launcher-builder - < packages/launcher/Dockerfile
-          # Bubblewrap needs nested namespaces. Use an unprivileged user, no
-          # capabilities, no credential mounts and only the RPM output writable.
-          docker run --rm --cap-drop ALL --security-opt=no-new-privileges \
-            --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
-            -e REVISION -e BUILD_NUMBER \
-            -v "$RUNNER_TEMP/launcher-private:/src:ro" \
-            -v "$PWD/packages/launcher/diagnose.py:/diagnose.py:ro" \
-            -v "$PWD/packages/launcher/build.sh:/build.sh:ro" \
-            -v "$PWD/.build/launcher-import:/output" \
-            launcher-builder bash /build.sh
+        run: bash packages/launcher/runner.sh
       - name: Remove private checkout
         if: always() && env.CHANGED == 'true'
-        run: rm -rf -- "$RUNNER_TEMP/launcher-private"
+        run: |
+          rm -rf -- "$RUNNER_TEMP/launcher-private"
+          if id launcherbuild >/dev/null 2>&1; then
+            sudo -u launcherbuild find /work -mindepth 1 -delete
+          fi
       - name: Fetch previously signed RPMs for unchanged source
         if: env.CHANGED == 'false'
         run: python3 -I packages/launcher/import.py restore
