@@ -2,6 +2,9 @@
 # Run as an unprivileged user on the disposable VM.
 set -euo pipefail
 cd /work
+# Prefix tests require the desktop default, without group-writable directories.
+umask 022
+export RUSTUP_TOOLCHAIN=1.95.0
 export INFINITY_RPM_BUILD=1
 export GODOT_BIN=/work/.tools/godot/godot
 export CI_COMMIT_SHA="$REVISION" CI_PIPELINE_ID="$BUILD_NUMBER"
