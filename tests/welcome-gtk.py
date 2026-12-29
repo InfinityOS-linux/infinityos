@@ -46,7 +46,23 @@ class WelcomeTests(unittest.TestCase):
             app.activate()
         self.addCleanup(app.window.destroy)
         app.window.set_default_size(800, 600)
-        app.page = 4
+        app.advance()
+        self.assertEqual(app.page, wizard.WIFI)
+        wifi = app.wifi
+        wifi.choose(None, wifi.demo[0])
+        self.assertIsNotNone(wifi.password)
+        app.back()
+        self.assertIsNone(wifi.password)
+        wifi.choose(None, wifi.demo[0])
+        app.advance()
+        self.assertFalse(app.next_btn.get_sensitive())
+        wifi.refresh()
+        self.assertTrue(wifi.online())
+        self.assertTrue(app.next_btn.get_sensitive())
+        app.advance()
+        self.assertEqual(app.page, wizard.ACCOUNTS)
+        self.assertTrue(wifi.cancel.is_cancelled())
+        app.page = wizard.PHONE_PAGE
         app.render()
         def settle():
             loop = GLib.MainLoop()
@@ -148,6 +164,7 @@ class WelcomeTests(unittest.TestCase):
         polish = os.environ.get("LANGUAGE") == "pl"
         pages = (
             (f"Welcome to InfinityOS {label}", f"Witaj w InfinityOS {label}"),
+            ("Connect to Wi-Fi", "Połącz się z Wi-Fi"),
             ("Which accounts would you like to connect?", "Z którymi usługami chcesz połączyć swoje konto?"),
             ("What’s on the menu today?", "Co dziś w menu?"),
             ("Couch mode: engaged. Grab your controller.", "Czas na kanapę. Chwyć kontroler!"),
@@ -177,10 +194,14 @@ class WelcomeTests(unittest.TestCase):
             for index, titles in enumerate(pages):
                 self.assertEqual(app.page, index)
                 self.assertIn(titles[polish], list(labels(app.body)))
-                if index == 0:
+                if index == wizard.WELCOME:
                     self.assertFalse(app.back_btn.get_visible())
                     self.assertEqual(app.next_btn.get_label(), "Dalej" if polish else "Next")
-                if index == 1:
+                if index == wizard.WIFI:
+                    self.assertEqual(app.next_btn.get_label(), "Pomiń na razie" if polish else "Skip for now")
+                    self.assertTrue(app.next_btn.get_sensitive())
+                if index == wizard.ACCOUNTS:
+                    self.assertIsNone(app.wifi)
                     self.assertEqual(len(app.provider_rows), 8)
                     row, _ = app.provider_rows["google"]
                     self.assertFalse(row.get_sensitive())
@@ -214,7 +235,7 @@ class WelcomeTests(unittest.TestCase):
                     self.assertFalse(app.mail_option.get_reveal_child())
                     self.assertFalse(app.selected)
 
-                if index == 2:
+                if index == wizard.SYSTEMS:
                     _, apps = systems.catalog()
                     app.shared_state_changed({apps["Android"]: True, apps["Windows"]: True}, {}, {})
                     tile = app.play_option.get_prev_sibling().get_first_child()
@@ -239,7 +260,7 @@ class WelcomeTests(unittest.TestCase):
                     tile.set_active(True)
                     self.assertTrue(app.play_option.get_reveal_child())
                     app.play_check.set_active(True)
-                if index == 4:
+                if index == wizard.PHONE_PAGE:
                     self.assertFalse(app.phone_info.get_reveal_child())
                     tile = app.phone_info.get_prev_sibling().get_first_child()
                     tile.set_active(True)
@@ -269,10 +290,10 @@ class WelcomeTests(unittest.TestCase):
                     self.assertTrue(store_box.get_last_child().get_last_child().get_active())
                     store_box.get_last_child().get_first_child().set_active(True)
                     self.assertIn("F-Droid", " ".join(labels(app.phone_info)))
-                if index == 7:
+                if index == wizard.TEAM:
                     copy = " ".join(labels(app.body))
                     self.assertIn("Tworzymy ten system razem" if polish else "social channels. We’re building", copy)
-                if index == 3:
+                if index == wizard.TV:
                     info = app.emulator_info
                     emulators = info.get_prev_sibling().get_first_child()
                     self.assertFalse(info.get_reveal_child())
