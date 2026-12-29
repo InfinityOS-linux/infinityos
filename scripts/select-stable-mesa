@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+"""Keep KIWI on stable Fedora when the RPM Fusion mirrors update first."""
+from pathlib import Path
+import platform
+import subprocess as sp
+import sys
+import xml.etree.ElementTree as ET
+
+DRIVERS = ('mesa-va-drivers-freeworld', 'mesa-vulkan-drivers-freeworld')
+# HTTPS mirrors of the same RPM Fusion Free Updates repository. Never change
+# the signing key, Fedora package set or the repositories on installed systems.
+MIRRORS = ('https://fedora.uib.no/rpmfusion', 'https://ftp.fi.muni.cz/pub/linux/rpmfusion')
+
+
+def versions(arch, repos, packages):
+    cmd = ['dnf5', '-q', '--releasever=45', *repos, 'repoquery', '--available',
+           '--arch=' + arch, '--latest-limit=1', '--queryformat=%{name} %{version}\\n', *packages]
+    lines = sp.check_output(cmd, timeout=90, text=True).splitlines()
+    return dict(line.split() for line in lines if line.split() and line.split()[0] in packages)
+
+
+def select(path, arch, query=versions):
+    xml = ET.parse(path)
+    repo = xml.find("./repository[@alias='infinity-build-rpmfusion-free-updates']")
+    source = repo.find('source')
+    stable = query(arch, ['--repo=fedora', '--repo=updates'], ['mesa-filesystem'])['mesa-filesystem']
+    # During the 26.3.2 → 26.3.3 transition different mirrors advertise
+    # different versions. Query the actual mirror KIWI will use, not a second
+    # random result from the metalink. Retire this override once Fedora moves.
+    if stable != '26.3.2':
+        return
+    for idx, base in enumerate(MIRRORS):
+        name = f'infinity-mesa-{idx}'
+        url = f'{base}/free/fedora/updates/45/{arch}/'
+        args = [f'--repofrompath={name},{url}', '--repo=' + name]
+        try:
+            found = query(arch, args, DRIVERS)
+        except (sp.CalledProcessError, sp.TimeoutExpired):
+            continue
+        if all(found.get(pkg) == stable for pkg in DRIVERS):
+            repo.attrib.pop('sourcetype', None)
+            source.set('path', url)
+            xml.write(path, encoding='utf-8')
+            print(f'Using stable Fedora Mesa {stable} with matching RPM Fusion drivers from {url}')
+            return
+    # Keep KIWI's normal resolver as the final authority if the preflight
+    # could not find a matching mirror. Never skip a driver or disable checks.
+    print(f'No matching mirror confirmed for Mesa {stable}. Retaining the default metalink.', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    select(Path(sys.argv[1]), platform.machine())
