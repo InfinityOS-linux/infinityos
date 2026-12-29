@@ -27,7 +27,7 @@ dnf5 -y --use-host-config --disablerepo='*' --enablerepo=fedora --enablerepo=upd
 	--enablerepo=updates-testing --setopt=updates-testing.includepkgs=openapv-libs \
 	--installroot "$root" --releasever=45 \
 	--setopt=group_package_types=default,mandatory,conditional \
-	install dnf5 filesystem generic-release grubby systemd-sysusers gawk distribution-gpg-keys openapv-libs @anaconda-tools
+	install dnf5 filesystem generic-release grubby systemd-sysusers gawk distribution-gpg-keys openapv-libs mesa-filesystem @anaconda-tools
 
 systemd-sysusers --root="$root"
 rpm --root "$root" -q filesystem generic-release systemd-sysusers distribution-gpg-keys >/dev/null

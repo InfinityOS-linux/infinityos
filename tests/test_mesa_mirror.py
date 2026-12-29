@@ -18,6 +18,13 @@ class StableMesaTests(unittest.TestCase):
         self.original = (ROOT / 'teams/workstation.xml').read_text()
         self.manifest.write_text(self.original)
 
+    def test_iso_root_has_mesa_before_driver_selection(self):
+        bootstrap = (ROOT / 'scripts/prepare-infinity-bootstrap').read_text()
+        self.assertIn('mesa-filesystem', next(line for line in bootstrap.splitlines()
+                                              if 'install dnf5 filesystem' in line).split())
+        wrapper = (ROOT / 'kiwi-build').read_text()
+        self.assertLess(wrapper.index('scripts/prepare-infinity-bootstrap'), wrapper.index('scripts/select-stable-mesa'))
+
     def test_only_verified_drivers_leave_the_kiwi_transaction(self):
         for arch in selector['DRIVERS']:
             self.manifest.write_text(self.original)
