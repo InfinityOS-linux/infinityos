@@ -52,7 +52,7 @@ To try all three modes, run `bash run-vm layout partition-test`. This creates a 
 - **Custom layout** lets you select a free region and choose how much of it to use. Leave the slider at the end to use all of the selected region. You can also create a separate Btrfs home partition of at least 4 GiB. The color bar updates while you edit. Hover over it for a list of existing and planned partitions in disk order.
 - **Review** shows the target, offset, and partition sizes. Nothing is written until you confirm installation. The VM service recomputes the layout and checks the disk sequence, table and installation archive before writing. For Automatic and Custom it verifies all old entries. For all three options it checks each newly assigned partition GUID and range before formatting.
 
-Unallocated space is outside partitions. Space available inside a filesystem is never counted. A failed operation may leave new partitions on the disk. There is no automatic rollback. This release adds its own EFI partition and changes VM firmware boot order. It does not configure or guarantee dual boot.
+Unallocated space is outside partitions. Space available inside a filesystem is never counted. A failed operation may leave new partitions on the disk. There is no automatic rollback. This release adds its own EFI partition and changes VM firmware boot order. For dual-boot discovery and repair on x64, see [PC installation](pc/README.md).
 
 ## Live session and gamepads
 

@@ -195,6 +195,10 @@ for required in \
     usr/libexec/infinityos-backups-setup \
     usr/libexec/infinityos-refind-install \
     usr/libexec/infinityos-refind-config \
+    usr/libexec/infinityos-efi-entries \
+    usr/libexec/infinityos-signed-menu \
+    usr/bin/mtype \
+    usr/bin/mdir \
     usr/libexec/infinityos-remove-obsolete-efi-loaders \
     usr/libexec/infinityos-live-power \
     etc/skel/.config/autostart/infinityos-live-power.desktop \

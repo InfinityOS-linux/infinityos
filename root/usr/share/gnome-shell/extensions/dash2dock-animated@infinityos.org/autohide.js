@@ -16,6 +16,7 @@ const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;
 const LAUNCHER_APP_IDS = new Set([
   'org.infinityos.Setup.desktop',
+  'org.infinityos.Welcome.desktop',
   'infinity-setup.desktop',
 ]);
 const IS_LIVE_SESSION = GLib.get_user_name() === 'liveuser';
@@ -173,9 +174,10 @@ export let AutoHide = class {
     const tracker = Shell.WindowTracker.get_default();
     return global.get_window_actors().some((actor) => {
       const window = actor.get_meta_window();
-      if (!window || !actor.visible || window.minimized || !window.showing_on_its_workspace())
+      if (!window || this?.extension?._unmanagedWindows?.has(window) || !actor.visible || window.minimized || !window.showing_on_its_workspace())
         return false;
-      return window.get_gtk_application_id?.() === 'org.infinityos.Setup' ||
+      return window.get_gtk_application_id?.() === 'org.infinityos.Welcome' ||
+        window.get_gtk_application_id?.() === 'org.infinityos.Setup' ||
         window.get_wm_class?.() === 'org.infinityos.Setup' ||
         LAUNCHER_APP_IDS.has(tracker.get_window_app(window)?.get_id());
     });
@@ -322,28 +324,19 @@ export let AutoHide = class {
 
   _checkHide() {
     if (this._destroyed) return;
-    if (this._installerOpen()) {
-      this._installerForcedHidden = true;
+    if (this._installerOpen() || this._launcherOpen()) {
+      this._setupHidden = true;
       this.dock.visible = false;
       return;
     }
-    if (this._installerForcedHidden) {
-      this._installerForcedHidden = false;
+    // Shell also sets visible via trackFullscreen. Closing Welcome, a game
+    // or a modal can reverse these events, so do not depend on a paired flag.
+    if (this.dock._monitor?.inFullscreen) return;
+    if (this._setupHidden || !this.dock.visible) {
+      this._setupHidden = false;
       this.dock.visible = true;
-      this.dock._beginAnimation();
-      if (!this._enabled) {
-        this.show();
-        return;
-      }
-    }
-    if (this._launcherOpen()) {
-      this._launcherForcedHidden = true;
-      this.dock.visible = false;
-      return;
-    }
-    if (this._launcherForcedHidden) {
-      this._launcherForcedHidden = false;
-      this.dock.visible = true;
+      this.dock._icons = null;
+      this.dock.dash?._queueRedisplay?.();
       this.dock._beginAnimation();
       if (!this._enabled) {
         this.show();

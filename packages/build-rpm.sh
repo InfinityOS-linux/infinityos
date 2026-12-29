@@ -258,6 +258,8 @@ elif [[ "$package" == infinity-setup ]]; then
     "$repo/root/usr/libexec/infinityos-tv-steam-exit" \
     "$repo/root/usr/libexec/infinityos-tv-return-desktop" \
     "$repo/root/usr/libexec/infinityos-refind-short-labels" \
+    "$repo/root/usr/libexec/infinityos-efi-entries" \
+    "$repo/installer/beta/secure/infinityos-signed-menu" \
     "$repo/root/usr/libexec/infinityos-refind-config" \
     "$repo/root/usr/libexec/infinityos-refind-install" \
     "$repo/root/usr/libexec/infinityos-liveinstall-boot-setup" \
@@ -269,7 +271,8 @@ elif [[ "$package" == infinity-setup ]]; then
     "$repo/root/usr/lib/systemd/system/infinityos-tv@.target" \
     "$repo/root/usr/lib/systemd/system/infinityos-liveinstall-boot-setup.service" \
     "$work/source/$package-$version/usr/lib/systemd/system/"
-  install -m 0644 "$repo/root/usr/share/infinityos/refind-theme/icons/"os_infinityos*.png \
+  install -m 0644 "$repo/root/usr/share/infinityos/refind-theme/icons/"os_{linux,win}.png \
+    "$repo/root/usr/share/infinityos/refind-theme/icons/"os_infinityos*.png \
     "$work/source/$package-$version/usr/share/infinityos/refind-theme/icons/"
   install -m 0644 "$repo/root/usr/share/infinityos/refind-theme/icons/"arrow_*.png \
     "$work/source/$package-$version/usr/share/infinityos/refind-theme/icons/"

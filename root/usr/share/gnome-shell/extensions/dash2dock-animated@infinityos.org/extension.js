@@ -728,6 +728,7 @@ export default class Dash2DockLiteExt extends Extension {
     this._dockWindowRefresh = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this._dockWindowRefresh = 0;
       this._onAppsChanged();
+      this.checkHide();
       return GLib.SOURCE_REMOVE;
     });
   }
@@ -791,6 +792,7 @@ export default class Dash2DockLiteExt extends Extension {
       'notify::transient-for', changed,
       'unmanaged', () => {
         this._dockWindows.delete(window);
+        this._unmanagedWindows.add(window);
         window.disconnectObject(this);
         changed();
       },
@@ -806,7 +808,7 @@ export default class Dash2DockLiteExt extends Extension {
     this._appSystem.connectObject(
       'installed-changed',
       () => {
-        this._onAppsChanged();
+        this._queueDockWindowRefresh();
       },
       'app-state-changed',
       () => {
@@ -819,7 +821,7 @@ export default class Dash2DockLiteExt extends Extension {
     this._appFavorites.connectObject(
       'changed',
       () => {
-        this._onAppsChanged();
+        this._queueDockWindowRefresh();
       },
       this
     );
@@ -885,6 +887,7 @@ export default class Dash2DockLiteExt extends Extension {
     );
 
     this._dockWindows = new Set();
+    this._unmanagedWindows = new WeakSet();
     this._windowTargets = new WeakMap();
     global.display.connectObject(
       'window-created', (_display, window) => this._watchDockWindow(window),
@@ -984,15 +987,10 @@ export default class Dash2DockLiteExt extends Extension {
     this._iconThemeRefresh = this._loTimer.runDebounced(() => {
       this._iconThemeRefresh = null;
       this.icon_theme = St.IconTheme.new();
-      // TextureCache refreshes the source St.Icons itself. Clear the visual
-      // clones so identical icon names also fetch the new cached texture.
-      this.docks.forEach(dock => {
+      // St.Icon already observes the texture cache. Its existing paint
+      // must survive while Shell replaces source actors asynchronously.
+      for (const dock of this.docks)
         dock.animator._iconSnapshots = null;
-        for (const renderer of dock.animator._renderers ?? []) {
-          renderer.gicon = null;
-          renderer.icon_name = null;
-        }
-      });
       this.animate({refresh: true});
       this.checkHide();
     }, 750, 'icon-theme-refresh');
@@ -1058,6 +1056,18 @@ export default class Dash2DockLiteExt extends Extension {
 
   _onCheckServices() {
     if (!this.services) return; // todo why does this happen?
+    // Reuse the slow services tick. No continuous animation or new polling
+    // loop when the dock is idle. Skip startup, lock and monitor teardown.
+    if (Main.sessionMode.currentMode === 'user' && !Main.layoutManager._startingUp &&
+        !this._loginManager?.preparingForSleep && Main.layoutManager.monitors.length) {
+      for (const dock of this.docks) {
+        try {
+          dock.checkPresentation();
+        } catch (error) {
+          console.error('InfinityOS dock presentation check failed', error);
+        }
+      }
+    }
     // todo convert services time in seconds
     this.services.update(SERVICES_UPDATE_INTERVAL);
   }

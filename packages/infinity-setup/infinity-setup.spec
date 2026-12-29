@@ -25,6 +25,7 @@ Requires:       gstreamer1-plugins-good
 Requires:       gtk4
 Requires:       gdk-pixbuf2
 Requires:       util-linux
+Requires:       mtools
 Requires:       cage
 Requires:       dbus-daemon
 Requires:       dbus-tools
@@ -61,7 +62,7 @@ if [ -f /etc/infinityos/refind-installed ] && mountpoint -q /boot/efi; then
         [ -d "$destination/icons" ] || continue
         install -m 0644 /usr/share/infinityos/refind-theme/theme.conf "$destination/theme.conf" || :
         install -D -m 0644 /usr/share/infinityos/refind-theme/background/solid-main.png "$destination/background/solid-main.png" || :
-        install -m 0644 /usr/share/infinityos/refind-theme/icons/os_infinityos*.png "$destination/icons/" || :
+        install -m 0644 /usr/share/infinityos/refind-theme/icons/os_linux.png /usr/share/infinityos/refind-theme/icons/os_win.png /usr/share/infinityos/refind-theme/icons/os_infinityos*.png "$destination/icons/" || :
         install -m 0644 /usr/share/infinityos/refind-theme/icons/arrow_*.png "$destination/icons/" || :
     done
     case "$(uname -m)" in
@@ -122,6 +123,8 @@ fi
 /usr/share/infinityos/refind-theme/background/solid-main.png
 /usr/share/infinityos/refind-theme/icons/arrow_left.png
 /usr/share/infinityos/refind-theme/icons/arrow_right.png
+/usr/share/infinityos/refind-theme/icons/os_linux.png
+/usr/share/infinityos/refind-theme/icons/os_win.png
 /usr/share/infinityos/refind-theme/icons/os_infinityos.png
 /usr/share/infinityos/refind-theme/icons/os_infinityos_check.png
 /usr/share/infinityos/refind-theme/icons/os_infinityos_esde.png
@@ -143,6 +146,8 @@ fi
 /usr/libexec/infinityos-tv-steam-splash
 /usr/libexec/infinityos-tv-steam-exit
 /usr/libexec/infinityos-tv-return-desktop
+/usr/libexec/infinityos-efi-entries
+/usr/libexec/infinityos-signed-menu
 /usr/libexec/infinityos-refind-config
 /usr/libexec/infinityos-refind-short-labels
 /usr/libexec/infinityos-refind-install

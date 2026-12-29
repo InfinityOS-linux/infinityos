@@ -1,0 +1,189 @@
+#!/usr/bin/python3 -I
+"""Add known EFI applications to InfinityOS menus without mounting another OS."""
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import select
+import struct
+import subprocess as sp
+import sys
+import tempfile
+
+ESP = Path('/boot/efi')
+SETTINGS = Path('/etc/infinityos')
+ESP_TYPE = 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
+START = '# InfinityOS other systems'
+END = '# End InfinityOS other systems'
+# Only fixed paths and titles may reach a boot menu. Never use a disk label,
+# Boot#### text, a fallback BOOTX64.EFI, or a filename supplied by the UI.
+SYSTEMS = [
+    ('Windows', ('Microsoft/Boot/bootmgfw.efi',)),
+    ('Ubuntu', ('ubuntu/shimx64.efi', 'ubuntu/grubx64.efi')),
+    ('Debian', ('debian/shimx64.efi', 'debian/grubx64.efi')),
+    ('Fedora', ('fedora/shimx64.efi', 'fedora/grubx64.efi')),
+    ('openSUSE', ('opensuse/shim.efi', 'opensuse/grubx64.efi')),
+    ('Arch Linux', ('Arch/grubx64.efi',)),
+    ('Manjaro', ('Manjaro/grubx64.efi',)),
+    ('Linux', ('systemd/systemd-bootx64.efi',)),
+]
+
+
+def efi_application(header):
+    if len(header) < 64 or header[:2] != b'MZ':
+        return False
+    offset = struct.unpack_from('<I', header, 60)[0]
+    return (offset + 94 <= len(header) and header[offset:offset+6] == b'PE\0\0\x64\x86'
+            and header[offset+24:offset+26] == b'\x0b\x02'
+            and header[offset+92:offset+94] == b'\x0a\0')
+
+
+def probe(device, path):
+    # mtype reads FAT case-insensitively. Limit both time and bytes read
+    # even if a damaged partition reports a huge file.
+    with sp.Popen(['/usr/bin/mtype', '-i', device, '::' + path], stdout=sp.PIPE,
+                  stderr=sp.DEVNULL, env={'LC_ALL': 'C', 'HOME': '/'}) as proc:
+        try:
+            if not select.select([proc.stdout], [], [], 2)[0]:
+                raise TimeoutError('EFI partition did not respond')
+            return efi_application(os.read(proc.stdout.fileno(), 4096))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def is_chroma(device):
+    return sp.run(['/usr/bin/mdir', '-b', '-i', device, '::/EFI/fedora/chroma-signed'],
+                  env={'LC_ALL': 'C', 'HOME': '/'}, timeout=2, stdout=sp.DEVNULL,
+                  stderr=sp.DEVNULL).returncode == 0
+
+
+def read_loader(device, path, own):
+    if device != own:
+        return probe(device, path)
+    # The mounted ESP may have newer directory entries in the kernel cache.
+    try:
+        with (ESP / path.lstrip('/')).open('rb') as loader:
+            return efi_application(loader.read(4096))
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        return False
+
+
+def discover(disks, own, signed, read, chroma=is_chroma):
+    entries = []
+    for disk in disks:
+        if disk['type'] != 'disk' or disk['rm'] or disk['tran'] == 'usb':
+            continue
+        for part in disk.get('children', []):
+            if (part['type'] != 'part' or (part['parttype'] or '').lower() != ESP_TYPE
+                    or part['fstype'] != 'vfat'):
+                continue
+            device = part['path']
+            guid = (part['partuuid'] or '').upper()
+            serial = (part['uuid'] or '').upper()
+            if not re.fullmatch(r'/dev/[a-zA-Z0-9._-]+', device):
+                continue
+            if not re.fullmatch(r'[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}', guid):
+                continue
+            if signed and not re.fullmatch('[0-9A-F]{4}-[0-9A-F]{4}', serial):
+                continue
+            try:
+                for title, loaders in SYSTEMS:
+                    for loader in loaders:
+                        path = '/EFI/' + loader
+                        if not read(device, path):
+                            continue
+                        # Chroma also uses EFI/fedora for signed boot.
+                        if title == 'Fedora' and (signed if device == own else chroma(device)):
+                            break
+                        entries.append((title, guid, serial, path))
+                        break
+            except (OSError, sp.TimeoutExpired) as error:
+                print(f'Skipping unreadable partition {device}: {error}', file=sys.stderr)
+    return sorted(set(entries), key=lambda e: (e[0] != 'Windows', e))
+
+
+def render(entries, signed):
+    lines = [START]
+    for title, guid, serial, path in entries:
+        if sum(e[0] == title for e in entries) > 1:
+            title += ' ' + guid[:8]
+        if signed:
+            lines += [f"menuentry '{title}' {{",
+                      f"  if search --no-floppy --fs-uuid --set=other {serial}; then",
+                      f'    chainloader ($other){path}', '  fi', '}']
+        else:
+            icon = 'win' if title.startswith('Windows') else 'linux'
+            lines += [f'menuentry "{title}" {{',
+                      f'    icon /EFI/refind/infinity-theme/icons/os_{icon}.png',
+                      f'    volume {guid}', f'    loader {path}', '}']
+    return '\n'.join(lines + [END, ''])
+
+
+def update_menu(text, block, signed):
+    # Leave custom entries and the GRUB default index intact.
+    if START in text or END in text:
+        if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
+            raise ValueError('Damaged boot menu')
+        return text[:text.index(START)] + block + text.split(END, 1)[1].removeprefix('\n')
+    if signed:
+        return text.rstrip() + '\n' + block
+    start = text.index('menuentry "Launch system" {')
+    pos = text.index('\n}', start) + 2
+    return text[:pos] + '\n' + block + text[pos:]
+
+
+def atomic(path, text):
+    if path.exists() and path.read_text() == text:
+        return
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as out:
+        try:
+            out.write(text)
+            out.flush()
+            os.fsync(out.fileno())
+            os.replace(out.name, path)
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            Path(out.name).unlink(missing_ok=True)
+
+
+def apply(esp, settings, entries, signed):
+    if not entries:
+        return
+    block = render(entries, signed)
+    # Save the generated section outside the ESP for kernel, backup and TV
+    # menu rebuilds. Read both menus successfully before touching either.
+    menus = ('fedora/grub.cfg', 'BOOT/grub.cfg') if signed else ('refind/refind.conf', 'BOOT/refind.conf')
+    paths = [esp/'EFI'/name for name in menus]
+    changes = {p: update_menu(p.read_text(), block, signed) for p in paths}
+    changes[settings/('other-systems.grub' if signed else 'other-systems.refind')] = block
+    for path, text in changes.items():
+        atomic(path, text)
+
+
+def main():
+    if os.geteuid() or sys.argv[1:] not in (['--install'], ['--repair']):
+        return 1
+    if platform.machine() != 'x86_64' or not (SETTINGS/'refind-installed').is_file():
+        return 3
+    mount = sp.check_output(['findmnt', '-nro', 'SOURCE,FSTYPE', '-M', str(ESP)], text=True).split()
+    if len(mount) != 2 or mount[1] != 'vfat':
+        return 3
+    signed = (ESP/'EFI/fedora/chroma-signed').exists()
+    listing = sp.check_output(['lsblk', '-J', '--tree', '-o',
+        'PATH,TYPE,PARTTYPE,PARTUUID,FSTYPE,UUID,RM,TRAN'], timeout=12)
+    own = os.path.realpath(mount[0])
+    entries = discover(json.loads(listing)['blockdevices'], own, signed,
+                       lambda device, path: read_loader(device, path, own))
+    apply(ESP, SETTINGS, entries, signed)
+    print(json.dumps(list(dict.fromkeys(e[0] for e in entries))))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

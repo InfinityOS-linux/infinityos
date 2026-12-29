@@ -85,3 +85,31 @@ test('monitor teardown removes only its own window signals and cancels pending a
   monitorB._installerOpen = () => { assert.fail('destroyed dock must not inspect or change visibility'); };
   monitorB._checkHide();
 });
+
+test('Welcome can close before Shell removes its actor or clears fullscreen', () => {
+  const window = {showing_on_its_workspace: () => true,
+    get_gtk_application_id: () => 'org.infinityos.Welcome'};
+  const guest = {get_window_actors: () => [{visible: true, get_meta_window: () => window}]};
+  const open = new Function('Shell', 'LAUNCHER_APP_IDS', 'global', `return ({${launcherMethod}})._launcherOpen`)(
+    {WindowTracker: {get_default: () => ({get_window_app: () => null})}}, new Set(), guest);
+  const events = [];
+  const dock = {visible: true, _monitor: {inFullscreen: true},
+    dash: {_queueRedisplay: () => events.push('queue')}, _beginAnimation: () => events.push('animate')};
+  const state = {dock, extension: {_unmanagedWindows: new WeakSet()},
+    _installerOpen: () => false, _launcherOpen: open, show: () => events.push('show')};
+  checkHide.call(state);
+  assert.equal(dock.visible, false);
+  state.extension._unmanagedWindows.add(window);
+  checkHide.call(state);
+  assert.equal(dock.visible, false);
+  dock._monitor.inFullscreen = false;
+  checkHide.call(state);
+  checkHide.call(state);
+  assert.equal(dock.visible, true);
+  assert.deepEqual(events, ['queue', 'animate', 'show']);
+  // Shell can also hide the dock independently without a matching hide signal.
+  dock.visible = false;
+  checkHide.call(state);
+  assert.equal(dock.visible, true);
+  assert.equal(events.length, 6);
+});

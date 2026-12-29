@@ -20,8 +20,8 @@ test('an RPM icon-cache burst rebuilds once and preserves running services', () 
   assert.equal(builds, 1);
   assert.equal(checks, 1);
   assert.equal(state.icon_theme, 'fresh');
-  assert.equal(renderer.gicon, null);
-  assert.equal(renderer.icon_name, null);
+  assert.equal(renderer.gicon, 'old');
+  assert.equal(renderer.icon_name, 'old');
   assert.equal(state._iconThemeRefresh, null);
 });
 const dock = readFileSync(new URL(`${base}dock.js`, import.meta.url), 'utf8');

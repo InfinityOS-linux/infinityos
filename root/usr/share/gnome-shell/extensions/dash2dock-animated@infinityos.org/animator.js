@@ -63,11 +63,9 @@ export let Animator = class {
     if (this._target) {
       this._target.remove_all_children();
     }
-    if (!this._renderers) {
-      this._renderers = [];
-      this._dots = [];
-      this._badges = [];
-    }
+    this._renderers = [];
+    this._dots = [];
+    this._badges = [];
   }
 
   _precreateResources(dock) {
@@ -88,7 +86,7 @@ export let Animator = class {
       // renderer
       let target = dock.renderArea;
       let renderer = new St.Icon({
-        icon_name: 'file',
+        fallback_icon_name: 'application-x-executable-symbolic',
         name: 'd2daIcon',
         // Visual clone only; the original dash item must receive pointer input.
         reactive: false,
@@ -721,8 +719,11 @@ export let Animator = class {
             renderer.icon_name = icon_name;
           } else {
             if (icon._icon.gicon) {
-              // Directly assign the icon's gicon to the renderer (fixed in #issue 188)
               renderer.gicon = icon._icon.gicon;
+            } else {
+              // A new launcher can precede its icon in an RPM transaction.
+              renderer.gicon = icon._appwell?.app?.get_app_info?.()?.get_icon?.() ??
+                new Gio.ThemedIcon({name: 'application-x-executable-symbolic'});
             }
           }
         }
@@ -949,9 +950,8 @@ export let Animator = class {
       let badge = this._badges[icon._idx];
       badge.hide();
       if (icon != dock._dragged) {
-        let appNotices = icon._appwell
-          ? dock.extension.services._appNotices[icon._appwell.app.get_id()]
-          : null;
+        const appId = icon._appwell?.app?.get_id?.();
+        const appNotices = appId && dock.extension.services?._appNotices?.[appId];
         let noticesCount = 0;
         if (appNotices) {
           noticesCount = appNotices.count;

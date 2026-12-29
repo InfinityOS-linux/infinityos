@@ -68,3 +68,33 @@ class TweaksPageTests(unittest.TestCase):
         self.controls._finished({}, "RPM mirror optimization is enabled.")
         self.assertTrue(button.get_sensitive())
         self.assertEqual(button.get_label(), self.ui.tr("Optimize"))
+
+    def test_boot_repair_is_repeatable_and_keeps_the_ui_responsive(self):
+        if "boot" not in self.controls.buttons:
+            self.skipTest("Boot repair is x64 only")
+        self.controls._finished({}, None)
+        button = self.controls.buttons["boot"]
+        with patch.object(self.ui.threading, "Thread") as thread:
+            button.emit("clicked")
+            self.assertEqual(thread.call_args.kwargs["args"][0], "boot")
+        self.assertFalse(button.get_sensitive())
+        self.assertEqual(self.owner.status.get_text(), self.ui.tr("Looking for EFI loaders…"))
+        self.controls._finished({}, "Windows")
+        self.assertTrue(button.get_sensitive())
+        self.assertEqual(button.get_label(), self.ui.tr("Scan and add"))
+
+
+class BootRepairTests(unittest.TestCase):
+    def test_repair_uses_fixed_privileged_action_and_reports_results(self):
+        root = Path(__file__).resolve().parents[1]
+        for package in ('infinity-setup', 'infinity-config'):
+            sys.path.insert(0, str(root / 'packages' / package / 'root/usr/share/infinityos'))
+        import config_tweaks
+        with patch.object(config_tweaks.subprocess, 'run') as command:
+            command.return_value = SimpleNamespace(returncode=0, stdout='["Windows"]')
+            self.assertIn('Windows', config_tweaks.apply('boot'))
+            self.assertEqual(command.call_args.args[0], ['pkexec', '/usr/libexec/infinityos-efi-entries', '--repair'])
+            command.return_value.stdout = '[]'
+            self.assertIn('unchanged', config_tweaks.apply('boot'))
+            command.return_value.returncode = 126
+            self.assertIn('approval', config_tweaks.apply('boot'))

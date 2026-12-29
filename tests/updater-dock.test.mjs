@@ -130,6 +130,9 @@ test('idle dock refreshes on late metadata and restores a real application witho
         'return class {' + methods + '}')(GLib, hasTaskTitle, isPlaceholderSize);
     const watcher = new Watcher();
     watcher._dockWindows = new Set();
+    watcher._unmanagedWindows = new WeakSet();
+    let hideChecks = 0;
+    watcher.checkHide = () => { hideChecks++; };
     watcher._onAppsChanged = () => { visible = !excludeFromDock(app); };
     const flush = () => { const callback = idle; idle = undefined; callback(); };
     watcher._watchDockWindow(window);
@@ -150,5 +153,7 @@ test('idle dock refreshes on late metadata and restores a real application witho
     assert.equal(visible, true);
     signals.get('unmanaged')(); flush();
     assert.equal(watcher._dockWindows.size, 0);
+    assert.equal(watcher._unmanagedWindows.has(window), true);
+    assert.equal(hideChecks, 6);
     assert.equal(signals.size, 0);
 });

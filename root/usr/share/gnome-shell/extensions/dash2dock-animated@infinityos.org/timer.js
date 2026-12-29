@@ -136,11 +136,20 @@ export const Timer = class {
       return true;
     }
 
-    this._subscribers.forEach((s) => {
-      if (s.onUpdate) {
-        s.onUpdate(s, this._resolution);
+    // GLib removes this source if a callback throws. A disappearing actor
+    // must not strand every other dock with a stale timeout ID.
+    for (const s of [...this._subscribers]) {
+      if (!this._subscribers.includes(s)) continue;
+      try {
+        s.onUpdate?.(s, this._resolution);
+        s._failed = false;
+      } catch (error) {
+        if (!s._failed)
+          console.error(`InfinityOS dock: ${s._name ?? this._name} update failed`, error);
+        s._failed = true;
+        if (s._type !== 'loop') this.unsubscribe(s);
       }
-    });
+    }
 
     this._time += this._resolution;
 
@@ -285,8 +294,8 @@ export const Timer = class {
       onUpdate: (s, dt) => {
         s._time += dt;
         if (s._time >= s._delay) {
-          s._func(s);
           this.unsubscribe(s);
+          s._func(s);
         }
       },
     };
@@ -307,8 +316,8 @@ export const Timer = class {
       onUpdate: (s, dt) => {
         s._time += dt;
         if (s._time >= s._delay) {
-          s._func(s);
           this.unsubscribe(s);
+          s._func(s);
         }
       },
     };

@@ -36,6 +36,9 @@ def render(config, esp):
 def write(esp):
     config = (esp/'EFI/refind/refind.conf').read_text()
     menu = render(config, esp)
+    other = Path('/etc/infinityos/other-systems.grub')
+    if esp == Path('/boot/efi') and other.is_file():
+        menu += other.read_text()
     for folder in ('fedora', 'BOOT'):
         dest = esp/'EFI'/folder/'grub.cfg'
         if dest.exists() and dest.read_text() == menu:

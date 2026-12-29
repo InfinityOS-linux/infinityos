@@ -1,5 +1,6 @@
 """Optional tweaks run off the GTK thread with explicit completion feedback."""
 
+import platform
 import threading
 from gi.repository import GLib, Gtk
 import config_tweaks as backend
@@ -8,7 +9,7 @@ from config_design_widgets import copy, icon, section
 
 
 class TweaksControls:
-    ACTION_LABELS = {"displaylink": "Install", "mirrors": "Optimize"}
+    ACTION_LABELS = {"displaylink": "Install", "mirrors": "Optimize", "boot": "Scan and add"}
 
     def __init__(self, owner, page):
         self.owner = owner
@@ -22,8 +23,13 @@ class TweaksControls:
             ("displaylink", "video-joined-displays-symbolic", "DisplayLink driver", "Use DisplayLink USB docks and monitors. Secure Boot may require enrolling a signing key."),
             ("cec", "video-display-symbolic", "HDMI-CEC synchronization", "Put a compatible TV to sleep and wake it with the computer. Requires HDMI-CEC hardware or a USB adapter."),
             ("surround", "audio-headphones-symbolic", "Virtual headphone surround", "Create a virtual 7.1 output for stereo headphones. Applies after signing out. Do not combine with EasyEffects or JamesDSP."),
+            ("boot", "drive-harddisk-symbolic", "Missing boot entries", "Find Windows and other EFI loaders on internal drives and add them to the InfinityOS boot menu. Leaves other systems and the firmware boot order unchanged."),
             ("mirrors", "network-server-symbolic", "Optimize mirrors", "Check connections to RPM mirrors and prefer faster ones when downloading updates."),
         ):
+            if action == "boot":
+                if platform.machine() != "x86_64":
+                    continue
+                page.append(section(tr("Boot menu")))
             if action == "mirrors":
                 page.append(section(tr("Performance")))
             row = Gtk.Box(spacing=14)
@@ -77,6 +83,8 @@ class TweaksControls:
         for button in self.buttons.values():
             button.set_sensitive(False)
         message = "Checking RPM mirrors…" if action == "mirrors" else "Applying tweak. Please wait…"
+        if action == "boot":
+            message = "Looking for EFI loaders…"
         self.owner.status.set_text(tr(message))
         enabled = not self.enabled.get(action, False)
         threading.Thread(target=self._apply, args=(action, enabled), daemon=True).start()

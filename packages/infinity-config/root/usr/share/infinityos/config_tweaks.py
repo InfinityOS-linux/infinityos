@@ -88,7 +88,25 @@ def status():
     }
 
 
+def repair_boot_menu():
+    from launcher_i18n import tr
+    result = subprocess.run(["pkexec", "/usr/libexec/infinityos-efi-entries", "--repair"],
+                            text=True, capture_output=True)
+    if result.returncode in (126, 127):
+        return "Administrator approval is required to update the boot menu."
+    if result.returncode == 3:
+        return "Open InfinityConfig on an installed x64 InfinityOS system."
+    if result.returncode:
+        raise RuntimeError("Could not update the boot menu. Check the EFI partition and try again.")
+    names = json.loads(result.stdout)
+    if not names:
+        return "No supported EFI loaders found on internal drives. The boot menu is unchanged."
+    return tr("Boot menu updated for {systems}. Restart to see the entries.").format(systems=", ".join(names))
+
+
 def apply(action, enabled=True):
+    if action == "boot":
+        return repair_boot_menu()
     from launcher_backend import _run
     if action == "surround":
         if enabled:

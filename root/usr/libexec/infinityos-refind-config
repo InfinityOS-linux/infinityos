@@ -73,6 +73,10 @@ trap 'rm -f "$tmp" "$fallback_tmp"' EXIT
 		printf '    }\n'
 	done
 	printf '}\n\n'
+	if [[ $esp == /boot/efi && -s /etc/infinityos/other-systems.refind &&
+	      ! -e $esp/EFI/fedora/chroma-signed ]]; then
+		cat /etc/infinityos/other-systems.refind
+	fi
 	for mode in esde steam; do
 		[[ -s $tv_modes/$mode ]] || continue
 		case $mode in

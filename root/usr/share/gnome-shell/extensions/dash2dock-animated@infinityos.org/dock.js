@@ -166,6 +166,8 @@ export let Dock = GObject.registerClass(
         // has already left the stage. Other icons clean up on destroy.
         for (const icon of this._icons ?? []) this._cleanupIcon(icon);
         this._icons = null;
+        this._boxChildren = null;
+        this._extraChildren = null;
 
         this._destroyList();
         this.dash.destroy();
@@ -617,6 +619,9 @@ export let Dock = GObject.registerClass(
         return false;
       }
 
+      // Never retain an St.Icon from a previous BaseIcon generation.
+      c._icon = null;
+
       /* ShowAppsIcon - GNOME 50: has .icon (BaseIcon) directly and .child (toggleButton) */
       /* ShowAppsIcon - GNOME 46: has .icon.icon (StIcon) */
       if (c.icon /* BaseIcon or old IconGrid */) {
@@ -724,40 +729,27 @@ export let Dock = GObject.registerClass(
     }
 
     _findIcons() {
-      if (this._icons && !this._dragging) {
-        const items = this.dash._box.get_children();
-        if (items.length !== this._boxIconsLength || items.some(item => {
-          const app = item.child?.app;
-          return app && !item.custom_icon && !item.animatingOut &&
-            Boolean(item._filteredFromDock) !== excludeFromDock(app, this._favorite_ids?.includes(app.get_id?.()));
-        })) {
-          this._icons = null;
-        }
-        this._boxIconsLength = items.length;
-        if (this._extraIcons) {
-          let _extraIconsLength = this._extraIcons.get_children().length;
-          if (_extraIconsLength != this._extraIconsLength) {
-            this._icons = null;
-          }
-          this._extraIconsLength = _extraIconsLength;
-        }
-      }
-
-      if (this._icons) {
-        // use icons cache
+      if (!this.dash) return [];
+      const items = this.dash._box.get_children();
+      const extras = this._extraIcons?.get_children() ?? [];
+      const same = (current, saved) => current.length === saved?.length &&
+        current.every((item, index) => item === saved[index]);
+      if (this._icons && !this._dragging && same(items, this._boxChildren) &&
+          same(extras, this._extraChildren) && !items.some(item => {
+            const app = item.child?.app;
+            return app && !item.custom_icon && (item.animatingOut ? !item._hiddenFromDock :
+              Boolean(item._filteredFromDock) !== excludeFromDock(app, this._favorite_ids?.includes(app.get_id?.())));
+          }))
         return this._icons;
-      }
+      this._boxChildren = items;
+      this._extraChildren = extras;
 
       this._dashItems = [];
       this._separators = [];
       this._icons = [];
 
-      if (!this.dash) return [];
-
-      //--------------------
-      // find favorites and running apps icons
-      //--------------------
-      this.dash._box.get_children().forEach((icon) => {
+      // Find favorites and running apps in Shell's current actor order.
+      items.forEach((icon) => {
         this._inspectIcon(icon);
       });
 
@@ -886,14 +878,19 @@ export let Dock = GObject.registerClass(
         let icon = c._icon;
         if (icon && !icon._destroyConnectId) {
           icon._destroyConnectId = icon.connect('destroy', () => {
-            this._cleanupIcon(c);
+            // The texture can be replaced without replacing the launcher.
+            // Shell owns the label and menu for the lifetime of the item.
+            if (c._icon !== icon) return;
+            c._icon = null;
+            this._icons = null;
+            if (!this._undocking) this.extension._queueDockWindowRefresh();
           });
         }
         let { _draggable } = c.child;
         if (_draggable && !_draggable._dragBeginId) {
           _draggable._dragBeginId = _draggable.connect('drag-begin', () => {
             this._dragging = true;
-            this._dragged = icon;
+            this._dragged = c._icon;
           });
           _draggable._dragEndId = _draggable.connect('drag-end', () => {
             this._dragging = false;
@@ -1313,8 +1310,19 @@ export let Dock = GObject.registerClass(
         this._preview--;
       }
 
-      //! add layout here instead of at the
-      this.animator.animate(dt);
+      try {
+        this.animator.animate(dt);
+        this._failedFrame = false;
+      } catch (error) {
+        // Discard a partial scan. A single stale actor must not spin the
+        // frame loop forever. Retry on the next event or services tick.
+        this._icons = null;
+        this._fast_forward = 0;
+        this.extension._hiTimer.cancel(this._animationSeq);
+        if (!this._failedFrame) console.error('InfinityOS dock frame failed', error);
+        this._failedFrame = true;
+        return;
+      }
 
       // hack to mitigate jerkiness when a new icon is inserted
       if (!this._pauseBounce || this._pauseBounce <= 0) {
@@ -1329,7 +1337,56 @@ export let Dock = GObject.registerClass(
       }
     }
 
-    //! move these generic functions outside of this class
+    checkPresentation() {
+      if (this._undocking || this._dragging || !this.dash || !this.get_stage() ||
+          !this._monitor || this._monitor.inFullscreen || this.extension._inOverview)
+        return;
+
+      if (!this.visible || this.autohider._setupHidden) {
+        this.autohider._checkHide();
+        if (!this.visible) return;
+      }
+      if (this._hidden && !this.extension.autohide_dash)
+        this.slideIn();
+
+      // _endAnimation clears _icons on healthy idle docks. Check Shell's
+      // children and the last paint instead, including same-length swaps.
+      const items = this.dash._box.get_children();
+      const stale = items.length !== this._boxChildren?.length ||
+        items.some((item, i) => item !== this._boxChildren[i]);
+      const lostFavorites = !items.some(item => item.child?.app && !item.animatingOut) &&
+        Fav.getAppFavorites().getFavorites().some(app => !excludeFromDock(app, true));
+      const missing = lostFavorites || items.some(item => {
+        if (!item.child?.app || item.animatingOut || item._filteredFromDock ||
+            (this.extension.favorites_only && !this._favorite_ids?.includes(item.child.app.get_id())))
+          return false;
+        const paint = item._renderer;
+        return !item._icon || !paint?.visible || paint._icon !== item._icon ||
+          paint.get_parent?.() === null || paint.get_first_child?.() === null ||
+          (!paint.gicon && !paint.icon_name) || (!paint.opacity && !item._image?.visible);
+      });
+      if (!stale && !missing && !this._failedFrame && this.opacity && this.renderArea.opacity) {
+        this._repairAttempts = 0;
+        return;
+      }
+      if (!this.opacity) this.opacity = 255;
+      this.renderArea.opacity = 255;
+      this._icons = null;
+      this.animator._iconSnapshots = null;
+      this._repairAttempts = (this._repairAttempts ?? 0) + 1;
+      // Never rebuild repeatedly for a permanently broken third-party item.
+      // Healthy frames reset the counter. Normal event-driven updates continue.
+      if (this._repairAttempts > 2 && this._repairAttempts % 10 !== 0) return;
+      if (this._repairAttempts === 2 && !this._list?.visible) {
+        this.animator.disable();
+        this.animator.enable();
+        this.recreateDash();
+      } else {
+        this.dash._queueRedisplay?.();
+        this._beginAnimation();
+      }
+    }
+
     _isWithinDash(p) {
       if (this._hidden) {
         return false;

@@ -131,4 +131,9 @@ rmdir /etc/dconf/db/infinityos-live.d 2>/dev/null || :
 rm -f /etc/skel/.config/autostart/infinityos-live-power.desktop
 dconf update
 touch /etc/infinityos/liveinstall-refind /etc/infinityos/refind-installed
+if [[ $(uname -m) == x86_64 ]]; then
+    # Another disk may be absent or damaged. Never block first boot on it.
+    /usr/libexec/infinityos-efi-entries --install ||
+        echo 'Other boot entries could not be scanned. Retry in InfinityConfig.' >&2
+fi
 rm -f /etc/infinityos/liveinstall-boot-pending
