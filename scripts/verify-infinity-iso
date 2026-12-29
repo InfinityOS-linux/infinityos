@@ -446,6 +446,7 @@ rpm --root "$rootpoint" -q infinityos-shell-extensions >/dev/null || {
     echo 'Infinity OS shell extension package missing from ISO' >&2
     exit 1
 }
+rpm --root "$rootpoint" -q mesa-va-drivers-freeworld mesa-vulkan-drivers-freeworld >/dev/null
 rpm --root "$rootpoint" -q --whatprovides libinput-maccurves >/dev/null
 rpm --root "$rootpoint" -q --whatprovides gnome-control-center-maccurves >/dev/null
 test -x "$rootpoint/usr/libexec/infinityos-touchpad-environment"

@@ -29,6 +29,19 @@ jobs:
       - uses: actions/checkout@v6
       - id: release
         run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: Keep the stable graphics packages available during the build
+        run: |
+          mkdir -p "$RUNNER_TEMP/mesa"
+          touch "$RUNNER_TEMP/mesa/checked"
+          # Once stable Fedora moves on the bridge is not needed.
+          scripts/select-stable-mesa --cache "$RUNNER_TEMP/mesa" || echo "Recheck the installed Fedora version during bootstrap"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: stable-mesa
+          path: ${{ runner.temp }}/mesa
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
       - name: Publish missing RPMs and wait for deployment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +72,10 @@ jobs:
             bash -n "$script"
           done
           python3 -m unittest discover -s installer/beta
+      - uses: actions/download-artifact@v7
+        with:
+          name: stable-mesa
+          path: ${{ runner.temp }}/mesa
       - name: Build and verify a fresh Fedora 45 ISO
         env:
           ISO_DATE: ${{ needs.rpms.outputs.date }}
@@ -70,7 +87,7 @@ jobs:
           sudo modprobe btrfs
           mkdir -p "$RUNNER_TEMP/iso-output"
           docker run --rm --privileged -e GITHUB_SHA -e ISO_DATE -e TARGET_ARCH -e GH_TOKEN \
-            -v "$PWD:/work" -v "$RUNNER_TEMP/iso-output:/output" -w /work \
+            -e INFINITY_MESA_CACHE=/mesa -v "$RUNNER_TEMP/mesa:/mesa" -v "$PWD:/work" -v "$RUNNER_TEMP/iso-output:/output" -w /work \
             fedora:45 bash -euo pipefail -c '
               dnf -y install kiwi kiwi-systemdeps distribution-gpg-keys erofs-utils dosfstools xorriso isomd5sum bsdtar git nodejs curl btrfs-progs acl
               test "$(uname -m)" = "$TARGET_ARCH"

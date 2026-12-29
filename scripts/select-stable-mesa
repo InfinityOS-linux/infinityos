@@ -1,52 +1,75 @@
 #!/usr/bin/python3
-"""Keep KIWI on stable Fedora when the RPM Fusion mirrors update first."""
+"""Bridge the Fedora 45 / RPM Fusion 26.3.2 update window on clean ISO builds."""
+import hashlib
 from pathlib import Path
 import platform
 import subprocess as sp
 import sys
-import xml.etree.ElementTree as ET
+import tempfile
 
-DRIVERS = ('mesa-va-drivers-freeworld', 'mesa-vulkan-drivers-freeworld')
-# HTTPS mirrors of the same RPM Fusion Free Updates repository. Never change
-# the signing key, Fedora package set or the repositories on installed systems.
-MIRRORS = ('https://fedora.uib.no/rpmfusion', 'https://ftp.fi.muni.cz/pub/linux/rpmfusion')
+MIRRORS = ('https://ftp.nluug.nl/os/Linux/distr/rpmfusion',
+           'https://ftp.fi.muni.cz/pub/linux/rpmfusion',
+           'https://fedora.uib.no/rpmfusion')
+# Signed stable Fedora 45 RPM Fusion Free Updates packages. Both mirror
+# metadata and the RPM signatures were checked when recording the digests.
+DRIVERS = {
+    'aarch64': {
+        'mesa-va-drivers-freeworld': '2eebc9b3f825b04d442029659e3ba478f4c24cdf5b9887e6ebda162a1f6f03af',
+        'mesa-vulkan-drivers-freeworld': '0de33efaee642cb448caf1c87c99064130cd3f64c1c956e82726111814d19ddd'},
+    'x86_64': {
+        'mesa-va-drivers-freeworld': 'af9cbc73cacfa596395ae8199fb6ece8113c18b61ea3f4bc91bcfed48c311361',
+        'mesa-vulkan-drivers-freeworld': 'ab8cc537061d958b4bc64051a68cd09b2c58f9c94dc3fcd1305492dac7f50839'},
+}
+KEY = '/usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-45'
 
 
-def versions(arch, repos, packages):
-    cmd = ['dnf5', '-q', '--releasever=45', *repos, 'repoquery', '--available',
-           '--arch=' + arch, '--latest-limit=1', '--queryformat=%{name} %{version}\\n', *packages]
-    lines = sp.check_output(cmd, timeout=90, text=True).splitlines()
-    return dict(line.split() for line in lines if line.split() and line.split()[0] in packages)
+def matches(path, digest):
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
 
 
-def select(path, arch, query=versions):
-    xml = ET.parse(path)
-    repo = xml.find("./repository[@alias='infinity-build-rpmfusion-free-updates']")
-    source = repo.find('source')
-    stable = query(arch, ['--repo=fedora', '--repo=updates'], ['mesa-filesystem'])['mesa-filesystem']
-    # During the 26.3.2 → 26.3.3 transition different mirrors advertise
-    # different versions. Query the actual mirror KIWI will use, not a second
-    # random result from the metalink. Retire this override once Fedora moves.
-    if stable != '26.3.2':
+def fetch(cache, arch):
+    cache.mkdir(parents=True, exist_ok=True)
+    for name, digest in DRIVERS[arch].items():
+        dest = cache / f'{name}-26.3.2-1.fc45.{arch}.rpm'
+        if not matches(dest, digest):
+            for mirror in MIRRORS:
+                url = f'{mirror}/free/fedora/updates/45/{arch}/m/{dest.name}'
+                with tempfile.NamedTemporaryFile(dir=cache) as tmp:
+                    result = sp.run(['curl', '-fsS', '--max-time', '90', '--max-filesize', '40000000',
+                                     '--retry', '1', '-o', tmp.name, url])
+                    if not result.returncode and matches(Path(tmp.name), digest):
+                        dest.write_bytes(Path(tmp.name).read_bytes())
+                        break
+        if not matches(dest, digest):
+            raise RuntimeError(f'No verified stable copy of {name} for {arch}')
+        yield dest
+
+
+def prepare(root, cache, arch, manifest):
+    # The bootstrap already installed Fedora's signed Mesa libraries. Only
+    # bridge this particular mismatch. Never enable a testing repository.
+    rpm = ['rpm', '--root', str(root)]
+    installed = sp.check_output([*rpm, '-q', '--qf', '%{VERSION}', 'mesa-filesystem'], text=True)
+    if installed != '26.3.2':
         return
-    for idx, base in enumerate(MIRRORS):
-        name = f'infinity-mesa-{idx}'
-        url = f'{base}/free/fedora/updates/45/{arch}/'
-        args = [f'--repofrompath={name},{url}', '--repo=' + name]
-        try:
-            found = query(arch, args, DRIVERS)
-        except (sp.CalledProcessError, sp.TimeoutExpired):
-            continue
-        if all(found.get(pkg) == stable for pkg in DRIVERS):
-            repo.attrib.pop('sourcetype', None)
-            source.set('path', url)
-            xml.write(path, encoding='utf-8')
-            print(f'Using stable Fedora Mesa {stable} with matching RPM Fusion drivers from {url}')
-            return
-    # Keep KIWI's normal resolver as the final authority if the preflight
-    # could not find a matching mirror. Never skip a driver or disable checks.
-    print(f'No matching mirror confirmed for Mesa {stable}. Retaining the default metalink.', file=sys.stderr)
+    files = list(fetch(cache, arch))
+    sp.run(['rpmkeys', '--root', str(root), '--import', KEY], check=True)
+    sp.run(['dnf5', '-y', '--use-host-config', '--repo=fedora', '--repo=updates',
+            '--installroot', str(root), '--releasever=45', '--setopt=localpkg_gpgcheck=1',
+            'install', *files], check=True)
+    # Do not let the next DNF transaction explicitly request a newer
+    # version of these already installed packages. Edit the git archive only.
+    xml = manifest.read_text()
+    for name in DRIVERS[arch]:
+        sp.run([*rpm, '-q', f'{name}-26.3.2-1.fc45.{arch}'], check=True)
+        xml = xml.replace(f'<package name="{name}"/>', '')
+    manifest.write_text(xml)
 
 
 if __name__ == '__main__':
-    select(Path(sys.argv[1]), platform.machine())
+    cache = Path(sys.argv[2])
+    if sys.argv[1] == '--cache':
+        for architecture in DRIVERS:
+            print(*fetch(cache, architecture))
+    else:
+        prepare(Path(sys.argv[1]), cache, platform.machine(), Path(sys.argv[3]))

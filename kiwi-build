@@ -118,7 +118,7 @@ if [[ "$image_profile" == Infinity-GNOME-Live && "$image_type" == iso && -z "$ki
 		exit 1
 	fi
 	"${kiwibuild_scriptdir}/scripts/prepare-infinity-bootstrap" "${output_dir}-build/build/image-root"
-	"$kiwibuild_stage/scripts/select-stable-mesa" "$kiwibuild_stage/repositories/infinityos.xml"
+	"$kiwibuild_stage/scripts/select-stable-mesa" "${output_dir}-build/build/image-root" "${INFINITY_MESA_CACHE:-$kiwibuild_stage/mesa-cache}" "$kiwibuild_stage/teams/workstation.xml"
 	kiwibuild_prepared_root=--allow-existing-root
 fi
 
