@@ -3,9 +3,16 @@
 The game library uses the package name `infinity-game-launcher-beta` and desktop ID
 `eu.infinityos.InfinityLauncher.desktop`. The legacy `infinity-launcher` name belongs
 to Infinity Setup. Both Infinity GNOME images include the game library on x86_64.
-After publication, existing users can install it from the normal signed repository
-with `sudo dnf install infinity-game-launcher-beta`. The OS Beta Updates switch can
-stay off. InfinityUpdater lists subsequent releases under **System packages**.
+
+On existing x86_64 desktops, the first update of `infinityos-shell-extensions`
+that includes GameHelper recommends Launcher Beta. With the default DNF settings,
+InfinityUpdater installs the launcher and its engine in that same transaction.
+The OS Beta Updates switch can stay off. Later releases appear under **System
+packages**. The launcher can be removed independently of the desktop.
+
+DNF respects disabled weak dependencies and skips the launcher if its dependencies
+cannot be resolved. In either case, or to reinstall after removal, run
+`sudo dnf install infinity-game-launcher-beta` after publication.
 
 GNOME adds the icon once on first login or first launch. Unpinning survives upgrades.
 GameHelper prefers that desktop ID, falling back to the debug app when absent.
@@ -49,8 +56,8 @@ normal x86_64 repository. A missing token, expired artifact, invalid pair or low
 pipeline ID stops publication. The previous published repository remains in use.
 After fixing a failed import, rerun the repository workflow on main.
 
-Verify the signed repository before building the first image. Check an existing
-installation with `dnf info infinity-game-launcher-beta`, then confirm the next
-approved push appears in InfinityUpdater and leaves a manually removed dock icon
-unpinned. The x86_64 ISO verifier also checks both RPMs, the executable, icon and
+Verify the signed repository before building the first image. On an existing
+x86_64 system, check that `dnf upgrade --assumeno` proposes the launcher and
+engine with the desktop update. Confirm the next approved push appears in
+InfinityUpdater and leaves a manually removed dock icon unpinned. The x86_64 ISO verifier also checks both RPMs, the executable, icon and
 desktop file.

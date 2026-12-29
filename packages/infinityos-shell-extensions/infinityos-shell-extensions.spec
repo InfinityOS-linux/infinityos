@@ -18,6 +18,8 @@ Requires:       python3-tomlkit
 Requires:       python3-websockets >= 15
 Requires:       pulseaudio-utils
 Requires:       SDL3
+# Install alongside GameHelper on the first desktop upgrade. Keep it removable.
+Recommends:     infinity-game-launcher-beta(x86-64)
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext

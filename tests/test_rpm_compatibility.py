@@ -95,6 +95,91 @@ class CompatibilityTests(unittest.TestCase):
 
 
 class NativeSolverTests(unittest.TestCase):
+    @unittest.skipUnless(os.uname().machine == 'x86_64', 'Launcher Beta is x86_64 only')
+    def test_gamehelper_upgrade_installs_launcher_once(self):
+        if not (importlib.util.find_spec('libdnf5') and
+                all(shutil.which(x) for x in ('rpmbuild', 'rpmspec', 'rpm', 'createrepo_c'))):
+            if os.environ.get('INFINITY_NATIVE_DNF_REQUIRED'):
+                self.fail('Missing Launcher Beta solver test dependencies')
+            self.skipTest('Needs Fedora RPM tools and libdnf5')
+        import libdnf5
+        shell = 'infinityos-shell-extensions'
+        app = 'infinity-game-launcher-beta'
+        engine = 'infinity-game-launcher-godot'
+        spec = Path(__file__).resolve().parents[1] / 'packages' / shell / f'{shell}.spec'
+        recommendations = subprocess.check_output(['rpmspec', '-q', '--recommends', spec], text=True)
+        self.assertIn(f'{app}(x86-64)', recommendations.splitlines())
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            repo = root / 'infinityos'
+            repo.mkdir()
+            system = root / 'system'
+            db = system / 'usr/lib/sysimage/rpm'
+            db.mkdir(parents=True)
+
+            def build(name, release, deps=''):
+                fixture = root / 'test.spec'
+                arch = 'noarch' if name == shell else 'x86_64'
+                fixture.write_text(f"""Name: {name}
+Version: 1
+Release: {release}
+Vendor: InfinityOS
+Summary: Launcher upgrade fixture
+License: MIT
+BuildArch: {arch}
+{deps}
+%description
+Metadata only.
+%files
+""")
+                subprocess.run(['rpmbuild', '-bb', '--quiet', '--define', f'_topdir {root}',
+                                str(fixture)], check=True)
+                return root / f'RPMS/{arch}/{name}-1-{release}.{arch}.rpm'
+
+            def install(*files):
+                subprocess.run(['rpm', '--dbpath', str(db), '--noplugins', '--justdb',
+                                '--nosignature', '-U', *files], check=True)
+
+            def solve(phase, weak=True):
+                base = libdnf5.base.Base()
+                config = base.get_config()
+                config.installroot = str(system)
+                config.plugins = False
+                config.reposdir = []
+                config.cachedir = str(root / f'cache-{phase}')
+                config.system_state_dir = str(root / f'state-{phase}')
+                config.best = False
+                if not weak:
+                    config.install_weak_deps = False
+                base.get_vars().get().set('releasever', '45')
+                base.setup()
+                sack = base.get_repo_sack()
+                sack.create_repo('infinityos').get_config().baseurl = [repo.as_uri()]
+                sack.load_repos()
+                tx = compatibility.resolve(base, libdnf5)
+                return {item.get_package().get_name() for item in tx.get_transaction_packages()
+                        if libdnf5.transaction.transaction_item_action_is_inbound(item.get_action())}
+
+            install(build(shell, 1))
+            recommend = f'Recommends: {app}(x86-64)'
+            first = build(shell, 2, recommend)
+            shutil.copy(first, repo)
+            subprocess.run(['createrepo_c', '--quiet', repo], check=True)
+            self.assertEqual(solve('unavailable'), {shell})
+            runtime = build(engine, 1)
+            for package in (runtime, build(app, 2, f'Requires: {engine} = 1-1')):
+                shutil.copy(package, repo)
+            subprocess.run(['createrepo_c', '--quiet', '--update', repo], check=True)
+            self.assertEqual(solve('opt-out', weak=False), {shell})
+            self.assertEqual(solve('first'), {shell, app, engine})
+            # A user has removed Launcher Beta since the recommendation was introduced.
+            install(first)
+            shutil.copy(build(shell, 3, recommend), repo)
+            subprocess.run(['createrepo_c', '--quiet', '--update', repo], check=True)
+            self.assertEqual(solve('removed'), {shell})
+            install(runtime, build(app, 1, f'Requires: {engine} = 1-1'))
+            self.assertEqual(solve('update'), {shell, app})
+
     def test_release_sync_leaves_local_apps_and_unavailable_repos_alone(self):
         if not (os.geteuid() == 0 and all(shutil.which(x) for x in
                                          ('rpmbuild', 'rpm', 'createrepo_c', 'dnf5'))):
