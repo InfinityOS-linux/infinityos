@@ -1,0 +1,26 @@
+#!/bin/bash
+# Hold the lock in the parent for the lifetime of the installer, even if a
+# child closes inherited descriptors. Chroma's service also locks during writes.
+set -eu
+app=/usr/libexec/infinityos-chroma
+[[ -d /run/initramfs/live ]] || exit 1
+notice() {
+    notify-send --urgency=critical 'InfinityOS' "$1" || :
+    exit 1
+}
+exec 9<"$app/install-os.desktop"
+case ${1:-} in
+    legacy)
+        flock -xn 9 || notice 'Close Install OS before starting the Legacy Installer.'
+        flag=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+        if [[ $(od -An -tu1 -j 4 -N 1 "$flag" | tr -d ' ') != 0 ]]; then
+            notice 'Legacy Installer requires Secure Boot off. Use Install OS for signed startup.'
+        fi
+        /usr/libexec/infinityos-liveinst 9<&-
+        ;;
+    chroma)
+        flock -sn 9 || notice 'Close Legacy Installer before starting Install OS.'
+        /usr/bin/python3 -I "$app/ui.py" 9<&-
+        ;;
+    *) exit 2 ;;
+esac

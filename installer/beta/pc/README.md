@@ -1,0 +1,32 @@
+# InfinityOS 2.1 Chroma PC installer
+
+This image can erase a real internal drive. Use a spare PC and a drive you can afford to lose. Keep an independent backup and disconnect other drives before testing. Keep recovery keys for any other installed operating system. Never run two installers at the same time.
+
+## Test on a PC
+
+1. Use an x86_64 UEFI machine with readable Secure Boot status and writable EFI variables. The USB starts through Fedora shim and GRUB. With Secure Boot off, GRUB opens the main ISO’s rEFInd menu and the installed system uses rEFInd directly. With Secure Boot on, both menus use signed Fedora GRUB. Keep the same firmware setting after installation. The firmware must trust the loader when verification is enabled. No keys are enrolled. No automatic third-party module signing is provided.
+2. Check the ISO against its SHA-256 file. Write the raw image to a USB stick of at least 16 GB. This replaces everything on that USB stick. Boot in UEFI mode and choose **Check media** or **Check media and start InfinityOS**. Use **Safe graphics** if needed.
+3. Check display, keyboard, touchpad, wireless and power in the live session first. Open **Install OS** on the desktop if the wizard is closed. To use Anaconda instead, close the wizard and open **Legacy Installer** below it. Anaconda uses the unsigned rEFInd setup and requires Secure Boot off. Quit before confirming installation to leave the target unchanged.
+4. Choose the internal disk by model, device path, serial suffix and capacity. Confirm the same identity on the final review. **Format drive** deletes all partitions on that disk. Automatic and Custom allocate new partitions in one unused region without shrinking existing filesystems. Disk encryption and automatic dual boot setup are unavailable.
+5. Choose one of eight Chroma pictures and set up your administrator account. The selected picture appears on the login screen. All eight are copied into the installed system’s profile picture directory.
+6. Keep AC power and the USB connected until completion. Shut down, remove the USB, boot **Infinity OS rEFInd** (Secure Boot off) or **InfinityOS Chroma** (Secure Boot on) and sign in. Check startup again after a reboot, then verify suspend, updates, audio, graphics and networking. Test recovery on disposable hardware before relying on it.
+
+The installer needs an idle SATA or NVMe drive with a stable identifier and 512-byte logical sectors, including 512e. Use a blank disk or a standard GPT with matching primary and backup copies, 128 slots and no active volumes. Allow at least 40 GiB of contiguous unallocated space for Automatic or Custom. A separate home partition needs at least 4 GiB more. Legacy BIOS, native 4K sectors, external targets, storage pools and RAID are outside this installer. If a disk is missing, unmount volumes and restart the live session. Never repair the USB image's partition table to make it an installation target.
+
+The installer adds a new EFI system partition, a separate boot partition and a Btrfs system. It registers a new firmware entry and may change boot order. Existing firmware entries are left in place. If installation fails, record the error and inspect `/run/infinityos-chroma/install.log` and `journalctl -u chroma-beta` before restarting. A failed operation can leave a partially modified target. Review logs for personal information before sharing.
+
+## Official release
+
+Use **Build verified InfinityOS ISOs** on main or include `[build iso]` in a main push. The x64 job assembles Chroma from the fresh KIWI image for that exact revision. It uses rEFInd, its theme and the controller driver from the verified base. The legacy Anaconda shortcut remains available with Secure Boot off. ARM64 retains its existing installer.
+
+The publisher verifies both images and publishes the pair and their SHA-256 and MD5 files to the official R2 release path. The website reads the stable manifest. No beta workflow or separate beta download is needed.
+
+## Local smoke test
+
+Run `installer/beta/pc/build-pc SIGNED_GLOBE_ISO EMPTY_OUTPUT_DIRECTORY REFIND_VM5_ISO` to test the UI with pinned local payloads. These local remasters are not release artifacts.
+
+## Validation scope
+
+Tests used QEMU with OVMF and disposable 48 GiB SATA and NVMe drives. No host storage was passed through. With Secure Boot off, the wizard formatted SATA, preserved the NVMe partition and test data, and booted the installed OS via rEFInd. The new password opened desktop setup. With Secure Boot enabled, Automatic installed into free space on NVMe, retained the existing test data and reached login with the ISO removed. The custom NVMe test preserved an existing partition, created a separate home and reached Polish graphical login through signed GRUB. The custom test used an instrumented copy with a temporary service to drive the installer backend. A firmware variant without a readable Secure Boot variable was blocked in earlier testing.
+
+QEMU’s virtual USB 3.0 controller showed intermittent boot failures, including an unsupported image message before GRUB and a loader error in rEFInd. The same image reached the wizard via virtual USB 2.0 and VirtIO. Use a read-only VirtIO device for the ISO in QEMU. The USB 3.0 failure is unresolved. Physical firmware, real storage controllers, proprietary drivers and power management remain unverified.

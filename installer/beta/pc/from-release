@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Run only inside the disposable Fedora builder. No R2 credentials or host disk access required.
+set -euo pipefail
+export LC_ALL=C
+src=$(cd "$(dirname "$0")" && pwd)
+base=$(realpath "${1:?verified x64 ISO}")
+out=$(realpath "${2:?empty artifact directory}")
+[[ $EUID == 0 && $(uname -m) == x86_64 && -f $base && -d $out && $GITHUB_SHA =~ ^[a-f0-9]{40}$ ]]
+checkisomd5 "$base"
+work=$(mktemp -d "$out/.chroma.XXXXXXXX")
+cd "$work"
+mkdir live root
+cleanup() {
+    cd "$work"
+    if mountpoint -q root; then umount root || return; fi
+    if mountpoint -q live; then umount live || return; fi
+    cd /
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+mount -t iso9660 -o loop,ro,nodev,nosuid,noexec "$base" live
+mount -t erofs -o loop,ro,nodev,nosuid,noexec live/LiveOS/squashfs.img root
+version=$(<root/usr/share/infinityos/image-release-version)
+"$src/stage" "$version"
+[[ $(<root/usr/share/infinityos/build-revision) == "$GITHUB_SHA" ]]
+date_tag=${ISO_DATE:-$(date -u +%Y%m%d)}
+[[ $date_tag =~ ^[0-9]{8}$ ]]
+name="InfinityOS-$version-Fedora45-GNOME51-Chroma-x86_64-${GITHUB_SHA:0:7}-$date_tag.iso"
+[[ ! -e $out/$name ]]
+label=$(blkid -p -s LABEL -o value -u filesystem "$base")
+[[ $label == InfinityOS-InfGN-Live-45 ]]
+loader=live/boot/x86_64/loader
+cmp "$loader/linux" "$(find root/usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -type f | sort -V | tail -1)"
+app=updates/usr/libexec/infinityos-chroma
+# Use the signed binaries from the Fedora builder's GPG-verified RPMs.
+install -m 0644 /usr/lib/efi/grub2/*/EFI/fedora/grubx64.efi /usr/lib/efi/shim/*/EFI/fedora/{shimx64.efi,mmx64.efi} "$app/secure/"
+for image in "$loader/linux" "$app"/secure/*.efi; do
+    pesign -S -i "$image" 2>&1 | grep -Ei 'signer.s common name|signature [0-9]+|^issuer common name'
+done
+(cd "$app/secure"; sha256sum shimx64.efi grubx64.efi mmx64.efi >SHA256SUMS)
+tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux --one-file-system -C root -cf - . |
+    zstd -T0 -3 -o system.tar.zst
+zstd -t system.tar.zst
+sha256sum system.tar.zst >"$app/system.sha256"
+bytes=$(( $(stat -c %s "$loader/linux") + $(stat -c %s "$loader/initrd") + 96*1024*1024 ))
+truncate -s "$(( (bytes+1048575)/1048576 ))M" esp.img
+mkfs.vfat -F32 -n CHROMAEFI esp.img
+mmd -i esp.img ::/EFI ::/EFI/BOOT ::/os
+mcopy -i esp.img "$app/secure/shimx64.efi" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i esp.img "$app/secure"/{grubx64.efi,mmx64.efi} grub.cfg ::/EFI/BOOT/
+mcopy -i esp.img "$loader"/{linux,initrd} ::/os/
+"$src/add-refind" "$base" esp.img
+umount root
+umount live
+xorriso -indev "$base" -outdev "$name" -padding 0 -compliance iso_9660_level=3 \
+    -boot_image any discard -map updates /updates -map system.tar.zst /Chroma/system.tar.zst \
+    -map grub.cfg /EFI/BOOT/grub.cfg -map grub.cfg /boot/grub2/grub.cfg \
+    -map "$app/secure/grubx64.efi" /EFI/BOOT/grubx64.efi \
+    -map "$app/secure/shimx64.efi" /EFI/BOOT/BOOTX64.EFI \
+    -map "$app/secure/mmx64.efi" /EFI/BOOT/mmx64.efi -uid 0 -gid 0 \
+    -boot_image any partition_offset=16 -boot_image any cat_path=/boot/boot.cat \
+    -boot_image any cat_hidden=on -boot_image any appended_part_as=gpt \
+    -append_partition 2 0xef esp.img -boot_image any next \
+    -boot_image any efi_path=--interval:appended_partition_2:all:: \
+    -boot_image any platform_id=0xef -boot_image any emul_type=no_emulation -commit
+python3 "$src/finish-image.py" "$name"
+sfdisk --verify "$name" | grep -F "No errors detected"
+implantisomd5 --force "$name"
+checkisomd5 "$name"
+mount -t iso9660 -o loop,ro,nodev,nosuid,noexec "$name" live
+diff -r updates live/updates
+cmp grub.cfg live/EFI/BOOT/grub.cfg
+cmp grub.cfg live/boot/grub2/grub.cfg
+(cd live/Chroma; sha256sum -c "../$app/system.sha256")
+umount live
+mkdir efi
+xorriso -osirrox on -indev "$name" -extract_boot_images efi
+cmp esp.img efi/gpt_part2_efi.img
+sha256sum "$name" >"$name.sha256"
+md5sum "$name" >"$name.md5"
+chmod 644 "$name" "$name.sha256" "$name.md5"
+mv "$name" "$name.sha256" "$name.md5" "$out/"

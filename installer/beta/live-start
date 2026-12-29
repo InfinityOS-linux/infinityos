@@ -1,0 +1,23 @@
+#!/bin/bash
+# Called only by the live welcome autostart. Never trust a pre-existing launcher.
+app=/usr/libexec/infinityos-chroma
+shortcut() {
+    local source="$app/$1.desktop" target="$desktop/$2.desktop" position="$3" attempt
+    (set -C; cat "$source" > "$target") || return
+    chmod 755 "$target" || return
+    for attempt in 1 2 3; do
+        cmp -s "$source" "$target" || return
+        gio set "$target" metadata::nautilus-icon-position "$position" &&
+            gio set "$target" metadata::trusted true && return
+        sleep 1
+    done
+}
+(
+    desktop=$(xdg-user-dir DESKTOP) || desktop="$HOME/Desktop"
+    [[ -n $desktop && $desktop != "$HOME" && -d /run/initramfs/live ]] || exit 0
+    mkdir -p -- "$desktop" || exit 1
+    umask 022
+    shortcut install-os 'Install OS' 32,56
+    shortcut legacy-installer 'Legacy Installer' 32,184
+) &
+exec "$app/launch" chroma

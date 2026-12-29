@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+base=$(realpath "$1")
+out=$(realpath -m "$2")
+[[ ! -e $out && -s system.tar.zst && -s system.sha256 ]]
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+app=$stage/usr/libexec/infinityos-chroma
+mkdir -p "$app"
+install -m 644 "$src"/{ui.py,slides.py,welcome.py,music.py,account.py,profile_view.py,layout.py,storage.py,widgets.py,disk_view.py,globe.py,land.json,language.svg,disk.svg,review.svg,engine.py,locale_data.py,deploy,style.css} "$app/"
+install -m 644 "$src"/{install-os.desktop,install-os.svg,pad.py} "$app/"
+install -m 755 "$src"/{live-start,launch} "$app/"
+install -m 0644 "$src"/legacy-installer.{desktop,svg} "$app/"
+install -d "$app/avatars"
+install -m 0644 "$src"/avatars/{duck,chad,cat,frog,capy,toast,ufo,ghost}.jpg "$app/avatars/"
+install -m 644 system.sha256 "$app/"
+install -D -m 644 "$src/chroma.desktop" "$stage/usr/share/anaconda/gnome/org.fedoraproject.welcome-screen.desktop"
+install -D -m 644 "$src/chroma-beta.service" "$stage/usr/lib/systemd/system/chroma-beta.service"
+install -D -m 644 "$src/chroma.conf" "$stage/usr/lib/systemd/system/multi-user.target.d/chroma.conf"
+# dracut's apply-live-updates hook overlays this tree into the live session only.
+xorriso -indev "$base" -outdev "$out" -compliance iso_9660_level=3 \
+   -map "$stage" /updates -uid 0 -gid 0 \
+   -map system.tar.zst /Chroma/system.tar.zst \
+   -boot_image any replay -commit
+implantisomd5 --force "$out"
+checkisomd5 "$out"
+(cd "$(dirname "$out")" && sha256sum "$(basename "$out")" > "$out.sha256")

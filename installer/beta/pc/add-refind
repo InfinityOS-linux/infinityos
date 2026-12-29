@@ -1,0 +1,33 @@
+#!/bin/bash
+# Add the main image's graphical menu alongside Fedora's signed first stage.
+# Both callers validate the source ISO against a SHA-256 digest first.
+set -euo pipefail
+src=$(realpath "${1:?verified InfinityOS ISO with rEFInd}")
+esp=$2
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/images"
+xorriso -osirrox on -indev "$src" -extract_boot_images "$work/images"
+source_esp="$work/images/gpt_part2_efi.img"
+[[ -s $source_esp ]]
+mcopy -i "$source_esp" ::/EFI/BOOT/BOOTX64.EFI "$work/refind_x64.efi"
+mcopy -s -i "$source_esp" ::/EFI/BOOT/infinity-theme ::/EFI/BOOT/drivers_x64 ::/EFI/Xbox360 "$work/"
+mcopy -i "$source_esp" ::/EFI/BOOT/refind.conf "$work/original.conf"
+# The Anaconda recovery copy hook is not part of the Chroma archive installer.
+sed -e '/^menuentry "Advanced Recovery Install" {$/,/^}$/d' \
+    -e 's/rd.live.image/rd.live.image rd.infinityos.pc=1/g' "$work/original.conf" > "$work/refind.conf"
+grep -Fxq 'default_selection "Launch system"' "$work/refind.conf"
+grep -Fxq 'scanfor manual' "$work/refind.conf"
+[[ $(grep -c '^menuentry ' "$work/refind.conf") == 4 ]]
+[[ $(grep -c 'rd.live.image rd.infinityos.pc=1' "$work/refind.conf") == 4 ]]
+for name in 'Launch system' 'Check media' 'Safe graphics' 'Recovery'; do
+    grep -Fxq "menuentry \"$name\" {" "$work/refind.conf"
+done
+for file in refind_x64.efi drivers_x64/UsbXbox360Dxe.efi infinity-theme/theme.conf Xbox360/config.ini; do
+    [[ -s $work/$file ]]
+done
+mcopy -s -i "$esp" "$work"/{refind_x64.efi,refind.conf,infinity-theme,drivers_x64} ::/EFI/BOOT/
+mcopy -s -i "$esp" "$work/Xbox360" ::/EFI/
+for file in refind_x64.efi refind.conf drivers_x64/UsbXbox360Dxe.efi infinity-theme/theme.conf; do
+    mcopy -i "$esp" "::/EFI/BOOT/$file" - | cmp - "$work/$file"
+done

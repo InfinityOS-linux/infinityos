@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs only in the isolated build VM. The host supplies a read-only EROFS
+# filesystem as vda and a disposable output file as vdb.
+set -eo pipefail
+export PATH=/usr/sbin:/usr/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs devtmpfs /dev
+trap 'echo b > /proc/sysrq-trigger' EXIT
+modprobe erofs
+for i in {1..20}; do [[ -b /dev/vdb ]] && break; sleep .2; done
+[[ -b /dev/vdb && $(cat /sys/block/vda/ro) == 1 ]]
+mount -t erofs -o ro /dev/vda /sysroot
+chroot /sysroot /bin/bash -c 'command -v tar zstd sfdisk mkfs.btrfs pkexec; cat /etc/os-release; ls /boot; ls /usr/share/icons/hicolor/scalable/apps/infinityos-logo*; grep liveuser /etc/passwd || :; ls /usr/lib64/girepository-1.0/{Gtk-4*,Geoclue*,GnomeDesktop*}; ls /etc/xdg/autostart/; cat /etc/fstab; ls /usr/share/anaconda/post-scripts'
+chroot /sysroot tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux --one-file-system -cf - . |
+    chroot /sysroot zstd -T4 -3 -c |
+    chroot /sysroot dd bs=1M iflag=fullblock conv=fsync > /dev/vdb
+echo CHROMA_PACKED

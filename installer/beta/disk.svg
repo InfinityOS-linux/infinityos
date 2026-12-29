@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="420" viewBox="-220 -210 440 420">
+  <defs>
+    <radialGradient id="light"><stop stop-color="#865aff" stop-opacity=".65"/><stop offset="1" stop-color="#7350ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="face" x2=".85" y2="1"><stop stop-color="#ddcdff"/><stop offset=".46" stop-color="#9f88ff"/><stop offset="1" stop-color="#5941c2"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#745aff"/><stop offset=".4" stop-color="#5137b0"/><stop offset=".5" stop-color="#795afa"/><stop offset=".6" stop-color="#3c2994"/><stop offset="1" stop-color="#241450"/></linearGradient>
+    <g id="drive" stroke-width="2">
+      <path fill="url(#edge)" stroke="#967bff" d="M-149 0V32Q-149 43 -134 50L-20 107Q0 117 20 107L134 50Q149 43 149 32V0Z"/>
+      <path fill="url(#face)" stroke="#dbc8ff" d="M-135 -15L-20 -72Q0 -82 20 -72L135 -15Q163 0 135 15L20 72Q0 82 -20 72L-135 15Q-163 0 -135 -15Z"/>
+      <path d="M-123 33L-72 58" stroke-linecap="round" stroke="#c3fcff" stroke-width="7"/>
+      <circle cx="-48" cy="70" r="4" fill="#fff"/><circle cx="-33" cy="77" r="4" fill="#fff"/>
+    </g>
+  </defs>
+  <circle r="210" fill="url(#light)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#drive" y="27"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#drive" y="-30"/>
+  <path d="M-105 -99L-23 -139Q0 -150 23 -139L105 -99Q127 -88 105 -77L23 -37Q0 -26 -23 -37L-105 -77Q-127 -88 -105 -99Z" fill="#d0baff" fill-opacity=".26" stroke="#f2e7ff" stroke-width="2"/>
+  <path d="M0 -142V-63M-27 -89L0 -62 27 -89" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+  <path d="M124 -121q1 14 14 14q-13 0 -14 14q-1 -14 -14 -14q13 0 14 -14M-169 50q1 10 10 10q-9 0 -10 10q-1 -10 -10 -10q9 0 10 -10" fill="#eddfff"/>
+</svg>

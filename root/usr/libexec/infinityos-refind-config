@@ -119,3 +119,8 @@ cp "$config" "$fallback_tmp"
 if [[ ! -f $fallback_config ]] || ! cmp -s "$fallback_tmp" "$fallback_config"; then
 	mv -f "$fallback_tmp" "$fallback_config"
 fi
+
+# The signed VM build shares the kernel list and backup/TV selection above.
+if [[ -f $esp/EFI/fedora/chroma-signed ]]; then
+    /usr/libexec/infinityos-signed-menu "$esp"
+fi

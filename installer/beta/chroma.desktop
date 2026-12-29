@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=InfinityOS Installer
+Name[pl]=Instalator InfinityOS
+Exec=/usr/libexec/infinityos-chroma/live-start
+Icon=infinityos-logo
+Terminal=false
+Categories=System;
+X-GNOME-Autostart-enabled=true

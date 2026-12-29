@@ -1,5 +1,7 @@
 name: Build verified InfinityOS ISOs
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_only:
@@ -10,10 +12,13 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: infinityos-reviewed-iso
-  cancel-in-progress: true
+  group: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build iso]')) && 'infinityos-reviewed-iso' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   rpms:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build iso]')
+    outputs:
+      date: ${{ steps.release.outputs.date }}
     name: Require published RPMs from this exact commit
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -22,6 +27,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v6
+      - id: release
+        run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - name: Publish missing RPMs and wait for deployment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,8 +51,17 @@ jobs:
       - uses: actions/checkout@v6
       - name: Free disposable runner space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Check installer contracts
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -euo pipefail
+          for script in installer/beta/{deploy,launch,live-start,pc/stage,pc/add-refind,pc/build-pc,pc/from-release,secure/infinityos-signed-install}; do
+            bash -n "$script"
+          done
+          python3 -m unittest discover -s installer/beta
       - name: Build and verify a fresh Fedora 45 ISO
         env:
+          ISO_DATE: ${{ needs.rpms.outputs.date }}
           TARGET_ARCH: ${{ matrix.arch }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,7 +69,7 @@ jobs:
           sudo modprobe erofs
           sudo modprobe btrfs
           mkdir -p "$RUNNER_TEMP/iso-output"
-          docker run --rm --privileged -e GITHUB_SHA -e TARGET_ARCH -e GH_TOKEN \
+          docker run --rm --privileged -e GITHUB_SHA -e ISO_DATE -e TARGET_ARCH -e GH_TOKEN \
             -v "$PWD:/work" -v "$RUNNER_TEMP/iso-output:/output" -w /work \
             fedora:45 bash -euo pipefail -c '
               dnf -y install kiwi kiwi-systemdeps distribution-gpg-keys erofs-utils dosfstools xorriso isomd5sum bsdtar git nodejs curl btrfs-progs acl
@@ -64,7 +80,19 @@ jobs:
               test "${#images[@]}" = 1
               version=$(cat root/usr/share/infinityos/image-release-version)
               [[ "$version" =~ ^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$ ]]
-              name="InfinityOS-${version}-Fedora45-GNOME51-${TARGET_ARCH}-${GITHUB_SHA:0:7}-$(date -u +%Y%m%d).iso"
+              name="InfinityOS-${version}-Fedora45-GNOME51-${TARGET_ARCH}-${GITHUB_SHA:0:7}-${ISO_DATE}.iso"
+              if [[ "$TARGET_ARCH" == x86_64 ]]; then
+                unset GH_TOKEN
+                # Only the verified KIWI ISO is needed for the final live overlay.
+                mv "${images[0]}" /output/base.kiwi
+                rm -rf /output/infinityos-build/build
+                dnf -y install mtools tar zstd util-linux diffutils findutils grub2-tools grub2-efi-x64 shim-x64 pesign
+                installer/beta/pc/from-release /output/base.kiwi /output
+                cd /output
+                sha256sum --check *.iso.sha256
+                md5sum --check *.iso.md5
+                exit 0
+              fi
               mv "${images[0]}" "/output/$name"
               cd /output
               sha256sum "$name" > "$name.sha256"

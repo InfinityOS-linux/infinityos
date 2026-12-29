@@ -1,0 +1,48 @@
+#!/bin/bash
+# Non-root remaster. Only a pinned regular file can supply the payload and EFI binaries.
+set -euo pipefail
+export LC_ALL=C
+src=$(cd "$(dirname "$0")/.." && pwd)
+base=$(realpath "${1:?Signed globe VM ISO required}")
+out=$(realpath "${2:?Output directory required}")
+main=$(realpath "${3:?Pinned rEFInd VM Beta 5 ISO required}")
+[[ -f $main ]]
+name=InfinityOS-2.1-Chroma-Local-x86_64.iso
+[[ -f $base && -d $out && ! -e $out/$name && ! -e $out/$name.sha256 && ! -e $out/$name.md5 ]]
+work=$(mktemp -d "$out/.pc.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+echo "808a6d85218a22a55f8824faf9e211d4469526ad520f384dbe5e64eb28fe5674  $base" | sha256sum --check
+echo "b1c4703f6a7d4983bf10428a475b97139c35c178ac0eedd2673d6b747d310e1b  $main" | sha256sum --check
+app=/updates/usr/libexec/infinityos-chroma
+dest=updates/usr/libexec/infinityos-chroma
+"$src/pc/stage" 2.1
+# Reuse unchanged extents when building on a reflink-capable filesystem.
+cp --reflink=auto "$base" "$name"
+xorriso -indev "$base" -outdev stdio:/dev/fd/1 -padding 0 -compliance iso_9660_level=3 \
+    -map updates /updates -map grub.cfg /EFI/BOOT/grub.cfg -map grub.cfg /boot/grub2/grub.cfg \
+    -uid 0 -gid 0 -boot_image any replay -commit | python3 "$src/pc/write-image.py" "$name" "$base"
+offset=$(sfdisk --json "$name" | python3 -c '
+import json,sys,os
+table=json.load(sys.stdin)["partitiontable"]
+iso,esp=table["partitions"]
+assert table["label"]=="gpt" and table["sectorsize"]==512
+assert esp["type"].upper()=="C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+assert iso["start"]+iso["size"]<=esp["start"]
+assert (esp["start"]+esp["size"])*512<=os.stat(sys.argv[1]).st_size
+print(esp["start"]*512)' "$name")
+mcopy -o -i "$name@@$offset" grub.cfg ::/EFI/BOOT/grub.cfg
+mcopy -i "$name@@$offset" ::/EFI/BOOT/grub.cfg verified.cfg
+cmp grub.cfg verified.cfg
+"$src/pc/add-refind" "$main" "$name@@$offset"
+xorriso -osirrox on -indev "$name" -extract "$app" verify -extract /EFI/BOOT/grub.cfg iso.cfg
+cmp grub.cfg iso.cfg
+while read -r file; do cmp "$dest/$file" "verify/$file"; done < <(cd "$dest"; find . -type f)
+(cd verify/secure; sha256sum -c "$src/secure/SHA256SUMS")
+python3 "$src/pc/finish-image.py" "$name"
+sfdisk --verify "$name" | grep -F "No errors detected"
+implantisomd5 --force "$name"
+checkisomd5 "$name"
+sha256sum "$name" >"$name.sha256"
+md5sum "$name" >"$name.md5"
+mv -n "$name" "$name.sha256" "$name.md5" "$out/"

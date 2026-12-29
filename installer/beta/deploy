@@ -1,0 +1,172 @@
+#!/bin/bash
+# Called only by the guest service after validating the submitted plan.
+set -euo pipefail
+export LC_ALL=C
+seq=$1 lang=$2 zone=$3 keys=$4 extra=$5
+archive=/run/initramfs/live/Chroma/system.tar.zst
+[[ $EUID == 0 && -s $archive && -e /run/infinityos-chroma/installer ]]
+disk=${CHROMA_TARGET:?}
+prefix=$disk
+if [[ -f $(dirname "$0")/pc-image ]]; then
+    grep -qw 'rd.infinityos.pc=1' /proc/cmdline
+    [[ $disk =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[1-9][0-9]*)$ ]]
+    if [[ $disk == /dev/nvme* ]]; then prefix+=p; fi
+else
+    [[ $disk == /dev/vda && $(systemd-detect-virt --vm) =~ ^(kvm|qemu)$ ]]
+    [[ $(lsblk -dnro SERIAL /dev/vda) == CHROMA-BETA ]]
+fi
+[[ $# == 10 || $# == 11 ]]
+username=$6 avatar=$7
+[[ $username =~ ^[a-z][a-z0-9_-]{0,30}$ && $avatar =~ ^[a-z0-9]+$ ]]
+faces=$(dirname "$0")/avatars
+[[ -s $faces/$avatar.jpg ]]
+efi_dev=$8 boot_dev=$9 system_dev=${10} home_dev=${11:-}
+read -ra ids <<< "${CHROMA_PARTS:?}"
+[[ ${#ids[@]} == $(($#-7)) ]]
+verify_node() {
+    local node=$1 guid
+    [[ $node =~ ^${prefix}[1-9][0-9]{0,2}$ && -b $node ]]
+    [[ $(cat "/sys/block/${disk##*/}/diskseq") == "$seq" ]]
+    [[ $(lsblk -dnro PKNAME "$node") == "${disk##*/}" ]]
+    [[ -z $(lsblk -dnro MOUNTPOINTS "$node") ]]
+    guid=$(blkid -p -s PART_ENTRY_UUID -o value "$node")
+    [[ ${guid^^} == "$2" ]]
+}
+i=0
+for node in "${@:8}"; do
+    verify_node "$node" "${ids[i++]}"
+done
+target=$(mktemp -d /run/chroma-target.XXXXXXXX)
+cleanup() {
+    if mountpoint -q "$target"; then umount -R "$target"; fi
+    rmdir "$target"
+}
+trap cleanup EXIT
+verify_node "$efi_dev" "${ids[0]}"
+mkfs.vfat -F32 "$efi_dev"
+verify_node "$boot_dev" "${ids[1]}"
+mkfs.ext4 -q "$boot_dev"
+verify_node "$system_dev" "${ids[2]}"
+mkfs.btrfs -q "$system_dev"
+mount "$system_dev" "$target"
+btrfs subvolume create "$target/root"
+if [[ -z $home_dev ]]; then btrfs subvolume create "$target/home"; fi
+btrfs subvolume set-default "$target/root"
+umount "$target"
+mount -o subvol=root,compress=zstd:1 "$system_dev" "$target"
+mkdir -p "$target"/{home,boot}
+if [[ -n $home_dev ]]; then
+    verify_node "$home_dev" "${ids[3]}"
+    mkfs.btrfs -q "$home_dev"
+    home_options=compress=zstd:1
+else
+    home_dev=$system_dev
+    home_options=subvol=home,compress=zstd:1
+fi
+mount -o "$home_options" "$home_dev" "$target/home"
+mount "$boot_dev" "$target/boot"
+echo 'CHROMA:Installing system files'
+tar --numeric-owner --same-owner --same-permissions --xattrs --xattrs-include='*' --acls --selinux \
+    --zstd -C "$target" -xf "$archive"
+mkdir -p "$target/boot/efi"
+mount -o umask=0077 "$efi_dev" "$target/boot/efi"
+mkdir -p "$target/boot/efi/EFI"
+uuid=$(blkid -s UUID -o value "$system_dev")
+boot=$(blkid -s UUID -o value "$boot_dev")
+esp=$(blkid -s UUID -o value "$efi_dev")
+home=$(blkid -s UUID -o value "$home_dev")
+[[ -n $home && -n $uuid && -n $boot && -n $esp ]]
+cat > "$target/etc/fstab" <<FSTAB
+UUID=$uuid / btrfs subvol=root,compress=zstd:1 0 0
+UUID=$home /home btrfs $home_options 0 0
+UUID=$boot /boot ext4 defaults 1 2
+UUID=$esp /boot/efi vfat umask=0077,shortname=winnt 0 2
+FSTAB
+echo 'CHROMA:Configuring language and startup'
+mkdir -p "$target/etc/kernel"
+echo "root=UUID=$uuid ro rootflags=subvol=root rhgb quiet" > "$target/etc/kernel/cmdline"
+for dir in dev sys proc; do
+    mount --rbind "/$dir" "$target/$dir"
+    mount --make-rslave "$target/$dir"
+done
+mount -t tmpfs tmpfs "$target/run"
+mkdir -p "$target/run/udev"
+mount --bind /run/udev "$target/run/udev"
+mount -o remount,bind,ro "$target/run/udev"
+boot_mode=standard
+secure=$(dirname "$0")/secure
+if [[ -d $secure ]]; then
+    boot_mode=--signed-vm
+    if [[ $disk != /dev/vda ]]; then
+        flag=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+        case $(od -An -tu1 -j 4 -N 1 "$flag" | tr -d ' ') in
+            0) boot_mode=standard ;;
+            1) boot_mode=--signed-pc ;;
+            *) echo 'Cannot read Secure Boot state' >&2; exit 1 ;;
+        esac
+    fi
+    install -d "$target/usr/share/infinityos/signed-boot"
+    install -m 0644 "$secure"/{SHA256SUMS,shimx64.efi,grubx64.efi,mmx64.efi} "$target/usr/share/infinityos/signed-boot/"
+    install -m 0755 "$secure"/infinityos-* "$target/usr/libexec/"
+fi
+chroot "$target" /bin/bash -seu -- "$lang" "$zone" "$keys" "$extra" "$boot_mode" <<'GUEST'
+lang=$1 zone=$2 keys=$3 extra=$4
+rm -f /etc/machine-id /var/lib/dbus/machine-id /var/lib/systemd/random-seed /etc/ssh/ssh_host_*key*
+systemd-machine-id-setup
+ln -sf /etc/machine-id /var/lib/dbus/machine-id
+echo "LANG=$lang.UTF-8" > /etc/locale.conf
+if [[ $extra == yes ]]; then echo "LANGUAGE=$lang:${lang%_*}:en" >> /etc/locale.conf; fi
+ln -snf "/usr/share/zoneinfo/$zone" /etc/localtime
+sources="('xkb', '${keys%,*}')"
+if [[ $keys == *,* ]]; then sources+=", ('xkb', 'us')"; fi
+for db in local gdm infinityos-initial-setup; do
+    mkdir -p "/etc/dconf/db/$db.d"
+    printf "[org/gnome/desktop/input-sources]\nsources=[%s]\n" "$sources" > "/etc/dconf/db/$db.d/95-chroma"
+done
+sed -i 's/^skip=.*/skip=software;privacy;language;keyboard;timezone/' /etc/gnome-initial-setup/vendor.conf
+# Discard the image builder's rescue image and BLS entries. Rebuild the
+# initramfs for a regular disk, without live command-line arguments.
+rm -f /boot/{initramfs-*.img,vmlinuz-0-rescue-*} /boot/loader/entries/*.conf
+version=$(uname -r)
+test -s "/usr/lib/modules/$version/vmlinuz"
+dracut --force --no-hostonly --no-hostonly-cmdline --kver "$version" "/boot/initramfs-$version.img"
+if [[ $5 == --signed-* ]]; then
+    /usr/libexec/infinityos-liveinstall-boot-setup "$5"
+else
+    /usr/libexec/infinityos-liveinstall-boot-setup
+    cmp /boot/efi/EFI/refind/refind_x64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+    cmp /boot/efi/EFI/refind/refind.conf /boot/efi/EFI/BOOT/refind.conf
+fi
+test -s /boot/efi/EFI/BOOT/BOOTX64.EFI
+test -s "/boot/efi/os/initramfs-$version.img"
+test -e /etc/infinityos/refind-installed
+test ! -d /home/liveuser
+GUEST
+# Only create a new account. Do not modify a pre-existing user or home directory.
+[[ ! -e "$target/home/$username" && ! -L "$target/home/$username" ]]
+chroot "$target" useradd --create-home --user-group --groups wheel --shell /usr/bin/zsh "$username"
+echo 'CHROMA:Creating account'
+chroot "$target" chpasswd --crypt-method YESCRYPT
+awk -F: -v user="$username" '$1 == user && $2 ~ /^\$y\$/ {ok=1} END {exit !ok}' "$target/etc/shadow"
+chroot "$target" id -nG "$username" | grep -qw wheel
+accounts="$target/var/lib/AccountsService"
+install -d "$accounts/icons" "$accounts/users"
+install -d "$target/usr/share/pixmaps/faces"
+for picture in "$faces"/*.jpg; do
+    install -m 0644 "$picture" "$target/usr/share/pixmaps/faces/chroma-${picture##*/}"
+done
+install -m 0644 "$faces/$avatar.jpg" "$accounts/icons/$username"
+printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$username" > "$accounts/users/$username"
+chmod 0600 "$accounts/users/$username"
+chroot "$target" /bin/bash -seu -- "$username" <<'PROFILE'
+home=/home/$1
+install -d -o "$1" -g "$1" "$home/.config"
+install -m 0644 -o "$1" -g "$1" /dev/null "$home/.config/gnome-initial-setup-done"
+echo yes > "$home/.config/gnome-initial-setup-done"
+echo 'CHROMA:Checking the installed system'
+restorecon -RF -e /dev -e /sys -e /proc -e /run -e /boot/efi /
+PROFILE
+sync -f "$target"
+sync -f "$target/home"
+sync -f "$target/boot"
+sync -f "$target/boot/efi"

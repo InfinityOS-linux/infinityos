@@ -1,0 +1,115 @@
+window.chroma {
+  background: #0e131c;
+  color: #faf9ff;
+  font: 17px "IBM Plex Sans";
+}
+.chroma * { font-family: "IBM Plex Sans"; }
+.chroma .bar { padding: 24px 34px; }
+.chroma .brand { font-size: 19px; font-weight: 700; letter-spacing: -.5px; }
+.chroma .tag {
+  background: #1c2234; color: #c8d8ff; font-size: 14px; font-weight: 600;
+  padding: 2px 13px; border-radius: 18px; margin: 5px 0; border: 1px solid #3a4161;
+}
+.chroma .number {
+  min-width: 34px; min-height: 34px; margin: 0; padding: 0;
+  border-radius: 50%; font-size: 14px; font-weight: 600;
+}
+.chroma .line, .chroma .passed { min-width: 35px; min-height: 2px; margin: 0 5px; }
+.chroma .line { background: #33313f; }
+.chroma .passed { background: linear-gradient(90deg, #72dfef, #9b9bfe); }
+.chroma .current { background: linear-gradient(135deg,#a4e7ff,#c4a4ff); color: #111b30; box-shadow: 0 0 0 4px #272c45, 0 0 20px rgba(151,153,255,.25); }
+.chroma .done { background: #14283a; box-shadow: inset 0 0 0 1.5px #78dce7; color: #9eeaff; }
+.chroma .future { background: #19212e; box-shadow: inset 0 0 0 1px #394355; color: #b1baca; }
+.chroma .caption { font-size: 15px; color: #aaa7bb; font-weight: 500; }
+.chroma .active { font-size: 15px; color: #c6d6ff; font-weight: 600; }
+.chroma .greeting { color: #c6d5f3; font-size: 26px; font-weight: 500; letter-spacing: -.5px; margin-top: -12px; }
+.chroma .hero { font-size: 76px; font-weight: 700; letter-spacing: -3px; }
+.chroma .title { font-size: 46px; font-weight: 700; letter-spacing: -1.6px; margin-bottom: 6px; }
+.chroma .subtitle { font-size: 19px; color: #d3d0df; }
+.chroma .muted, .chroma checkbutton { color: #b9b6ca; font-size: 16px; }
+.chroma .value { color: #eeebfc; font-size: 16px; font-weight: 500; }
+.chroma .hint { color: #d3beff; font-weight: 600; font-size: 18px; }
+.chroma .warning { color: #ffcd9d; font-size: 18px; }
+.chroma separator { background: #34333d; min-height: 1px; }
+.chroma button, .chroma entry, .chroma dropdown > button {
+  background: #222a39; color: #f7f4ff; padding: 10px 20px; border: 0;
+  border-radius: 14px; min-height: 32px; font-weight: 600; font-size: 17px;
+  box-shadow: none;
+}
+.chroma button:hover, .chroma dropdown > button:hover { background: #383644; }
+.chroma button.primary { background: linear-gradient(110deg,#a4e6ff,#bdadff); color: #111b30; padding: 10px 30px; min-width: 90px; }
+.chroma button.primary:hover { background: #e2d7ff; }
+.chroma button:disabled { opacity: .48; }
+.chroma button.close, .chroma button.sound {
+  min-height: 42px; min-width: 42px; padding: 0; border-radius: 50%;
+  background: #181e2a; border: 1px solid #30394c; color: #e4dff5;
+}
+.chroma button.sound { color: #d4bdff; }
+.chroma button.close:hover, .chroma button.sound:hover { background: #373246; }
+.chroma .welcome-copy { color: #bdb9cf; font-size: 20px; margin-top: 12px; }
+.chroma button.begin {
+  color: #221539; font-size: 20px; font-weight: 600; border-radius: 36px;
+  padding: 13px 44px; min-height: 34px;
+  background: linear-gradient(110deg, #a2edff, #bbb1ff);
+  box-shadow: inset 0 1px rgba(255,255,255,.52), 0 6px 30px rgba(148,95,255,.21);
+}
+.chroma button.begin:hover { background: #e5d9ff; }
+.chroma button.begin:active { background: #ad91ed; }
+.chroma .location > button, .chroma button.adjust {
+  color: #c7b1ff; background: none; font-size: 16px; padding: 0; min-height: 24px;
+}
+.chroma .location > button:hover, .chroma button.adjust:hover { color: #efe7ff; }
+.chroma .location arrow { margin-left: 6px; }
+.chroma dropdown > button { padding: 6px 14px; font-size: 16px; font-weight: 500; }
+.chroma dropdown.language > button {
+  padding: 14px 21px; font-size: 22px; font-weight: 600;
+  background: #1a2130; border: 1px solid #62557f; border-radius: 15px;
+}
+.chroma popover > contents { background: #25232f; color: #faf9ff; padding: 12px; border-radius: 16px; }
+.chroma popover listview { background: #25232f; color: #faf9ff; font-size: 16px; }
+.chroma popover row { padding: 7px; border-radius: 9px; }
+.chroma popover row:selected { background: #554484; color: white; }
+.chroma progressbar progress { background: linear-gradient(90deg, #9df6ee, #81caff, #bf9fff); min-height: 6px; }
+.chroma progressbar trough { background: #28354c; min-height: 6px; }
+.chroma dropdown > button label, .chroma dropdown popover label { color: #faf8ff; }
+.chroma check:checked { background: #c7b1ff; color: #221438; }
+.chroma .pad-hint { font-size: 16px; font-weight: 500; color: #d9caff; margin-bottom: 24px; }
+.chroma .pad-focus, .chroma .pad-edit { outline: 3px solid #d5bdff; outline-offset: 4px; border-radius: 12px; }
+.chroma .pad-edit { outline-color: #9af4ff; }
+.chroma button.mode { background: #171e2b; border: 1px solid #303a4d; padding: 18px; border-radius: 17px; }
+.chroma button.mode:hover { background: #252531; }
+.chroma button.mode.selected { background: #1c2a40; border-color: #85ccff; color: #b4deff; }
+.chroma .mode-title { font-size: 20px; font-weight: 600; }
+.chroma .mode-detail { font-size: 15px; color: #c4bfd4; font-weight: 400; }
+.chroma .key { font-size: 15px; font-weight: 500; color: #e6e3f2; }
+.chroma scale { padding: 10px 12px; }
+.chroma scale trough { min-height: 8px; border-radius: 5px; background: #393945; }
+.chroma scale highlight { background: #85ccff; border-radius: 5px; }
+.chroma scale slider { margin: -8px; min-width: 20px; min-height: 20px; background: #f5f0ff; border: 2px solid #ac8aff; }
+.chroma .diskmap { border-radius: 9px; }
+.chroma button.mode.erase { padding: 11px 18px; }
+.chroma button.mode.erase.selected { border-color: #ffad90; color: #ffc4ad; background: #372323; }
+.chroma button.primary.destructive { background: #ffad90; color: #351712; }
+.chroma button.primary.destructive:hover { background: #ffc3ae; }
+.chroma .portrait { border-radius: 100%; }
+.chroma .portrait-frame { border-radius: 100%; padding: 5px; background: linear-gradient(130deg,#c7a6ff,#79daf8); }
+.chroma button.avatar { padding: 3px; border: 2px solid transparent; background: transparent; border-radius: 50%; }
+.chroma button.avatar:hover { background: #55416c; }
+.chroma button.avatar.chosen { border-color: #d3baff; }
+.chroma .account-entry {
+  background: #1a2130; color: #fff; padding: 8px 15px; border: 1px solid #494456;
+  min-height: 32px; border-radius: 13px; font-size: 18px;
+}
+.chroma .account-entry:focus-within { border-color: #c7b1ff; }
+.chroma .account-entry text { color: #fff; background: transparent; }
+.chroma button.pad-key { min-width: 32px; min-height: 30px; padding: 3px; border-radius: 8px; }
+.chroma button.pad-key.chosen { background: #cfbcff; color: #211535; }
+.chroma .account-entry image { color: #d3c9e6; }
+
+.chroma .story-title { color: #f1f3fc; font-size: 46px; font-weight: 700; letter-spacing: -1.7px; line-height: .96; }
+.chroma .story-lead { font-size: 21px; font-weight: 500; color: #f0f3ff; line-height: 1.16; margin-top: 6px; }
+.chroma .story-body { font-size: 19px; color: #bcc7df; line-height: 1.24; }
+.chroma .story-dot { min-width: 7px; min-height: 7px; border-radius: 8px; background: #394457; }
+.chroma .story-dot.lit { min-width: 25px; background: linear-gradient(90deg, #93edff, #bba8ff); }
+.chroma .installing { font-weight: 600; color: #edf2ff; }
+.chroma .install-phase { color: #a7d7ff; font-size: 16px; }
