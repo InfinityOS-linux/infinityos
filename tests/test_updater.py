@@ -135,6 +135,14 @@ class UpdaterTests(unittest.TestCase):
             checker.save_state(state, path)
             self.assertEqual(checker.read_state(path), state)
 
+    def test_launcher_beta_updates_as_an_ordinary_system_package(self):
+        updates = [{'kind': 'RPM', 'name': f'infinity-game-launcher-{part}',
+                    'version': '1.infinityos.125', 'source': 'infinityos'}
+                   for part in ('beta', 'godot')]
+        self.assertFalse(updater.includes_extension_update(updates))
+        self.assertEqual(updater.install_commands(updates), [
+            ('System packages', ['pkexec', '/usr/libexec/infinityos-upgrade-system'])])
+
     def test_extension_rpms_use_system_updates_and_require_session_restart(self):
         for package in ('infinityos-shell-extensions', 'infinity-terminal', 'infinity-updater'):
             updates = [{'kind': 'RPM', 'name': package, 'version': '1', 'source': 'infinityos'}]
