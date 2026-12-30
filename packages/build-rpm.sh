@@ -36,6 +36,8 @@ if [[ "$package" == infinity-config ]]; then
   install -m 0644 "$repo/COPYING" \
     "$work/source/$package-$version/usr/share/licenses/infinity-config/COPYING"
 elif [[ "$package" == infinity-updater ]]; then
+  hook=usr/lib/kernel/install.d/96-infinityos-esp.install
+  install -Dm 0755 "$repo/root/$hook" "$work/source/$package-$version/$hook"
   theme=usr/share/plymouth/themes/infinityos
   install -Dm 0644 -t "$work/source/$package-$version/$theme" \
     "$repo/root/$theme/infinityos.script" "$repo/root/$theme"/boot-*.png

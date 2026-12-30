@@ -45,7 +45,17 @@ fun refresh()
     # Hold the last frame; returning from a password prompt never restarts the intro.
     global.frame = Math.Min(frame + 1, 179);
 }
-Plymouth.SetRefreshRate(30);
+Plymouth.SetRefreshRate(60);
+# Rendering may take longer than a nominal 60 Hz tick. Catch up to the
+# boot clock without rewinding or depending on progress during shutdown.
+start_time = -1;
+fun progress(time, percent)
+{
+    if (start_time < 0) global.start_time = time;
+    target = Math.Int((time - start_time) * 60);
+    global.frame = Math.Max(frame, Math.Min(target, 179));
+}
+Plymouth.SetBootProgressFunction(progress);
 Plymouth.SetRefreshFunction(refresh);
 
 fun normal()

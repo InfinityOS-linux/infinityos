@@ -27,6 +27,7 @@ Sprite=fun() {
     return sp;
 };
 Plymouth.SetRefreshRate=fun(rate) { global.refresh_rate=rate; };
+Plymouth.SetBootProgressFunction=fun(callback) {};
 Plymouth.SetRefreshFunction=fun(callback) {};
 Plymouth.SetDisplayNormalFunction=fun(callback) {};
 Plymouth.SetDisplayPasswordFunction=fun(callback) {};

@@ -1,0 +1,67 @@
+#!/usr/bin/python3 -I
+"""Reclaim space only from redundant InfinityOS kernel pairs on the ESP."""
+import filecmp
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+
+def trim_duplicates(boot, running):
+    """Leave room to stage another kernel pair without reducing recovery to one entry."""
+    esp = boot / 'efi/os'
+    pairs = {}
+    for kernel in esp.glob('vmlinuz-*'):
+        version = kernel.name.removeprefix('vmlinuz-')
+        if not re.fullmatch(r'[0-9]+\.[0-9]+[A-Za-z0-9._+-]*', version):
+            continue
+        image = esp / f'initramfs-{version}.img'
+        if all(p.is_file() and p.stat().st_size and (boot / p.name).is_file()
+               and not (boot / p.name).is_symlink() for p in (kernel, image)):
+            pairs[version] = (kernel, image)
+    if len(pairs) <= 2:
+        return False
+
+    usage = shutil.disk_usage(esp)
+    # Reserve one whole next kernel and initramfs, plus room for menu updates.
+    reserve = max(sum(p.stat().st_size for p in pair) for pair in pairs.values()) + 4 * 1024**2
+    if usage.free >= reserve:
+        return False
+
+    # Use the same version order as the boot menu, including 7.3.10 vs 7.3.9.
+    ordered = subprocess.check_output(['sort', '-Vr'], input='\n'.join(pairs),
+                                      text=True).splitlines()
+    keep = {ordered[0], running if running in pairs and running != ordered[0] else ordered[1]}
+    # Do not count unrelated or incomplete kernels as fallback entries.
+    for version in keep:
+        if not all(filecmp.cmp(p, boot / p.name, shallow=False) for p in pairs[version]):
+            return False
+    changed = False
+    for v in reversed(ordered):
+        if shutil.disk_usage(esp).free >= reserve:
+            break
+        if v in keep:
+            continue
+        kernel, image = pairs[v]
+        # Never discard the only copy, an incomplete pair, or a foreign image.
+        if not all(filecmp.cmp(p, boot / p.name, shallow=False) for p in pairs[v]):
+            continue
+        print(f'Reclaiming duplicate EFI boot files for {v}, originals retained in /boot')
+        image.unlink()
+        kernel.unlink()
+        fd = os.open(esp, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        changed = True
+    return changed
+
+
+if __name__ == '__main__' and Path('/etc/infinityos/refind-installed').is_file():
+    fs = subprocess.check_output(['findmnt', '-n', '-M', '/boot/efi', '-o', 'FSTYPE'], text=True)
+    if fs.strip() != 'vfat':
+        raise RuntimeError('InfinityOS EFI partition is not mounted')
+    if trim_duplicates(Path('/boot'), os.uname().release):
+        subprocess.run(['/usr/libexec/infinityos-refind-config'], check=True)

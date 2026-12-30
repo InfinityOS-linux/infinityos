@@ -65,11 +65,15 @@ systemctl --global enable infinity-updater.timer >/dev/null 2>&1 || :
 %posttrans
 # Plymouth loads its theme from initramfs, so refresh existing boot images.
 if ls /boot/initramfs-*.img >/dev/null 2>&1; then
+    # On a crowded ESP, reclaim verified duplicates before staging larger images.
+    /usr/libexec/infinityos-trim-efi || exit 1
     dracut --regenerate-all --force || exit 1
-    /usr/libexec/infinityos-sync-initramfs
+    /usr/libexec/infinityos-sync-initramfs || exit 1
+    /usr/libexec/infinityos-trim-efi
 fi
 
 %files
+/usr/lib/kernel/install.d/96-infinityos-esp.install
 /usr/share/plymouth/themes/infinityos/infinityos.script
 /usr/share/plymouth/themes/infinityos/boot-*.png
 %license /usr/share/licenses/infinity-updater/COPYING
@@ -79,6 +83,7 @@ fi
 /usr/libexec/infinityos-upgrade-system
 /usr/libexec/infinityos-offline-update
 /usr/libexec/infinityos-sync-initramfs
+/usr/libexec/infinityos-trim-efi
 /usr/libexec/infinityos-backups-*
 /usr/libexec/infinityos-snapper-setup
 /usr/lib/systemd/system/infinityos-snapper-setup.service

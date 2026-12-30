@@ -56,11 +56,18 @@ error_ok=(message_sprite.image.text == "Error in %posttrans scriptlet: package")
 message("[1/3] Upgrading package...");
 progress_ok=(message_sprite.image.text == "[1/3] Upgrading package...");
 loaded_before_refresh=loads;
+progress(5, 0);
 for(tick=0;tick<60;tick++) refresh();
 line_center=logo.y+logo.image.height/2;
 refresh();
 mark_center=logo.y+logo.image.height/2;
 desktop_width=logo.image.width;
+progress(7, 0.1);
+catch_up=frame;
+progress(6, 0.2);
+no_rewind=frame;
+progress(8, 0.25);
+three_seconds=frame;
 password("Unlock",3);
 password_ok=(logo.opacity==0 && answer_sprite.image.text=="***" && answer_sprite.opacity==1);
 for(tick=0;tick<150;tick++) refresh();
@@ -82,7 +89,8 @@ small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
             self.assertEqual(result.type, 0)
             for key, expected in dict(post_ok=1, legacy_post_ok=1, pre_ok=1, legacy_pre_ok=1,
                                       error_ok=1, progress_ok=1, loaded_before_refresh=180, loads=180,
-                                      refresh_rate=30, frame=179, held_frame=179, password_ok=1, normal_ok=1,
+                                      catch_up=120, no_rewind=120, three_seconds=179,
+                                      refresh_rate=60, frame=179, held_frame=179, password_ok=1, normal_ok=1,
                                       line_center=384, mark_center=384, desktop_width=410, narrow_width=300,
                                       result_x=680, result_y=444, small_x=78,
                                       small_y=92, small_width=164).items():

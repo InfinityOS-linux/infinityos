@@ -13,10 +13,15 @@ case ${1:?Operation required} in
         initrd="/boot/initramfs-$version.img"
         [[ -s $kernel && -s $initrd && -s /etc/kernel/cmdline ]] || exit 1
         install -d "$esp/os"
+        # Older recovery snapshots may not contain the updater helper yet.
+        helper=/usr/libexec/infinityos-trim-efi
+        if [[ -x $helper ]]; then "$helper"; fi
+        trap 'rm -f "$esp/os/.vmlinuz-$version.tmp" "$esp/os/.initramfs-$version.img.tmp"' EXIT
         install -m 0644 "$kernel" "$esp/os/.vmlinuz-$version.tmp"
         install -m 0644 "$initrd" "$esp/os/.initramfs-$version.img.tmp"
         mv -f "$esp/os/.vmlinuz-$version.tmp" "$esp/os/vmlinuz-$version"
         mv -f "$esp/os/.initramfs-$version.img.tmp" "$esp/os/initramfs-$version.img"
+        if [[ -x $helper ]]; then "$helper"; fi
         /usr/libexec/infinityos-refind-config "$esp"
         ;;
     remove)
