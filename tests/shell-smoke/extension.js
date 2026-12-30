@@ -265,9 +265,6 @@ export default class Smoke extends Extension {
         const source = Gio.SettingsSchemaSource.new_from_directory(`${terminal.path}/schemas`, Gio.SettingsSchemaSource.get_default(), false);
         const settings = new Gio.Settings({settings_schema: source.lookup('org.infinityos.GhosTTY', true)});
         settings.set_strv('monitor-metrics', ['memory:used', ...widgetChoices.map(choice => choice.id)]);
-        const monitor = new HardwareMonitor({path: terminal.path, getSettings: () => settings, openPreferences() {}}, () => {});
-        this._objects.push({disable: () => monitor.destroy()});
-        monitor.sync({x: 0, y: 150, width: 1280}, true);
         const wait = (ms = 750) => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { resolve(); return GLib.SOURCE_REMOVE; }));
         Main.overview.hide();
         Main.welcomeDialog?.close();
@@ -486,14 +483,16 @@ export default class Smoke extends Extension {
                 'floating GameHub failed to dismiss cleanly');
             const game = Gio.Subprocess.new(['python3', this.dir.get_child('game-client.py').get_path()],
                 Gio.SubprocessFlags.NONE);
-            const pointer = global.stage.get_context().get_backend().get_default_seat()
-                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            const gameSeat = global.stage.get_context().get_backend().get_default_seat();
+            const pointer = gameSeat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
             const checkLayer = actor => {
                 const stack = Main.uiGroup.get_children();
                 check(actor?.mapped && stack.indexOf(actor) > stack.indexOf(global.top_window_group) &&
                     stack.indexOf(actor) < stack.indexOf(Main.layoutManager.modalDialogGroup),
                     'pin must stay above game surfaces and below system dialogs');
             };
+            // Headless Mutter can drop pointer focus without a hardware mouse.
+            gameSeat.inhibit_unfocus();
             try {
                 for (let i = 0; i < 50 && global.display.focus_window?.get_title() !== 'Game smoke'; i++)
                     await wait(100);
@@ -511,14 +510,26 @@ export default class Smoke extends Extension {
                 win.make_fullscreen();
                 await wait();
                 checkLayer(overlay._root);
-                const [x, y] = overlay._motion.layer.get_transformed_position();
-                pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + 50, y + 50);
-                await wait(100);
-                for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED])
-                    pointer.notify_button(GLib.get_monotonic_time(), 1, state);
-                await wait();
-                check(win.get_title() === 'Game clicked' && global.display.focus_window === win,
-                    'pinned GameHub intercepted a fullscreen game click');
+                const [left, top] = overlay._motion.layer.get_transformed_position();
+                const x = Math.round(left + 50), y = Math.round(top + 50);
+                // As in the GTK cursor test, the first motion can be clamped to y=0.
+                for (let i = 0; i < 2; i++) {
+                    pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+                    gameSeat.warp_pointer(x, y);
+                    global.stage.queue_redraw();
+                    await wait(250);
+                }
+                const [px, py] = global.get_pointer();
+                check(px === x && py === y, `game pointer at ${px},${py}, expected ${x},${y}`);
+                const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+                check(target && !overlay._root.contains(target), 'pinned GameHub captured pointer input');
+                for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
+                    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+                    await wait(100);
+                }
+                for (let i = 0; i < 20 && win.get_title() !== 'Game clicked'; i++) await wait(100);
+                check(global.display.focus_window === win, 'fullscreen game lost focus');
+                check(win.get_title() === 'Game clicked', `fullscreen game missed click through panel on ${target}`);
                 Main.overview.show();
                 await wait();
                 check(!overlay._root?.mapped, 'pinned panel was visible over the overview');
@@ -527,6 +538,7 @@ export default class Smoke extends Extension {
                 checkLayer(overlay._root);
                 await toggleGame();
             } finally {
+                gameSeat.uninhibit_unfocus();
                 pointer.run_dispose();
                 game.force_exit();
                 await wait();
@@ -536,6 +548,11 @@ export default class Smoke extends Extension {
         }
         check(!overlay._worker && !overlay._timer && !overlay._hud && !Main.modalCount,
             'game overlay leaked a timer, sensor or modal input');
+        // The separate terminal strip is reactive and covers the top of
+        // the pinned panel. Map it only after the fullscreen input test.
+        const monitor = new HardwareMonitor({path: terminal.path, getSettings: () => settings, openPreferences() {}}, () => {});
+        this._objects.push({disable: () => monitor.destroy()});
+        monitor.sync({x: 0, y: 150, width: 1280}, true);
         const screenshot = new Shell.Screenshot();
         const stageImage = async () => {
             // Capture the full stage so the blur kernel can sample surrounding
