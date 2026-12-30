@@ -65,9 +65,15 @@ index_repo() {
   gpg --batch --verify "$dir/repodata/repomd.xml.asc" "$dir/repodata/repomd.xml"
 }
 
+(cd "$rpms" && sha256sum --check "$repo/packages/infinity-config/lact.sha256")
 for arch in aarch64 x86_64; do
   dir="$public/rpm/$fedora/releases/$version/$arch"
   mkdir -p "$dir"
+  # Drop the Copr signature on the verified dependency before signing it
+  # with the same Infinity OS key as the rest of the stable repository.
+  lact="$rpms/lact-0.10.2-1.$arch.rpm"
+  cp "$lact" "$dir/"
+  rpmsign --delsign "$dir/${lact##*/}"
   while IFS= read -r required; do
     compgen -G "$rpms/$required-*.noarch.rpm" >/dev/null || \
       compgen -G "$rpms/$required-*.$arch.rpm" >/dev/null || {
@@ -105,7 +111,7 @@ for arch in aarch64 x86_64; do
     }
   fi
   for rpmfile in "$rpms"/*.rpm; do
-    [[ -f "$rpmfile" && "$rpmfile" != *.src.rpm ]] || continue
+    [[ -f "$rpmfile" && "$rpmfile" != *.src.rpm && "$rpmfile" != "$lact" ]] || continue
     rpmarch=$(rpm -qp --qf '%{ARCH}' "$rpmfile")
     if [[ "$rpmarch" == noarch || "$rpmarch" == "$arch" ]]; then
       cp "$rpmfile" "$dir/"

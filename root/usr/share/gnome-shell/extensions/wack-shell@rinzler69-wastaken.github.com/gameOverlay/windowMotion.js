@@ -155,6 +155,17 @@ export class WindowMotion {
         if (motionEnabled()) this._animate(true, () => this._settle());
     }
 
+    pin() {
+        this._commit();
+        // Pinning is possible while the opening wave is still expanding.
+        this.wave?.remove_all_transitions();
+        this._settle();
+        this.shade.hide();
+        this.root.reactive = this.root.can_focus = false;
+        for (const actor of this.root.get_children())
+            if (actor !== this.layer) actor.hide();
+    }
+
     hide(done) {
         this._commit();
         // Let the game receive input immediately, even during the exit animation.

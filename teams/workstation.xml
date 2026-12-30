@@ -31,6 +31,7 @@
 		<package name="infinity-terminal"/>
 		<package name="infinity-setup"/>
 		<package name="infinity-config"/>
+		<package name="lact"/>
 		<package name="infinity-updater"/>
 		<package name="infinity-game-launcher-beta" arch="x86_64"/>
 		<package name="generic-logos"/>

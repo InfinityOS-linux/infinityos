@@ -464,8 +464,10 @@ export default class Smoke extends Extension {
             const motion = overlay._motion;
             check(motion.layer.x + motion.width <= overlay._monitor.width &&
                 motion.layer.y + motion.height <= overlay._monitor.height, 'GameHub crossed the screen edge');
-            overlay._pinned = true;
-            await toggleGame();
+            check(shows(overlay._footer, 'Pin') && shows(overlay._footer, 'Pin Minibar'),
+                'missing GameHub pin choices');
+            overlay._pin.emit('clicked', 1);
+            await wait();
             check(overlay._hud?.mapped && !overlay._hud.reactive && Main.modalCount === 0,
                 'pinned HUD blocked game input');
             await toggleGame();
@@ -473,6 +475,15 @@ export default class Smoke extends Extension {
             check(overlay._prefs.position === position && !overlay._closing &&
                 overlay._motion.layer.x === Math.round(motion.pad + motion.dx),
                 'GameHub and mini HUD position diverged');
+            overlay._pinFull.emit('clicked', 1);
+            await wait();
+            check(overlay._floating && !overlay._pinned && overlay._panel.mapped &&
+                !overlay._motion.shade.visible && !overlay._motion.wave && !overlay._grab &&
+                !overlay._root.reactive && !Main.modalCount && overlay._timer && !overlay._controller,
+                'floating GameHub kept the shade or input grab, or lost live readings');
+            await toggleGame();
+            check(!overlay._panel && !overlay._hud && !overlay._closing && !overlay._floating,
+                'floating GameHub failed to dismiss cleanly');
         } finally {
             overlay.destroy();
         }

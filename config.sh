@@ -124,6 +124,7 @@ EOF
 enable systemd-resolved.service
 enable tlp.service
 enable tlp-pd.service
+enable lactd.service
 enable infinityos-ramdrive.service
 enable infinityos-ramdrive-prepare.path
 enable infinityos-ramdrive-prepare.service
@@ -156,6 +157,7 @@ EOF
 	/usr/libexec/infinityos-security-helper compile-yara
 	glib-compile-schemas /usr/share/glib-2.0/schemas
 	systemctl disable infinityos-corefonts.service infinityos-repo-trust.service infinityos-clamav-update.service infinityos-yara-update.service
+	systemctl enable lactd.service
 	systemctl enable systemd-resolved.service tlp.service tlp-pd.service switcheroo-control.service infinityos-ramdrive.service infinityos-ramdrive-prepare.path infinityos-ramdrive-prepare.service infinityos-corefonts.timer infinityos-repo-trust.timer infinityos-security-init.service infinityos-clamav-update.timer infinityos-yara-update.timer
 	# The Live payload is copied into the installed system. Enable the backup
 	# units explicitly so that they enter the first boot's systemd transaction.

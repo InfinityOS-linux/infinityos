@@ -18,6 +18,8 @@ from launcher_surface import Surface, STYLE, banner_style, caption
 from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
 from config_proton_page import ProtonPage
+from config_overclocking_page import OverclockingPage
+from config_overclocking_i18n import tr as oc_tr
 from config_backups_page import BackupsPage
 from config_security_page import SecurityPage
 from config_security import has_unseen_threats
@@ -31,6 +33,42 @@ except ImportError:
 
 
 CSS = b"""
+window.infinity-window:not(.light-mode) box.oc-page scale,
+window.infinity-window:not(.light-mode) box.oc-page scale label,
+window.infinity-window:not(.light-mode) box.oc-page spinbutton,
+window.infinity-window:not(.light-mode) box.oc-page spinbutton text,
+window.infinity-window:not(.light-mode) box.oc-page button { color: #f3eef8; }
+window.infinity-window:not(.light-mode) box.oc-page spinbutton,
+window.infinity-window:not(.light-mode) box.oc-page button:not(.config-primary) { background: #373246; }
+window.infinity-window:not(.light-mode) box.oc-page button:disabled,
+window.infinity-window:not(.light-mode) box.oc-page spinbutton:disabled {
+    background: #302d3b; color: #c1b9d1; opacity: 1;
+}
+window.infinity-window.light-mode box.oc-page button:disabled {
+    background: #e6deef; color: #60546e; opacity: 1;
+}
+window.infinity-window box.oc-page button label,
+window.infinity-window box.oc-page button image { color: inherit; }
+window.infinity-window.light-mode box.oc-page scale label { color: #51445f; }
+window.infinity-window box.oc-page button.config-primary:not(:disabled) { color: #fff; }
+window.infinity-window box.oc-page button:disabled label { opacity: 1; }
+window.infinity-window:not(.light-mode) box.oc-page dropdown popover contents { background: #302d3b; color: #f3eef8; }
+window.infinity-window:not(.light-mode) box.oc-page dropdown,
+window.infinity-window:not(.light-mode) box.oc-page dropdown label,
+window.infinity-window:not(.light-mode) box.oc-page dropdown arrow { color: #f3eef8; }
+window.infinity-window.light-mode box.oc-page dropdown label { color: #362844; }
+window.infinity-window.light-mode box.oc-page dropdown popover contents { background: #f8f5fb; }
+window.infinity-window box.oc-page dropdown row:selected label { color: #ffffff; }
+window.infinity-window box.oc-page dropdown row:selected { background: #684493; }
+window.infinity-window box.oc-page spinbutton:disabled,
+window.infinity-window box.oc-page scale:disabled, window.infinity-window box.oc-page label:disabled { opacity: 1; }
+window.infinity-window:not(.light-mode) box.oc-page scale:disabled label,
+window.infinity-window:not(.light-mode) box.oc-page spinbutton:disabled text { color: #c1b9d1; }
+box.oc-page scale highlight { background: #9977ca; }
+box.oc-page scale slider { background: #e3d4ff; border: 2px solid #9777c7; min-width: 16px; min-height: 16px; }
+box.oc-page scale label { font-size: 11px; }
+box.oc-page drawingarea { color: #bda0ed; }
+window.light-mode box.oc-page drawingarea { color: #694195; }
 label.snapshot-ok, label.snapshot-warning { padding: 4px 9px; border-radius: 12px; font-size: 12px; font-weight: 700; }
 label.snapshot-ok { color: #a7f3cb; background: rgba(57,188,112,.16); }
 label.snapshot-warning { color: #ffcd8b; background: rgba(255,154,82,.16); }
@@ -173,6 +211,7 @@ class InfinityConfig(Gtk.Application):
             CSS + DESIGN_CSS + (PanelBackdrop.CSS if PanelBackdrop else b"") + STYLE
             + banner_style(__file__, "ai", "#242133", "#4e4169", width=348)
             + banner_style(__file__, "proton", "#192134", "#364969", width=348)
+            + banner_style(__file__, "overclocking", "#201936", "#5a4489", width=300)
             + banner_style(__file__, "tweaks", "#1a2331", "#394956", width=348)
             + banner_style(__file__, "security", "#102753", "#185892")
             + banner_style(__file__, "backups", "#3d2334", "#974735"))
@@ -269,12 +308,14 @@ class InfinityConfig(Gtk.Application):
         footer.append(self.status)
         card.append(footer)
         self.proton_page = ProtonPage(self, nav, group)
+        self.overclocking = OverclockingPage(self, nav, group, compact=geometry.width < 720)
         self.ai_page = AiPage(self, nav, group)
         caption(nav, "System")
         self.backups_page = BackupsPage(self, nav, group)
         self.security_page = SecurityPage(self, nav, group)
         self.tabs.update({
             "Proton": self.proton_page.tab,
+            "Overclocking": self.overclocking.tab,
             "AI": self.ai_page.tab,
             "Backups": self.backups_page.tab,
             "Security": self.security_page.tab,
@@ -286,6 +327,10 @@ class InfinityConfig(Gtk.Application):
         self.window.present()
 
     def _close_requested(self, *_args):
+        oc = getattr(self, 'overclocking', None)
+        if oc and oc.busy:
+            oc.notice.set_text(oc_tr('Finish the GPU trial before leaving.'))
+            return True
         if self.tweaks.busy:
             self.status.set_text(tr("Wait for the current tweak to finish."))
             return True
@@ -309,6 +354,8 @@ class InfinityConfig(Gtk.Application):
         if touchpad := getattr(self, "touchpad", None):
             touchpad.close()
         self.backups_page.alive = False
+        if oc:
+            oc.close()
         self.ai_page.close()
         return False
 
@@ -320,11 +367,16 @@ class InfinityConfig(Gtk.Application):
 
     def _select_tab(self, button, name):
         if button.get_active():
+            oc = getattr(self, 'overclocking', None)
+            if oc and oc.busy and name != 'Overclocking':
+                oc.tab.set_active(True)
+                return
             self.stack.set_visible_child_name(name)
             self.surface.dismiss_menu()
             self.heading.set_text(button.get_child().get_last_child().get_text())
             if hasattr(self, "status"):
-                self.status.set_visible(name != "Touchpad")
+                self.status.set_visible(name not in ("Touchpad", "Overclocking"))
+                self.status.get_parent().set_visible(name != "Overclocking")
                 hints = {
                     "AI": "Model settings apply to new sessions.",
                     "Proton": "Install custom versions for native Steam and Flatpak.",

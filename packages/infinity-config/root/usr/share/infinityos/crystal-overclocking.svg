@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="112" viewBox="0 14 340 127">
+     <defs>
+      <linearGradient id="io-chrome" x1="0" x2=".95" y1="0" y2=".6"><stop stop-color="#dddafa"/><stop offset=".18" stop-color="#796bb6"/><stop offset=".45" stop-color="#e0e5ff"/><stop offset=".7" stop-color="#5a5098"/><stop offset="1" stop-color="#aa86e8"/></linearGradient>
+      <linearGradient id="io-deep" x1=".2" y1="0" x2=".9" y2="1"><stop stop-color="#9289e5"/><stop offset=".43" stop-color="#403770"/><stop offset=".76" stop-color="#191439"/><stop offset="1" stop-color="#7362b6"/></linearGradient>
+      <linearGradient id="io-blade" x2="1" y2=".25"><stop stop-color="#3b3470"/><stop offset=".62" stop-color="#8276c9"/><stop offset="1" stop-color="#cdcaff"/></linearGradient>
+      <path id="io-fin" d="M-5 -7Q-12 -22 2 -35Q10 -35 15 -31Q2 -24 2 -8Z" fill="url(#io-blade)"/>
+      <g id="io-rotor">
+       <circle r="41" fill="#191636" stroke="url(#io-chrome)" stroke-width="2"/><circle r="37" fill="none" stroke="#63568b"/>
+       <use xlink:href="#io-fin"/><use xlink:href="#io-fin" transform="rotate(30)"/><use xlink:href="#io-fin" transform="rotate(60)"/><use xlink:href="#io-fin" transform="rotate(90)"/><use xlink:href="#io-fin" transform="rotate(120)"/><use xlink:href="#io-fin" transform="rotate(150)"/><use xlink:href="#io-fin" transform="rotate(180)"/><use xlink:href="#io-fin" transform="rotate(210)"/><use xlink:href="#io-fin" transform="rotate(240)"/><use xlink:href="#io-fin" transform="rotate(270)"/><use xlink:href="#io-fin" transform="rotate(300)"/><use xlink:href="#io-fin" transform="rotate(330)"/>
+       <circle r="12" fill="url(#io-deep)" stroke="url(#io-chrome)" stroke-width="2"/><path d="M-5 3 0-5 5 3Z" fill="#e1d7ff"/>
+      </g>
+     </defs>
+     <path d="M0 124 146 12H340V87L101 155H0" fill="#9588ff" opacity=".1"/>
+     <path d="M12 160 167 0M50 160 205 0M265 162 356 60M235 170 342 52M80 160 228 0" fill="none" stroke="#d3baff" stroke-opacity=".22"/>
+     <g transform="translate(78 49) rotate(-13) skewX(7) scale(1 .92)">
+      <path d="M-10 5H201L212 16V108L203 117H-8Z" fill="url(#io-deep)" stroke="#ae96d7"/>
+      <path d="M0 101H201L212 92V105L202 114H0Z" fill="#1e1938"/><path d="M8 106H193" stroke="url(#io-chrome)" stroke-width="6" stroke-dasharray="2 2"/>
+      <path d="M15 115H150V124H15Z" fill="#c69e80"/><path d="M16 119H149" stroke="#fddbae" stroke-width="7" stroke-dasharray="2 1.5"/>
+      <path d="M-13 -6H-5V120H-10V5H-24V0H-13Z" fill="url(#io-chrome)"/>
+      <path d="M0 0H198L212 14V89L198 102H0Z" fill="url(#io-deep)" stroke="url(#io-chrome)" stroke-width="2"/>
+      <path d="M0 0H80L98 20 85 12 25 10 0 30ZM108 102 130 91 182 91 212 70 197 102Z" fill="url(#io-chrome)"/>
+      <path d="M82 0 112 32 119 23 107 7 181 7 203 22 195 0ZM24 96 87 83 105 63 121 99 97 91 90 102Z" fill="#9483da" opacity=".65"/>
+      <use xlink:href="#io-rotor" x="54" y="51"/><use xlink:href="#io-rotor" x="157" y="51"/>
+      <path d="M102 32 110 43 104 70" fill="none" stroke="#a9f3ff" stroke-width="2.5"/><path d="M5 5H65M132 97H190" stroke="#d5ddff" stroke-width="1.5"/>
+     </g>
+    </svg>

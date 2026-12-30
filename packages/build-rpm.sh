@@ -349,3 +349,7 @@ fi
 
 mkdir -p "$repo/.build/rpm-output"
 find "$work/rpmbuild/RPMS" -name '*.rpm' -exec cp -f {} "$repo/.build/rpm-output/" \;
+if [[ "$package" == infinity-config ]]; then
+  # Stage both native dependencies alongside the noarch client before signing.
+  bash "$repo/packages/infinity-config/stage-lact.sh" "$repo/.build/rpm-output"
+fi

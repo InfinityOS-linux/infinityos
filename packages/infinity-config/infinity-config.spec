@@ -9,6 +9,7 @@ BuildArch:      noarch
 Requires:       systemd
 Requires:       python3-gobject
 Requires:       gtk4
+Requires:       lact >= 0.10.2
 Requires:       gsettings-desktop-schemas
 Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
@@ -34,6 +35,7 @@ InfinityConfig adjusts Infinity OS desktop, dock, and security settings.
 
 %install
 cp -a usr etc %{buildroot}/
+python3 -m py_compile %{buildroot}/usr/share/infinityos/config_overclocking*.py
 python3 -m py_compile %{buildroot}/usr/libexec/infinity-ai-storage %{buildroot}/usr/libexec/infinityos-security-helper %{buildroot}/usr/libexec/infinityos-security-monitor %{buildroot}/usr/share/infinityos/config_tweaks*.py %{buildroot}/usr/share/infinityos/config_ai*.py %{buildroot}/usr/share/infinityos/config_proton*.py %{buildroot}/usr/share/infinityos/config_backups*.py %{buildroot}/usr/share/infinityos/config_security*.py %{buildroot}/usr/share/infinityos/config_design*.py %{buildroot}/usr/share/infinityos/config_backend.py %{buildroot}/usr/share/infinityos/diagnostics.py
 
 %post
@@ -52,6 +54,12 @@ fi
 systemctl daemon-reload >/dev/null 2>&1 || :
 
 %posttrans
+# InfinityUpdater installs LACT in the same offline transaction. Preserve
+# deliberately stopped or masked services on systems already using LACT.
+if [ ! -e /etc/lact/config.yaml ] && [ ! -e /var/lib/infinityos/lact-initialized ]; then
+    mkdir -p /var/lib/infinityos
+    systemctl enable lactd.service >/dev/null 2>&1 && touch /var/lib/infinityos/lact-initialized || :
+fi
 /usr/libexec/infinityos-repair-system-permissions >/dev/null 2>&1 || :
 glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || :
 /usr/libexec/infinityos-security-helper compile-yara >/dev/null 2>&1 || :
@@ -70,6 +78,9 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 /usr/share/infinityos/crystal-security.svg
 /usr/share/infinityos/crystal-ai.svg
 /usr/share/infinityos/crystal-proton.svg
+/usr/share/infinityos/crystal-overclocking.svg
+/usr/share/infinityos/config_overclocking*.py
+/usr/share/infinityos/__pycache__/config_overclocking*.pyc
 /usr/share/infinityos/crystal-tweaks.svg
 /usr/share/infinityos/config_backend.py
 /usr/share/infinityos/config_design*.py

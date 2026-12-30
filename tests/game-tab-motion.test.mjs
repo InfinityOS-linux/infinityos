@@ -66,3 +66,31 @@ test('reduced motion keeps loading hints visible and skips the entrance', () => 
     assert.deepEqual(slides, []);
     assert.equal(overlay._pendingDirection, null);
 });
+
+test('Pin releases the grab and controller, keeps the live panel, and closes without another wave', () => {
+    const calls = [];
+    const root = {destroy: () => calls.push('destroy')};
+    const Overlay = vm.runInNewContext(source + '\nGameOverlay', {
+        unbound: {}, motionEnabled: () => true,
+        Main: {
+            popModal: () => calls.push('pop'),
+            layoutManager: {removeChrome: a => assert.equal(a, root)},
+            uiGroup: {insert_child_below: a => assert.equal(a, root)},
+        },
+        Shell: {util_set_hidden_from_pick: (a, v) => { assert.equal(a, root); assert.ok(v); }},
+    });
+    const overlay = Object.assign(Object.create(Overlay.prototype), {
+        _root: root, _panel: {}, _grab: {}, _pinned: true, _timer: 123,
+        _motion: {pin: () => calls.push('pin')},
+        _bindings: {cancel() {}}, _footer: {hide() {}}, _pinHint: {show() {}},
+        _controller: {destroy: () => calls.push('pad')},
+        _retirePage() {}, _syncHud() {}, _retire: () => calls.push('stop'),
+    });
+    overlay._pinPanel();
+    overlay._pinPanel();
+    assert.equal(overlay._timer, 123);
+    assert.ok(overlay._panel && overlay._floating && !overlay._pinned && !overlay._grab);
+    overlay.toggle();
+    assert.deepEqual(calls, ['pad', 'pin', 'pop', 'destroy', 'stop']);
+    assert.ok(!overlay._panel && !overlay._floating);
+});

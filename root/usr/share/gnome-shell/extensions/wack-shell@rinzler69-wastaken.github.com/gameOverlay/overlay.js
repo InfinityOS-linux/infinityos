@@ -303,12 +303,15 @@ export class GameOverlay {
             else this._recorder?.send('pause');
         });
         this._footer = footer;
-        this._pin = button(footer, this._pinned ? 'Unpin HUD' : 'Pin HUD', () => {
+        this._pinFull = button(footer, 'Pin', () => this._pinPanel(), 'igo-button', true, 'view-pin');
+        this._pin = button(footer, this._pinned ? 'Unpin Minibar' : 'Pin Minibar', () => {
             this._pinned = !this._pinned;
             this.close();
-        }, 'igo-button', true, 'view-pin');
+        }, 'igo-button', true, 'view-restore');
+        this._pinHint = text(this._panel, 'Pinned  ·  Ctrl+Shift+G to close', 'igo-muted');
+        this._pinHint.hide();
         this._layout = () => {
-            const w = 604 * scale();
+            const w = Math.max(604 * scale(), footer.get_preferred_width(-1)[0] + 52 * scale());
             // Reserve room for the recording controls before their probe returns.
             // Still grow for large text, extra controls or a status message.
             const h = Math.max(860 * scale(), this._panel.get_preferred_height(w)[1]);
@@ -335,7 +338,7 @@ export class GameOverlay {
     _tabTip(control, title) {
         const tip = add(this._root, new St.Label({text: title, style_class: 'igo-tip', visible: false}));
         const sync = () => {
-            if (!control.mapped || (!control.hover && !control.has_key_focus())) {
+            if (this._floating || !control.mapped || (!control.hover && !control.has_key_focus())) {
                 tip.hide();
                 return;
             }
@@ -389,6 +392,25 @@ export class GameOverlay {
         if (hadHint) this._layout();
     }
 
+    _pinPanel() {
+        if (!this._grab || this._floating) return;
+        this._floating = true;
+        this._pinned = false;
+        this._controller?.destroy();
+        this._controller = null;
+        this._bindings.cancel();
+        this._footer.hide();
+        this._pinHint.show();
+        this._motion.pin();
+        Main.popModal(this._grab);
+        this._grab = null;
+        // Keep measuring the same window and updating the live page. Ignore
+        // even reactive children added by asynchronous page refreshes.
+        Shell.util_set_hidden_from_pick(this._root, true);
+        Main.layoutManager.removeChrome(this._root);
+        Main.uiGroup.insert_child_below(this._root, Main.layoutManager.screenShieldGroup);
+    }
+
     _endExit() {
         this._closing?.destroy();
         this._closing = null;
@@ -405,10 +427,11 @@ export class GameOverlay {
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
         this._endExit();
-        if (animate && this._motion && motionEnabled()) {
+        if (animate && !this._floating && this._motion && motionEnabled()) {
             this._closing = this._root;
             this._motion.hide(() => this._endExit());
         } else this._root?.destroy();
+        this._floating = false;
         this._motion = null;
         this._root = this._panel = this._page = null;
         this._draw = this._layout = null;
@@ -673,7 +696,7 @@ export class GameOverlay {
             // Keep stop and pause reachable from any tab during capture.
             this._record.visible = Boolean(this._recorder) || (this._tab === 'Recording' &&
                 Boolean(this._caps?.encoders?.[this._prefs.encoder]));
-            this._footer.visible = this._pin.visible || this._record.visible || active || paused;
+            this._footer.visible = !this._floating && (this._nav.visible || this._record.visible || active || paused);
             this._record.reactive = this._record.can_focus = Boolean(this._recorder ||
                 !this._prefs.gameOnly || this._caps?.gameToken);
             this._record.opacity = this._record.reactive ? 255 : 120;
