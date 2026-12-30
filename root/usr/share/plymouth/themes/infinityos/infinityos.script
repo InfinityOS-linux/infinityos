@@ -4,9 +4,10 @@ logo = Sprite();
 frame = 0;
 last_frame = -1;
 last_width = -1;
+logo_height = 0;
 # Shutdown can unmount the theme directory before playback finishes.
 frames = [];
-for (i = 0; i < 90; i++) frames[i] = Image("horizon-" + i + ".png");
+for (i = 0; i < 180; i++) frames[i] = Image("boot-" + i + ".png");
 prompt_sprite = Sprite();
 answer_sprite = Sprite();
 message_sprite = Sprite();
@@ -21,21 +22,30 @@ fun centered_text(sprite, text, y)
 
 fun refresh()
 {
-    width = Math.Min(480, Window.GetWidth()) * 0.6;
-    if (width <= 0 || Window.GetHeight() <= 0) return;
+    # Match the website preloader in logical pixels, even on a narrow display.
+    w = Window.GetWidth();
+    h = Window.GetHeight();
+    width = Math.Int(Math.Min(Math.Min(w * 0.94, h * 0.85), Math.Clamp(w * 0.5, 440, 700)));
+    if (width < 2) return;
     if (frame != last_frame || width != last_width) {
-        image = frames[frame].Scale(width, width * 270 / 480);
+        image = frames[frame];
+        # The opening line has less black padding. Keep both crops centred.
+        if (width != image.GetWidth()) {
+            height = 2 * Math.Max(1, Math.Int(image.GetHeight() * width / image.GetWidth() / 2 + 0.5));
+            image = image.Scale(width, height);
+        }
         logo.SetImage(image);
+        global.logo_height = image.GetHeight();
         global.last_frame = frame;
         global.last_width = width;
     }
     # The display can change after the animation has reached its final frame.
-    logo.SetPosition(Window.GetX() + (Window.GetWidth() - width) / 2,
-                     Window.GetY() + (Window.GetHeight() - width * 270 / 480) / 2, 0);
+    logo.SetPosition(Window.GetX() + (w - width) / 2,
+                     Window.GetY() + (h - logo_height) / 2, 0);
     # Hold the last frame; returning from a password prompt never restarts the intro.
-    global.frame = Math.Min(frame + 1, 89);
+    global.frame = Math.Min(frame + 1, 179);
 }
-Plymouth.SetRefreshRate(15);
+Plymouth.SetRefreshRate(30);
 Plymouth.SetRefreshFunction(refresh);
 
 fun normal()

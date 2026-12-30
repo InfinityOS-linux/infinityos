@@ -36,8 +36,9 @@ if [[ "$package" == infinity-config ]]; then
   install -m 0644 "$repo/COPYING" \
     "$work/source/$package-$version/usr/share/licenses/infinity-config/COPYING"
 elif [[ "$package" == infinity-updater ]]; then
-  install -Dm 0644 "$repo/root/usr/share/plymouth/themes/infinityos/infinityos.script" \
-    "$work/source/$package-$version/usr/share/plymouth/themes/infinityos/infinityos.script"
+  theme=usr/share/plymouth/themes/infinityos
+  install -Dm 0644 -t "$work/source/$package-$version/$theme" \
+    "$repo/root/$theme/infinityos.script" "$repo/root/$theme"/boot-*.png
   install -d "$work/source/$package-$version/usr/libexec" "$work/source/$package-$version/usr/lib/systemd/system"
   install -m 0755 "$repo"/root/usr/libexec/infinityos-backups-* "$work/source/$package-$version/usr/libexec/"
   install -m 0644 "$repo"/root/usr/lib/systemd/system/infinityos-backups* "$work/source/$package-$version/usr/lib/systemd/system/"

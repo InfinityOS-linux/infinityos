@@ -70,6 +70,7 @@ fi
 
 %files
 /usr/share/plymouth/themes/infinityos/infinityos.script
+/usr/share/plymouth/themes/infinityos/boot-*.png
 %license /usr/share/licenses/infinity-updater/COPYING
 /usr/share/infinityos/build-revisions/infinity-updater
 /usr/bin/infinity-updater

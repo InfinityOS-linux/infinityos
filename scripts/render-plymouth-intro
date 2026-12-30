@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Export the website's six-second Horizon clip for Plymouth. No decoder at boot.
+set -euo pipefail
+
+video=${1:?Usage: render-plymouth-intro horizon-intro.mp4}
+theme="$(dirname "$0")/../root/usr/share/plymouth/themes/infinityos"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Use one palette across the entire animation to keep the highlights stable.
+# Keep the horizontal flare on the same centre line in both crops.
+ffmpeg -v error -i "$video" -vf 'fps=30,scale=700:394:flags=lanczos,format=rgb24,crop=700:240,palettegen=reserve_transparent=0' \
+    -frames:v 1 "$work/palette.png"
+ffmpeg -v error -i "$video" -i "$work/palette.png" -filter_complex '
+    [0:v]fps=30,scale=700:394:flags=lanczos,format=rgb24,split[flare][logo];
+    [1:v]split[p1][p2];
+    [flare]trim=end_frame=60,crop=700:32[line];
+    [logo]trim=start_frame=60:end_frame=180,setpts=PTS-STARTPTS,crop=700:240[mark];
+    [line][p1]paletteuse=dither=none[start];
+    [mark][p2]paletteuse=dither=none[end]' \
+    -map '[start]' -pix_fmt pal8 -compression_level 9 -start_number 0 "$work/flare-%d.png" \
+    -map '[end]' -pix_fmt pal8 -compression_level 9 -start_number 60 "$work/logo-%d.png"
+for i in {0..179}; do
+    if ((i < 60)); then part=flare; else part=logo; fi
+    mv "$work/$part-$i.png" "$work/boot-$i.png"
+done
+install -m 0644 "$work"/boot-*.png "$theme/"

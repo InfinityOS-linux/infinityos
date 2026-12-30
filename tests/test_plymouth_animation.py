@@ -56,9 +56,21 @@ error_ok=(message_sprite.image.text == "Error in %posttrans scriptlet: package")
 message("[1/3] Upgrading package...");
 progress_ok=(message_sprite.image.text == "[1/3] Upgrading package...");
 loaded_before_refresh=loads;
-for(tick=0;tick<100;tick++) refresh();
+for(tick=0;tick<60;tick++) refresh();
+line_center=logo.y+logo.image.height/2;
+refresh();
+mark_center=logo.y+logo.image.height/2;
+desktop_width=logo.image.width;
+password("Unlock",3);
+password_ok=(logo.opacity==0 && answer_sprite.image.text=="***" && answer_sprite.opacity==1);
+for(tick=0;tick<150;tick++) refresh();
+normal();
+normal_ok=(logo.opacity==1 && answer_sprite.opacity==0 && prompt_sprite.opacity==0);
+held_frame=last_frame;
 screen_width=1920; screen_height=1080; refresh();
 result_x=logo.x; result_y=logo.y;
+screen_width=400; screen_height=800; refresh();
+narrow_width=logo.image.width;
 screen_width=320; screen_height=240; refresh();
 small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
 '''
@@ -69,9 +81,11 @@ small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
             lib.script_obj_unref(result.object)
             self.assertEqual(result.type, 0)
             for key, expected in dict(post_ok=1, legacy_post_ok=1, pre_ok=1, legacy_pre_ok=1,
-                                      error_ok=1, progress_ok=1, loaded_before_refresh=90, loads=90, frame=89,
-                                      result_x=816, result_y=459, small_x=64,
-                                      small_y=66, small_width=192).items():
+                                      error_ok=1, progress_ok=1, loaded_before_refresh=180, loads=180,
+                                      refresh_rate=30, frame=179, held_frame=179, password_ok=1, normal_ok=1,
+                                      line_center=384, mark_center=384, desktop_width=512, narrow_width=376,
+                                      result_x=610, result_y=420, small_x=58,
+                                      small_y=85, small_width=204).items():
                 with self.subTest(key=key):
                     self.assertAlmostEqual(lib.script_obj_hash_get_number(state.contents.global_, key.encode()), expected)
         finally:

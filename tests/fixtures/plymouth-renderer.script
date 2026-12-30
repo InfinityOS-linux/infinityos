@@ -13,15 +13,20 @@ fun make_image(w,h) {
     return im;
 }
 Image.Text=fun(text,r,g,b) { im=make_image(100,20); im.text=text; return im; };
-Image |= fun(name) { global.loads++; return make_image(480,270); };
+Image |= fun(name) {
+    if (name != "boot-" + loads + ".png") return NULL;
+    global.loads++;
+    if (loads <= 60) return make_image(700,32);
+    return make_image(700,240);
+};
 Sprite=fun() {
     sp=[];
     sp.SetImage=fun(im) { this.image=im; };
     sp.SetPosition=fun(x,y,z) { this.x=x; this.y=y; };
-    sp.SetOpacity=fun(opacity) {};
+    sp.SetOpacity=fun(opacity) { this.opacity=opacity; };
     return sp;
 };
-Plymouth.SetRefreshRate=fun(rate) {};
+Plymouth.SetRefreshRate=fun(rate) { global.refresh_rate=rate; };
 Plymouth.SetRefreshFunction=fun(callback) {};
 Plymouth.SetDisplayNormalFunction=fun(callback) {};
 Plymouth.SetDisplayPasswordFunction=fun(callback) {};

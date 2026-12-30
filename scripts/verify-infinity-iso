@@ -76,12 +76,17 @@ warp = root / f'var/lib/flatpak/app/app.drey.Warp/{warp_arch}/stable/active'
 assert warp.is_dir(), 'Warp Flatpak is missing from the image'
 assert (warp / 'files/share/applications/app.drey.Warp.desktop').is_file()
 print('Verified preinstalled Warp application')
-# Every animation frame and its renderer must reach the image together.
+# The live welcome and early boot use different Horizon sequences.
 from struct import unpack
 for frame in range(90):
     data = (root / f'usr/share/plymouth/themes/infinityos/horizon-{frame}.png').read_bytes()
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
     assert unpack('>II', data[16:24]) == (480, 270)
+for frame in range(180):
+    path = root / f'usr/share/plymouth/themes/infinityos/boot-{frame}.png'
+    data = path.read_bytes()
+    assert data[:8] == b'\x89PNG\r\n\x1a\n', path
+    assert unpack('>II', data[16:24]) == (700, 32 if frame < 60 else 240), path
 assert (root / 'usr/lib64/plymouth/script.so').is_file()
 version = (root / 'usr/share/infinityos/image-release-version').read_text().strip()
 assert version == Path(sys.argv[2]).read_text().strip(), 'ISO release differs from source'
@@ -227,8 +232,8 @@ done
     echo 'Infinity OS desktop audit is not executable' >&2
     exit 1
 }
-[[ -s "$rootpoint/usr/share/plymouth/themes/infinityos/horizon-89.png" ]] || {
-    echo 'Horizon boot frames are missing' >&2
+[[ -s "$rootpoint/usr/share/plymouth/themes/infinityos/infinityos.script" ]] || {
+    echo 'Horizon boot script is missing' >&2
     exit 1
 }
 [[ -f "$rootpoint/etc/infinityos/liveinstall-boot-pending" ]] || {

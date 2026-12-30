@@ -89,7 +89,7 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertNotIn("com.infinityos.GhosTTY.desktop", favorites)
         self.assertIn("dash2dock-animated@infinityos.org", defaults)
 
-    def test_horizon_boot_frames_are_small_and_animate(self):
+    def test_horizon_welcome_frames_are_small_and_animate(self):
         theme = REPO / "root/usr/share/plymouth/themes/infinityos"
         frames = sorted(theme.glob("horizon-*.png"))
         self.assertEqual({p.name for p in frames}, {f"horizon-{i}.png" for i in range(90)})
@@ -100,8 +100,20 @@ class LiveBootContractTests(unittest.TestCase):
             self.assertEqual(data[25], 6)
         self.assertNotEqual((theme / "horizon-0.png").read_bytes(),
                             (theme / "horizon-89.png").read_bytes())
+
+    def test_boot_animation_fits_initramfs_and_ships_with_updates(self):
+        theme = REPO / "root/usr/share/plymouth/themes/infinityos"
+        frames = list(theme.glob("boot-*.png"))
+        self.assertEqual(len(frames), 180)
+        self.assertLess(sum(p.stat().st_size for p in frames), 6 * 1024 * 1024)
+        for i in range(180):
+            data = (theme / f"boot-{i}.png").read_bytes()
+            self.assertEqual(unpack(">II", data[16:24]), (700, 32 if i < 60 else 240))
+            self.assertEqual(data[25], 3)  # indexed PNG
+        self.assertIn("boot-*.png", (REPO / "packages/build-rpm.sh").read_text())
+        self.assertIn("/usr/share/plymouth/themes/infinityos/boot-*.png",
+                      (REPO / "packages/infinity-updater/infinity-updater.spec").read_text())
         script = (theme / "infinityos.script").read_text()
-        self.assertIn("Math.Min(frame + 1, 89)", script)
         for callback in ("Password", "Question", "Normal"):
             self.assertIn(f"SetDisplay{callback}Function", script)
         self.assertFalse(list(theme.glob("throbber-*.png")))
