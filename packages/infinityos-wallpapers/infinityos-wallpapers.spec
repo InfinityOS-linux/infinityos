@@ -6,6 +6,7 @@ License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinityos-wallpapers-%{version}.tar.gz
 BuildArch:      noarch
+BuildRequires:  ImageMagick
 Requires:       dconf
 Requires:       python3
 Requires:       gnome-shell
@@ -18,6 +19,11 @@ Infinity OS wallpapers and their GNOME Backgrounds catalog.
 %setup -q
 
 %build
+# Match GNOME's unlock blur (radius 90, brightness 0.65) at 1920x1080.
+# Cache a half-size backdrop so GDM never needs user files or a live blur.
+magick usr/share/backgrounds/infinityos/dark-chroma-parallax.png \
+  -resize 960x540 -virtual-pixel edge -blur 0x22.5 -evaluate multiply 0.65 \
+  -strip -depth 8 PNG24:usr/share/infinityos/login-background.png
 
 %install
 cp -a usr etc %{buildroot}/
@@ -38,6 +44,7 @@ rm -f /usr/share/gnome-background-properties/adwaita.xml
 /usr/share/infinityos/build-revisions/infinityos-wallpapers
 /usr/share/backgrounds/infinityos/
 /usr/share/infinityos/login-logo.svg
+/usr/share/infinityos/login-background.png
 /usr/share/gnome-background-properties/00-infinityos.xml
 /etc/dconf/db/gdm.d/00-infinityos
 /usr/libexec/infinityos-style-gdm

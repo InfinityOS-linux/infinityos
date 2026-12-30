@@ -341,10 +341,14 @@ if [[ "$package" == infinityos-shell-extensions ]]; then
         "/build/'"$package"'.spec" && \
       cp -a /build/rpmbuild/RPMS/. /output/'
 else
+  build_deps="rpm-build python3"
+  if [[ "$package" == infinityos-wallpapers ]]; then
+    build_deps+=" ImageMagick"
+  fi
   docker run --rm ${INFINITY_TARGET_PLATFORM:+--platform "$INFINITY_TARGET_PLATFORM"} \
     -v "$work/rpmbuild:/build/rpmbuild" \
     -v "$repo/packages/$package/$package.spec:/build/$package.spec:ro" \
-    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install rpm-build python3 && rpmbuild -bb \
+    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install '"$build_deps"' && rpmbuild -bb \
       --define "_topdir /build/rpmbuild" \
       --define "infinity_release '${INFINITY_PACKAGE_RELEASE:-1}'" \
       "/build/'"$package"'.spec"'

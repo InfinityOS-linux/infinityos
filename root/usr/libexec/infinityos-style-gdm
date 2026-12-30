@@ -4,10 +4,10 @@ set -euo pipefail
 # GDM draws #lockDialogGroup from GNOME Shell's theme resource. Its dconf
 # desktop background keys do not change the greeter's plain grey backdrop.
 theme=${1:-/usr/share/gnome-shell/gnome-shell-theme.gresource}
-login_svg=${2:-/usr/share/backgrounds/infinityos/infinityos-login.svg}
-login_resource=/org/gnome/shell/theme/infinityos-login.svg
+login_background=${2:-/usr/share/infinityos/login-background.png}
+login_resource=/org/gnome/shell/theme/login-background.png
 [[ -f "$theme" ]] || { echo "Missing GNOME Shell theme: $theme" >&2; exit 1; }
-[[ -f "$login_svg" ]] || { echo "Missing GDM background: $login_svg" >&2; exit 1; }
+[[ -s "$login_background" ]] || { echo "Missing GDM background: $login_background" >&2; exit 1; }
 command -v gresource >/dev/null
 command -v glib-compile-resources >/dev/null
 
@@ -37,9 +37,9 @@ gresource list "$theme" > "$list"
 
 patched=0
 changed=0
-if ! cmp -s "$login_svg" "$work/${login_resource#/}"; then
+if ! cmp -s "$login_background" "$work/${login_resource#/}"; then
     mkdir -p "$(dirname "$work/${login_resource#/}")"
-    install -m 0644 "$login_svg" "$work/${login_resource#/}"
+    install -m 0644 "$login_background" "$work/${login_resource#/}"
     changed=1
 fi
 for css in "$work"/org/gnome/shell/theme/gnome-shell-{dark,light}.css; do
@@ -48,17 +48,16 @@ for css in "$work"/org/gnome/shell/theme/gnome-shell-{dark,light}.css; do
         echo "Missing GDM backdrop selector: $css" >&2
         exit 1
     }
-    if ! grep -Fq 'Infinity OS GDM background v2' "$css"; then
-        sed '/\/\* Infinity OS GDM background:/,/^}/d' "$css" > "$css.updated"
+    if ! grep -Fq 'Infinity OS GDM background v3' "$css"; then
+        sed -E '/^\/\* Infinity OS GDM background( v2)?:/,/^}/d' "$css" > "$css.updated"
         mv "$css.updated" "$css"
         cat >> "$css" <<'EOF'
 
-/* Infinity OS GDM background v2: black with a faint bottom glow. */
+/* Infinity OS GDM background v3: pre-blurred Chroma Parallax. */
 #lockDialogGroup {
-  background-color: #000000;
-  background-image: url("resource:///org/gnome/shell/theme/infinityos-login.svg");
+  background-color: #100e1a;
+  background-image: url("resource:///org/gnome/shell/theme/login-background.png");
   background-size: cover;
-  background-position: center;
 }
 EOF
         changed=1
@@ -73,20 +72,44 @@ stage {
 EOF
         changed=1
     fi
-    if ! grep -Fq 'Infinity OS GDM account picker v1' "$css"; then
+    if ! grep -Fq 'Infinity OS GDM account picker v2' "$css"; then
+        # Replace just the previous picker, including its "Not listed?" link.
+        if grep -Fq 'Infinity OS GDM account picker v1' "$css"; then
+            sed -i '/^\/\* Infinity OS GDM account picker v1/ {
+                :picker
+                N
+                /text-decoration: underline;\n}/!b picker
+                d
+            }' "$css"
+        fi
         cat >> "$css" <<'EOF'
 
-/* Infinity OS GDM account picker v1 */
-.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item {
-  border: 2px solid #7770B7;
+/* Infinity OS GDM account picker v2 */
+#panel.login-screen {
+  background-color: rgba(15, 13, 24, 0.48);
+  color: #f7f4ff;
+}
+/* Allow space inside GDM's scroll view for the focus halo. */
+.login-dialog .login-dialog-user-list-view .login-dialog-user-list {
+  padding: 8px 0;
+}
+.login-dialog .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item {
+  background-color: rgba(36, 32, 49, 0.76);
+  color: #f7f4ff;
+  border: 2px solid rgba(200, 187, 242, 0.38);
   border-radius: 999px;
   padding: 7px;
+  box-shadow: 0 2px 6px rgba(10, 7, 24, 0.2);
 }
-.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected,
-.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:hover,
-.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus {
+.login-dialog .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected,
+.login-dialog .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:hover,
+.login-dialog .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus {
+  background-color: rgba(58, 49, 80, 0.85);
   border-color: #9991E3;
-  box-shadow: none !important;
+  box-shadow: 0 0 8px rgba(153, 145, 227, 0.24) !important;
+}
+.login-dialog .login-dialog-user-list-item .user-widget-label {
+  color: #f7f4ff;
 }
 /* GDM aligns the button to START. Give it the list width so its label
    is centered under the accounts in either text direction. */
@@ -99,7 +122,7 @@ EOF
   margin: 6px 0;
   background-color: transparent !important;
   box-shadow: none !important;
-  color: #c8c8cc;
+  color: #e4dff4;
 }
 .login-dialog-not-listed-label {
   text-align: center;
@@ -108,6 +131,30 @@ EOF
 .login-dialog-not-listed-button:hover .login-dialog-not-listed-label {
   color: #ffffff;
   text-decoration: underline;
+}
+EOF
+        changed=1
+    fi
+    if [[ ${css##*/} == gnome-shell-dark.css ]] && ! grep -Fq 'Infinity OS Chroma authentication v1' "$css"; then
+        cat >> "$css" <<'EOF'
+
+/* Infinity OS Chroma authentication v1 */
+.login-dialog .login-dialog-prompt-entry,
+.unlock-dialog .login-dialog-prompt-entry {
+  border-radius: 999px;
+  background-color: rgba(36, 32, 49, 0.76);
+  color: #f7f4ff;
+  caret-color: #f7f4ff;
+  selection-background-color: #615895;
+}
+.login-dialog .login-dialog-prompt-entry:focus,
+.unlock-dialog .login-dialog-prompt-entry:focus {
+  background-color: rgba(42, 37, 57, 0.88);
+  color: #ffffff;
+}
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text {
+  color: #d5cfe6;
 }
 EOF
         changed=1
@@ -178,6 +225,7 @@ glib-compile-resources "$work/theme.xml" --sourcedir="$work" --target="$work/the
 while IFS= read -r resource; do
     gresource extract "$work/theme.gresource" "$resource" >/dev/null
 done < "$list"
+gresource extract "$work/theme.gresource" "$login_resource" | cmp - "$login_background"
 
 install -m 0644 "$work/theme.gresource" "$theme.infinityos-new"
 mv -f "$theme.infinityos-new" "$theme"

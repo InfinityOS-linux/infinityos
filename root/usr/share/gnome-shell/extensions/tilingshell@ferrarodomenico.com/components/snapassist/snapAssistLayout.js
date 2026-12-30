@@ -16,18 +16,12 @@ const _SnapAssistLayout = class _SnapAssistLayout extends LayoutWidget {
   }
 
   buildTile(parent, rect, gaps, tile) {
-    return new SnapAssistTile({ parent, rect, gaps, tile });
+    return new SnapAssistTile({ parent, rect, gaps, tile, compact: true });
   }
 
-  getTileBelow(cursorPos) {
-    const [x, y] = this.get_transformed_position();
-    for (let i = 0; i < this._previews.length; i++) {
-      const preview = this._previews[i];
-      const pos = { x: x + preview.rect.x, y: y + preview.rect.y };
-      const isHovering = cursorPos.x >= pos.x && cursorPos.x <= pos.x + preview.rect.width && cursorPos.y >= pos.y && cursorPos.y <= pos.y + preview.rect.height;
-      if (isHovering) return preview;
-    }
-    return void 0;
+  getTileBelow(x, y) {
+    return this._previews.find(({ rect }) =>
+      x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height);
   }
 };
 registerGObjectClass(_SnapAssistLayout);

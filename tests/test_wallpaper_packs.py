@@ -86,4 +86,4 @@ class Wallpapers(unittest.TestCase):
                     self.assertEqual((svg.get("width"), svg.get("height")), ("3840", "2160"))
         folder = ROOT / "root/usr/share/backgrounds/infinityos"
         self.assertEqual({Path(path).name for path in seen},
-                         {p.name for p in folder.iterdir() if p.name != "infinityos-login.svg"})
+                         {p.name for p in folder.iterdir()})

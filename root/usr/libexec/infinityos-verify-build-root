@@ -38,7 +38,8 @@ for file in \
     usr/libexec/infinityos-security-monitor \
     usr/libexec/infinityos-style-gdm \
     usr/share/backgrounds/infinityos/infinityos-dark.png \
-    usr/share/backgrounds/infinityos/infinityos-login.svg \
+    usr/share/infinityos/login-logo.svg \
+    usr/share/infinityos/login-background.png \
     usr/share/gnome-shell/extensions/ghostty@infinityos.org/extension.js \
     usr/share/gnome-shell/extensions/infinity-security@infinityos.org/extension.js \
     usr/share/gnome-shell/extensions/infinity-updater@infinityos.org/extension.js; do
@@ -52,11 +53,14 @@ grep -Fxq 'Exec=infinity-welcome --first-run' "$root/etc/xdg/autostart/infinity-
 
 gdm_defaults="$root/etc/dconf/db/gdm.d/00-infinityos"
 for setting in \
-    "picture-uri='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'" \
-    "picture-uri-dark='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'" \
+    "logo='/usr/share/infinityos/login-logo.svg'" \
+    "accent-color='purple'" \
+    "color-scheme='prefer-dark'" \
+    "picture-uri='file:///usr/share/infinityos/login-background.png'" \
+    "picture-uri-dark='file:///usr/share/infinityos/login-background.png'" \
     "picture-options='zoom'"; do
     grep -Fxq "$setting" "$gdm_defaults" || {
-        echo "Missing Infinity OS GDM background setting: $setting" >&2
+        echo "Missing Infinity OS GDM setting: $setting" >&2
         exit 1
     }
 done

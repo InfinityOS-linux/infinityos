@@ -275,29 +275,23 @@ test('a large pull previews without changing saved height on Escape', () => {
     }
 });
 
-test('Snap Assist avoids covering the grip until a dragged window approaches', () => {
+test('Snap Assist leaves the terminal grip and maximise gap clear, even after opening', () => {
     const code = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/tilingshell@ferrarodomenico.com/components/snapassist/snapAssist.js', import.meta.url), 'utf8');
-    const start = code.indexOf('  handleOpening(window, currPointerPos, ease = false) {');
-    const end = code.indexOf('  handleTileHovering(cursorPos)', start);
-    const grip = {visible: true};
-    const Main = {panel: {_infinityTerminalPullHandle: {actor: grip}}, layoutManager: {primaryMonitor: {x: 0}}};
-    const chooser = vm.runInNewContext(`({${code.slice(start, end)}})`, {Main, global: {windowGroup: {}}});
-    Object.assign(chooser, {width: 560, height: 100, x: 470, _container: {x: 0, y: 30},
-        _desiredY: -84, _snapAssistantThreshold: 54, get_parent: () => null,
-        isBetween: (a, v, b) => a <= v && v <= b,
+    const start = code.indexOf('  handleOpening(');
+    const end = code.indexOf('  handleTileHovering(', start);
+    const chooser = vm.runInNewContext(`({${code.slice(start, end)}})`);
+    Object.assign(chooser, {width: 308, height: 58, _container: {x: -1500, y: 30, width: 1500},
+        topGap: 56, _snapAssistantThreshold: 54,
         open() { this._showing = true; },
-        close() { this._showing = this._isEnlarged = false; }});
-    chooser.handleOpening({}, {x: 750, y: 500});
-    assert.equal(chooser._showing, false);
-    chooser.handleOpening({}, {x: 750, y: 40});
-    assert.ok(chooser._showing && chooser._isEnlarged);
-    chooser.handleOpening({}, {x: 750, y: 500});
-    assert.equal(chooser._showing, false);
-    grip.visible = false;
-    chooser.handleOpening({}, {x: 750, y: 500});
-    assert.equal(chooser._showing, true);
+        close() { this._showing = false; }});
+    for (const [x, y, show] of [
+        [-750, 500, false], [-750, 40, false], [-750, 184, true],
+        [-750, 86, true], [-750, 85, false], [-750, 113, true], [-200, 113, false],
+    ]) {
+        chooser.handleOpening({x, y});
+        assert.equal(chooser._showing, show, `at ${x},${y}`);
+    }
 });
-
 
 test('a fullscreen notification on first map only cancels a pull if the grip disappears', () => {
     const f = fixture();

@@ -2,12 +2,14 @@
 logo='/usr/share/infinityos/login-logo.svg'
 
 [org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='purple'
 font-name='IBM Plex Sans 11'
 document-font-name='IBM Plex Sans 11'
 
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'
-picture-uri-dark='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'
+picture-uri='file:///usr/share/infinityos/login-background.png'
+picture-uri-dark='file:///usr/share/infinityos/login-background.png'
 picture-options='zoom'
 color-shading-type='solid'
 primary-color='#000000'

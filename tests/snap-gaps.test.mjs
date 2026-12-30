@@ -17,6 +17,7 @@ function buildRectangle(values = {}) {
     return Object.assign(rect, {x: 0, y: 0, width: 0, height: 0}, values);
 }
 
+const Settings = {bind() {}, EDGE_TILING_MODE: 'default', EDGE_TILING_OFFSET: 16, TOP_EDGE_MAXIMIZE: true};
 const {TileUtils, Edge} = vm.runInNewContext([
     ui.slice(ui.indexOf('const isPointInsideRect'), ui.indexOf('const isTileOnContainerBorder')),
     utils.slice(utils.indexOf('class TileUtils'), utils.indexOf('export {')),
@@ -24,12 +25,14 @@ const {TileUtils, Edge} = vm.runInNewContext([
     '({TileUtils, Edge: _EdgeTilingManager})',
 ].join('\n'), {
     buildRectangle, GObject: {Object: class {}}, logger() {},
-    Settings: {bind() {}, EDGE_TILING_MODE: 'default'},
+    Settings,
     EdgeTilingMode: {DEFAULT: 'default', ADAPTIVE: 'adaptive', GRANULAR: 'granular'},
 });
 
-test('InfinityOS defaults keep both tile gaps at zero', () => {
+test('InfinityOS enables glass and top-edge maximise with zero tile gaps', () => {
     const defaults = read('infinityos/gnome-defaults').split('[org/gnome/shell/extensions/tilingshell]\n')[1].split('\n[')[0];
+    assert.match(defaults, /^enable-blur-snap-assistant=true$/m);
+    assert.match(defaults, /^top-edge-maximize=true$/m);
     assert.match(defaults, /^inner-gaps=uint32 0$/m);
     assert.match(defaults, /^outer-gaps=uint32 0$/m);
 });
@@ -77,3 +80,23 @@ for (const area of [{x: 0, y: 32, width: 3440, height: 1408}, {x: -1281, y: -25,
         }
     });
 }
+
+test('only the top centre uses the extra space above the picker', () => {
+    const edge = new Edge({x: -1200, y: 32, width: 1200, height: 900});
+    edge.quarterActivationPercentage = 20;
+    const point = {x: -600, y: 87};
+    assert.equal(edge.canActivateEdgeTiling(point, 56), true);
+    assert.equal(edge.canActivateEdgeTiling({...point, y: 88}, 56), false);
+    assert.equal(edge.canActivateEdgeTiling({...point, x: -1100}, 56), false);
+    assert.equal(edge.canActivateEdgeTiling(point), false);
+    edge.startEdgeTiling(point);
+    assert.equal(edge.needMaximize(), true);
+    Settings.TOP_EDGE_MAXIMIZE = false;
+    try {
+        assert.equal(edge.canActivateEdgeTiling(point, 56), false);
+        assert.equal(edge.needMaximize(), false);
+        assert.equal(edge.canActivateEdgeTiling({...point, y: 33}, 56), true);
+    } finally {
+        Settings.TOP_EDGE_MAXIMIZE = true;
+    }
+});

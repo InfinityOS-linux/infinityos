@@ -35,10 +35,28 @@
   box-shadow: 0px 0px 16px 4px rgba(0, 0, 0, 0.2);
 }
 .snap-assistant {
-  box-shadow: rgba(0, 0, 0, 0.16) 0px 3px 6px;
-  border: 0;
-  border-radius: 10px;
-  padding-value: 16px;
+  padding: 11px 15px;
+  border-radius: 19px;
+  border: 1px solid rgba(229, 215, 255, 0.44);
+  background-color: #251c3a;
+  box-shadow: 0 6px 18px rgba(14, 7, 39, 0.36);
+}
+.snap-assistant.glass {
+  background-color: rgba(37, 28, 58, 0.64);
+}
+.snap-assistant.light {
+  background-color: #f9f7ff;
+  border-color: rgba(255, 255, 255, 0.87);
+  box-shadow: 0 5px 15px rgba(43, 29, 65, 0.28);
+}
+.snap-assistant.light.glass {
+  background-color: rgba(249, 247, 255, 0.72);
+}
+.snap-assist-divider {
+  background-color: rgba(250, 246, 255, 0.21);
+}
+.snap-assistant.light .snap-assist-divider {
+  background-color: rgba(71, 46, 109, 0.18);
 }
 .snap-assist-tile {
   transition: 300ms ease all;
@@ -59,6 +77,30 @@
 .snap-assist-tile.dark:hover {
   border-color: rgba(94, 94, 94, 0.7);
   background-color: rgba(154, 154, 154, 0.6);
+}
+.snap-assistant .snap-assist-tile {
+  transition-duration: 100ms;
+  border-radius-value: 4px;
+  border-width-value: 0.5px;
+  border-color: rgba(250, 246, 255, 0.4);
+  background-color: rgba(224, 217, 248, 0.26);
+}
+.snap-assistant.light .snap-assist-tile {
+  border-color: rgba(71, 46, 109, 0.34);
+  background-color: rgba(89, 69, 125, 0.19);
+}
+.snap-assistant .snap-assist-tile:hover {
+  background-gradient-direction: vertical;
+  background-gradient-start: #e2caff;
+  background-gradient-end: #a878f3;
+  border-color: #f4eaff;
+  box-shadow: 0 0 9px rgba(184, 137, 255, 0.5);
+}
+.snap-assistant.light .snap-assist-tile:hover {
+  background-gradient-start: #a080dd;
+  background-gradient-end: #7850c2;
+  border-color: #69469b;
+  box-shadow: 0 0 8px rgba(119, 80, 190, 0.32);
 }
 .indicator-menu-item {
   background-color: transparent !important;

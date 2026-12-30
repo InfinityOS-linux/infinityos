@@ -25,6 +25,8 @@ const _SnapAssistTile = class _SnapAssistTile extends TilePreview {
       this._gaps.bottom === 0 && this._gaps.right === 0 ? 0 : MIN_RADIUS,
       this._gaps.bottom === 0 && this._gaps.left === 0 ? 0 : MIN_RADIUS
     ];
+    if (params.compact)
+      radius.fill(Math.min(3 * (alreadyScaled ? 1 : scalingFactor), radiusValue));
     if (isTop && isLeft) radius[St.Corner.TOPLEFT] = radiusValue;
     if (isTop && isRight) radius[St.Corner.TOPRIGHT] = radiusValue;
     if (isBottom && isRight) radius[St.Corner.BOTTOMRIGHT] = radiusValue;

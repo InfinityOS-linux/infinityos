@@ -106,7 +106,8 @@ separator-color=(1.0, 1.0, 1.0, 0.25)
 inner-gaps=uint32 0
 outer-gaps=uint32 0
 window-border-color='#9991E3'
-enable-blur-snap-assistant=false
+enable-blur-snap-assistant=true
+top-edge-maximize=true
 enable-blur-selected-tilepreview=true
 
 [org/gnome/shell/extensions/vertical-workspaces]

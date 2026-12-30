@@ -1,6 +1,6 @@
-import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import Blur from "gi://Blur";
 import { registerGObjectClass } from "../../utils/gjs.js";
-import { GObject, St, Clutter, Gio, Shell } from "../../gi/ext.js";
+import { GObject, St, Clutter, Gio, GLib } from "../../gi/ext.js";
 import SnapAssistLayout from "./snapAssistLayout.js";
 import Tile from "../layout/Tile.js";
 import Settings from "../../settings/settings.js";
@@ -11,20 +11,21 @@ import {
   enableScalingFactorSupport,
   getScalingFactorOf
 } from "../../utils/ui.js";
-import { buildBlurEffect } from "../../utils/gnomesupport.js";
 const SNAP_ASSIST_SIGNAL = "snap-assist";
-const GAPS = 4;
-const SNAP_ASSIST_LAYOUT_WIDTH = 120;
-const SNAP_ASSIST_LAYOUT_HEIGHT = 68;
+const TOP_GAP = 56;
+const LAYOUT_WIDTH = 57;
+const LAYOUT_HEIGHT = 34;
+const LAYOUT_SPACING = 16;
+const PREVIEW_DELAY = 120;
 const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
   _container;
   _showing;
   _signals;
   _snapAssistLayouts;
-  _isEnlarged = false;
+  _layoutSpacing;
+  _previewTimer = 0;
   _hoveredInfo;
-  _padding;
-  _blur;
+  _appearance;
   _snapAssistantThreshold;
   _snapAssistantAnimationTime;
   constructor(container) {
@@ -32,17 +33,20 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
       name: "snap_assist_content",
       xAlign: Clutter.ActorAlign.CENTER,
       yAlign: Clutter.ActorAlign.CENTER,
-      reactive: true,
-      styleClass: "popup-menu-content snap-assistant"
+      reactive: false,
+      styleClass: "snap-assistant"
     });
     this._container = container;
     this._container.add_child(this);
     this._signals = new SignalHandling();
     this._snapAssistLayouts = [];
-    this._isEnlarged = false;
-    this._showing = true;
-    this._padding = 0;
-    this._blur = false;
+    this._showing = false;
+    this.hide();
+    this._appearance = new Gio.Settings({ schema_id: "org.gnome.desktop.interface" });
+    this._signals.connect(this._appearance, "changed::color-scheme", () => this._applyStyle());
+    this.add_effect_with_name("blur", new Blur.BlurEffect({
+      mode: Blur.BlurMode.BACKGROUND, brightness: 1, enabled: false
+    }));
     this._snapAssistantAnimationTime = 100;
     this._snapAssistantThreshold = 54 * getScalingFactorOf(this)[1];
     Settings.bind(
@@ -79,15 +83,14 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
         this._setLayouts(GlobalState.get().layouts);
       }
     );
-    this.connect("destroy", () => this._signals.disconnect());
-    this.close();
+    this.connect("destroy", () => {
+      this._cancelPreview();
+      this._signals.disconnect();
+    });
   }
 
   set blur(value) {
-    value = value && !!this.get_effect("blur");
-    if (this._blur === value) return;
-    this._blur = value;
-    this.get_effect("blur")?.set_enabled(value);
+    this.get_effect("blur").set_enabled(value);
     this._applyStyle();
   }
 
@@ -103,63 +106,45 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
     return this._showing;
   }
 
-  _init() {
-    super._init();
-    const effect = buildBlurEffect(36);
-    // shortcut: GNOME 51 cannot round native blur; use the unblurred surface until corner-radius is available.
-    if (Shell.BlurEffect.list_properties().some((property) => property.name === "corner-radius")) {
-      effect.set_name("blur");
-      effect.set_enabled(this._blur);
-      this.add_effect(effect);
-    }
-    this.add_style_class_name("popup-menu-content snap-assistant");
+  get topGap() {
+    return Math.round(TOP_GAP * getScalingFactorOf(this)[1]);
   }
 
   _applyStyle() {
-    this.set_style(null);
+    const light = this._appearance.get_string("color-scheme") !== "prefer-dark";
+    if (light) this.add_style_class_name("light");
+    else this.remove_style_class_name("light");
     const effect = this.get_effect("blur");
-    if (effect) effect.corner_radius = this.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
-    const [alreadyScaled, finalScalingFactor] = getScalingFactorOf(this);
-    this._padding = (alreadyScaled ? 1 : finalScalingFactor) * (this.get_theme_node().get_length("padding-value") / (alreadyScaled ? finalScalingFactor : 1));
-    const backgroundColor = this.get_theme_node().get_background_color().copy();
-    const alpha = this._blur ? 0.7 : backgroundColor.alpha;
-    this.set_style(`
-            padding: ${this._padding}px;
-            background-color: rgba(${backgroundColor.red}, ${backgroundColor.green}, ${backgroundColor.blue}, ${alpha}) !important;
-        `);
+    if (effect.get_enabled()) this.add_style_class_name("glass");
+    else this.remove_style_class_name("glass");
+    effect.radius = Math.round(44 * getScalingFactorOf(this)[1]);
+    effect.corner_radius = this.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
   }
 
   close(ease = false) {
     if (!this._showing) return;
     this._showing = false;
-    this._isEnlarged = false;
-    this.set_x(this._container.width / 2 - this.width / 2);
+    this._cancelPreview();
+    this._hoveredInfo?.[0].set_hover(false);
+    this._hoveredInfo = void 0;
     this.ease({
-      y: this._desiredY,
       opacity: 0,
       duration: ease ? this._snapAssistantAnimationTime : 0,
       mode: Clutter.AnimationMode.EASE_OUT_QUAD,
       onComplete: () => {
-        this.hide();
+        if (!this._showing) this.hide();
       }
     });
   }
 
-  get _desiredY() {
-    return this._isEnlarged ? Math.max(
-      0,
-      this._snapAssistantThreshold - this.height / 2 + this._padding
-    ) : -this.height + this._padding;
-  }
-
   open(ease = false) {
-    if (!this._showing)
-      this.get_parent()?.set_child_above_sibling(this, null);
-    this.set_x(this._container.width / 2 - this.width / 2);
+    this.get_parent()?.set_child_above_sibling(this, null);
+    this.set_position(Math.round((this._container.width - this.width) / 2), this.topGap);
+    // Fade in at the final position so the targets never slide under the pointer.
+    if (!this.visible) this.opacity = 0;
     this.show();
     this._showing = true;
     this.ease({
-      y: this._desiredY,
       opacity: 255,
       duration: ease ? this._snapAssistantAnimationTime : 0,
       mode: Clutter.AnimationMode.EASE_OUT_QUAD
@@ -167,12 +152,13 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
   }
 
   _setLayouts(layouts) {
-    this._snapAssistLayouts.forEach((lay) => lay.destroy());
-    this.remove_all_children();
+    this.close();
+    this.destroy_all_children();
     const [, scalingFactor] = getScalingFactorOf(this);
-    const layoutGaps = buildMarginOf(GAPS);
-    const width = SNAP_ASSIST_LAYOUT_WIDTH * scalingFactor;
-    const height = SNAP_ASSIST_LAYOUT_HEIGHT * scalingFactor;
+    this._layoutSpacing = Math.round(LAYOUT_SPACING * scalingFactor);
+    const layoutGaps = buildMarginOf(3);
+    const width = Math.round(LAYOUT_WIDTH * scalingFactor);
+    const height = Math.round(LAYOUT_HEIGHT * scalingFactor);
     this._snapAssistLayouts = layouts.map((lay, ind) => {
       const saLay = new SnapAssistLayout(
         this,
@@ -184,80 +170,78 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
       );
       if (ind < layouts.length - 1) {
         this.add_child(
-          new St.Widget({ width: this._padding, height: 1 })
+          new St.Bin({
+            width: this._layoutSpacing,
+            child: new St.Widget({
+              style_class: "snap-assist-divider", width: Math.round(scalingFactor),
+              height: Math.round(20 * scalingFactor),
+              x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER
+            })
+          })
         );
       }
       return saLay;
     });
     this.ensure_style();
-    this.set_x(this._container.width / 2 - this.width / 2);
+    this.set_position(Math.round((this._container.width - this.width) / 2), this.topGap);
   }
 
-  onMovingWindow(window, currPointerPos, ease = false) {
-    const wasEnlarged = this._isEnlarged;
-    this.handleOpening(window, currPointerPos, ease);
-    if (!this._showing || !this._isEnlarged) {
-      if (this._hoveredInfo) this._hoveredInfo[0].set_hover(false);
-      this._hoveredInfo = void 0;
-      if (wasEnlarged) {
-        this._container.emit(
-          SNAP_ASSIST_SIGNAL,
-          new Tile({ x: 0, y: 0, width: 0, height: 0, groups: [] }),
-          ""
-        );
-      }
-      return;
+  _cancelPreview() {
+    if (this._previewTimer) GLib.Source.remove(this._previewTimer);
+    this._previewTimer = 0;
+  }
+
+  commitPreview() {
+    this._cancelPreview();
+    if (!this._hoveredInfo) return;
+    const [preview, layout] = this._hoveredInfo;
+    this._container.emit(SNAP_ASSIST_SIGNAL, preview.tile, layout.layout.id);
+  }
+
+  onMovingWindow(currPointerPos, ease = false) {
+    const hadTile = !!this._hoveredInfo;
+    this.handleOpening(currPointerPos, ease);
+    if (this._showing && !this.handleTileHovering(currPointerPos)) return;
+    this._cancelPreview();
+    if (hadTile) {
+      this._container.emit(SNAP_ASSIST_SIGNAL,
+        new Tile({ x: 0, y: 0, width: 0, height: 0, groups: [] }), "");
     }
-    const layoutHovered = this.handleTileHovering(currPointerPos);
-    if (layoutHovered) {
-      const snapTile = this._hoveredInfo ? this._hoveredInfo[0] : void 0;
-      const snapLay = this._hoveredInfo ? this._hoveredInfo[1] : void 0;
-      const tile = snapTile?.tile || new Tile({ x: 0, y: 0, width: 0, height: 0, groups: [] });
-      const layoutId = snapLay?.layout.id ?? "";
-      this._container.emit(SNAP_ASSIST_SIGNAL, tile, layoutId);
+    // Highlight immediately, but don't flash a full-size preview on the way up.
+    if (this._hoveredInfo) {
+      this._previewTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PREVIEW_DELAY, () => {
+        this._previewTimer = 0;
+        this.commitPreview();
+        return GLib.SOURCE_REMOVE;
+      });
     }
   }
 
-  handleOpening(window, currPointerPos, ease = false) {
-    if (!this._showing) {
-      if (this.get_parent() === global.windowGroup) {
-        const windowActor = window.get_compositor_private();
-        if (!windowActor) return;
-        global.windowGroup.set_child_above_sibling(this, windowActor);
-      }
-    }
-    const height = this.height + (this._isEnlarged ? 0 : this._snapAssistantThreshold);
-    const minY = this._container.y;
-    const maxY = this._container.y + this._desiredY + height;
-    const minX = this._container.x + this.x - this._snapAssistantThreshold;
-    const maxX = this._container.x + this.x + this.width + this._snapAssistantThreshold;
-    const isNear = this.isBetween(minX, currPointerPos.x, maxX) && this.isBetween(minY, currPointerPos.y, maxY);
-    // The collapsed preview exposes a strip of padding over the terminal
-    // grip during unrelated window drags. Still open the full chooser on approach.
-    const grip = Main.panel._infinityTerminalPullHandle?.actor;
-    if (!isNear && grip?.visible && this._container.x === Main.layoutManager.primaryMonitor?.x) {
-      this.close(ease);
-      return;
-    }
-    if (this._showing && this._isEnlarged === isNear) return;
-    this._isEnlarged = isNear;
-    this.open(ease);
+  handleOpening({ x, y }, ease = false) {
+    const center = this._container.x + this._container.width / 2;
+    const dy = y - this._container.y - this.topGap;
+    const near = Math.abs(x - center) <= this.width / 2 + this._snapAssistantThreshold &&
+      dy >= 0 && dy <= this.height + this._snapAssistantThreshold;
+    if (near && !this._showing) this.open(ease);
+    else if (!near) this.close(ease);
   }
 
   handleTileHovering(cursorPos) {
-    if (!this._isEnlarged) {
-      const changed = this._hoveredInfo !== void 0;
-      if (this._hoveredInfo) this._hoveredInfo[0].set_hover(false);
-      this._hoveredInfo = void 0;
-      return changed;
-    }
     let newTileHovered;
     let layoutHovered;
-    const layoutsLen = this._snapAssistLayouts.length;
-    for (let index = 0; index < layoutsLen; index++) {
-      newTileHovered = this._snapAssistLayouts[index].getTileBelow(cursorPos);
+    // On the first motion event Clutter hasn't allocated the newly visible
+    // children yet. Use the same fixed layout dimensions as the box.
+    const count = this._snapAssistLayouts.length;
+    const rtl = this.get_text_direction() === Clutter.TextDirection.RTL;
+    for (let index = 0; index < count; index++) {
+      const layout = this._snapAssistLayouts[index];
+      const step = layout.width + this._layoutSpacing;
+      const offset = ((rtl ? count - 1 - index : index) - (count - 1) / 2) * step;
+      const x = this._container.x + this.x + (this.width - layout.width) / 2 + offset;
+      const y = this._container.y + this.topGap + (this.height - layout.height) / 2;
+      newTileHovered = layout.getTileBelow(cursorPos.x - x, cursorPos.y - y);
       if (newTileHovered) {
-        layoutHovered = this._snapAssistLayouts[index];
+        layoutHovered = layout;
         break;
       }
     }
@@ -271,10 +255,6 @@ const _SnapAssistContent = class _SnapAssistContent extends St.BoxLayout {
     }
     if (this._hoveredInfo) this._hoveredInfo[0].set_hover(true);
     return tileChanged;
-  }
-
-  isBetween(min, num, max) {
-    return min <= num && num <= max;
   }
 };
 registerGObjectClass(_SnapAssistContent, {
@@ -325,8 +305,16 @@ const _SnapAssist = class _SnapAssist extends St.Widget {
     this.set_clip(0, 0, newWorkArea.width, newWorkArea.height);
   }
 
-  onMovingWindow(window, currPointerPos, ease = false) {
-    this._content.onMovingWindow(window, currPointerPos, ease);
+  get topGap() {
+    return this._content.topGap;
+  }
+
+  onMovingWindow(currPointerPos, ease = false) {
+    this._content.onMovingWindow(currPointerPos, ease);
+  }
+
+  commitPreview() {
+    this._content.commitPreview();
   }
 
   close(ease = false) {

@@ -611,24 +611,7 @@ class TilingManager {
         tilingLayout.close();
         this._selectedTilesPreview.close(true);
       }
-      if (Settings.ACTIVE_SCREEN_EDGES && !this._snapAssistingInfo.isSnapAssisting && this._edgeTilingManager.canActivateEdgeTiling(currPointerPos)) {
-        const { changed, rect } = this._edgeTilingManager.startEdgeTiling(currPointerPos);
-        if (changed)
-          this._showEdgeTiling(window, rect, x, y, tilingLayout);
-        this._snapAssist.close(true);
-      } else {
-        if (this._edgeTilingManager.isPerformingEdgeTiling()) {
-          this._selectedTilesPreview.close(true);
-          this._edgeTilingManager.abortEdgeTiling();
-        }
-        if (Settings.SNAP_ASSIST) {
-          this._snapAssist.onMovingWindow(
-            window,
-            currPointerPos,
-            true
-          );
-        }
-      }
+      this._updateSnapTarget(window, currPointerPos, tilingLayout);
       return GLib.SOURCE_CONTINUE;
     }
     if (!tilingLayout.showing) {
@@ -661,14 +644,39 @@ class TilingManager {
     return GLib.SOURCE_CONTINUE;
   }
 
+  _updateSnapTarget(window, pos, tilingLayout) {
+    const gap = Settings.SNAP_ASSIST ? this._snapAssist.topGap : 0;
+    if (Settings.ACTIVE_SCREEN_EDGES && this._edgeTilingManager.canActivateEdgeTiling(pos, gap)) {
+      this._snapAssist.close(true);
+      this._snapAssistingInfo.update(void 0);
+      const { changed, rect } = this._edgeTilingManager.startEdgeTiling(pos);
+      if (changed) this._showEdgeTiling(window, rect, pos.x, pos.y, tilingLayout);
+      return;
+    }
+    if (this._edgeTilingManager.isPerformingEdgeTiling()) {
+      this._selectedTilesPreview.close(true);
+      this._edgeTilingManager.abortEdgeTiling();
+    }
+    if (Settings.SNAP_ASSIST) this._snapAssist.onMovingWindow(pos, true);
+  }
+
   _onWindowGrabEnd(window) {
+    const currentWs = window.get_workspace();
+    const tilingLayout = this._workspaceTilingLayout.get(currentWs);
+    // A fast drop can cross from a tile to the top edge between motion ticks.
+    const insideMonitor = this._isPointerInsideThisMonitor(window);
+    if (insideMonitor && tilingLayout && !tilingLayout.showing && this._lastCursorPos) {
+      const touch = TouchPointer.get();
+      const [x, y] = touch.isTouchDeviceActive() ? touch.get_pointer(window) : global.get_pointer();
+      if (x !== this._lastCursorPos.x || y !== this._lastCursorPos.y)
+        this._updateSnapTarget(window, { x, y }, tilingLayout);
+      if (!this._snapAssistingInfo.isSnapAssisting) this._snapAssist.commitPreview();
+    }
     this._isGrabbingWindow = false;
     this._removeRmbFilterIfInstalled();
     this._grabStartPosition = null;
     this._signals.disconnect(window);
     TouchPointer.get().reset();
-    const currentWs = window.get_workspace();
-    const tilingLayout = this._workspaceTilingLayout.get(currentWs);
     if (tilingLayout) tilingLayout.close();
     const desiredWindowRect = buildRectangle({
       x: this._selectedTilesPreview.innerX,
@@ -690,12 +698,15 @@ class TilingManager {
       (lay) => lay.id === this._snapAssistingInfo.layoutId
     ) : void 0;
     this._snapAssistingInfo.update(void 0);
-    if (this._edgeTilingManager.isPerformingEdgeTiling() && this._edgeTilingManager.needMaximize() && window.can_maximize())
-      maximizeWindow(window);
+    const maximize = this._edgeTilingManager.needMaximize();
     const wasEdgeTiling = this._edgeTilingManager.isPerformingEdgeTiling();
     this._edgeTilingManager.abortEdgeTiling();
     const canShowTilingSuggestions = wasSnapAssistingLayout && Settings.ENABLE_SNAP_ASSISTANT_WINDOWS_SUGGESTIONS || wasEdgeTiling && Settings.ENABLE_SCREEN_EDGES_WINDOWS_SUGGESTIONS || isTilingSystemActivated && Settings.ENABLE_TILING_SYSTEM_WINDOWS_SUGGESTIONS;
-    if (!this._isPointerInsideThisMonitor(window)) return;
+    if (!insideMonitor) return;
+    if (maximize && window.can_maximize()) {
+      maximizeWindow(window);
+      return;
+    }
     if (desiredWindowRect.width <= 0 || desiredWindowRect.height <= 0)
       return;
     if (window.maximizedHorizontally || window.maximizedVertically) return;

@@ -70,8 +70,11 @@ class ImageProvenanceTests(unittest.TestCase):
             gdm_defaults = root / "etc/dconf/db/gdm.d/00-infinityos"
             gdm_defaults.parent.mkdir(parents=True)
             gdm_defaults.write_text(
-                "picture-uri='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'\n"
-                "picture-uri-dark='file:///usr/share/backgrounds/infinityos/infinityos-login.svg'\n"
+                "logo='/usr/share/infinityos/login-logo.svg'\n"
+                "accent-color='purple'\n"
+                "color-scheme='prefer-dark'\n"
+                "picture-uri='file:///usr/share/infinityos/login-background.png'\n"
+                "picture-uri-dark='file:///usr/share/infinityos/login-background.png'\n"
                 "picture-options='zoom'\n"
             )
             autostart = root / "etc/xdg/autostart/infinity-setup.desktop"
@@ -92,7 +95,8 @@ class ImageProvenanceTests(unittest.TestCase):
                 "usr/libexec/infinityos-security-monitor",
                 "usr/libexec/infinityos-style-gdm",
                 "usr/share/backgrounds/infinityos/infinityos-dark.png",
-                "usr/share/backgrounds/infinityos/infinityos-login.svg",
+                "usr/share/infinityos/login-logo.svg",
+                "usr/share/infinityos/login-background.png",
                 "usr/share/gnome-shell/extensions/ghostty@infinityos.org/extension.js",
                 "usr/share/gnome-shell/extensions/infinity-security@infinityos.org/extension.js",
                 "usr/share/gnome-shell/extensions/infinity-updater@infinityos.org/extension.js",
@@ -104,12 +108,12 @@ class ImageProvenanceTests(unittest.TestCase):
             result = subprocess.run([str(VERIFY_ROOT), str(root), revision], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
-            login_background = root / "usr/share/backgrounds/infinityos/infinityos-login.svg"
+            login_background = root / "usr/share/infinityos/login-background.png"
             login_background.unlink()
             missing_background = subprocess.run(
                 [str(VERIFY_ROOT), str(root), revision], capture_output=True, text=True)
             self.assertNotEqual(missing_background.returncode, 0)
-            self.assertIn("infinityos-login.svg", missing_background.stderr)
+            self.assertIn("login-background.png", missing_background.stderr)
             login_background.touch()
 
             (markers / "infinity-updater").write_text("b" * 40 + "\n")

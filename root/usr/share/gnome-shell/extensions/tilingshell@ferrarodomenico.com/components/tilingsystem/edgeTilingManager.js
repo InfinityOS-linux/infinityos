@@ -128,7 +128,10 @@ const _EdgeTilingManager = class _EdgeTilingManager extends GObject.Object {
     this._rightCenter.width = this._topRight.width;
   }
 
-  canActivateEdgeTiling(pointerPos) {
+  canActivateEdgeTiling(pointerPos, topGap = 0) {
+    // Widen only the maximise target. Keep corner and side triggers unchanged.
+    if (Settings.TOP_EDGE_MAXIMIZE && pointerPos.y < this._workArea.y + topGap &&
+        isPointInsideRect(pointerPos, this._topCenter)) return true;
     return pointerPos.x <= this._workArea.x + this._edgeTilingOffset || pointerPos.y <= this._workArea.y + TOP_EDGE_TILING_OFFSET || pointerPos.x >= this._workArea.x + this._workArea.width - this._edgeTilingOffset || pointerPos.y >= this._workArea.y + this._workArea.height - this._edgeTilingOffset;
   }
 
