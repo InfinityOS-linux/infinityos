@@ -1,5 +1,34 @@
 [
   {
+    "id": "2026-12-30-overclocking-gamehub",
+    "date": "2026-12-30",
+    "title": "GPU tuning in InfinityConfig and two ways to pin GameHub",
+    "summary": "Monitor your GPU, review clock and voltage changes, or keep the full GameHub panel visible while you play.",
+    "buildSha": "3d2506ed7dc56bf5dd2719ec79dde98ded9e9144",
+    "changes": [
+      {
+        "title": "Check your graphics card",
+        "text": "Open InfinityConfig → Tools → Overclocking to see temperature, power draw, GPU clock and fan speed. Switch between cards on a multi-GPU system. The tab shows which controls your driver supports and tells you when it can’t find a compatible GPU."
+      },
+      {
+        "title": "Tune AMD and NVIDIA GPUs",
+        "text": "Supported AMD cards offer a voltage offset and clock controls. On supported NVIDIA cards, adjust GPU and memory offsets or choose a voltage point and edit its frequency. Flatten limits higher voltage points to the selected clock. Power limits are available separately."
+      },
+      {
+        "title": "Review before you apply",
+        "text": "Save your work first. Review changes shows the old and new values. Choose Try settings to start a timed trial, then Keep settings or Revert now. LACT attempts to undo unconfirmed changes when time runs out. A short trial can’t guarantee stability."
+      },
+      {
+        "title": "Keep the game in view",
+        "text": "Press Ctrl+Shift+G and drag GameHub into position. Pin keeps the full panel live, removes the dark background and returns input to the game. Press Ctrl+Shift+G to dismiss it. Pin Minibar keeps just the compact HUD with your chosen readings."
+      },
+      {
+        "title": "Get the update",
+        "text": "Choose System packages in InfinityUpdater and restart. LACT installs with InfinityConfig on x64 and ARM64. The update leaves GPU tuning at your existing settings."
+      }
+    ]
+  },
+  {
     "id": "2026-12-29-launcher-beta",
     "date": "2026-12-29",
     "title": "Infinity Launcher Beta comes to the x64 desktop",
