@@ -39,6 +39,12 @@ Use **Download Center** to browse the featured models or search public Hugging
 Face repositories. Select a single GGUF file. Recommendations use approximate
 RAM and GPU memory budgets. Architecture support depends on Ollama.
 
+Switch freely between **My Models** and **Download Center** during a download.
+The Download Center tab shows progress. Return to it to pause or cancel without
+losing your search. Only one download runs at a time. When the import finishes,
+your library updates automatically and you stay on the tab you chose. With
+Local Models open, changes made in Ollama appear within a few seconds.
+
 **Download folder** defaults to a temporary cache. Choosing a custom folder
 keeps the original GGUF there after import. Changing the folder applies to new
 downloads. Paused downloads resume in their original folder after an app restart.
@@ -90,6 +96,15 @@ The existing pinned selection lives in `~/.config/infinityos/local-ai-model`.
 Turning pinning off renames the marker to `local-ai-manual`. InfinityTerminal
 then offers manual launch through **Open in Terminal**. The pinned tab starts
 the agent on first focus. Existing sessions keep their selection.
+
+InfinityOS checks npm for stable OpenCode 1.x updates shortly after desktop
+login and every 12 hours while signed in. The per-user service updates the
+copy installed by InfinityOS in `~/.local`, including the previous 1.19.5
+install with a local model selected. It checks the new executable before
+swapping it in. Existing tabs keep running and new tabs pick up the update
+without an upgrade prompt. If the check or download fails, the current
+version stays in place. To stop automatic checks for your account, run
+`systemctl --user mask --now infinity-opencode-update.timer`.
 
 Under **Launcher → OpenCode permissions → Manage**, choose **Ask**, **Allow**
 or **Deny** for editing files, shell commands, access outside the project,

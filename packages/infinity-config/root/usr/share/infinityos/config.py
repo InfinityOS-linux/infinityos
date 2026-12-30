@@ -189,6 +189,30 @@ window.infinity-window.light-mode box.models-page .model-search placeholder { co
 window.infinity-window box.models-page .model-search:focus-within { outline: 2px solid #9574bd; }
 window.infinity-window box.models-page switch:checked { background: #8358ad; }
 window.infinity-window box.models-page switch:checked slider { background: #fff; }
+window.infinity-window box.models-page box.model-choices {
+    padding: 3px; border-radius: 11px; background: rgba(9,8,17,.42); border: 1px solid rgba(200,177,244,.12);
+}
+window.infinity-window box.models-page box.model-choices button {
+    background: transparent; color: #c6bcd6; border: 1px solid transparent; border-radius: 8px;
+    min-height: 28px; min-width: 48px; padding: 0 11px; font-size: 13px; font-weight: 600; box-shadow: none;
+}
+window.infinity-window box.models-page box.model-choices button:hover { background: rgba(188,152,246,.13); color: #fff; }
+window.infinity-window box.models-page box.model-choices button:checked {
+    color: #fff; background: #684f95; border-color: #926eb9;
+}
+window.infinity-window box.models-page box.model-choices button:focus-visible { outline: 2px solid #d5b9ff; outline-offset: -2px; }
+window.infinity-window.light-mode box.models-page box.model-choices { background: #e9e3f0; border-color: #ded4e9; }
+window.infinity-window.light-mode box.models-page box.model-choices button { color: #49365e; background: transparent; }
+window.infinity-window.light-mode box.models-page box.model-choices button:hover { background: #d7c9e6; }
+window.infinity-window.light-mode box.models-page box.model-choices button:checked {
+    color: #fff; background: #684493; border-color: #684493;
+}
+window.infinity-window.light-mode box.models-page box.model-choices button:focus-visible { outline-color: #aa85d6; }
+window.infinity-window box.models-page button.infinity-tab spinner { min-width: 14px; min-height: 14px; }
+window.infinity-window box.models-page button.infinity-tab label.config-badge { padding: 2px 7px; }
+window.infinity-window box.models-page button.config-primary:disabled { opacity: .48; }
+window.infinity-window button.infinity-tab:checked spinner { color: white; }
+
 """
 
 
@@ -398,7 +422,7 @@ class InfinityConfig(Gtk.Application):
         if oc:
             oc.close()
         if models:
-            models.alive = False
+            models.close()
         self.ai_page.close()
         return False
 

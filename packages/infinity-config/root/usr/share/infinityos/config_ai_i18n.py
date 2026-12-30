@@ -2,6 +2,12 @@
 import locale
 
 POLISH = {
+    'New': 'Nowy',
+    'Failed': 'Błąd',
+    'Connecting…': 'Łączenie…',
+    'Cancelling…': 'Anulowanie…',
+    'Waiting to import…': 'Oczekiwanie na import…',
+    'Importing…': 'Importowanie…',
     'Small contexts may not fit OpenCode instructions. Try 8192 tokens or more if supported.':
         'Instrukcje OpenCode mogą nie zmieścić się w małym kontekście. Jeśli model na to pozwala, wybierz co najmniej 8192 tokeny.',
     'Inference engine': 'Silnik AI',
@@ -87,7 +93,7 @@ POLISH = {
     'Remove {name}?': 'Usunąć {name}?',
     'This removes the model and its saved variants from Ollama for all users.': 'Model i jego zapisane warianty zostaną usunięte z Ollama dla wszystkich użytkowników.',
     'Model removed.': 'Usunięto model.',
-    'Could not remove this model. Close sessions using it and refresh.': 'Nie udało się usunąć modelu. Zamknij korzystające z niego sesje i odśwież.',
+    'Could not remove this model. Close sessions using it and try again.': 'Nie udało się usunąć modelu. Zamknij korzystające z niego sesje i spróbuj ponownie.',
     'Imported. Select Set active to use it.': 'Zaimportowano. Wybierz „Aktywuj”, aby użyć modelu.',
     'Pause': 'Wstrzymaj', 'Pausing…': 'Wstrzymywanie…',
     'Paused. You can resume this download later.': 'Wstrzymano. Możesz wznowić pobieranie później.',

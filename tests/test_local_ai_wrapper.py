@@ -105,6 +105,8 @@ class LocalAiWrapperTests(unittest.TestCase):
                 self.assertEqual(execute.call_args.args[1][-1], 'ollama/' + selected)
                 config = json.loads(execute.call_args.args[2]['OPENCODE_CONFIG_CONTENT'])
                 self.assertEqual(config['permission'], rules)
+                self.assertFalse(config["autoupdate"])
+                self.assertEqual(execute.call_args.args[2]["OPENCODE_DISABLE_AUTOUPDATE"], "1")
                 self.assertEqual(config['model'], 'ollama/' + selected)
                 self.assertEqual(marker.read_text(), 'default')
 
@@ -139,7 +141,9 @@ class LocalAiWrapperTests(unittest.TestCase):
             self.assertEqual(result.exception.code, 0)
             self.assertEqual(run.call_args.args[0][-1], 'llamacpp/selected')
             config = json.loads(run.call_args.kwargs['env']['OPENCODE_CONFIG_CONTENT'])
-            self.assertEqual(config['permission'], rules)
+            self.assertEqual(config["permission"], rules)
+            self.assertFalse(config["autoupdate"])
+            self.assertEqual(run.call_args.kwargs["env"]["OPENCODE_DISABLE_AUTOUPDATE"], "1")
             llama = config['provider']['llamacpp']
             self.assertEqual(llama['models']['selected']['limit']['context'], 8192)
             self.assertNotIn('context', llama['options'])

@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep InfinityTerminal's local OpenCode runtime current
+PartOf=graphical-session.target
+ConditionKernelCommandLine=!rd.live.image
+
+[Timer]
+OnActiveSec=90s
+OnUnitInactiveSec=12h
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=graphical-session.target

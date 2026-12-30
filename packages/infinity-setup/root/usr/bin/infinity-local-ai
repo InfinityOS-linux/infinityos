@@ -91,6 +91,7 @@ def run(opencode, model, engine, provider, context, output, checking, editing):
     target = f"{engine}/{model}"
     config = {
         "model": target,
+        "autoupdate": False,  # The user timer handles compatible updates without TUI prompts.
         "provider": {
             engine: {
                 "npm": "@ai-sdk/openai-compatible",

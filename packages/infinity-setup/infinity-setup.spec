@@ -50,6 +50,8 @@ InfinityApps shares its installation backend and remains available from the desk
 %install
 cp -a usr etc %{buildroot}/
 install -d -m 0755 %{buildroot}/etc/gamescope/scripts
+mkdir -p %{buildroot}/usr/lib/systemd/user/graphical-session.target.wants
+ln -s ../infinity-opencode-update.timer %{buildroot}/usr/lib/systemd/user/graphical-session.target.wants/
 python3 -m py_compile %{buildroot}/usr/bin/infinity-local-ai %{buildroot}/usr/share/infinityos/launcher*.py
 
 %posttrans
@@ -110,6 +112,10 @@ fi
 /usr/share/infinityos/launcher_i18n.py
 /usr/share/infinityos/launcher_backend.py
 /usr/share/infinityos/launcher_permissions.py
+/usr/share/infinityos/launcher_opencode.py
+/usr/lib/systemd/user/infinity-opencode-update.service
+/usr/lib/systemd/user/infinity-opencode-update.timer
+/usr/lib/systemd/user/graphical-session.target.wants/infinity-opencode-update.timer
 /usr/share/infinityos/launcher_engines.py
 /usr/share/infinityos/launcher_llama.py
 /usr/share/infinityos/launcher_tv.py

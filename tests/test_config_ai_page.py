@@ -173,7 +173,7 @@ class AiPageTests(unittest.TestCase):
         page.memory = (16, 8)
         with patch('config_ai_models_page.hub.paused', return_value=()):
             page.show_center()
-        buttons = [w.get_label() for w in descendants(page.body) if isinstance(w, Gtk.Button)]
+        buttons = [w.get_label() for w in descendants(page.catalog) if isinstance(w, Gtk.Button)]
         self.assertEqual(buttons.count('View files'), 3)
 
     def test_settings_validate_response_length_before_applying(self):
@@ -190,13 +190,13 @@ class AiPageTests(unittest.TestCase):
             self.assertIn('must not exceed', page.feedback.get_first_child().get_text())
 
     def test_local_permissions_can_be_changed_and_reset(self):
-        from config_ai_models_page import ModelsPage, permissions
+        from config_ai_models_page import Choices, ModelsPage, permissions
         app = SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None)
         page = ModelsPage(app, Gtk.Box(), Gtk.ToggleButton())
         with tempfile.TemporaryDirectory() as directory, patch.object(Path, 'home', return_value=Path(directory)), \
              patch.object(page, 'change', side_effect=lambda work, **kwargs: work()):
             page.show_permissions()
-            pickers = [w for w in descendants(page.body) if isinstance(w, Gtk.DropDown)]
+            pickers = [w for w in descendants(page.body) if isinstance(w, Choices)]
             buttons = {w.get_label(): w for w in descendants(page.body) if isinstance(w, Gtk.Button)}
             self.assertEqual(len(pickers), 5)
             for picker in pickers:
@@ -221,25 +221,25 @@ class AiPageTests(unittest.TestCase):
             self.assertEqual([call.args[0]['title'] for call in launch.call_args_list], ['default', 'one', 'two'])
 
     def test_engine_picker_waits_for_a_successful_probe(self):
-        from config_ai_models_page import ModelsPage, engines
+        from config_ai_models_page import Choices, ModelsPage, engines
         page = ModelsPage(SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None),
                           Gtk.Box(), Gtk.ToggleButton())
         with patch.object(engines, 'selected', return_value='ollama'), patch.object(engines, 'runner'), \
              patch.object(page, 'switch_engine') as switch:
             page.engine_row()
-            picker = next(w for w in descendants(page.body) if isinstance(w, Gtk.DropDown))
-            picker.set_selected(1)
+            picker = next(w for w in descendants(page.body) if isinstance(w, Choices))
+            picker.buttons[1].emit("clicked")
             switch.assert_called_once_with('llamacpp')
             self.assertEqual(picker.get_selected(), 0)
 
     def test_only_llama_settings_show_hardware_options(self):
-        from config_ai_models_page import ModelsPage, engines
+        from config_ai_models_page import Choices, ModelsPage, engines
         page = ModelsPage(SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None),
                           Gtk.Box(), Gtk.ToggleButton())
         page.current = dict(title='Example')
         page.show_settings(engines.DEFAULTS)
-        picker = next(w for w in descendants(page.body) if isinstance(w, Gtk.DropDown))
-        picker.set_selected(1)
+        picker = next(w for w in descendants(page.body) if isinstance(w, Choices))
+        picker.buttons[1].emit("clicked")
         spins = [w for w in descendants(page.body) if isinstance(w, Gtk.SpinButton)]
         self.assertEqual(len(spins), 4)
         spins[-1].set_value(3)
@@ -250,4 +250,141 @@ class AiPageTests(unittest.TestCase):
             apply.emit('clicked')
             save.assert_called_once_with(page.current, dict(engines.DEFAULTS, gpu='cpu', threads=3))
         page.show_settings(dict(context=2048, output=512, temperature=.5))
-        self.assertFalse(any(isinstance(w, Gtk.DropDown) for w in descendants(page.body)))
+        self.assertFalse(any(isinstance(w, Choices) for w in descendants(page.body)))
+
+    def model_library(self):
+        import config_ai_models_page as ui
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(Path, 'home', return_value=Path(temp)))
+        self.enterContext(patch.object(ui.models, 'storage', return_value=('', None)))
+        self.enterContext(patch.object(ui.hub, 'memory', return_value=(16, 8)))
+        self.enterContext(patch.object(ui.cleanup, 'try_cleanup'))
+        self.library = []
+        self.enterContext(patch.object(ui.models, 'inventory', side_effect=lambda: self.library.copy()))
+        self.work = []
+        self.enterContext(patch.object(ui, 'background', side_effect=lambda fn, cb: self.work.append((fn, cb))))
+        app = SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None)
+        page = ui.ModelsPage(app, Gtk.Box(), Gtk.ToggleButton())
+        self.addCleanup(page.close)
+        page.tab.set_active(True)
+        self.finish_job()
+        self.item = ui.hub.File('org/demo', 'b' * 40, 'demo.gguf', 100, 'a' * 64)
+        self.model = dict(title='Demo', name='demo', size=100, active=False,
+                          source='demo', digest=self.item.digest)
+        return page
+
+    def finish_job(self, index=0):
+        work, finish = self.work.pop(index)
+        finish(work(), None)
+
+    def test_tab_switch_during_download_and_import_preserves_search(self):
+        page = self.model_library()
+        page.center.set_active(True)
+        page.query.set_text('demo')
+        page.show_files('org/demo', [self.item])
+        page.start(self.item)
+        self.assertTrue(page.busy)
+        self.assertTrue(page.views.is_sensitive())
+        self.assertTrue(page.spinner.get_spinning())
+        self.assertFalse(page.import_button.is_sensitive())
+        page.mine.set_active(True)
+        self.assertTrue(page.body.is_sensitive())
+        self.assertTrue(page.scroller.get_visible())
+        self.assertFalse(page.transfer_panel.get_visible())
+        page.center.set_active(True)
+        self.assertEqual(page.query.get_text(), 'demo')
+        self.assertTrue(page.transfer_panel.get_visible())
+        page.start(self.item)
+        self.assertEqual(len(self.work), 2)  # one transfer and one poll
+        _, downloaded = self.work.pop(0)
+        downloaded(None, None)
+        self.assertTrue(page.views.is_sensitive())
+        self.assertTrue(page.busy)
+        page.mine.set_active(True)
+        with patch('config_ai_models_page.models.add', side_effect=lambda *_: self.library.append(self.model)):
+            self.finish_job(1)
+        self.assertFalse(page.busy)
+        self.assertFalse(page.spinner.get_spinning())
+        self.assertTrue(page.mine.get_active())
+        self.assertEqual(page.items, self.library)
+        self.assertTrue(page.import_button.is_sensitive())
+        self.assertTrue(any(isinstance(w, Gtk.Button) and w.get_label() == 'My Models'
+                            for w in descendants(page.results)))
+        # A response from a pre-import poll cannot hide the new model.
+        _, old_response = self.work.pop()
+        old_response(([], 'ollama', True, None), None)
+        self.assertEqual(page.items, self.library)
+
+    def test_automatic_inventory_refresh_does_not_replace_permission_edits(self):
+        from config_ai_models_page import Choices
+        page = self.model_library()
+        first = page.body.get_first_child()
+        page.poll()
+        page.poll()
+        self.assertEqual(len(self.work), 1)
+        self.finish_job()
+        self.assertIs(page.body.get_first_child(), first)
+        self.library.append(self.model)
+        page.poll()
+        self.finish_job()
+        self.assertEqual(page.items, self.library)
+        page.show_permissions()
+        picker = next(w for w in descendants(page.body) if isinstance(w, Choices))
+        picker.set_selected(2)
+        self.library.clear()
+        page.poll()
+        self.finish_job()
+        self.assertEqual(page.items, [])
+        self.assertIsNotNone(picker.get_parent())
+        self.assertEqual(picker.get_selected(), 2)
+        page.tab.set_active(False)
+        self.assertEqual(page.timer, 0)
+        page.poll()
+        self.assertFalse(self.work)
+
+    def test_import_waits_for_an_existing_operation_and_marks_new_model(self):
+        page = self.model_library()
+        page.start(self.item)
+        page.job(lambda: None, lambda _: None)
+        _, downloaded = self.work.pop(0)
+        downloaded(None, None)
+        self.assertIs(page.pending_import, self.item)
+        self.assertEqual(len(self.work), 1)
+        self.finish_job()
+        page.center.set_active(True)
+        with patch('config_ai_models_page.models.add', side_effect=lambda *_: self.library.append(self.model)):
+            self.finish_job()
+        self.assertTrue(page.center.get_active())
+        self.assertTrue(page.new.get_visible())
+        self.assertEqual(page.items, self.library)
+        page.mine.set_active(True)
+        self.assertFalse(page.new.get_visible())
+
+    def test_pause_or_cancel_at_verification_never_imports(self):
+        page = self.model_library()
+        for cancel in (False, True):
+            page.start(self.item)
+            (page.cancel if cancel else page.pause).emit('clicked')
+            _, downloaded = self.work.pop()
+            downloaded(None, None)
+            self.assertFalse(page.busy)
+            self.assertFalse(self.work)
+            self.assertFalse(page.spinner.get_spinning())
+            self.assertTrue(page.mine.get_active())
+            self.assertFalse(page.transfer_panel.get_visible())
+
+    def test_failed_import_does_not_navigate_or_leave_activity_running(self):
+        page = self.model_library()
+        page.start(self.item)
+        _, downloaded = self.work.pop()
+        downloaded(None, None)
+        _, imported = self.work.pop()
+        imported(None, OSError(28, 'Full disk'))
+        self.assertFalse(page.busy)
+        self.assertTrue(page.mine.get_active())
+        self.assertFalse(page.nav_spinner.get_spinning())
+        self.assertTrue(page.activity.get_visible())
+        page.center.set_active(True)
+        self.assertFalse(page.activity.get_visible())
+        self.assertTrue(page.transfer_panel.get_visible())
+        self.assertIn('disk space', page.transfer_panel.get_first_child().get_text())

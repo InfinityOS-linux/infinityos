@@ -1465,8 +1465,10 @@ def ensure_local_runtime(home, *, upgrade=False, start_service=True):
     if not (shutil.which("opencode") or (home / ".local/bin/opencode").exists()):
         if not shutil.which("npm"):
             _run(["pkexec", "dnf", "-y", "install", "nodejs-npm"])
-        _run(["npm", "install", "--global", "--prefix", str(home / ".local"),
-              "opencode-ai@1.19.5"])
+        import launcher_opencode
+        prefix = home / ".local"
+        _run(["npm", "install", "--global", "--prefix", str(prefix), launcher_opencode.SPEC])
+        (prefix / launcher_opencode.PACKAGE / launcher_opencode.MARKER).touch()
 
     if start_service:
         _run(["pkexec", "systemctl", "enable", "--now", "ollama.service"])

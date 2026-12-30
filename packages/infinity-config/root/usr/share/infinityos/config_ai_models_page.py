@@ -1,4 +1,4 @@
-"""Local Models in InfinityConfig. Only one transfer or mutation at a time."""
+"""Local Models in InfinityConfig. One background transfer, serialized library changes."""
 from pathlib import Path
 import threading
 
@@ -38,17 +38,60 @@ def clear(box):
         box.remove(child)
 
 
+class Choices(Gtk.Box):
+    """A keyboard-navigable single choice for two or three short labels."""
+    def __init__(self, title, labels, selected, changed=None):
+        super().__init__(homogeneous=True, spacing=2, valign=Gtk.Align.CENTER)
+        self.add_css_class('model-choices')
+        self.update_property([Gtk.AccessibleProperty.LABEL], [tr(title)])
+        self.buttons = []
+        for label in labels:
+            option = Gtk.ToggleButton(label=tr(label))
+            if self.buttons:
+                option.set_group(self.buttons[0])
+            self.buttons.append(option)
+            self.append(option)
+        self.set_selected(selected)
+        if changed:
+            for index, option in enumerate(self.buttons):
+                option.connect('toggled', lambda widget, i=index: changed(self, i) if widget.get_active() else None)
+
+    def set_selected(self, index):
+        self.buttons[index].set_active(True)
+
+    def get_selected(self):
+        return next(i for i, button in enumerate(self.buttons) if button.get_active())
+
+
+def background(work, finish):
+    def worker():
+        try:
+            result = work()
+        except Exception as exc:
+            GLib.idle_add(finish, None, exc)
+        else:
+            GLib.idle_add(finish, result, None)
+    threading.Thread(target=worker, daemon=True).start()
+
+
 class ModelsPage:
     def __init__(self, app, nav, group, compact=False):
         self.app, self.compact = app, compact
-        self.alive, self.busy = True, False
+        self.alive, self.working, self.editing = True, False, False
+        self.transfer = self.pending_import = None
+        self.partial_digests = set()
+        self.timer, self.generation, self.polling = 0, 0, False
         self.items, self.current = [], None
-        self.memory = None
+        self.memory = self.file_view = self.snapshot = None
+        self.storage = ('', None)
         self.tab = Gtk.ToggleButton(hexpand=True)
         self.tab.set_group(group)
         self.tab.add_css_class('infinity-tab')
         title = Gtk.Box(spacing=8)
-        title.append(Gtk.Image.new_from_icon_name('computer-symbolic'))
+        self.nav_icon = Gtk.Image.new_from_icon_name('computer-symbolic')
+        self.nav_spinner = Gtk.Spinner(visible=False)
+        title.append(self.nav_icon)
+        title.append(self.nav_spinner)
         title.append(Gtk.Label(label=tr('Local Models')))
         self.tab.set_child(title)
         nav.append(self.tab)
@@ -60,15 +103,22 @@ class ModelsPage:
         for side in ('start', 'end'):
             getattr(page, 'set_margin_' + side)(CONTENT_INSET)
         page.set_margin_bottom(12)
-        scroller = self.scroller = Gtk.ScrolledWindow(vexpand=True)
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_child(page)
-        app.stack.add_named(scroller, 'Local Models')
+        app.stack.add_named(page, 'Local Models')
         self.views = Gtk.Box(spacing=4)
-        self.mine, self.center = [Gtk.ToggleButton(label=tr(t)) for t in ('My Models', 'Download Center')]
+        self.mine, self.center = Gtk.ToggleButton(), Gtk.ToggleButton()
         self.center.set_group(self.mine)
         self.mine.set_active(True)
-        for tab in (self.mine, self.center):
+        self.spinner = Gtk.Spinner(visible=False)
+        self.activity = Gtk.Label(visible=False)
+        self.new = Gtk.Label(label=tr('New'), visible=False, valign=Gtk.Align.CENTER)
+        self.new.add_css_class('config-badge')
+        for tab, text, badges in ((self.mine, 'My Models', [self.new]),
+                                  (self.center, 'Download Center', [self.spinner, self.activity])):
+            box = Gtk.Box(spacing=7)
+            box.append(Gtk.Label(label=tr(text)))
+            for badge in badges:
+                box.append(badge)
+            tab.set_child(box)
             tab.add_css_class('infinity-tab')
             tab.connect('toggled', self.opened)
             self.views.append(tab)
@@ -76,12 +126,54 @@ class ModelsPage:
         self.feedback = column()
         self.feedback.set_visible(False)
         page.append(self.feedback)
-        self.body = column(9)
-        page.append(self.body)
+        # Keep each view mounted so switching preserves searches, edits and scroll.
+        self.body, self.catalog = column(9), column(9)
+        self.transfer_panel = column()
+        self.transfer_panel.set_visible(False)
+        self.scroller = Gtk.ScrolledWindow(vexpand=True)
+        self.center_scroll = Gtk.ScrolledWindow(vexpand=True, visible=False)
+        for scroller, child in ((self.scroller, self.body), (self.center_scroll, self.catalog)):
+            scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroller.set_child(child)
+        page.append(self.scroller)
+        page.append(self.transfer_panel)
+        page.append(self.center_scroll)
+
+    @property
+    def busy(self):
+        # The window close guard must still protect a background transfer.
+        return self.working or self.transfer is not None
+
+    def close(self):
+        self.alive = False
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
 
     def opened(self, tab):
-        if tab.get_active() and not self.busy:
-            self.refresh()
+        if tab is self.tab:
+            if not tab.get_active():
+                if self.timer:
+                    GLib.source_remove(self.timer)
+                    self.timer = 0
+                return
+            self.timer = GLib.timeout_add_seconds(4, self.poll)
+            if self.memory is None:
+                self.refresh()
+            else:
+                self.poll()
+            return
+        if not tab.get_active():
+            return
+        mine = tab is self.mine
+        self.scroller.set_visible(mine)
+        self.center_scroll.set_visible(not mine)
+        self.transfer_panel.set_visible(not mine and self.transfer_panel.get_first_child() is not None)
+        if mine:
+            self.new.set_visible(False)
+            self.poll()
+        elif self.transfer is None:
+            self.activity.set_visible(False)
 
     def status(self, value):
         clear(self.feedback)
@@ -89,91 +181,90 @@ class ModelsPage:
         if value:
             self.feedback.append(copy(value))
 
-    def job(self, work, done, message='Working…', error=None, transfer=False, refresh_center=False):
-        if self.busy:
+    def job(self, work, done, message='Working…', error=None, on_error=None):
+        if self.working:
             return
-        self.busy = True
-        self.views.set_sensitive(False)
+        self.generation += 1
+        self.working = True
         self.body.set_sensitive(False)
-        self.status(tr(message))
-        self.scroller.get_vadjustment().set_value(0)
-        if transfer:
-            self.stop = threading.Event()
-            self.cancelled = False
-            self.progress = Gtk.ProgressBar()
-            self.progress.add_css_class('config-meter')
-            self.details = copy('')
-            def pause(cancel=False):
-                self.cancelled = cancel
-                self.stop.set()
-                self.cancel.set_sensitive(False)
-                self.pause.set_sensitive(False)
-                self.pause.set_label(tr('Pausing…'))
-            self.pause = button('Pause', pause)
-            self.cancel = button('Cancel', lambda: pause(True))
-            row = Gtk.Box(spacing=12)
-            self.details.set_hexpand(True)
-            row.append(self.details)
-            row.append(self.pause)
-            row.append(self.cancel)
-            self.feedback.append(row)
-            self.feedback.append(self.progress)
+        self.catalog.set_sensitive(False)
+        if message:
+            self.status(tr(message))
+            if self.mine.get_active():
+                self.scroller.get_vadjustment().set_value(0)
 
-        def finish(result=None, failure=None):
-            self.busy = False
+        def finish(result, exc):
             if not self.alive:
-                return False
-            self.views.set_sensitive(True)
+                return
+            self.working = False
             self.body.set_sensitive(True)
-            self.status('')
-            if failure:
-                if transfer or refresh_center:
-                    self.show_center()
-                self.status(tr(failure))
-            else:
-                done(result)
-            return False
-
-        def worker():
-            try:
-                result = work()
-            except hub.Paused:
-                GLib.idle_add(finish, None, 'Download cancelled.' if self.cancelled else 'Paused. You can resume this download later.')
-            except Exception as exc:
+            self.catalog.set_sensitive(True)
+            if message:
+                self.status('')
+            if exc and on_error:
+                on_error(exc)
+            elif exc:
                 reason = error or 'Operation failed. Check the provider or local service and try again.'
                 if isinstance(exc, engines.UnsupportedModel):
                     reason = 'llama.cpp needs a readable single-file text GGUF. Choose another model or use Ollama.'
                 if isinstance(exc, engines.MissingRunner):
                     reason = 'llama-server is missing. Update the local runtime or install llama-server.'
-                if transfer and isinstance(exc, (PermissionError, FileNotFoundError)):
-                    reason = 'Download folder unavailable. Reconnect the drive or choose another folder.'
                 if isinstance(exc, OSError) and exc.errno == 28:
                     reason = 'Not enough free disk space.'
-                GLib.idle_add(finish, None, reason)
+                self.status(tr(reason))
             else:
-                GLib.idle_add(finish, result)
-        threading.Thread(target=worker, daemon=True).start()
+                done(result)
+            if self.pending_import and not self.working:
+                self.begin_import()
+        background(work, finish)
+
+    @staticmethod
+    def read_inventory():
+        try:
+            items = models.inventory()
+        except (OSError, KeyError, ValueError, RuntimeError):
+            items = None
+        return items, engines.selected(), models.pinned(), active_local_model()
+
+    def render_inventory(self, snapshot):
+        self.snapshot = snapshot
+        items = snapshot[0]
+        self.items = items or []
+        if not self.editing:
+            self.current = next((i for i in self.items if i['active']), None)
+            clear(self.body)
+            self.show_mine(items is None)
+        if self.catalog.get_first_child() is None:
+            self.show_center()
+        else:
+            self.update_downloads()
+
+    def poll(self):
+        # Refresh quietly. A response from before a mutation must not win.
+        if not self.alive:
+            return False
+        if not self.tab.get_active() or self.working or self.polling or self.memory is None:
+            return True
+        self.polling = True
+        generation = self.generation
+
+        def finish(snapshot, exc):
+            self.polling = False
+            if (self.alive and not exc and generation == self.generation
+                    and snapshot != self.snapshot and self.tab.get_active()):
+                self.render_inventory(snapshot)
+        background(self.read_inventory, finish)
+        return True
 
     def refresh(self, message=''):
-        clear(self.body)
-
         def read():
-            items = None
-            try:
-                cleanup.try_cleanup()
-                items = models.inventory()
-            except (OSError, KeyError, ValueError, RuntimeError):
-                pass
-            return items, models.storage(), self.memory or hub.memory()
+            cleanup.try_cleanup()
+            return self.read_inventory(), models.storage(), self.memory or hub.memory()
 
         def render(data):
-            items, self.storage, self.memory = data
-            self.items = items or []
-            self.current = next((i for i in self.items if i['active']), None)
-            if self.center.get_active():
-                self.show_center()
-            else:
-                self.show_mine(items is None)
+            snapshot, self.storage, self.memory = data
+            self.editing = False
+            self.render_inventory(snapshot)
             self.status(tr(message))
         self.job(read, render, 'Loading…')
 
@@ -192,11 +283,9 @@ class ModelsPage:
 
     def engine_row(self):
         current = engines.selected()
-        picker = Gtk.DropDown.new_from_strings(list(engines.ENGINES.values()))
-        picker.set_selected(list(engines.ENGINES).index(current))
-        picker.update_property([Gtk.AccessibleProperty.LABEL], [tr('Inference engine')])
-        def changed(widget, _):
-            choice = list(engines.ENGINES)[widget.get_selected()]
+
+        def changed(widget, index):
+            choice = list(engines.ENGINES)[index]
             if choice == current:
                 return
             # Keep displaying the committed engine until the probe succeeds.
@@ -208,7 +297,9 @@ class ModelsPage:
                     self.offer_runtime()
                     return
             self.switch_engine(choice)
-        picker.connect('notify::selected', changed)
+
+        picker = Choices('Inference engine', engines.ENGINES.values(),
+                         list(engines.ENGINES).index(current), changed)
         self.body.append(self.row(tr('Inference engine'),
                                   tr('Both engines share your models. Each keeps its own settings.'),
                                   [picker], 'computer-symbolic'))
@@ -231,7 +322,7 @@ class ModelsPage:
 
     def show_mine(self, offline):
         engine = self.engine_row()
-        self.body.append(section(tr('Active model'), button('Refresh', self.refresh)))
+        self.body.append(section(tr('Active model')))
         if self.current:
             item = self.current
             actions = [button('Settings', self.settings), primary('Open in Terminal', lambda m=item: self.launch(m))]
@@ -246,7 +337,9 @@ class ModelsPage:
                 detail = 'The selected model is missing. Choose another or deactivate it.'
                 actions.insert(0, button('Deactivate', self.deactivate))
             self.body.append(self.row(tr('No active model'), tr(detail), actions))
-        self.body.append(section(tr('Other downloads' if self.current else 'Downloads'), button('Import GGUF…', self.import_file)))
+        self.import_button = button('Import GGUF…', self.import_file)
+        self.import_button.set_sensitive(self.transfer is None)
+        self.body.append(section(tr('Other downloads' if self.current else 'Downloads'), self.import_button))
         for item in self.items:
             if not item['active']:
                 remove = Gtk.Button(icon_name='user-trash-symbolic', tooltip_text=tr('Remove'))
@@ -269,10 +362,13 @@ class ModelsPage:
             detail = path
             if free is not None:
                 detail += ' · ' + tr('Free space: {size:.1f} GiB').format(size=free / 1024**3)
-            self.body.append(self.row(tr('Model storage'), detail, [button('Change…', self.move)],
+            self.move_button = button('Change…', self.move)
+            self.move_button.set_sensitive(self.transfer is None)
+            self.body.append(self.row(tr('Model storage'), detail, [self.move_button],
                                       'drive-harddisk-symbolic'))
 
     def show_permissions(self):
+        self.editing = True
         clear(self.body)
         self.status('')
         self.scroller.get_vadjustment().set_value(0)
@@ -288,9 +384,7 @@ class ModelsPage:
             row = Gtk.Box(spacing=10)
             label = copy(tr(labels[key]))
             label.set_hexpand(True)
-            selector = Gtk.DropDown.new_from_strings([tr('Ask'), tr('Allow'), tr('Deny')])
-            selector.set_selected(permissions.ACTIONS.index(rules[key]))
-            selector.update_property([Gtk.AccessibleProperty.LABEL], [tr(labels[key])])
+            selector = Choices(labels[key], ('Ask', 'Allow', 'Deny'), permissions.ACTIONS.index(rules[key]))
             selectors[key] = selector
             row.append(label)
             row.append(selector)
@@ -337,7 +431,7 @@ class ModelsPage:
         def respond(source, result):
             if source.choose_finish(result) == 1 and self.alive:
                 self.change(lambda: models.remove(item), 'Model removed.',
-                            'Could not remove this model. Close sessions using it and refresh.')
+                            'Could not remove this model. Close sessions using it and try again.')
         dialog.choose(self.app.window, None, respond)
 
     def settings(self):
@@ -348,6 +442,7 @@ class ModelsPage:
             self.job(lambda: model_parameters(item['name']), self.show_settings, 'Loading…')
 
     def show_settings(self, data):
+        self.editing = True
         clear(self.body)
         llama = 'gpu' in data
         title = self.current['title'] + (' · llama.cpp' if llama else ' · Ollama')
@@ -389,8 +484,8 @@ class ModelsPage:
             threads = Gtk.SpinButton.new_with_range(0, 1024, 1)
             threads.set_width_chars(8)
             threads.set_value(data['threads'])
-            gpu = Gtk.DropDown.new_from_strings([tr('Automatic'), tr('CPU only'), tr('All layers')])
-            gpu.set_selected(engines.GPU_MODES.index(data['gpu']))
+            gpu = Choices('GPU offload', ('Automatic', 'CPU only', 'All layers'),
+                          engines.GPU_MODES.index(data['gpu']))
             for label, control in [('CPU threads (0 = automatic)', threads), ('GPU offload', gpu)]:
                 row = Gtk.Box(spacing=10)
                 text = copy(tr(label))
@@ -452,17 +547,16 @@ class ModelsPage:
         self.show_center()
 
     def show_center(self):
-        clear(self.body)
+        clear(self.catalog)
         folder = hub.folder()
         actions = [button('Change…', self.change_folder)]
         if folder:
             actions.insert(0, button('Reset', lambda: self.save_folder('')))
         detail = (folder + ' · ' + tr('Keep GGUF files after import.') if folder
                   else tr('Temporary cache. Files are cleared after import.'))
-        self.body.append(self.row(tr('Download folder'), detail, actions, 'folder-download-symbolic'))
-        for item in hub.paused():
-            self.body.append(self.row(item.name, f'{item.offset / item.size:.0%} · {GLib.format_size(item.size)} · {item.path.parent}',
-                [button('Resume', lambda f=item: self.start(f)), button('Discard', lambda f=item: self.discard(f))]))
+        self.catalog.append(self.row(tr('Download folder'), detail, actions, 'folder-download-symbolic'))
+        self.partials = column()
+        self.catalog.append(self.partials)
         row = Gtk.Box(spacing=8)
         self.query = Gtk.SearchEntry(placeholder_text=tr('Search Hugging Face'), hexpand=True)
         self.query.add_css_class('model-search')
@@ -471,18 +565,36 @@ class ModelsPage:
         self.query.connect('activate', lambda _: self.search())
         row.append(self.query)
         row.append(button('Search', self.search))
-        self.body.append(row)
+        self.catalog.append(row)
         ram, gpu = self.memory
         detail = f'{ram:.1f} GiB RAM' + (f' · {gpu:.1f} GiB VRAM' if gpu else '')
-        self.body.append(copy(detail + ' · ' + tr('Memory estimates depend on context size.')))
-        if not self.items:
-            self.body.append(copy(tr('First use sets up Ollama and OpenCode. Administrator authentication may be required.')))
+        self.catalog.append(copy(detail + ' · ' + tr('Memory estimates depend on context size.')))
+        self.setup_hint = copy(tr('First use sets up Ollama and OpenCode. Administrator authentication may be required.'))
+        self.catalog.append(self.setup_hint)
         self.results = column()
-        self.body.append(self.results)
+        self.catalog.append(self.results)
         self.repositories(hub.search(''))
+        self.update_downloads()
+
+    def update_downloads(self):
+        self.setup_hint.set_visible(not self.items)
+        clear(self.partials)
+        self.partial_digests.clear()
+        for item in hub.paused():
+            if self.transfer and item.digest == self.transfer.digest:
+                continue
+            self.partial_digests.add(item.digest)
+            resume = button('Resume', lambda f=item: self.start(f))
+            resume.set_sensitive(self.transfer is None)
+            self.partials.append(self.row(item.name,
+                f'{item.offset / item.size:.0%} · {GLib.format_size(item.size)} · {item.path.parent}',
+                [resume, button('Discard', lambda f=item: self.discard(f))]))
+        self.partials.set_visible(self.partials.get_first_child() is not None)
+        if self.file_view:
+            self.show_files(*self.file_view)
 
     def reset_search(self, entry):
-        if not self.busy and not entry.get_text().strip():
+        if entry is self.query and not self.working and not entry.get_text().strip():
             self.repositories(hub.search(''))
 
     def search(self):
@@ -491,6 +603,7 @@ class ModelsPage:
                  'Could not reach Hugging Face. Check your connection and try again.')
 
     def repositories(self, repos):
+        self.file_view = None
         clear(self.results)
         self.results.append(section(tr('Hugging Face results' if self.query.get_text().strip() else 'Featured models')))
         if not repos:
@@ -510,6 +623,7 @@ class ModelsPage:
                  'Could not reach Hugging Face. Check your connection and try again.')
 
     def show_files(self, repo, items):
+        self.file_view = (repo, items)
         clear(self.results)
         self.results.append(section(repo, button('Back', self.search)))
         best = hub.recommended(items, self.memory)
@@ -522,11 +636,15 @@ class ModelsPage:
             detail = GLib.format_size(item.size)
             if item == best:
                 detail += ' · ' + tr('Recommended for this device')
+            if item.digest in self.partial_digests or (self.transfer and item.digest == self.transfer.digest):
+                continue
             if models.downloaded(item, self.items):
                 actions = [button('My Models', lambda: self.mine.set_active(True))]
                 detail += ' · ' + tr('Downloaded')
             else:
-                actions = [primary('Resume' if item.offset else 'Download', lambda f=item: self.start(f))]
+                download = primary('Resume' if item.offset else 'Download', lambda f=item: self.start(f))
+                download.set_sensitive(self.transfer is None)
+                actions = [download]
             self.results.append(self.row(item.name, detail, actions, 'text-x-generic-symbolic'))
 
     def discard(self, item):
@@ -535,13 +653,63 @@ class ModelsPage:
         except OSError:
             self.status(tr('Download folder unavailable. Reconnect the drive or choose another folder.'))
             return
-        self.show_center()
+        self.update_downloads()
+
+    def activity_changed(self, active):
+        for spinner in (self.spinner, self.nav_spinner):
+            spinner.set_visible(active)
+            spinner.set_spinning(active)
+        self.nav_icon.set_visible(not active)
+        self.activity.set_visible(active)
+        for action in (getattr(self, 'import_button', None), getattr(self, 'move_button', None)):
+            if action:
+                action.set_sensitive(not active)
+        self.update_downloads()
 
     def start(self, item):
-        # The transfer and import use the same path even after a folder change.
+        if self.busy:
+            return
+        self.transfer = item
+        self.stop = threading.Event()
+        self.cancelled = False
+        self.activity.set_tooltip_text(item.name)
+        self.activity.set_text(f'{item.offset / item.size:.0%}')
+        self.activity_changed(True)
+        clear(self.transfer_panel)
+        self.transfer_panel.set_visible(self.center.get_active())
+        box = card()
+        self.transfer_panel.append(box)
+        self.progress = Gtk.ProgressBar()
+        self.progress.add_css_class('config-meter')
+        self.progress.set_fraction(item.offset / item.size)
+        self.details = copy(tr('Connecting…'))
+
+        def pause(cancel=False):
+            self.cancelled = cancel
+            self.stop.set()
+            self.pause.set_sensitive(False)
+            self.cancel.set_sensitive(False)
+            self.details.set_text(tr('Cancelling…' if cancel else 'Pausing…'))
+
+        self.pause = button('Pause', pause)
+        self.cancel = button('Cancel', lambda: pause(True))
+        row = Gtk.Box(spacing=8)
+        labels = column(3)
+        labels.set_hexpand(True)
+        labels.append(copy(item.name, 'infinity-setting-name'))
+        labels.append(self.details)
+        row.append(labels)
+        row.append(self.pause)
+        row.append(self.cancel)
+        box.append(row)
+        box.append(self.progress)
+
         def report(done, total, speed):
             def render():
+                if not self.alive or self.transfer is not item or self.stop.is_set():
+                    return
                 self.progress.set_fraction(done / total)
+                self.activity.set_text(f'{done / total:.0%}' if speed else tr('Verifying…'))
                 text = f'{done / total:.1%} · {GLib.format_size(done)} / {GLib.format_size(total)}'
                 if speed:
                     seconds = int((total - done) / speed)
@@ -550,7 +718,6 @@ class ModelsPage:
                 else:
                     text += ' · ' + tr('Verifying…')
                 self.details.set_text(text)
-                return False
             GLib.idle_add(render)
 
         def transfer():
@@ -562,26 +729,65 @@ class ModelsPage:
                     need += item.size - item.offset
                 if need > free:
                     raise OSError(28, 'Not enough space')
-            try:
-                hub.download(item, self.stop, report)
-            except Exception:
-                if self.cancelled:
-                    item.discard()
-                    raise hub.Paused()
-                raise
+            hub.download(item, self.stop, report)
 
-        def downloaded(_):
-            # Handle any final Pause/Cancel click on the GTK thread before
-            # starting the irreversible import and removing the transfer UI.
-            if self.stop.is_set():
-                if self.cancelled:
-                    self.discard(item)
-                else:
-                    self.show_center()
-                    self.status(tr('Paused. You can resume this download later.'))
+        def downloaded(_, exc):
+            if not self.alive:
                 return
-            self.job(lambda: models.add(item.path, item), lambda _: self.mine.set_active(True),
-                     'Importing into Ollama…', failure, refresh_center=True)
+            if self.stop.is_set() or isinstance(exc, hub.Paused):
+                if self.cancelled and item.manifest.exists():
+                    try:
+                        item.discard()
+                    except OSError as error:
+                        self.end_transfer(error)
+                        return
+                self.end_transfer(hub.Paused())
+            elif exc:
+                self.end_transfer(exc)
+            else:
+                # The user may be launching or tuning an existing model.
+                # Serialize the Ollama import after that operation.
+                self.pause.set_visible(False)
+                self.cancel.set_visible(False)
+                self.details.set_text(tr('Waiting to import…'))
+                self.pending_import = item
+                if not self.working:
+                    self.begin_import()
+        background(transfer, downloaded)
 
-        failure = 'Download or import failed. Check your connection and Ollama compatibility.'
-        self.job(transfer, downloaded, item.name, failure, transfer=True)
+    def begin_import(self):
+        item = self.pending_import
+        self.pending_import = None
+        self.activity.set_text(tr('Importing…'))
+        self.details.set_text(tr('Importing into Ollama…'))
+
+        def add():
+            models.add(item.path, item)
+            return self.read_inventory(), models.storage()
+
+        def complete(result):
+            snapshot, self.storage = result
+            self.end_transfer()
+            self.render_inventory(snapshot)
+            self.new.set_visible(self.center.get_active())
+
+        self.job(add, complete, '', on_error=self.end_transfer)
+
+    def end_transfer(self, exc=None):
+        self.transfer = None
+        self.activity_changed(False)
+        clear(self.transfer_panel)
+        if exc:
+            message = 'Download or import failed. Check your connection and Ollama compatibility.'
+            if isinstance(exc, hub.Paused):
+                message = 'Download cancelled.' if self.cancelled else 'Paused. You can resume this download later.'
+            elif isinstance(exc, (PermissionError, FileNotFoundError)):
+                message = 'Download folder unavailable. Reconnect the drive or choose another folder.'
+            elif isinstance(exc, OSError) and exc.errno == 28:
+                message = 'Not enough free disk space.'
+            self.transfer_panel.append(copy(tr(message)))
+            if not isinstance(exc, hub.Paused) and not self.center.get_active():
+                self.activity.set_text(tr('Failed'))
+                self.activity.set_tooltip_text(tr(message))
+                self.activity.set_visible(True)
+        self.transfer_panel.set_visible(bool(exc) and self.center.get_active())
