@@ -1,6 +1,7 @@
 // One Cairo contour avoids St's per-side border joins changing the lower arcs.
 export function paintDockOutline(cr, width, height, radius = 0, thickness = 0, light = false, scale = 1) {
-    const highlight = 1.75 * scale;
+    // The light rim follows the whole edge, without the dark theme's top stripe.
+    const highlight = light ? 0 : 1.75 * scale;
     const stroke = Math.max(0, thickness * scale);
     const inset = Math.max(stroke, highlight) / 2;
     const w = width - inset * 2, h = height - inset * 2;
@@ -21,17 +22,17 @@ export function paintDockOutline(cr, width, height, radius = 0, thickness = 0, l
     };
     if (stroke > 0) {
         contour();
-        cr.setSourceRGBA(...(light ? [1, 1, 1, .65] : [.87, .80, 1, .32]));
+        cr.setSourceRGBA(...(light ? [62 / 255, 43 / 255, 90 / 255, .30] : [.87, .80, 1, .32]));
         cr.setLineWidth(stroke);
         cr.stroke();
     }
+    if (light) return;
     // Keep the heavier top highlight wholly outside the lower corner region.
     cr.save();
     cr.rectangle(0, 0, width, Math.min(highlight * 1.5, height / 2));
     cr.clip();
     contour();
-    cr.setSourceRGBA(...(light ? [70 / 255, 40 / 255, 100 / 255, .35]
-        : [218 / 255, 199 / 255, 1, .12]));
+    cr.setSourceRGBA(218 / 255, 199 / 255, 1, .12);
     cr.setLineWidth(highlight);
     cr.stroke();
     cr.restore();

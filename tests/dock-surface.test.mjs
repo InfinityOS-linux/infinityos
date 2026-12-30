@@ -20,13 +20,13 @@ test('dock copies the same panel tint layers and effective alpha in paint order'
     ]);
 });
 
-test('modern Cogl colors are supported and the dock fallback stays transparent in both themes', () => {
+test('modern Cogl colors, transparent dark fallback and opaque light fallback', () => {
     const panel = {...actor('panel', {get_red: () => .1, get_green: () => .2, get_blue: () => .3, get_alpha: () => .4}),
         get_children: () => []};
     assert.deepEqual(dockSurfaceLayers(panel, false, true), [[.1, .2, .3, .4]]);
     assert.deepEqual(dockSurfaceLayers(panel, false, false), [[0, 0, 0, 0]]);
-    assert.deepEqual(dockSurfaceLayers(panel, true, true), [[226 / 255, 222 / 255, 233 / 255, .42]]);
-    assert.deepEqual(dockSurfaceLayers(panel, true, false), [[0, 0, 0, 0]]);
+    assert.deepEqual(dockSurfaceLayers(panel, true, true), [[250 / 255, 249 / 255, 254 / 255, .50]]);
+    assert.deepEqual(dockSurfaceLayers(panel, true, false), [[250 / 255, 249 / 255, 254 / 255, 1]]);
 });
 
 for (const scale of [1, 1.25, 2]) {
@@ -50,5 +50,5 @@ test('dark dock keeps the blurred backdrop when a stale light overlay survives a
     const panel = {...actor('panel', clear), get_children: () => [stale, dim]};
     assert.deepEqual(dockSurfaceLayers(panel, false, true),
         [[0, 0, 0, 0], [32 / 255, 24 / 255, 41 / 255, .2]]);
-    assert.deepEqual(dockSurfaceLayers(panel, true, true), [[226 / 255, 222 / 255, 233 / 255, .42]]);
+    assert.deepEqual(dockSurfaceLayers(panel, true, true), [[250 / 255, 249 / 255, 254 / 255, .50]]);
 });

@@ -744,16 +744,16 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 .popup-menu .popup-menu-content {
   padding: 4px;
   margin: 0 3px 14px;
-  background-color: rgba(232, 228, 239, 0.96);
+  background-color: rgba(251, 250, 254, 0.98);
   border-radius: 18px;
   border: none;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 5px 15px rgba(42, 28, 68, 0.22);
 }
 
 .popup-menu .popup-menu-item {
   spacing: 4px;
   padding: 4px 8px;
-  color: rgba(0, 0, 0, 0.87) !important;
+  color: #302d3b !important;
   background-color: transparent;
   transition-duration: 100ms;
   border-radius: 12px;
@@ -1730,7 +1730,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .quick-toggle, .quick-toggle-has-menu {
-  border-radius: 9999px;
+  border-radius: 14px;
   min-width: 10.5em;
   max-width: 10.5em;
   min-height: 34px;
@@ -1738,31 +1738,31 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .quick-toggle {
-  background-color: rgba(0, 0, 0, 0.06) !important;
+  background-color: #efedf4 !important;
   /* Move padding into the box; this is to allow menu arrows
      to extend to the border */
 }
 
 .quick-toggle:hover {
-  background-color: rgba(0, 0, 0, 0.12) !important;
+  background-color: #e4dfef !important;
 }
 
 .quick-toggle:active {
-  background-color: rgba(0, 0, 0, 0.24) !important;
+  background-color: #d8cfe8 !important;
 }
 
 .quick-toggle:checked {
-  background-color: #40368D !important;
+  background-color: #7150ab !important;
   color: white !important;
 }
 
 .quick-toggle:checked:hover {
-  background-color: #493DAE !important;
+  background-color: #65439e !important;
   color: white !important;
 }
 
 .quick-toggle:checked:active {
-  background-color: #5246BE !important;
+  background-color: #56358e !important;
   color: white !important;
 }
 
@@ -1805,7 +1805,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .quick-toggle-has-menu .quick-toggle:ltr {
-  border-radius: 9999px 0 0 9999px;
+  border-radius: 14px 0 0 14px;
 }
 
 .quick-toggle-has-menu .quick-toggle:ltr > StBoxLayout {
@@ -1813,7 +1813,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .quick-toggle-has-menu .quick-toggle:rtl {
-  border-radius: 0 9999px 9999px 0;
+  border-radius: 0 14px 14px 0;
 }
 
 .quick-toggle-has-menu .quick-toggle:rtr > StBoxLayout {
@@ -1821,54 +1821,62 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .quick-toggle-has-menu .quick-toggle:ltr:last-child {
-  border-radius: 9999px;
+  border-radius: 14px;
 }
 
 .quick-toggle-has-menu .quick-toggle:rtl:last-child {
-  border-radius: 9999px;
+  border-radius: 14px;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button {
-  background-color: rgba(0, 0, 0, 0.09) !important;
+  background-color: #e8e4f0 !important;
   padding: 4px 7px;
   border: none !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:hover {
-  background-color: rgba(0, 0, 0, 0.16) !important;
+  background-color: #ddd6ea !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:active {
-  background-color: rgba(0, 0, 0, 0.26) !important;
+  background-color: #d1c5e3 !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:checked {
-  background-color: #453AA5 !important;
+  background-color: #6847a2 !important;
   color: white !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:checked:hover {
-  background-color: #4D41B8 !important;
+  background-color: #5d3d97 !important;
   color: white !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:checked:active {
-  background-color: #5B50C2 !important;
+  background-color: #503083 !important;
   color: white !important;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:ltr {
-  border-radius: 0 9999px 9999px 0;
+  border-radius: 0 14px 14px 0;
 }
 
 .quick-toggle-has-menu .quick-toggle-menu-button:rtl {
-  border-radius: 9999px 0 0 9999px;
+  border-radius: 14px 0 0 14px;
 }
 
 .quick-toggle-has-menu .quick-toggle-separator {
   width: 0px;
   opacity: 0;
   visibility: hidden;
+}
+
+.quick-slider .slider {
+  -barlevel-height: 5px;
+  -barlevel-background-color: #e3dfeb;
+  -barlevel-active-background-color: #8060ba;
+  -slider-handle-radius: 7px;
+  color: #7150ab;
 }
 
 .quick-slider > StBoxLayout {
@@ -2782,20 +2790,21 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 /* Top Bar */
 #panel {
   font-weight: bold;
-  color: #585560;
+  color: #302d3b;
   font-feature-settings: "tnum";
   padding: 0 !important;
   transition-duration: 250ms;
   height: 30px;
   border: none;
-  box-shadow: none;
-  background-color: rgba(250, 247, 255, 0.88);
+  box-shadow: 0 1px 3px rgba(49, 33, 75, 0.16);
+  background-color: rgba(251, 250, 254, 0.96);
   margin: 0;
   border-radius: 0;
 }
 
 #panel.unlock-screen, #panel.login-screen, #panel:overview {
   background-color: transparent;
+  box-shadow: none;
 }
 
 #panel.unlock-screen .panel-corner, #panel.login-screen .panel-corner, #panel:overview .panel-corner {
@@ -2804,7 +2813,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 
 #panel .panel-corner {
   -panel-corner-radius: 0;
-  -panel-corner-background-color: rgba(250, 247, 255, 0.88);
+  -panel-corner-background-color: rgba(251, 250, 254, 0.96);
   -panel-corner-border-width: 0;
   -panel-corner-border-color: transparent;
   -panel-corner-opacity: 1;
@@ -2823,12 +2832,12 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   border-radius: 9999px;
   min-width: 8px;
   min-height: 8px;
-  background-color: #585560;
+  background-color: #302d3b;
 }
 
 #panel .panel-button {
   font-weight: bold;
-  color: #585560;
+  color: #302d3b;
   -natural-hpadding: 7px;
   -minimum-hpadding: 7px;
   transition-duration: 150ms;
@@ -2840,7 +2849,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 #panel .panel-button *,
 #panel .system-status-icon,
 #panel .app-menu-icon {
-  color: #585560;
+  color: #302d3b;
 }
 
 #panel .panel-button.clock-display {
@@ -5336,10 +5345,13 @@ StWidget.focused .app-grid-running-dot {
 
 /* Translucent only while Blur My Shell supplies the menu backdrop. */
 .bms-popup-surface-light .modal-dialog.prompt-dialog,
-.bms-popup-surface-light .popup-menu .popup-menu-content,
 .bms-popup-surface-light .candidate-popup-content,
 .bms-popup-surface-light .switcher-list,
 .bms-popup-surface-light .quick-toggle-menu,
 .bms-popup-surface-light .quick-toggle-menu:insensitive {
   background-color: rgba(226, 222, 233, 0.82);
+}
+
+.bms-popup-surface-light .popup-menu .popup-menu-content {
+  background-color: rgba(251, 250, 254, 0.88);
 }

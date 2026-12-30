@@ -1193,9 +1193,10 @@ export default class Dash2DockLiteExt extends Extension {
 
     // icons-shadow
     if (this.icon_shadow) {
-      styles.push(
-        '#d2daIcon, #DockItemList StIcon {icon-shadow: rgba(0, 0, 0, 0.32) 0 2px 6px;}'
-      );
+      const shadow = this.adaptive_background && !this.panel_mode && this._lightIndicator
+        ? 'rgba(43, 29, 69, 0.18) 0 2px 3px'
+        : 'rgba(0, 0, 0, 0.32) 0 2px 6px';
+      styles.push(`#d2daIcon, #DockItemList StIcon {icon-shadow: ${shadow};}`);
       // styles.push(
       //   '#dash StIcon:hover, #DockItemList StIcon:hover {icon-shadow: rgba(0, 0, 0, 0.24) 0 2px 8px;}'
       // );
@@ -1313,14 +1314,17 @@ export default class Dash2DockLiteExt extends Extension {
     }
 
     if (this.separator_thickness) {
-      let separatorColor = this.adaptive_background && this._getPreferredColorScheme() === 'light'
-        ? [0.12, 0.10, 0.16, 0.6]
+      let separatorColor = this.adaptive_background && this._lightIndicator
+        ? (this.panel_mode ? [0.12, 0.10, 0.16, 0.6] : [0.26, 0.19, 0.36, 0.3])
         : this.separator_color;
       let rgba = this._style.rgba(separatorColor);
       styles.push(`#dashtodockContainer .infinity-dock-divider { background-color: rgba(${rgba}); }`);
     }
 
     this._style.build('custom-d2dl', styles);
+    // A stationary dock may receive no animation frames during a theme change.
+    for (const dock of this.docks)
+      dock._background.syncAppearance(this);
   }
 
   _updateBorderStyle() {

@@ -8,9 +8,9 @@ function rgba(actor) {
 }
 
 export function dockSurfaceLayers(panel, light, blurReady) {
+    // Keep the light dock legible even before the blur is ready or when disabled.
+    if (light) return [[250 / 255, 249 / 255, 254 / 255, blurReady ? .50 : 1]];
     if (!blurReady) return [[0, 0, 0, 0]];
-    // Keep the desktop menu hue with a lighter tint over the dock's live blur.
-    if (light) return [[226 / 255, 222 / 255, 233 / 255, 0.42]];
     const layers = [rgba(panel)];
     for (const actor of panel.get_children()) {
         if (!PANEL_LAYERS.has(actor.name) || !actor.visible) continue;

@@ -362,7 +362,7 @@ export const DockBackground = GObject.registerClass(
           paintDockSurface(cr, width, height, ext.computed_border_radius, layers,
             St.ThemeContext.get_for_stage(global.stage).scale_factor);
           paintDockOutline(cr, width, height, ext.computed_border_radius,
-            ext.border_thickness, ext._getPreferredColorScheme() === 'light',
+            ext.border_thickness, light,
             St.ThemeContext.get_for_stage(global.stage).scale_factor);
         } finally { cr.$dispose(); }
       });
@@ -380,18 +380,46 @@ export const DockBackground = GObject.registerClass(
       this.connect('destroy', () => {
         if (this._surfaceTimer) GLib.Source.remove(this._surfaceTimer);
         this._surfaceTimer = 0;
+        this._shadow?.destroy();
       });
     }
 
-    update(params) {
-      this._dock = params.dock;
-      const ext = params.dock.extension;
+    _syncShadow(ext) {
+      // St.DrawingArea paints its own content, so a CSS shadow on it has no
+      // silhouette. A non-reactive sibling follows the pill, including zoom.
+      if (!ext.adaptive_background || ext.panel_mode || ext._getPreferredColorScheme() !== 'light') {
+        this._shadow?.destroy();
+        this._shadow = null;
+        return;
+      }
+      if (!this._shadow) {
+        this._shadow = new St.Widget({reactive: false});
+        this._shadow.connect('destroy', () => { this._shadow = null; });
+        this._shadow.add_constraint(new Clutter.BindConstraint({
+          source: this, coordinate: Clutter.BindCoordinate.ALL,
+        }));
+        for (const prop of ['opacity', 'visible'])
+          this.bind_property(prop, this._shadow, prop, GObject.BindingFlags.SYNC_CREATE);
+        this.get_parent().insert_child_below(this._shadow, this);
+      }
+      this._shadow.style = `border-radius: ${ext.computed_border_radius}px;
+        background-color: rgba(250, 249, 254, 0.80);
+        box-shadow: 0 4px 12px rgba(41, 24, 68, 0.30);`;
+    }
+
+    syncAppearance(ext) {
       const signature = [ext.adaptive_background, ext.panel_mode, ext.computed_border_radius,
         ext.border_thickness, ext._getPreferredColorScheme()].join(':');
       if (signature !== this._outlineSignature) {
         this._outlineSignature = signature;
+        this._syncShadow(ext);
         this.queue_repaint();
       }
+    }
+
+    update(params) {
+      this._dock = params.dock;
+      this.syncAppearance(params.dock.extension);
       let {
         first,
         last,

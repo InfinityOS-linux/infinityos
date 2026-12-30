@@ -768,7 +768,7 @@ export default class Smoke extends Extension {
                         await wait();
                         const color = menu.box.get_theme_node().get_background_color();
                         const surface = popups.surfaces.get(menu.box);
-                        check(color.red === tint && color.alpha < 240, `${variant} menu material: ${color.to_string()}`);
+                        check(color.red === (variant === 'Light' ? 251 : tint) && color.alpha < 240, `${variant} menu material: ${color.to_string()}`);
                         check(surface?.blur_actor?.mapped && surface.pipeline.effect.get_actor() === surface.blur_actor,
                             'menu backdrop is missing a mapped native blur effect');
                         if (variant === 'Light') {
@@ -981,6 +981,34 @@ export default class Smoke extends Extension {
             Main.layoutManager.removeChrome(dockOutline); dockOutline.destroy();
         }});
         dockOutline.queue_repaint();
+        // Inspect the native shadow outside the drawing area on a white wallpaper.
+        const white = new St.Widget({x: 400, y: 300, width: 480, height: 150,
+            style: 'background-color: white;'});
+        Main.layoutManager.addTopChrome(white);
+        try {
+            const sample = new DockBackground({x: 30, y: 30, width: 420, height: 72});
+            white.add_child(sample);
+            const ext = {...dockOutline._dock.extension};
+            sample._dock = {extension: ext};
+            for (const scheme of ['light', 'dark']) {
+                ext._getPreferredColorScheme = () => scheme;
+                sample.syncAppearance(ext);
+                await wait();
+                const image = await stageImage();
+                const pixels = image.get_pixels();
+                const red = y => pixels[y * image.rowstride + 640 * image.n_channels];
+                if (scheme === 'light') {
+                    check(red(360) >= 245 && red(360) < 255, 'light dock needs a pearl fill without blur');
+                    check(red(401) < 225 && red(405) < 247 && red(405) < red(432),
+                        `light dock rim or shadow missing: ${red(401)} / ${red(405)} / ${red(432)}`);
+                } else {
+                    check(red(360) === 255 && red(405) === 255, 'light surface survived switching to dark');
+                }
+            }
+        } finally {
+            Main.layoutManager.removeChrome(white);
+            white.destroy();
+        }
         const dashboard = new AppDashboard();
         this._objects.push({disable: () => dashboard.destroy()});
         const preview = new St.Widget({width: 240, height: 150,

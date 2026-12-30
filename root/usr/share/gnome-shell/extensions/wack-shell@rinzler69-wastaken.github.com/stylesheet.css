@@ -29,13 +29,13 @@
 #panel.light-contrast *,
 #panel.light-contrast .panel-button,
 #panel.light-contrast .panel-button * {
-  color: #585560 !important;
+  color: #302d3b !important;
 }
 
 #panel.light-contrast .system-status-icon,
 #panel.light-contrast .app-menu-icon,
 #panel.light-contrast .popup-menu-arrow {
-  color: #585560 !important;
+  color: #302d3b !important;
 }
 
 .workspace-dot {
@@ -45,12 +45,12 @@
 
 #panel.light-contrast .workspace-dot {
   border-radius: 999px;
-  background-color: #585560 !important;
+  background-color: #302d3b !important;
 }
 
 #panel.light-contrast .panel-button:hover,
 #panel.light-contrast .panel-button:hover.clock-display .clock {
-  box-shadow: inset 0 0 0 1000px rgba(0, 0, 0, 0.08) !important;
+  box-shadow: inset 0 0 0 1000px rgba(69, 49, 101, 0.07) !important;
 }
 
 #panel.light-contrast .panel-button:active,
@@ -59,7 +59,7 @@
 #panel.light-contrast .panel-button:active.clock-display .clock,
 #panel.light-contrast .panel-button:focus.clock-display .clock,
 #panel.light-contrast .panel-button:checked.clock-display .clock {
-  box-shadow: inset 0 0 0 1000px rgba(0, 0, 0, 0.16) !important;
+  box-shadow: inset 0 0 0 1000px rgba(69, 49, 101, 0.12) !important;
 }
 
 #panel,
@@ -273,7 +273,7 @@
   background-color: rgba(7, 6, 12, 0.44);
 }
 .bms-popup-surface-light .popup-menu .popup-menu-content.infinity-clock-light {
-  background-color: rgba(226, 222, 233, 0.72);
+  background-color: rgba(251, 250, 254, 0.72);
 }
 .popup-menu .infinity-clock #calendarArea {
   padding: 16px 18px !important;

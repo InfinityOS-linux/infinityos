@@ -923,7 +923,7 @@ export default class VibrancyManager {
         if (bmsConflict) {
             targetClass = useVenturaLight ? 'panel-ventura-light' : 'panel-bigsur';
             this._panelBackdropOverlayTint = isDark ? null :
-                (useVenturaLight ? 'rgba(250, 247, 255, 0.96)' : 'rgba(44, 30, 64, 0.82)');
+                (useVenturaLight ? 'rgba(251, 250, 254, 0.96)' : 'rgba(44, 30, 64, 0.82)');
             if (useVenturaLight)
                 panelCSS = 'background-color: transparent !important;';
         } else if (isOverview || isLockscreen) {
@@ -931,7 +931,7 @@ export default class VibrancyManager {
         } else if (useVenturaLight) {
             targetClass = 'panel-ventura-light';
             panelCSS = 'background-color: transparent !important;';
-            this._panelBackdropOverlayTint = 'rgba(250, 247, 255, 0.96)';
+            this._panelBackdropOverlayTint = 'rgba(251, 250, 254, 0.96)';
         } else {
             targetClass = 'panel-bigsur';
             panelCSS = isDark ? 'background-color: transparent !important;' :

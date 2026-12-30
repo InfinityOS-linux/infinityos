@@ -56,3 +56,53 @@
     background-color: #1c1922;
   }
 }
+
+/* Light Files windows only. Preserve the compositor blur and the user's
+ * high-contrast, tiled and fullscreen window decorations. */
+@media (prefers-color-scheme: light) and (prefers-contrast: no-preference) {
+  window.nautilus-window.background.csd,
+  window.nautilus-window.background.csd:backdrop {
+    --infinity-files-sidebar: rgba(244, 242, 249, 0.91);
+  }
+
+  window.nautilus-window.csd:not(.solid-csd):not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-bottom):not(.tiled-left):not(.tiled-right) {
+    box-shadow: 0 0 0 1px rgba(54, 36, 76, 0.15),
+                0 3px 9px -2px rgba(48, 35, 74, 0.14),
+                0 15px 34px -7px rgba(48, 32, 76, 0.21);
+  }
+
+  .nautilus-window .content-pane,
+  .nautilus-window .content-pane:backdrop,
+  .nautilus-window .content-pane .nautilus-grid-view,
+  .nautilus-window .content-pane .nautilus-list-view,
+  .nautilus-window .content-pane headerbar {
+    background-color: #fff;
+    color: #302d3b;
+  }
+
+  .nautilus-window #NautilusPathBar,
+  .nautilus-window .nautilus-pathbar {
+    background-color: #f2f1f5;
+    border-radius: 9px;
+  }
+
+  /* Replace Orchis' tab image without shifting the selected row's icon. */
+  .nautilus-window .sidebar-pane list.navigation-sidebar > row.activatable:selected > revealer.sidebar-revealer {
+    padding: 0;
+  }
+
+  window.nautilus-window.background.csd .sidebar-pane list.navigation-sidebar > row.activatable:selected > revealer > box {
+    margin: 10px 8px 10px 0;
+    padding: 0 12px;
+    border-image: none;
+    border-radius: 8px;
+    background-color: #e4daf7;
+  }
+
+  window.nautilus-window.background.csd .sidebar-pane list.navigation-sidebar > row.activatable:selected label,
+  window.nautilus-window.background.csd .sidebar-pane list.navigation-sidebar > row.activatable:selected image {
+    color: #4d307c;
+    margin-left: 0;
+    min-height: 34px;
+  }
+}
