@@ -484,6 +484,53 @@ export default class Smoke extends Extension {
             await toggleGame();
             check(!overlay._panel && !overlay._hud && !overlay._closing && !overlay._floating,
                 'floating GameHub failed to dismiss cleanly');
+            const game = Gio.Subprocess.new(['python3', this.dir.get_child('game-client.py').get_path()],
+                Gio.SubprocessFlags.NONE);
+            const pointer = global.stage.get_context().get_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            const checkLayer = actor => {
+                const stack = Main.uiGroup.get_children();
+                check(actor?.mapped && stack.indexOf(actor) > stack.indexOf(global.top_window_group) &&
+                    stack.indexOf(actor) < stack.indexOf(Main.layoutManager.modalDialogGroup),
+                    'pin must stay above game surfaces and below system dialogs');
+            };
+            try {
+                for (let i = 0; i < 50 && global.display.focus_window?.get_title() !== 'Game smoke'; i++)
+                    await wait(100);
+                const win = global.display.focus_window;
+                check(win?.get_title() === 'Game smoke' && win.is_fullscreen(), 'fullscreen game did not map');
+                await toggleGame();
+                overlay._pin.emit('clicked', 1);
+                await wait();
+                checkLayer(overlay._hud);
+                await toggleGame();
+                overlay._pinFull.emit('clicked', 1);
+                win.unmake_fullscreen();
+                await wait();
+                checkLayer(overlay._root);
+                win.make_fullscreen();
+                await wait();
+                checkLayer(overlay._root);
+                const [x, y] = overlay._motion.layer.get_transformed_position();
+                pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + 50, y + 50);
+                await wait(100);
+                for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED])
+                    pointer.notify_button(GLib.get_monotonic_time(), 1, state);
+                await wait();
+                check(win.get_title() === 'Game clicked' && global.display.focus_window === win,
+                    'pinned GameHub intercepted a fullscreen game click');
+                Main.overview.show();
+                await wait();
+                check(!overlay._root?.mapped, 'pinned panel was visible over the overview');
+                Main.overview.hide();
+                await wait();
+                checkLayer(overlay._root);
+                await toggleGame();
+            } finally {
+                pointer.run_dispose();
+                game.force_exit();
+                await wait();
+            }
         } finally {
             overlay.destroy();
         }

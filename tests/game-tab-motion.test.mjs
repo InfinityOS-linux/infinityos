@@ -69,13 +69,26 @@ test('reduced motion keeps loading hints visible and skips the entrance', () => 
 
 test('Pin releases the grab and controller, keeps the live panel, and closes without another wave', () => {
     const calls = [];
-    const root = {destroy: () => calls.push('destroy')};
+    const events = {};
+    const top = {};
+    const root = {
+        mapped: true,
+        connect(name, callback) { events[name] = callback; },
+        destroy() { events.destroy(); calls.push('destroy'); },
+    };
     const Overlay = vm.runInNewContext(source + '\nGameOverlay', {
         unbound: {}, motionEnabled: () => true,
+        global: {top_window_group: top, compositor: {
+            disable_unredirect: () => calls.push('hold'),
+            enable_unredirect: () => calls.push('release'),
+        }},
         Main: {
             popModal: () => calls.push('pop'),
-            layoutManager: {removeChrome: a => assert.equal(a, root)},
-            uiGroup: {insert_child_below: a => assert.equal(a, root)},
+            layoutManager: {untrackChrome: a => assert.equal(a, root)},
+            uiGroup: {set_child_above_sibling(a, sibling) {
+                assert.equal(a, root);
+                assert.equal(sibling, top);
+            }},
         },
         Shell: {util_set_hidden_from_pick: (a, v) => { assert.equal(a, root); assert.ok(v); }},
     });
@@ -90,7 +103,35 @@ test('Pin releases the grab and controller, keeps the live panel, and closes wit
     overlay._pinPanel();
     assert.equal(overlay._timer, 123);
     assert.ok(overlay._panel && overlay._floating && !overlay._pinned && !overlay._grab);
+    for (const mapped of [true, false, false, true]) {
+        root.mapped = mapped;
+        events['notify::mapped']();
+    }
     overlay.toggle();
-    assert.deepEqual(calls, ['pad', 'pin', 'pop', 'destroy', 'stop']);
+    assert.deepEqual(calls, ['pad', 'pin', 'hold', 'pop', 'release', 'hold', 'release', 'destroy', 'stop']);
     assert.ok(!overlay._panel && !overlay._floating);
+});
+
+test('resolution changes reflow both pins on the game monitor without taking a new grab', () => {
+    const monitor = {index: 1, x: 1920, y: 0, width: 1280, height: 720};
+    const layoutManager = {monitors: [{index: 0}, monitor]};
+    const Overlay = vm.runInNewContext(source + '\nGameOverlay', {
+        unbound: {}, Main: {layoutManager}, displayMode() {},
+    });
+    const calls = [];
+    const overlay = Object.assign(Object.create(Overlay.prototype), {
+        _floating: true, _motion: {}, _window: {get_monitor: () => 1},
+        _root: {
+            set_position: (x, y) => calls.push([x, y]),
+            set_size: (w, h) => calls.push([w, h]),
+        },
+        _layout: () => calls.push('panel'), _syncHud: () => calls.push('mini'),
+    });
+    overlay._monitorsChanged();
+    assert.equal(overlay._monitor, monitor);
+    assert.equal(overlay._motion.monitor, monitor);
+    overlay._floating = false;
+    overlay._pinned = true;
+    overlay._monitorsChanged();
+    assert.deepEqual(calls, [[1920, 0], [1280, 720], 'panel', 'mini']);
 });

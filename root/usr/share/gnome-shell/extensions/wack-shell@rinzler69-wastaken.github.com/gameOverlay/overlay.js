@@ -81,6 +81,27 @@ function chrome(actor) {
     return actor;
 }
 
+// A pin is no longer modal. Keep it above both window groups, but below
+// Shell dialogs, and let even newly added reactive children pass input through.
+function pinAboveGames(actor) {
+    Shell.util_set_hidden_from_pick(actor, true);
+    Main.layoutManager.untrackChrome(actor);
+    Main.uiGroup.set_child_above_sibling(actor, global.top_window_group);
+
+    // popModal releases Shell's own unredirect inhibitor. Hold one only
+    // while this pin is mapped so a fullscreen surface cannot bypass it.
+    let held = false;
+    const sync = mapped => {
+        if (mapped === held) return;
+        held = mapped;
+        if (held) global.compositor.disable_unredirect();
+        else global.compositor.enable_unredirect();
+    };
+    actor.connect('notify::mapped', () => sync(actor.mapped));
+    actor.connect('destroy', () => sync(false));
+    sync(actor.mapped);
+}
+
 function reading(label, sample, key) {
     if (key === 'pad') {
         const pads = sample.pads ?? [];
@@ -130,19 +151,46 @@ export class GameOverlay {
         Main.sessionMode.connectObject('updated', () => {
             if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter) this._reset();
         }, this);
-        Main.layoutManager.connectObject('monitors-changed', () => this._reset(), this);
+        Main.layoutManager.screenShieldGroup.connectObject('notify::visible', shield => {
+            if (shield.visible) this._reset();
+        }, this);
+        Main.layoutManager.connectObject('monitors-changed', () => this._monitorsChanged(), this);
         Main.overview.connectObject('showing', () => {
             this._sessions.release();
-            this.close(false);
+            if (this._floating) this._root.hide();
+            else this.close(false);
             this._hud?.hide();
             this._watchMic(false);
         }, this);
         Main.overview.connectObject('hidden', () => {
+            if (this._floating) this._root.show();
             if (!this._panel && this._hud) {
                 this._hud.show();
                 this._watchMic(true);
             }
         }, this);
+    }
+
+    _monitorsChanged() {
+        // A game can switch resolution without changing the target window.
+        if (!this._floating && !(this._pinned && !this._panel)) return this._reset();
+        const index = this._window?.get_monitor() ?? this._monitor.index;
+        const m = Main.layoutManager.monitors[index] ?? Main.layoutManager.primaryMonitor;
+        if (!m) return this._reset();
+        this._setMonitor(m);
+        if (!this._floating) return this._syncHud();
+        this._root.set_position(m.x, m.y);
+        this._root.set_size(m.width, m.height);
+        this._motion.monitor = m;
+        this._layout();
+    }
+
+    _setMonitor(m) {
+        this._monitor = m;
+        this._display = null;
+        displayMode(m, mode => {
+            if (this._monitor === m && !this._dead) this._display = mode;
+        });
     }
 
     _reset() {
@@ -163,7 +211,7 @@ export class GameOverlay {
         this._sessions.destroy();
         this._bindings.destroy();
         Main.wm.removeKeybinding(KEY);
-        for (const obj of [Main.layoutManager, Main.sessionMode, Main.overview])
+        for (const obj of [Main.layoutManager, Main.layoutManager.screenShieldGroup, Main.sessionMode, Main.overview])
             obj.disconnectObject(this);
     }
 
@@ -218,18 +266,14 @@ export class GameOverlay {
 
     open() {
         if (this._dead || this._panel || Main.sessionMode.isLocked ||
-            Main.sessionMode.isGreeter || Main.overview.visible) return;
+            Main.sessionMode.isGreeter || Main.layoutManager.screenShieldGroup.visible || Main.overview.visible) return;
         this._sessions.release();
         this._endExit();
         const win = global.display.focus_window;
         const index = win?.get_monitor() ?? global.display.get_current_monitor();
-        this._monitor = Main.layoutManager.monitors[index] ?? Main.layoutManager.primaryMonitor;
-        if (!this._monitor) return;
-        const m = this._monitor;
-        this._display = null;
-        displayMode(m, mode => {
-            if (this._monitor === m && !this._dead) this._display = mode;
-        });
+        const m = Main.layoutManager.monitors[index] ?? Main.layoutManager.primaryMonitor;
+        if (!m) return;
+        this._setMonitor(m);
         this._track(win);
         this._watchMic(false);
         if (!this._recorder) this._caps = null;
@@ -311,11 +355,12 @@ export class GameOverlay {
         this._pinHint = text(this._panel, 'Pinned  ·  Ctrl+Shift+G to close', 'igo-muted');
         this._pinHint.hide();
         this._layout = () => {
+            const {width, height} = this._monitor;
             const w = Math.max(604 * scale(), footer.get_preferred_width(-1)[0] + 52 * scale());
             // Reserve room for the recording controls before their probe returns.
             // Still grow for large text, extra controls or a status message.
             const h = Math.max(860 * scale(), this._panel.get_preferred_height(w)[1]);
-            const factor = Math.min(1, (m.height - 44) / h, (m.width - 44) / w);
+            const factor = Math.min(1, (height - 44) / h, (width - 44) / w);
             this._motion.layout(w, h, factor);
         };
         this._visibility();
@@ -402,13 +447,9 @@ export class GameOverlay {
         this._footer.hide();
         this._pinHint.show();
         this._motion.pin();
+        pinAboveGames(this._root);
         Main.popModal(this._grab);
         this._grab = null;
-        // Keep measuring the same window and updating the live page. Ignore
-        // even reactive children added by asynchronous page refreshes.
-        Shell.util_set_hidden_from_pick(this._root, true);
-        Main.layoutManager.removeChrome(this._root);
-        Main.uiGroup.insert_child_below(this._root, Main.layoutManager.screenShieldGroup);
     }
 
     _endExit() {
@@ -1151,7 +1192,7 @@ export class GameOverlay {
         this._hud?.destroy();
         this._hud = null;
         if (this._dead || this._panel || (!this._recorder && !this._pinned) ||
-            Main.sessionMode.isLocked || Main.sessionMode.isGreeter) return;
+            Main.sessionMode.isLocked || Main.sessionMode.isGreeter || Main.layoutManager.screenShieldGroup.visible) return;
         const m = this._monitor;
         const hud = chrome(new St.Widget({layout_manager: new Clutter.BinLayout()}));
         this._hud = hud;
@@ -1190,7 +1231,8 @@ export class GameOverlay {
         hud.set_size(w, h);
         hud.set_scale(factor, factor);
         if (Main.overview.visible) hud.hide();
-        this._watchMic(true);
+        pinAboveGames(hud);
+        this._watchMic(hud.visible);
         hud.set_position(m.x + Math.round(pos[1] === 'c' ? (m.width - width) / 2 :
             pos[1] === 'l' ? margin : m.width - margin - width),
         m.y + (pos[0] === 't' ? margin : m.height - margin - height));
