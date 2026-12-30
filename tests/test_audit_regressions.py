@@ -79,11 +79,11 @@ class AuditRegressionTests(unittest.TestCase):
             calls.append(args)
             return SimpleNamespace(returncode=0, stdout='photocraft\nsteam\n')
         with patch.object(backend.subprocess, 'run', side_effect=run), \
-             patch.object(backend, 'downloaded_local_models', return_value=('infinity-qwen-9b:latest',)), \
+             patch.object(backend, 'downloaded_local_models') as query_models, \
              patch.object(backend, '_driver_module_installed', return_value=False):
-            _, models, states = backend.catalog_state()
+            _, states = backend.catalog_state()
         self.assertEqual(sum(args[0] == 'rpm' for args in calls), 1)
         self.assertEqual(sum(args[0] == 'flatpak' for args in calls), 2)
         self.assertFalse(any(args[0] == 'ollama' for args in calls))
-        self.assertEqual(models, ('infinity-qwen-9b:latest',))
-        self.assertTrue(next(value for app, value in states.items() if app.source == 'infinity-qwen-9b'))
+        query_models.assert_not_called()
+        self.assertFalse(any(app.kind == 'local-model' for app in states))

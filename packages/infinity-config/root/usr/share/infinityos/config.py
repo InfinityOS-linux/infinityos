@@ -17,6 +17,7 @@ from launcher_i18n import tr
 from launcher_surface import CONTENT_INSET, Surface, STYLE, banner_style, caption
 from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
+from config_ai_models_page import ModelsPage
 from config_proton_page import ProtonPage
 from config_overclocking_page import OverclockingPage
 from config_overclocking_i18n import tr as oc_tr
@@ -174,6 +175,20 @@ window.infinity-window.light-mode progressbar.config-meter trough { background: 
 window.infinity-window.light-mode progressbar.config-meter progress { background: #7956ab; }
 window.infinity-window.light-mode progressbar.config-meter.low progress { background: #b86131; }
 window.infinity-window.light-mode box.infinity-footer { border-color: #e0d6ea; }
+window.infinity-window box.models-page button.infinity-tab { min-height: 34px; padding: 0 12px; }
+window.infinity-window.light-mode box.config-tools.models-page button.infinity-tab:checked {
+    background: #684493; border-color: #815da8; color: #fff;
+}
+window.infinity-window.light-mode box.models-page .model-search {
+    background: #f2eef7; border: 1px solid #d6cce2; border-radius: 10px;
+}
+window.infinity-window.light-mode box.models-page .model-search,
+window.infinity-window.light-mode box.models-page .model-search text,
+window.infinity-window.light-mode box.models-page .model-search image { color: #30233e; }
+window.infinity-window.light-mode box.models-page .model-search placeholder { color: #635675; opacity: 1; }
+window.infinity-window box.models-page .model-search:focus-within { outline: 2px solid #9574bd; }
+window.infinity-window box.models-page switch:checked { background: #8358ad; }
+window.infinity-window box.models-page switch:checked slider { background: #fff; }
 """
 
 
@@ -328,6 +343,7 @@ class InfinityConfig(Gtk.Application):
         card.append(footer)
         self.proton_page = ProtonPage(self, nav, group)
         self.overclocking = OverclockingPage(self, nav, group, compact=geometry.width < 720)
+        self.models_page = ModelsPage(self, nav, group, compact=geometry.width < 850)
         self.ai_page = AiPage(self, nav, group)
         caption(nav, "System")
         self.backups_page = BackupsPage(self, nav, group)
@@ -336,6 +352,7 @@ class InfinityConfig(Gtk.Application):
             "Proton": self.proton_page.tab,
             "Overclocking": self.overclocking.tab,
             "AI": self.ai_page.tab,
+            "Local Models": self.models_page.tab,
             "Backups": self.backups_page.tab,
             "Security": self.security_page.tab,
         })
@@ -356,6 +373,11 @@ class InfinityConfig(Gtk.Application):
         if self.backups_page.busy:
             self.status.set_text(backups_tr("Wait for the current backup operation to finish."))
             return True
+        models = getattr(self, "models_page", None)
+        if models and models.busy:
+            models.tab.set_active(True)
+            self.status.set_text(ai_tr('Wait for the current AI operation to finish.'))
+            return True
         if self.ai_page.busy:
             self.status.set_text(ai_tr('Wait for the current AI operation to finish.'))
             return True
@@ -375,6 +397,8 @@ class InfinityConfig(Gtk.Application):
         self.backups_page.alive = False
         if oc:
             oc.close()
+        if models:
+            models.alive = False
         self.ai_page.close()
         return False
 
@@ -397,7 +421,7 @@ class InfinityConfig(Gtk.Application):
                 self.status.set_visible(name not in ("Touchpad", "Overclocking"))
                 self.status.get_parent().set_visible(name != "Overclocking")
                 hints = {
-                    "AI": "Model settings apply to new sessions.",
+                    "Local Models": "Model settings apply to new sessions.",
                     "Proton": "Install custom versions for native Steam and Flatpak.",
                     "Tweaks": "Some changes require administrator authentication.",
                 }

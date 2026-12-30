@@ -87,5 +87,64 @@ class LocalAiWrapperTests(unittest.TestCase):
             self.assertEqual(settings["permission"]["bash"], "ask")
 
 
+    def test_explicit_tab_model_overrides_default_and_saved_rules_also_apply_in_edit(self):
+        permissions = wrapper.launcher_permissions
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, 'home', return_value=Path(directory)):
+            rules = dict(edit='deny', bash='ask', external_directory='deny', webfetch='allow', websearch='deny')
+            permissions.save(rules)
+            self.assertEqual(permissions.path().stat().st_mode & 0o777, 0o600)
+            marker = permissions.path().with_name('local-ai-manual')
+            marker.write_text('default')
+            for args, selected in ((['--model', 'chosen:q4'], 'chosen:q4'), (['--edit'], 'default')):
+                with patch.object(wrapper.shutil, 'which', return_value='/usr/bin/true'), \
+                     patch.object(wrapper.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stdout='')) as show, \
+                     patch.object(wrapper.os, 'execve') as execute, \
+                     patch.object(wrapper.sys, 'argv', ['infinity-local-ai', *args]):
+                    wrapper.main()
+                self.assertEqual(show.call_args.args[0][-1], selected)
+                self.assertEqual(execute.call_args.args[1][-1], 'ollama/' + selected)
+                config = json.loads(execute.call_args.args[2]['OPENCODE_CONFIG_CONTENT'])
+                self.assertEqual(config['permission'], rules)
+                self.assertEqual(config['model'], 'ollama/' + selected)
+                self.assertEqual(marker.read_text(), 'default')
+
+    def test_invalid_permissions_never_enable_edit_or_shell(self):
+        permissions = wrapper.launcher_permissions
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, 'home', return_value=Path(directory)):
+            self.assertEqual(set(permissions.read().values()), {'ask'})
+            with self.assertRaises(ValueError):
+                permissions.save({'*': 'allow'})
+            permissions.path().parent.mkdir(parents=True)
+            for raw in ('{', '{"bash":"allow"}', '["allow"]'):
+                permissions.path().write_text(raw)
+                self.assertEqual(set(permissions.read(editing=True).values()), {'deny'})
+
+
+    def test_pinned_llama_tab_uses_runtime_context_and_saved_permissions(self):
+        from contextlib import nullcontext
+        engines = wrapper.engines
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, 'home', return_value=Path(directory)):
+            engines.select('llamacpp')
+            (engines.directory() / 'local-ai-model').write_text('selected')
+            rules = dict.fromkeys(wrapper.launcher_permissions.TOOLS, 'deny')
+            wrapper.launcher_permissions.save(rules)
+            provider = dict(context=8192, apiKey='temporary', baseURL='http://127.0.0.1:12345/v1')
+            with patch.object(wrapper.shutil, 'which', return_value='/usr/bin/true'), \
+                 patch.object(engines, 'weights', return_value=Path('/models/blobs/demo')), \
+                 patch.object(engines, 'settings', return_value=dict(engines.DEFAULTS, context=32768)), \
+                 patch.object(wrapper.launcher_llama, 'session', return_value=nullcontext(provider)), \
+                 patch.object(wrapper.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run, \
+                 patch.object(wrapper.sys, 'argv', ['infinity-local-ai']), self.assertRaises(SystemExit) as result:
+                wrapper.main()
+            self.assertEqual(result.exception.code, 0)
+            self.assertEqual(run.call_args.args[0][-1], 'llamacpp/selected')
+            config = json.loads(run.call_args.kwargs['env']['OPENCODE_CONFIG_CONTENT'])
+            self.assertEqual(config['permission'], rules)
+            llama = config['provider']['llamacpp']
+            self.assertEqual(llama['models']['selected']['limit']['context'], 8192)
+            self.assertNotIn('context', llama['options'])
+            self.assertEqual(llama['options']['apiKey'], 'temporary')
+
+
 if __name__ == "__main__":
     unittest.main()

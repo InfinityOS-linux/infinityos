@@ -194,8 +194,15 @@ def available(app, arch=None):
     return not app.x86_only or (arch or os.uname().machine) == "x86_64"
 
 
+def selection_file(home=None):
+    # The terminal renderer checks only local-ai-model when creating pinned tabs.
+    root = Path(home or Path.home()) / ".config/infinityos"
+    manual = root / "local-ai-manual"
+    return manual if manual.is_file() else root / "local-ai-model"
+
+
 def active_local_model(home=None):
-    path = Path(home or Path.home()) / ".config/infinityos/local-ai-model"
+    path = selection_file(home)
     try:
         return path.read_text(encoding="utf-8").strip() or None
     except FileNotFoundError:
@@ -218,13 +225,14 @@ def selected_ai(home=None):
     return tuple(selected)
 
 
-def ollama(path, data=None, timeout=30):
-    request = urllib.request.Request("http://127.0.0.1:11434/api/" + path,
+def ollama(path, data=None, timeout=30, *, method=None):
+    request = urllib.request.Request("http://127.0.0.1:11434/api/" + path, method=method,
                                      data=json.dumps(data).encode() if data is not None else None,
                                      headers={"Content-Type": "application/json"})
     # Local requests must never travel through a configured HTTP proxy.
     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout) as response:
-        result = json.load(response)
+        # Ollama can return an empty 200 on successful deletion.
+        result = json.loads(response.read() or b'{}') if method == 'DELETE' else json.load(response)
     if not isinstance(result, dict):
         raise ValueError("Invalid Ollama response")
     if "error" in result:
@@ -252,7 +260,11 @@ def matches_local_model(app, name):
 
 def deactivate_local_model(home=None):
     """Stop selecting a local model without deleting its downloaded weights."""
-    (Path(home or Path.home()) / ".config/infinityos/local-ai-model").unlink(missing_ok=True)
+    marker = selection_file(home)
+    if marker.name == "local-ai-manual":
+        marker.write_text("")
+        return
+    marker.unlink(missing_ok=True)
     if shutil.which("gapplication"):
         subprocess.run(["gapplication", "action", "com.infinityos.GhosTTY",
                         "refresh-cli-tabs"], stdout=subprocess.DEVNULL,
@@ -455,14 +467,9 @@ def catalog_state(home=None):
     result = subprocess.run(['rpm', '-qa', '--qf', '%{NAME}\n'], capture_output=True,
                             text=True, timeout=15, check=True)
     rpms = set(result.stdout.splitlines())
-    try:
-        models = downloaded_local_models()
-    except (OSError, ValueError, KeyError, RuntimeError):
-        models = ()
-    inventory = (*models, active_local_model(home))
-    states = {app: available(app) and installed(app, home, flatpaks, rpms, inventory)
-              for app in APPS if app.kind != 'lutris-installer'}
-    return flatpaks, models, states
+    states = {app: available(app) and installed(app, home, flatpaks, rpms)
+              for app in APPS if app.kind not in ('lutris-installer', 'local-model')}
+    return flatpaks, states
 
 
 _download_reporter = ContextVar('infinity_download_progress', default=None)
@@ -1440,22 +1447,10 @@ def _install_epic_native(app, home):
 
 
 
-def _install_local_model(app, home):
-    model = LOCAL_MODELS.get(app.source)
-
+def ensure_local_runtime(home, *, upgrade=False, start_service=True):
+    """Prepare Ollama and OpenCode without changing the selected terminal model."""
     ollama = ollama_binary()
-    needs_model = not ollama or subprocess.run([ollama, "show", app.source],
-                                               stdout=subprocess.DEVNULL,
-                                               stderr=subprocess.DEVNULL, check=False).returncode != 0
-    # A previous download can exist even if alias creation was interrupted.
-    needs_pull = needs_model and not (ollama and model and subprocess.run(
-        [ollama, "show", model.remote], stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL, check=False).returncode == 0)
-    if needs_pull:
-        if model is None:
-            raise RuntimeError("Import this model again in InfinityConfig.")
-        if shutil.disk_usage(home).free < model.disk_gb * 1_000_000_000:
-            raise RuntimeError(f"At least {model.disk_gb} GB of free disk space is required.")
+    if not ollama or upgrade:
         # Fedora's Ollama can predate newly released GGUF architectures. The
         # upstream installer provides the runtime that understands these models.
         with tempfile.TemporaryDirectory(prefix="infinity-ollama-", dir="/tmp") as directory:
@@ -1473,7 +1468,28 @@ def _install_local_model(app, home):
         _run(["npm", "install", "--global", "--prefix", str(home / ".local"),
               "opencode-ai@1.19.5"])
 
-    _run(["pkexec", "systemctl", "enable", "--now", "ollama.service"])
+    if start_service:
+        _run(["pkexec", "systemctl", "enable", "--now", "ollama.service"])
+    return ollama
+
+
+def _install_local_model(app, home):
+    model = LOCAL_MODELS.get(app.source)
+
+    ollama = ollama_binary()
+    needs_model = not ollama or subprocess.run([ollama, "show", app.source],
+                                               stdout=subprocess.DEVNULL,
+                                               stderr=subprocess.DEVNULL, check=False).returncode != 0
+    # A previous download can exist even if alias creation was interrupted.
+    needs_pull = needs_model and not (ollama and model and subprocess.run(
+        [ollama, "show", model.remote], stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, check=False).returncode == 0)
+    if needs_pull:
+        if model is None:
+            raise RuntimeError("Import this model again in InfinityConfig.")
+        if shutil.disk_usage(home).free < model.disk_gb * 1_000_000_000:
+            raise RuntimeError(f"At least {model.disk_gb} GB of free disk space is required.")
+    ollama = ensure_local_runtime(home, upgrade=needs_pull)
     if needs_model:
         if needs_pull:
             _pull_model(ollama, model.remote)
@@ -1482,7 +1498,7 @@ def _install_local_model(app, home):
             modelfile.write_text(f"FROM {model.remote}\nPARAMETER num_ctx 65536\n", encoding="utf-8")
             _run([ollama, "create", app.source, "-f", str(modelfile)])
 
-    config = home / ".config/infinityos/local-ai-model"
+    config = selection_file(home)
     config.parent.mkdir(parents=True, exist_ok=True)
     previous = config.read_bytes() if config.exists() else None
     temporary = config.with_suffix(".tmp")

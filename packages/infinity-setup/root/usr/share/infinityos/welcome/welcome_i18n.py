@@ -147,10 +147,10 @@ POLISH = {
     "InfinityTerminal, at your service.": "InfinityTerminal do usług.",
     "Drag the top handle or hit <b>Super + T</b> to drop it in anytime.":
         "Przeciągnij górny uchwyt lub naciśnij <b>Super + T</b>, aby w każdej chwili wysunąć terminal.",
-    "Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
-    "or local models. Pick your poison in <b>InfinityApps</b>.":
-        "Przyspiesz pracę z agentami AI. OpenAI, Anthropic, Google, a może lokalny model? "
-        "Wybierz coś dla siebie w <b>InfinityApps</b>.",
+    "Get online assistants in <b>InfinityApps</b> or set up local models in "
+    "<b>InfinityConfig → Local Models</b>.":
+        "Dodaj asystentów online w <b>InfinityApps</b> lub skonfiguruj modele lokalne w "
+        "<b>InfinityConfig → Modele lokalne</b>.",
     "Plus, check out the cool built-in widgets!": "Sprawdź też nasze wbudowane widżety!",
     "Your system, your rules.": "Twój system, Twoje zasady.",
     "Head over to <b>InfinityConfig</b> to dial in your system settings, "

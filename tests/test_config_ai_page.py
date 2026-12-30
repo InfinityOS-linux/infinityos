@@ -47,22 +47,19 @@ class AiPageTests(unittest.TestCase):
             group.set_active(True)
             app = SimpleNamespace(window=window, stack=stack, status=Gtk.Label(),
                                   _select_tab=lambda b, name: stack.set_visible_child_name(name) if b.get_active() else None)
-            with patch.object(self.ui, 'selected_ai', return_value=('local',)) as selected, \
+            with patch.object(self.ui, 'selected_ai', return_value=('codex', 'local')) as selected, \
                  patch.object(self.ui.Path, 'home', return_value=Path(directory)), \
                  patch.object(self.ui.AiPage, 'load'):
                 page = self.ui.AiPage(app, nav, group)
                 self.assertTrue(page.tab.get_visible())
                 page.tab.set_active(True)
                 self.assertEqual(stack.get_visible_child_name(), 'AI')
-                selected.return_value = ()
+                selected.return_value = ("local",)
                 marker.unlink()
-                page.poll(check_downloads=False)
+                page.poll()
                 self.assertFalse(page.tab.get_visible())
                 self.assertEqual(stack.get_visible_child_name(), 'Desktop')
-                page._download_status(True)
-                self.assertTrue(page.tab.get_visible())
-                self.assertEqual(page.selection, ('local',))
-                self.assertIsNone(page.local_model)
+                self.assertEqual(page.selection, ())
                 page.close()
             window.destroy()
 
@@ -95,12 +92,12 @@ class AiPageTests(unittest.TestCase):
 
     def test_local_controls_and_translations_render(self):
         import config_ai_i18n
-        page = object.__new__(self.ui.AiPage)
-        page.app = SimpleNamespace(status=Gtk.Label())
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        data = dict(model='test', models=['test', 'other'], context=4096, output=1024, temperature=0.8, storage='/mnt/models')
+        from config_ai_models_page import ModelsPage
+        page = object.__new__(ModelsPage)
+        page.current = dict(title='Qwen')
+        page.body = card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         with patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
-            page.local_controls(card, data, None)
+            page.show_settings(dict(context=4096, output=1024, temperature=0.8))
         labels = [child.get_label() for child in descendants(card)
                   if isinstance(child, (Gtk.Label, Gtk.Button))]
         self.assertIn('Kontekst (tokeny)', labels)
@@ -167,24 +164,90 @@ class AiPageTests(unittest.TestCase):
         self.assertEqual([w.get_fraction() for w in descendants(card)
                           if isinstance(w, Gtk.ProgressBar)], [0, 1])
 
-    def test_local_switch_ignores_out_of_order_model_parameters(self):
-        page = object.__new__(self.ui.AiPage)
-        page.generation = 1
-        card = Gtk.Box()
-        page.local_controls(card, dict(model='a', models=['a', 'b'], context=4096,
-                                       output=1024, temperature=.8, storage='/tmp'), None)
-        widgets = list(descendants(card))
-        dropdown = next(w for w in widgets if isinstance(w, Gtk.DropDown))
-        spin = next(w for w in widgets if isinstance(w, Gtk.SpinButton))
-        with patch.object(self.ui.threading, 'Thread') as thread, patch.object(self.ui.GLib, 'idle_add') as idle:
-            dropdown.set_selected(1)
-            first = thread.call_args.kwargs['target']
-            dropdown.set_selected(0)
-            last = thread.call_args.kwargs['target']
-            with patch.object(self.ui, 'model_parameters', side_effect=[
-                    dict(context=8192, output=1024, temperature=.6), dict(context=2048, output=512, temperature=.5)]):
-                for worker in (last, first):
-                    worker()
-                    callback, values = idle.call_args.args
-                    callback(values)
-            self.assertEqual(spin.get_value_as_int(), 8192)
+    def test_local_models_available_before_first_download(self):
+        from config_ai_models_page import ModelsPage
+        app = SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None)
+        page = ModelsPage(app, Gtk.Box(), Gtk.ToggleButton())
+        self.assertTrue(page.tab.get_visible())
+        self.assertIsNotNone(app.stack.get_child_by_name('Local Models'))
+        page.memory = (16, 8)
+        with patch('config_ai_models_page.hub.paused', return_value=()):
+            page.show_center()
+        buttons = [w.get_label() for w in descendants(page.body) if isinstance(w, Gtk.Button)]
+        self.assertEqual(buttons.count('View files'), 3)
+
+    def test_settings_validate_response_length_before_applying(self):
+        from config_ai_models_page import ModelsPage
+        page = object.__new__(ModelsPage)
+        page.current = dict(title='Qwen')
+        page.body, page.feedback = Gtk.Box(), Gtk.Box()
+        page.show_settings(dict(context=2048, output=4096, temperature=.8))
+        apply = next(w for w in descendants(page.body)
+                     if isinstance(w, Gtk.Button) and w.get_label() == 'Apply model settings')
+        with patch.object(page, 'change') as change:
+            apply.emit('clicked')
+            change.assert_not_called()
+            self.assertIn('must not exceed', page.feedback.get_first_child().get_text())
+
+    def test_local_permissions_can_be_changed_and_reset(self):
+        from config_ai_models_page import ModelsPage, permissions
+        app = SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None)
+        page = ModelsPage(app, Gtk.Box(), Gtk.ToggleButton())
+        with tempfile.TemporaryDirectory() as directory, patch.object(Path, 'home', return_value=Path(directory)), \
+             patch.object(page, 'change', side_effect=lambda work, **kwargs: work()):
+            page.show_permissions()
+            pickers = [w for w in descendants(page.body) if isinstance(w, Gtk.DropDown)]
+            buttons = {w.get_label(): w for w in descendants(page.body) if isinstance(w, Gtk.Button)}
+            self.assertEqual(len(pickers), 5)
+            for picker in pickers:
+                picker.set_selected(2)
+            buttons['Save permissions'].emit('clicked')
+            self.assertEqual(set(permissions.read(True).values()), {'deny'})
+            buttons['Ask for everything'].emit('clicked')
+            buttons['Save permissions'].emit('clicked')
+            self.assertEqual(set(permissions.read(True).values()), {'ask'})
+
+    def test_launch_buttons_capture_the_correct_model(self):
+        from config_ai_models_page import ModelsPage
+        app = SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None)
+        page = ModelsPage(app, Gtk.Box(), Gtk.ToggleButton())
+        page.items = [dict(title=name, size=1, active=name == 'default') for name in ('one', 'default', 'two')]
+        page.current, page.storage = page.items[1], ('', None)
+        with patch.object(page, 'launch') as launch:
+            page.show_mine(False)
+            for widget in descendants(page.body):
+                if isinstance(widget, Gtk.Button) and widget.get_label() == 'Open in Terminal':
+                    widget.emit('clicked')
+            self.assertEqual([call.args[0]['title'] for call in launch.call_args_list], ['default', 'one', 'two'])
+
+    def test_engine_picker_waits_for_a_successful_probe(self):
+        from config_ai_models_page import ModelsPage, engines
+        page = ModelsPage(SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None),
+                          Gtk.Box(), Gtk.ToggleButton())
+        with patch.object(engines, 'selected', return_value='ollama'), patch.object(engines, 'runner'), \
+             patch.object(page, 'switch_engine') as switch:
+            page.engine_row()
+            picker = next(w for w in descendants(page.body) if isinstance(w, Gtk.DropDown))
+            picker.set_selected(1)
+            switch.assert_called_once_with('llamacpp')
+            self.assertEqual(picker.get_selected(), 0)
+
+    def test_only_llama_settings_show_hardware_options(self):
+        from config_ai_models_page import ModelsPage, engines
+        page = ModelsPage(SimpleNamespace(stack=Gtk.Stack(), _select_tab=lambda *_: None),
+                          Gtk.Box(), Gtk.ToggleButton())
+        page.current = dict(title='Example')
+        page.show_settings(engines.DEFAULTS)
+        picker = next(w for w in descendants(page.body) if isinstance(w, Gtk.DropDown))
+        picker.set_selected(1)
+        spins = [w for w in descendants(page.body) if isinstance(w, Gtk.SpinButton)]
+        self.assertEqual(len(spins), 4)
+        spins[-1].set_value(3)
+        apply = next(w for w in descendants(page.body)
+                     if isinstance(w, Gtk.Button) and w.get_label() == 'Apply model settings')
+        with patch.object(page, 'job', side_effect=lambda work, *_: work()), \
+             patch('config_ai_models_page.models.tune_llama') as save:
+            apply.emit('clicked')
+            save.assert_called_once_with(page.current, dict(engines.DEFAULTS, gpu='cpu', threads=3))
+        page.show_settings(dict(context=2048, output=512, temperature=.5))
+        self.assertFalse(any(isinstance(w, Gtk.DropDown) for w in descendants(page.body)))

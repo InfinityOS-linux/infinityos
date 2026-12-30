@@ -1088,6 +1088,14 @@ def main():
                 firmware_updated = False
                 rpm_noop = False
                 completed = 0
+                if any(label == 'System packages' for label, _ in commands):
+                    # Run as the signed-in user before the offline transaction.
+                    try:
+                        from config_ai_cleanup import try_cleanup
+                    except ImportError:
+                        pass  # Older InfinityConfig or an installation without local AI.
+                    else:
+                        try_cleanup()
                 with privileged_transaction():
                     for label, args in commands:
                         scope = 'system' if '--system' in args else 'user'

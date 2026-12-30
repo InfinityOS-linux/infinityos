@@ -438,8 +438,8 @@ class Wizard(Adw.Application):
             shortcut.set_markup(tr("Drag the top handle or hit <b>Super + T</b> to drop it in anytime."))
             self.body.append(shortcut)
             agents = label("", "message", margin_top=4)
-            agents.set_markup(tr("Supercharge your workflow with AI agents. OpenAI, Anthropic, Google, "
-                                 "or local models. Pick your poison in <b>InfinityApps</b>."))
+            agents.set_markup(tr("Get online assistants in <b>InfinityApps</b> or set up local models in "
+                                 "<b>InfinityConfig → Local Models</b>."))
             self.body.append(agents)
             self.body.append(label("Plus, check out the cool built-in widgets!", "message"))
         elif self.page == TEAM:

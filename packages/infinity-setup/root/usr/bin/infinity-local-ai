@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Run the selected Infinity OS local model in the OpenCode terminal agent."""
 
+import argparse
 import json
 import os
 import re
@@ -8,6 +9,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share/infinityos"))
+import launcher_engines as engines
+import launcher_llama
+import launcher_permissions
 
 
 MODELS = {
@@ -18,65 +24,107 @@ MODELS = {
 
 
 def main():
-    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] not in ("--edit", "--check")):
-        raise SystemExit("Usage: infinity-local-ai [--edit|--check]")
-    editing = sys.argv[1:] == ["--edit"]
-    checking = sys.argv[1:] == ["--check"]
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--edit", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--model", help="Use this Ollama model for this tab only")
+    parser.add_argument("--engine", choices=engines.ENGINES)
+    args = parser.parse_args(sys.argv[1:])
+    engine = args.engine or engines.selected()
+    editing, checking = args.edit, args.check
     config_file = Path.home() / ".config/infinityos/local-ai-model"
-    model = config_file.read_text(encoding="utf-8").strip() if config_file.exists() else ""
+    manual = config_file.with_name("local-ai-manual")
+    if manual.is_file():
+        config_file = manual
+    model = args.model
+    if model is None:
+        model = config_file.read_text(encoding="utf-8").strip() if config_file.exists() else ""
+    if checking:
+        model = os.environ.get("INFINITYOS_CHECK_MODEL", model)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}", model) or ".." in model:
-        raise SystemExit("Choose and install a local model in InfinityApps first.")
+        raise SystemExit("Choose and install a local model in InfinityConfig → Local Models first.")
 
     opencode = shutil.which("opencode") or str(Path.home() / ".local/bin/opencode")
     ollama = "/usr/local/bin/ollama" if Path("/usr/local/bin/ollama").exists() else shutil.which("ollama")
     if not Path(opencode).exists() or not ollama:
-        raise SystemExit("OpenCode or Ollama is missing. Reinstall the model from InfinityApps.")
+        raise SystemExit("OpenCode or Ollama is missing. Open InfinityConfig → Local Models to repair setup.")
+    try:
+        info = json.loads(config_file.with_name("local-models.json").read_text())
+        title = info[model.removesuffix(":latest")]["title"]
+        if isinstance(title, str) and title.strip():
+            MODELS[model] = title
+    except (ValueError, KeyError, TypeError, OSError):
+        pass
+    if engine == 'llamacpp':
+        try:
+            blob = engines.weights(model)
+            options = engines.settings(blob)
+            if checking and os.environ.get('INFINITYOS_CHECK_OPTIONS'):
+                options = engines.validate(json.loads(os.environ['INFINITYOS_CHECK_OPTIONS']))
+            command = launcher_llama.command(engines.runner(), blob, model, options)
+            with launcher_llama.session(command) as provider:
+                available = provider.pop('context', None) or options['context']
+                context = min(available, options['context'])
+                if context < 8192 and not checking:
+                    print(f"Only {context} tokens available. OpenCode may need a larger context.", flush=True)
+                return run(opencode, model, engine, provider, context, options['output'], checking, editing)
+        except (OSError, ValueError, RuntimeError) as error:
+            raise SystemExit(f"Cannot load llama.cpp. Check the GGUF, runtime and memory. {error}") from error
+
     details = subprocess.run([ollama, "show", "--parameters", model],
-                             capture_output=True, text=True, timeout=20, check=False)
+                             capture_output=True, text=True, timeout=20, check=False,
+                             env=dict(os.environ, OLLAMA_HOST="http://127.0.0.1:11434"))
     if details.returncode:
-        raise SystemExit("The selected local model is unavailable. Open InfinityApps to reinstall it.")
+        raise SystemExit("The selected local model is unavailable. Open InfinityConfig → Local Models to select another.")
 
     parameters = dict(line.split() for line in details.stdout.splitlines() if len(line.split()) == 2)
     context = int(parameters.get("num_ctx", 65536))
     output = int(parameters.get("num_predict", 8192))
     if context < 512 or output < 1:
         raise SystemExit("Invalid local model limits. Update them in InfinityConfig.")
+    run(opencode, model, engine, {"baseURL": "http://127.0.0.1:11434/v1"},
+        context, output, checking, editing)
+
+
+def run(opencode, model, engine, provider, context, output, checking, editing):
+    target = f"{engine}/{model}"
     config = {
-        "model": f"ollama/{model}",
+        "model": target,
         "provider": {
-            "ollama": {
+            engine: {
                 "npm": "@ai-sdk/openai-compatible",
-                "name": "Infinity AI (local)",
-                "options": {"baseURL": "http://127.0.0.1:11434/v1"},
+                "name": "Infinity AI · " + engines.ENGINES[engine],
+                "options": provider,
                 "models": {
                     model: {
                         "name": MODELS.get(model, model),
                         # Ollama otherwise spends minutes producing hidden
                         # reasoning, including OpenCode's background title task.
-                        "options": {"reasoningEffort": "none"},
+                        "options": {"reasoningEffort": "none"} if engine == "ollama" else {},
                         "limit": {"context": context, "output": min(output, context)},
                     },
                 },
             },
         },
-        "permission": {
-            "edit": "allow" if editing else "ask",
-            "external_directory": "allow" if editing else "ask",
-            "bash": "ask",
-        },
+        "permission": launcher_permissions.read(editing),
     }
     environment = os.environ.copy()
     environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
     environment["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
     if checking:
-        result = subprocess.run([opencode, "models", "ollama"], env=environment,
+        result = subprocess.run([opencode, "models", engine], env=environment,
                                 text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, check=False)
-        if result.returncode or model not in result.stdout:
+        if result.returncode or target not in result.stdout.splitlines():
             raise SystemExit(result.stdout.strip() or "OpenCode could not load the local model.")
         print(f"Infinity AI is ready: {MODELS.get(model, model)}")
         return
-    os.execve(opencode, [opencode, "--model", f"ollama/{model}"], environment)
+    command = [opencode, "--model", target]
+    if engine == "llamacpp":
+        # Keep the socket lease alive until this interactive tab exits.
+        raise SystemExit(subprocess.run(command, env=environment).returncode)
+    os.execve(opencode, command, environment)
 
 
 if __name__ == "__main__":

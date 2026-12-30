@@ -1,9 +1,8 @@
 # AI in InfinityConfig
 
-The AI tab follows InfinityApps's selection. Provider CLIs must have both the
-user-prefix executable and the desktop entry created by Setup. Local AI uses
-`~/.config/infinityos/local-ai-model`. Config checks for changes every two seconds;
-removing the last selection hides the tab and returns to Desktop.
+**Local Models** is always available under Tools. **AI** shows hosted accounts
+installed in InfinityApps. It checks for provider changes every two seconds.
+Removing the last hosted account hides that tab without affecting local models.
 
 Account controls use the provider CLI, without reading or storing credentials.
 Login opens Infinity Terminal; Refresh retrieves the resulting account status.
@@ -36,18 +35,92 @@ permissions, Linux permissions and Codex policies still apply. Running
 
 ### Local models
 
-Local models are listed by Ollama. Apply creates a per-user Ollama alias with the
-chosen context, response limit and temperature, then selects it for new Infinity
-AI sessions. GGUF import adds a model to the list; Apply selects it. Existing
-sessions retain their model. Setup also lists a custom selection so it can be
-turned off without deleting downloaded weights.
+Use **Download Center** to browse the featured models or search public Hugging
+Face repositories. Select a single GGUF file. Recommendations use approximate
+RAM and GPU memory budgets. Architecture support depends on Ollama.
+
+**Download folder** defaults to a temporary cache. Choosing a custom folder
+keeps the original GGUF there after import. Changing the folder applies to new
+downloads. Paused downloads resume in their original folder after an app restart.
+Reset returns to temporary downloads and leaves existing files alone. Allow
+space for both the file and Ollama's imported copy. Downloads use pinned
+revisions, check the file size and SHA-256, and never run repository code.
+
+**My Models** reads the local Ollama inventory. Importing or downloading leaves
+the selection alone. Choose **Set active** to validate the model with OpenCode
+and select it for new sessions. Adjust context, response length and temperature
+under **Settings**. Deactivate keeps files. Removing a model affects all users
+of that Ollama service. Quit sessions using it first.
+
+#### Inference engine
+
+Choose **Ollama** (default) or **llama.cpp** above the model list. This choice
+applies to your next local tabs, including the pinned tab. Open tabs keep running
+on their current engine. When switching to llama.cpp, InfinityConfig checks the
+active model before saving the change. You can always switch back to Ollama.
+
+Both engines use the Ollama library for downloads, import, removal and storage.
+The Ollama service must be running to look up models. llama.cpp reads the same
+GGUF directly from the current library. It requires a readable, single-file text
+model and uses its embedded chat template. Ollama-specific prompts, adapters and
+vision projectors are not applied. The launcher looks for a local `llama-server`
+or the server bundled with Ollama. If none is installed, InfinityConfig offers
+to update the runtime with administrator approval.
+
+In **Settings**, each engine keeps its own context, output and temperature.
+llama.cpp also offers CPU threads (zero uses the runtime default) and GPU offload
+(automatic, CPU only or all layers). GPU acceleration requires compatible
+hardware and a supporting build. The model can cap the actual context size.
+Leave room for OpenCode's instructions and tools. Small contexts may fail even
+if the model loads. llama.cpp settings follow the GGUF digest across moves.
+
+Tabs using the same model, path and llama.cpp settings share a local server.
+It listens on loopback with a temporary API key and exits about five seconds
+after the last tab closes. Different settings or engines can require separate
+memory while earlier tabs remain open.
+
+#### InfinityTerminal and permissions
+
+**Open in Terminal** loads the model on that row with the selected engine, then opens a new
+InfinityTerminal tab with OpenCode using that exact model. You can try another
+download without changing the active model or pinning preference. If the
+model fails to load, the launcher stops and reports the error.
+
+The existing pinned selection lives in `~/.config/infinityos/local-ai-model`.
+Turning pinning off renames the marker to `local-ai-manual`. InfinityTerminal
+then offers manual launch through **Open in Terminal**. The pinned tab starts
+the agent on first focus. Existing sessions keep their selection.
+
+Under **Launcher → OpenCode permissions → Manage**, choose **Ask**, **Allow**
+or **Deny** for editing files, shell commands, access outside the project,
+fetching pages and searching the web. **Ask for everything** resets the five
+controls. Use **Save permissions** to apply them to new local sessions,
+including EDIT tabs. The rules are per user and shared by all local models.
+Until you save rules, normal tabs ask for each of these actions and the explicit
+EDIT shortcut allows edits and access outside the project. A damaged permission
+file disables all five actions until you save valid rules.
+
+These are OpenCode tool settings. Shell commands can also read and change files
+and use the network. Keep shell commands on **Ask** or **Deny** if you want to
+review or block them. Your hosted accounts are unaffected.
+
+When Local Models opens, after settings changes, and before InfinityUpdater
+prepares system package updates, the current user’s obsolete InfinityConfig
+presets are checked against the retained Ollama definition. Cleanup requires
+matching weights and matching model instructions apart from the three tuning
+parameters. Active, running and open terminal models are kept. Originals and
+imports are never automatically deleted. Older updaters first gain this check
+after installing the new packages.
 
 Storage changes copy **all** Ollama models to an empty folder owned by the desktop
 user and accessible to the `ollama` service account. A folder on a mounted data
 disk is suitable; a private home directory may block service access. Administrator
-authentication is required. The service stops during the copy. The original files
-are retained; a failed switch restores the previous service override. This action
-supports the standard system service running as `ollama`, not custom user services.
+authentication is required. Finish any prompts first. The service stops during
+the copy, which interrupts in-flight requests. The switched service must report
+the same model names and digests before the move succeeds. Your active selection,
+tuning and pinning are kept. Models load into memory again on the next request.
+Original files stay in place. A failed switch restores the previous service
+override. This action requires the standard system service running as `ollama`.
 The selected folder is shared with the Ollama service group.
 
 All new controls have English and Polish text selected by the system locale.
@@ -64,3 +137,4 @@ Protocol references:
 - https://code.claude.com/docs/en/cli-reference
 - https://docs.ollama.com/api/create
 - https://docs.ollama.com/faq
+- https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md

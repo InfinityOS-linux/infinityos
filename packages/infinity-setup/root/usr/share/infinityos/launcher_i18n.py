@@ -4,6 +4,9 @@ import locale
 
 
 POLISH = {
+    "Local Models": "Modele lokalne",
+    "Could not open InfinityConfig.": "Nie udało się otworzyć InfinityConfig.",
+    "Download and manage models in InfinityConfig.": "Pobieraj modele i zarządzaj nimi w InfinityConfig.",
     "WinBoat needs Docker Engine and Compose. Setup starts Docker now and at boot, "
     "and adds your account to the docker group. This grants root-level access. "
     "Sign out and back in once to activate new permissions.":

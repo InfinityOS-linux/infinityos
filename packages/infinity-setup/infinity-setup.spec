@@ -109,6 +109,9 @@ fi
 /usr/share/infinityos/crystal-apps.svg
 /usr/share/infinityos/launcher_i18n.py
 /usr/share/infinityos/launcher_backend.py
+/usr/share/infinityos/launcher_permissions.py
+/usr/share/infinityos/launcher_engines.py
+/usr/share/infinityos/launcher_llama.py
 /usr/share/infinityos/launcher_tv.py
 /usr/share/infinityos/launcher_media.py
 /usr/share/infinityos/launcher_phone.py

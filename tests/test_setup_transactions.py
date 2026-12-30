@@ -75,17 +75,17 @@ class SetupTransactionsTests(unittest.TestCase):
         app._installer_opened(Mock(), Mock(), 'Finish installation in Lutris.')
         app._begin_close.assert_called_once()
 
-    def test_deactivation_preserves_downloaded_model_in_installed_filter(self):
+    def test_uninstall_updates_installed_filter(self):
         from collections import namedtuple
         app, _context = controller()
-        item = namedtuple('Model', 'kind')('local-model')
+        item = namedtuple('App', 'kind')('flatpak')
         app.notes = {item: Mock()}
         app.initial_active = {item: True}
         app.catalog_status = {item: True}
         type(app)._installed(app, item, False)
-        self.assertTrue(app.catalog_status[item])
+        self.assertFalse(app.catalog_status[item])
         self.assertFalse(app.initial_active[item])
-        app.notes[item].set_text.assert_called_once_with('Downloaded; inactive')
+        app.notes[item].set_visible.assert_called_once_with(False)
 
     def test_stop_finishes_current_operation_and_leaves_next_pending(self):
         app, context = controller()
@@ -165,19 +165,18 @@ class SetupTransactionsTests(unittest.TestCase):
     def test_external_ai_selection_refreshes_only_ai_rows(self):
         app, context = controller()
         ai = ('old',)
-        context['selected_ai'] = lambda: ('local',)
+        context['selected_ai'] = lambda: ('codex', 'local')
         context['active_local_model'] = lambda: 'custom'
         context['downloaded_local_models'] = lambda: ('custom',)
         context['SECTIONS'] = [('AI', 'icon', 'description')]
         app.window = SimpleNamespace(is_active=lambda: True)
         app.busy = app.closing = False
         app.catalog_status = {}
-        app.ai_models = ()
-        app.ai_selection = (ai, 'old', ())
+        app.ai_selection = ai
         from collections import namedtuple
         Item = namedtuple('Item', 'category kind')
-        old, other = Item('AI', 'local-model'), Item('System', 'flatpak')
-        app.switches = {old: object(), other: object()}
+        old, other = Item('AI', 'npm'), Item('System', 'flatpak')
+        app.switches = {old: SimpleNamespace(get_active=lambda: True), other: object()}
         app.initial_active = {old: True, other: False}
         app.notes = {old: object(), other: object()}
         app._restore_rows = Mock()
@@ -190,37 +189,11 @@ class SetupTransactionsTests(unittest.TestCase):
         app._refresh_ai()
         self.assertNotIn(old, app.switches)
         self.assertIn(other, app.switches)
-        self.assertEqual(app.ai_selection, (('local',), 'custom', ('custom',)))
+        self.assertEqual(app.ai_selection, ('codex',))
+        context['selected_ai'] = lambda: ('codex',)
         app.stack.add_named.assert_called_once_with('new-page', 'ai')
         app._refresh_ai()
         app._page.assert_called_once()
-
-    def test_failed_replacement_keeps_previous_local_ai_active(self):
-        app, context = controller()
-        old = SimpleNamespace(name='Old model', source='old', kind='local-model')
-        new = SimpleNamespace(name='New model', source='new', kind='local-model')
-        context['install'].side_effect = RuntimeError('download failed')
-        app._finished = Mock()
-        app._install([(old, False), (new, True)], [])
-        context['deactivate_local_model'].assert_not_called()
-        app._installed.assert_not_called()
-        self.assertIn('download failed', app._finished.call_args.args[0][0])
-
-    def test_successful_replacement_updates_old_and_new_selection(self):
-        app, context = controller()
-        old = SimpleNamespace(name='Old model', source='old', kind='local-model')
-        new = SimpleNamespace(name='New model', source='new', kind='local-model')
-        app._finished = Mock()
-        app._install([(old, False), (new, True)], [])
-        context['deactivate_local_model'].assert_not_called()
-        app._installed.assert_any_call(old, False)
-        app._installed.assert_any_call(new, True)
-
-    def test_explicit_local_ai_removal_still_deactivates(self):
-        app, context = controller()
-        app._finished = Mock()
-        app._install([(SimpleNamespace(name='Model', source='old', kind='local-model'), False)], [])
-        context['deactivate_local_model'].assert_called_once()
 
     def test_failed_partial_install_remains_retryable(self):
         app, context = controller()

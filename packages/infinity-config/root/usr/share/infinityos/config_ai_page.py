@@ -3,17 +3,13 @@ from datetime import datetime
 from pathlib import Path
 import subprocess
 import threading
-import shutil
 import math
 
 from gi.repository import GLib, Gtk, Pango
-from config_ai import (active_local_model, downloaded_local_models, selected_ai, provider_status,
-                       provider_command, local_status, model_parameters, select_local, import_model)
+from config_ai import selected_ai, provider_status, provider_command
 from config_design_widgets import banner, copy, row_title, section
 from config_ai_i18n import tr
 import config_ai_access as access
-
-STORAGE = '/usr/libexec/infinity-ai-storage'
 
 
 def mapping(value):
@@ -35,9 +31,6 @@ class AiPage:
     def __init__(self, app, nav, group):
         self.app = app
         self.selection = None
-        self.local_model = None
-        self.has_downloads = False
-        self.checking_downloads = False
         self.alive = True
         self.busy = False
         self.generation = 0
@@ -69,40 +62,18 @@ class AiPage:
         self.generation += 1
         return False
 
-    def poll(self, check_downloads=True):
+    def poll(self):
         try:
-            selection = selected_ai()
-            local_model = active_local_model() if 'local' in selection else None
+            selection = tuple(provider for provider in selected_ai() if provider != 'local')
         except OSError:
             return True
-        if 'local' not in selection:
-            if check_downloads and not self.checking_downloads:
-                self.checking_downloads = True
-                threading.Thread(target=self._check_downloads, daemon=True).start()
-            if self.has_downloads:
-                selection = (*selection, 'local')
         self.tab.set_visible(bool(selection))
         if not selection and self.tab.get_active():
             self.group.set_active(True)
-        if (selection != self.selection or local_model != self.local_model) and not self.busy:
+        if selection != self.selection and not self.busy:
             self.selection = selection
-            self.local_model = local_model
             self.refresh()
         return True
-
-    def _check_downloads(self):
-        try:
-            available = bool(downloaded_local_models())
-        except (OSError, ValueError, KeyError, RuntimeError):
-            available = None
-        GLib.idle_add(self._download_status, available)
-
-    def _download_status(self, available):
-        self.checking_downloads = False
-        if self.alive and available is not None and available != self.has_downloads:
-            self.has_downloads = available
-            self.poll(check_downloads=False)
-        return False
 
     def job(self, work, done, error=None):
         if self.busy:
@@ -132,43 +103,26 @@ class AiPage:
                 GLib.idle_add(finish, result, False)
         threading.Thread(target=worker, daemon=True).start()
 
-    def refresh(self, imported=None):
+    def refresh(self):
         if self.busy:
             return
         self.generation += 1
         generation = self.generation
         while self.page.get_first_child():
             self.page.remove(self.page.get_first_child())
-        self.page.append(banner('ai', tr('Accounts and local models'),
-                                tr('Check usage and choose how your models run.')))
-        heading = 'Accounts' if any(p != 'local' for p in self.selection) else 'Local model'
-        self.page.append(section(tr(heading), button('Refresh', self.refresh)))
+        self.page.append(banner('ai', tr('Accounts'), tr('Provider usage')))
+        self.page.append(section(tr('Accounts'), button('Refresh', self.refresh)))
         for provider in self.selection:
-            if provider == 'local' and heading == 'Accounts':
-                self.page.append(section(tr('Local model')))
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
             card.add_css_class('infinity-row')
             status = text(tr('Loading…'))
-            if provider == 'local':
-                card.append(status)
-            else:
-                card.append(row_title(provider.capitalize(), 'avatar-default-symbolic', status))
+            card.append(row_title(provider.capitalize(), 'avatar-default-symbolic', status))
             self.page.append(card)
-            threading.Thread(target=self.load, args=(provider, card, status, generation, imported), daemon=True).start()
+            threading.Thread(target=self.load, args=(provider, card, status, generation), daemon=True).start()
 
-    def load(self, provider, card, status, generation, imported):
+    def load(self, provider, card, status, generation):
         try:
-            data = local_status() if provider == 'local' else provider_status(provider)
-            if provider == 'local':
-                try:
-                    data['storage'] = subprocess.run([STORAGE, '--show'], check=True, capture_output=True,
-                                                     text=True, timeout=10).stdout.strip()
-                except (OSError, subprocess.SubprocessError):
-                    data['storage'] = tr('Storage unavailable')
-                try:
-                    data['free_gib'] = shutil.disk_usage(data['storage']).free / (1024 ** 3)
-                except OSError:
-                    data['free_gib'] = None
+            data = provider_status(provider)
         except Exception:
             data = None
 
@@ -182,19 +136,12 @@ class AiPage:
         def render():
             if generation != self.generation:
                 return False
-            if provider == 'local':
-                if data is None:
-                    status.set_text(tr('Status unavailable. Check the connection and refresh.'))
+            self.account_controls(card, status, provider, data)
+            if provider == 'codex':
+                if folders is None:
+                    card.append(copy(tr('Could not read Codex folder settings.')))
                 else:
-                    card.remove(status)
-                    self.local_controls(card, data, imported)
-            else:
-                self.account_controls(card, status, provider, data)
-                if provider == 'codex':
-                    if folders is None:
-                        card.append(copy(tr('Could not read Codex folder settings.')))
-                    else:
-                        self.codex_folders(card, folders, available)
+                    self.codex_folders(card, folders, available)
             return False
         GLib.idle_add(render)
 
@@ -366,102 +313,6 @@ class AiPage:
         dialog.connect('response', response)
         dialog.present()
 
-    def local_controls(self, card, data, imported):
-        names = list(dict.fromkeys([data['model'], *data['models']]))
-        dropdown = Gtk.DropDown.new_from_strings(names)
-        active = data.get('active', data['model'])
-        detail = (tr('Active model · {model}').format(model=active) if active else
-                  tr('Downloaded models are available. Apply settings to select one.'))
-        header = row_title('Ollama', 'computer-symbolic', copy(detail))
-        header.append(button('Import GGUF…', self.choose_model))
-        card.append(header)
-        row = Gtk.Box(spacing=12)
-        row.append(copy(tr('Model')))
-        dropdown.set_hexpand(True)
-        row.append(dropdown)
-        card.append(row)
-        controls = []
-        fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        card.append(fields)
-        for title, key, low, high, step in (
-            ('Context (tokens)', 'context', 512, 262144, 512),
-            ('Maximum response (tokens)', 'output', 1, 262144, 256),
-            ('Temperature', 'temperature', 0, 2, 0.1),
-        ):
-            row = Gtk.Box(spacing=10)
-            caption = copy(tr(title))
-            caption.set_hexpand(True)
-            row.append(caption)
-            spin = Gtk.SpinButton.new_with_range(low, high, step)
-            spin.set_value(data[key])
-            spin.set_width_chars(8)
-            row.append(spin)
-            fields.append(row)
-            controls.append(spin)
-        def apply():
-            context, output = (c.get_value_as_int() for c in controls[:2])
-            if output > context:
-                self.app.status.set_text(tr('Response length must not exceed context size.'))
-                return
-            model = names[dropdown.get_selected()]
-            temperature = controls[2].get_value()
-            self.job(lambda: select_local(model, context, output, temperature), lambda _: self.refresh())
-        context_cost = copy('')
-        def update_cost(*_args):
-            context_cost.set_text(tr('Context budget: {factor:.1f}× 4096 tokens. Actual RAM use depends on the model and cache.').format(factor=controls[0].get_value() / 4096))
-        controls[0].connect('value-changed', update_cost)
-        update_cost()
-        fields.append(context_cost)
-        submit = button('Apply model settings', apply)
-        submit.add_css_class('config-primary')
-        submit.set_halign(Gtk.Align.END)
-        card.append(submit)
-
-        # A previous model lookup may finish after a second selection or a refresh.
-        request = 0
-        def changed(*_args):
-            nonlocal request
-            request += 1
-            token, generation = request, self.generation
-            model = names[dropdown.get_selected()]
-            fields.set_sensitive(False)
-            submit.set_sensitive(False)
-            context_cost.set_text(tr('Loading…'))
-
-            def loaded(values):
-                if token != request or generation != self.generation:
-                    return False
-                if values is None:
-                    context_cost.set_text(tr('Status unavailable. Check the connection and refresh.'))
-                    return False
-                for field, key in zip(controls, ('context', 'output', 'temperature')):
-                    field.set_value(values[key])
-                update_cost()
-                fields.set_sensitive(True)
-                submit.set_sensitive(True)
-                return False
-
-            def fetch():
-                try:
-                    values = model_parameters(model)
-                except Exception:
-                    values = None
-                GLib.idle_add(loaded, values)
-            threading.Thread(target=fetch, daemon=True).start()
-
-        dropdown.connect('notify::selected', changed)
-        if imported in names:
-            dropdown.set_selected(names.index(imported))
-        card.append(Gtk.Separator())
-        storage = row_title(tr('Model storage'), 'drive-harddisk-symbolic', copy(data['storage']))
-        if data.get('free_gib') is not None:
-            storage.append(copy(tr('Free space: {size:.1f} GiB').format(size=data['free_gib'])))
-        card.append(storage)
-        card.append(copy(tr('Copies all models and restarts Ollama. Old files are kept. Administrator authentication is required.')))
-        move = button('Copy models to another folder…', self.choose_storage)
-        move.set_halign(Gtk.Align.END)
-        card.append(move)
-
     def chooser(self, title, action, callback):
         dialog = Gtk.FileChooserNative(title=tr(title), transient_for=self.app.window,
                                        action=action, accept_label=tr('Choose'), cancel_label=tr('Cancel'))
@@ -477,12 +328,3 @@ class AiPage:
                 callback(selected.get_path())
         dialog.connect('response', response)
         dialog.show()
-
-    def choose_model(self):
-        self.chooser('Choose a GGUF model', Gtk.FileChooserAction.OPEN,
-                     lambda path: self.job(lambda: import_model(path), self.refresh))
-
-    def choose_storage(self):
-        self.chooser('Choose an empty folder accessible to the Ollama service.', Gtk.FileChooserAction.SELECT_FOLDER,
-                     lambda path: self.job(lambda: subprocess.run(['pkexec', STORAGE, path], check=True,
-                                                                  capture_output=True, timeout=3700), lambda _: self.refresh()))

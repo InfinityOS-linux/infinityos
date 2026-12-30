@@ -1,9 +1,14 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Copy Ollama storage, then switch its system service; never delete weights."""
+from http.client import HTTPConnection
+import json
 import os
 from pathlib import Path
 import pwd
 import shlex
+import shutil
+import stat
+import time
 import subprocess
 import sys
 
@@ -20,6 +25,34 @@ def storage_path():
     return Path(values.get('OLLAMA_MODELS', '/usr/share/ollama/.ollama/models'))
 
 
+def inventory():
+    # Check the loopback server directly, without proxies or redirects.
+    connection = HTTPConnection('127.0.0.1', 11434, timeout=3)
+    try:
+        connection.request('GET', '/api/tags')
+        reply = connection.getresponse()
+        if reply.status != 200:
+            raise OSError('Ollama not ready')
+        entries = json.loads(reply.read(8 * 1024 * 1024))['models']
+        return {entry['name']: entry['digest'] for entry in entries}
+    finally:
+        connection.close()
+
+
+def verify(expected):
+    # systemd can report a successful start before the socket is ready.
+    for attempt in range(40):
+        try:
+            actual = inventory()
+        except OSError:
+            time.sleep(.25)
+            continue
+        if actual != expected:
+            raise RuntimeError('Model inventory changed during the copy')
+        return
+    raise RuntimeError('Ollama failed to start')
+
+
 def move(destination):
     if os.geteuid() != 0 or not os.environ.get('PKEXEC_UID'):
         raise ValueError('Administrator authentication is required')
@@ -30,25 +63,44 @@ def move(destination):
     if not target.is_absolute() or any(c in str(target) for c in '\r\n%'):
         raise ValueError('Invalid destination')
     target = target.resolve(strict=True)
+    if any(c in str(target) for c in '\r\n%'):
+        raise ValueError('Invalid destination')
     source = storage_path().resolve(strict=True)
     if target == source or source in target.parents or target in source.parents:
         raise ValueError('Choose a separate empty folder')
     # Hold the checked directory open: no privileged path-based ownership change.
     descriptor = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        if os.fstat(descriptor).st_uid != caller or os.listdir(descriptor):
+        original = os.fstat(descriptor)
+        if original.st_uid != caller or os.listdir(descriptor):
             raise ValueError('Choose an empty folder owned by your account')
         service = pwd.getpwnam('ollama')
-        os.fchown(descriptor, -1, service.pw_gid)
-        os.fchmod(descriptor, 0o2770)
+        expected = inventory()
+        if not expected:
+            raise ValueError('No models to copy')
+        required = int(run('runuser', '-u', 'ollama', '--', 'du', '-sb', '--', str(source)).split()[0])
+        if shutil.disk_usage(target).free < required:
+            raise OSError('Not enough space')
+        try:
+            os.fchown(descriptor, -1, service.pw_gid)
+            os.fchmod(descriptor, 0o2770)
+            switch(source, target, expected)
+        except Exception:
+            if not os.listdir(descriptor):
+                os.fchown(descriptor, -1, original.st_gid)
+                os.fchmod(descriptor, stat.S_IMODE(original.st_mode))
+            raise
     finally:
         os.close(descriptor)
+
+
+def switch(source, target, expected):
     run('runuser', '-u', 'ollama', '--', 'test', '-w', str(target))
     old = DROPIN.read_bytes() if DROPIN.exists() else None
     run('systemctl', 'stop', 'ollama.service')
     try:
         # Copy with the service's permissions, never with root's file access.
-        run('runuser', '-u', 'ollama', '--', 'cp', '-a', '--no-preserve=ownership', '--', str(source) + '/.', str(target))
+        run('runuser', '-u', 'ollama', '--', 'cp', '-R', '--no-preserve=mode,ownership', '--', str(source) + '/.', str(target))
         DROPIN.parent.mkdir(parents=True, exist_ok=True)
         escaped = str(target).replace('\\', '\\\\').replace('"', '\\"')
         DROPIN.write_text('[Service]\nEnvironment="OLLAMA_MODELS=' + escaped + '"\n')
@@ -56,6 +108,7 @@ def move(destination):
         run('systemctl', 'start', 'ollama.service')
         if storage_path() != target:
             raise RuntimeError('Another service override takes precedence')
+        verify(expected)
     except Exception:
         if old is None:
             DROPIN.unlink(missing_ok=True)
