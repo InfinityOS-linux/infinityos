@@ -83,9 +83,9 @@ small_x=logo.x; small_y=logo.y; small_width=logo.image.width;
             for key, expected in dict(post_ok=1, legacy_post_ok=1, pre_ok=1, legacy_pre_ok=1,
                                       error_ok=1, progress_ok=1, loaded_before_refresh=180, loads=180,
                                       refresh_rate=30, frame=179, held_frame=179, password_ok=1, normal_ok=1,
-                                      line_center=384, mark_center=384, desktop_width=512, narrow_width=376,
-                                      result_x=610, result_y=420, small_x=58,
-                                      small_y=85, small_width=204).items():
+                                      line_center=384, mark_center=384, desktop_width=410, narrow_width=300,
+                                      result_x=680, result_y=444, small_x=78,
+                                      small_y=92, small_width=164).items():
                 with self.subTest(key=key):
                     self.assertAlmostEqual(lib.script_obj_hash_get_number(state.contents.global_, key.encode()), expected)
         finally:

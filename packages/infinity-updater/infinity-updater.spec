@@ -65,7 +65,8 @@ systemctl --global enable infinity-updater.timer >/dev/null 2>&1 || :
 %posttrans
 # Plymouth loads its theme from initramfs, so refresh existing boot images.
 if ls /boot/initramfs-*.img >/dev/null 2>&1; then
-    dracut --regenerate-all --force
+    dracut --regenerate-all --force || exit 1
+    /usr/libexec/infinityos-sync-initramfs
 fi
 
 %files
@@ -77,6 +78,7 @@ fi
 /usr/share/polkit-1/rules.d/49-infinityos-updater.rules
 /usr/libexec/infinityos-upgrade-system
 /usr/libexec/infinityos-offline-update
+/usr/libexec/infinityos-sync-initramfs
 /usr/libexec/infinityos-backups-*
 /usr/libexec/infinityos-snapper-setup
 /usr/lib/systemd/system/infinityos-snapper-setup.service

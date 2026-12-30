@@ -1,0 +1,106 @@
+#!/usr/bin/python3
+"""Refresh the existing InfinityOS EFI copies after a successful dracut rebuild."""
+import filecmp
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def install(source, target):
+    """Only make a fully written image visible to the boot loader."""
+    fd, filename = tempfile.mkstemp(dir=target.parent, prefix='.infinity-initrd-')
+    tmp = Path(filename)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            with source.open('rb') as src:
+                shutil.copyfileobj(src, out)
+            out.flush()
+            os.fsync(out.fileno())
+            if not out.tell() or out.tell() != source.stat().st_size:
+                raise OSError(f'Incomplete boot image copy from {source}')
+        if not filecmp.cmp(source, tmp, shallow=False):
+            raise OSError(f'Boot image verification failed for {target}')
+        tmp.replace(target)
+        sync_directory(target.parent)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def refresh(boot, running):
+    esp = boot / 'efi/os'
+    # Recover the older kernel's image if a previous update lost power.
+    saved = boot / '.infinityos-efi'
+    for directory in (esp, saved):
+        for partial in directory.glob('.infinity-initrd-*'):
+            partial.unlink()
+    if saved.is_dir():
+        for backup in saved.glob('initramfs-*.img'):
+            dest = esp / backup.name
+            if not dest.exists():
+                install(backup, dest)
+            backup.unlink()
+
+    versions = []
+    for kernel in esp.glob('vmlinuz-*'):
+        version = kernel.name.removeprefix('vmlinuz-')
+        if not re.fullmatch(r'[A-Za-z0-9._+-]+', version) or version.startswith('0-rescue-'):
+            continue
+        name = f'initramfs-{version}.img'
+        if kernel.stat().st_size and (esp / name).is_file() and (boot / name).is_file():
+            versions.append(version)
+    if not versions:
+        raise RuntimeError('No matching InfinityOS EFI boot images')
+    # Match the order in infinityos-refind-config. Never borrow the primary
+    # or running kernel's image for staging.
+    ordered = subprocess.check_output(['sort', '-Vr'], input='\n'.join(versions),
+                                      text=True).splitlines()
+    images = [esp / f'initramfs-{v}.img' for v in ordered]
+    free = shutil.disk_usage(esp).free
+    growth = 0
+    peak = 0
+    for dest in images:
+        size = (boot / dest.name).stat().st_size
+        if not size:
+            raise OSError(f'Empty rebuilt image for {dest.name}')
+        peak = max(peak, growth + size)
+        growth += max(0, size - dest.stat().st_size)
+
+    # A 600 MiB ESP can hold three images but not a fourth. Temporarily
+    # park one fallback on /boot while we stage the replacements in turn.
+    spare = None
+    if free < peak:
+        spare = images[-1]
+        if (len(images) < 2 or ordered[-1] == running or free < growth
+                or free + spare.stat().st_size < peak):
+            raise OSError('Insufficient EFI space to safely stage boot images')
+        saved.mkdir(mode=0o700, exist_ok=True)
+        backup = saved / spare.name
+        install(spare, backup)
+        sync_directory(boot)
+        spare.unlink()
+    try:
+        for dest in images:
+            install(boot / dest.name, dest)
+    finally:
+        if spare:
+            if not spare.exists():
+                install(backup, spare)
+            backup.unlink()
+
+
+if __name__ == '__main__' and Path('/etc/infinityos/refind-installed').is_file():
+    fs = subprocess.check_output(['findmnt', '-n', '-M', '/boot/efi', '-o', 'FSTYPE'], text=True)
+    if fs.strip() != 'vfat':
+        raise RuntimeError('InfinityOS EFI partition is not mounted')
+    refresh(Path('/boot'), os.uname().release)
