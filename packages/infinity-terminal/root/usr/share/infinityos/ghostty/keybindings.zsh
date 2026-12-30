@@ -3,10 +3,11 @@
 # https://zsh.sourceforge.io/Doc/Release/Zsh-Line-Editor.html
 [[ -o interactive && ${TERM:-} == xterm-ghostty ]] || return 0
 
-# Keep the Horizon logo even when an existing user has a personal Fastfetch config.
+# Use text even with a personal Fastfetch config. Explicit CLI options win.
 fastfetch() {
-    command fastfetch --kitty-direct /usr/share/infinityos/ghostty/mascot.png \
-        --logo-width 20 --logo-height 0 "$@"
+    local logo=/usr/share/infinityos/ghostty/infinityos
+    (( COLUMNS < 120 )) && logo+=-small
+    command fastfetch --file "$logo.txt" --logo-color-1 magenta --logo-color-2 light_blue "$@"
 }
 
 _infinity_select() {

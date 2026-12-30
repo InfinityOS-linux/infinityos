@@ -1,8 +1,7 @@
 {
   "logo": {
-    "type": "kitty-direct",
-    "source": "/usr/share/infinityos/ghostty/mascot.png",
-    "width": 20,
-    "height": 0
+    "type": "file",
+    "source": "/usr/share/infinityos/ghostty/infinityos.txt",
+    "color": { "1": "magenta", "2": "light_blue" }
   }
 }

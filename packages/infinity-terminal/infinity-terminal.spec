@@ -12,6 +12,7 @@ Requires:       python3
 Requires:       python3-gobject
 Requires:       libnotify
 Requires:       zsh
+Requires:       fastfetch
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
 
