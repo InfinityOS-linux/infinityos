@@ -67,6 +67,34 @@ class SecurityPageTests(unittest.TestCase):
                 self.page._sync_state_from_disk()
                 self.assertEqual(self.page.status_badge.get_text(), self.i18n.tr(expected).format(count=2))
 
+    def test_saved_scan_and_cooldown(self):
+        state = dict(automatic_state='power', automatic_pending=True, lockscreen_scanning=True,
+                     paused=True, percent=35, last_automatic=1800000000)
+        with patch.object(self.sec, 'read_json', return_value=state), \
+                patch.object(self.i18n.locale, 'getlocale', return_value=('en_US', 'UTF-8')):
+            self.page._sync_state_from_disk()
+            self.assertEqual(self.page.status_badge.get_text(), 'Waiting for external power')
+            self.assertIn('35%', self.page.progress.get_text())
+            self.assertEqual(self.page.progress.get_parent(), self.page.overview_card)
+            self.assertFalse(self.page.pause_btn.get_visible())
+            self.assertTrue(self.page.scan_full_btn.get_sensitive())
+            self.assertIn('Last automatic scan', self.page.schedule_label.get_text())
+            state.update(automatic_state='cooldown', lockscreen_scanning=False, paused=False,
+                         automatic_pending=False, next_eligible=1800086400)
+            self.page._sync_state_from_disk()
+            self.assertIn('Next eligible', self.page.schedule_label.get_text())
+            self.assertFalse(self.page.active_controls.get_visible())
+            self.assertEqual(self.page.progress.get_parent(), self.page.scan_card)
+            with patch.object(self.i18n.locale, 'getlocale', return_value=('pl_PL','UTF-8')):
+                self.page._sync_state_from_disk()
+                self.assertIn('najwcześniej', self.page.schedule_label.get_text())
+
+    def test_busy_monitor_does_not_launch_a_second_scan(self):
+        with patch.object(self.sec, 'send_monitor_command', return_value={'ok':False, 'error':'busy'}), \
+                patch.object(self.page, '_run_inprocess_scan') as local:
+            self.page.start_scan('quick')
+            local.assert_not_called()
+
     def test_focus_engine_selects_clamav_or_yara_and_renders_versions(self):
         with patch.object(self.page, 'refresh') as refresh:
             self.page.focus_engine('clamav')

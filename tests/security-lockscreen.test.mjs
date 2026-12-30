@@ -234,7 +234,7 @@ test('lockscreen animates shield in on lock and animates disappear on unlock', (
     assert.equal(ext._widget._pendingEase.translation_y, 0);
     ext._widget.finishEase();
     assert.equal(ext._widget.opacity, 255);
-    assert.equal(ext._label.text, 'Secured');
+    assert.equal(ext._label.text, 'Scan pending');
     assert.equal(ext._widget.x, 1920 - 140);
     assert.equal(ext._widget.width, 140);
     assert.equal(ext._widget.y, 1080 - 54 - 24);
@@ -345,5 +345,50 @@ test('Polish localization formats Skanowanie (5%) and notifies once upon unlock 
     assert.equal(notifications[0].title, 'Alert bezpieczeństwa');
     ext._onSessionStateChanged();
     assert.equal(reviews().length, 1);
+    ext.disable();
+});
+
+test('unplugging releases inhibitors, preserves progress and gives alerts priority', () => {
+    const {ext, dbusCalls, setState} = createHarness({
+        state: {lockscreen_scanning: true, percent: 35, automatic_state: 'running'},
+    });
+    const waiting = {lockscreen_scanning: true, paused: true, percent: 35, automatic_state: 'power'};
+    setState(waiting);
+    assert.equal(ext._spinnerBadge.visible, false);
+    assert.equal(ext._dimVeil, null);
+    assert.equal(dbusCalls.at(-1).method, 'Uninhibit');
+    assert.match(ext._label.text, /power.*35%/s);
+    setState({...waiting, automatic_state: 'waiting'});
+    assert.match(ext._label.text, /Paused.*35%/);
+    setState({...waiting, automatic_state: 'retry'});
+    assert.equal(ext._label.text, 'Scan incomplete');
+    setState({...waiting, threats_count: 1});
+    assert.equal(ext._label.text, 'Threat found');
+    setState({...waiting, threats_count: 1, paused: false, automatic_state: 'running'});
+    assert.equal(ext._label.text, 'Threat found');
+    assert.equal(ext._spinnerBadge.visible, true);
+    ext.disable();
+});
+
+test('manual scanning and waiting for power never block sleep', () => {
+    const {ext, dbusCalls, setState} = createHarness({
+        lang: 'pl_PL.UTF-8', state: {automatic_state: 'power'},
+    });
+    assert.match(ext._label.text, /zasilanie/);
+    setState({manual_scanning: true, automatic_state: 'power', percent: 12});
+    assert.equal(ext._label.text, 'Skanowanie (12%)');
+    assert.equal(dbusCalls.length, 0);
+    ext.disable();
+});
+
+test('only completed coverage can display Secured', () => {
+    const {ext, setState} = createHarness();
+    assert.equal(ext._label.text, 'Scan pending');
+    setState({status: 'pending', threats_count: 0});
+    assert.equal(ext._label.text, 'Scan pending');
+    setState({status: 'incomplete', automatic_state: 'cooldown'});
+    assert.equal(ext._label.text, 'Scan incomplete');
+    setState({status: 'secured', automatic_state: 'cooldown'});
+    assert.equal(ext._label.text, 'Secured');
     ext.disable();
 });

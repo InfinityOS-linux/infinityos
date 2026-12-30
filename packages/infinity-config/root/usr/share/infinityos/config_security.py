@@ -184,6 +184,7 @@ def clamav_database_info(db_dir: Path = CLAMAV_DB_DIR, status_file: Path = CLAMA
         'engine_version': engine_version,
         'version': str(version) if version else None,
         'main_version': str(main_version) if main_version else None,
+        'bytecode_version': (bytecode_db or {}).get('version'),
         'display_version': display_version,
         'signatures': signatures,
         'updated_at': updated_at,
@@ -243,11 +244,13 @@ def yara_database_info(var_dir: Path = YARA_VAR_DIR, bundled_dir: Path = YARA_BU
     }
 
 
-def sha256_file(path: Path) -> str | None:
+def sha256_file(path: Path, cancelled=None) -> str | None:
     try:
         digest = hashlib.sha256()
         with path.open('rb') as handle:
             while chunk := handle.read(256 * 1024):
+                if cancelled and cancelled():
+                    return None
                 digest.update(chunk)
         return digest.hexdigest()
     except OSError:
@@ -299,19 +302,30 @@ def save_threats(items: list[dict]) -> None:
     atomic_write_json(threats_file_path(), items)
 
 
+def scan_status(state: dict) -> str:
+    if state.get('threats_count'):
+        return 'threat_found'
+    if (state.get('lockscreen_scanning') or state.get('manual_scanning')) and not state.get('paused'):
+        return 'scanning'
+    if state.get('scan_failed') or state.get('automatic_state') == 'retry':
+        return 'incomplete'
+    if state.get('paused'):
+        return 'paused'
+    return 'secured' if state.get('last_scan_completed') else 'pending'
+
+
 def sync_threats_count_in_state(count: int | None = None) -> None:
     if count is None:
         count = sum(1 for item in load_threats() if item.get('state') != 'quarantined')
     path = state_file_path()
     state = read_json(path, default_state())
     state['threats_count'] = count
-    if not state.get('lockscreen_scanning') and not state.get('manual_scanning'):
-        state['status'] = 'threat_found' if count > 0 else 'secured'
+    state['status'] = scan_status(state)
     atomic_write_json(path, state)
 
 
-def record_threat(file_path: Path, signature: str, engine: str) -> dict | None:
-    digest = sha256_file(file_path)
+def record_threat(file_path: Path, signature: str, engine: str, cancelled=None) -> dict | None:
+    digest = sha256_file(file_path, cancelled)
     if (engine, signature, digest) == LEGACY_YARA_SELF_MATCH:
         return None
     if digest and digest in load_allowlist():
@@ -406,7 +420,7 @@ def delete_threat(threat_id: str) -> None:
 def default_state() -> dict:
     active_threats = sum(1 for item in load_threats() if item.get('state') != 'quarantined')
     return {
-        'status': 'threat_found' if active_threats > 0 else 'secured',
+        'status': 'threat_found' if active_threats > 0 else 'pending',
         'lockscreen_scanning': False,
         'manual_scanning': False,
         'paused': False,
@@ -419,12 +433,22 @@ def default_state() -> dict:
     }
 
 
+def index_path(path) -> str | bytes:
+    """Keep normal SQLite text keys. Linux also permits non-UTF-8 file names."""
+    name = str(path)
+    try:
+        name.encode('utf-8')
+        return name
+    except UnicodeEncodeError:
+        return os.fsencode(name)
+
+
 class ScanIndex:
     """SQLite cache tracking verified (path, size, mtime_ns) per ClamAV/YARA DB version."""
 
     def __init__(self, db_path: Path | None = None):
         self.db_path = db_path or (user_data_dir() / 'scan-index.sqlite')
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._lock = threading.Lock()
         with self._conn:
@@ -447,7 +471,7 @@ class ScanIndex:
         with self._lock:
             row = self._conn.execute(
                 'SELECT size, mtime_ns, clamav_ver, yara_ver FROM scanned_files WHERE path = ?',
-                (str(path),),
+                (index_path(path),),
             ).fetchone()
         if not row:
             return False
@@ -466,6 +490,7 @@ class ScanIndex:
         now = time.time()
         with self._lock, self._conn:
             for file_path, size, mtime_ns in entries:
+                file_path = index_path(file_path)
                 existing = self._conn.execute(
                     'SELECT size, mtime_ns, clamav_ver, yara_ver FROM scanned_files WHERE path = ?',
                     (file_path,),
@@ -479,6 +504,25 @@ class ScanIndex:
                 )
 
 
+def scan_hotspots(home_dir: Path) -> list[Path]:
+    # Stage 1: Rootkit & user persistence hotspots + drop zones
+    return [
+        Path('/etc/ld.so.preload'),
+        home_dir / '.bashrc',
+        home_dir / '.zshrc',
+        home_dir / '.profile',
+        home_dir / '.bash_profile',
+        home_dir / '.config/autostart',
+        home_dir / '.config/systemd/user',
+        home_dir / '.local/bin',
+        home_dir / 'Downloads',
+        home_dir / 'Desktop',
+        Path('/dev/shm'),
+        Path('/tmp'),
+        Path('/var/tmp'),
+    ]
+
+
 def collect_scan_targets(
     scope: str = 'full',
     custom_target: Path | None = None,
@@ -490,6 +534,7 @@ def collect_scan_targets(
     need_clamav: bool = True,
     need_yara: bool = True,
     max_file_bytes: int | None = None,
+    cancelled=None,
 ) -> list[tuple[Path, int, int]]:
     """Return ordered list of (path, size, mtime_ns) prioritizing rootkit/persistence hotspots."""
     home_dir = (home or Path.home()).resolve()
@@ -527,12 +572,14 @@ def collect_scan_targets(
             return
 
     def walk_tree(root: Path) -> None:
-        if not root.exists() or root.is_symlink():
+        if (cancelled and cancelled()) or not root.exists() or root.is_symlink():
             return
         if root.is_file():
             add_file(root)
             return
         for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            if cancelled and cancelled():
+                return
             current = Path(dirpath)
             dirnames[:] = [
                 d for d in dirnames
@@ -541,29 +588,15 @@ def collect_scan_targets(
                 and not any((current / d).resolve() == ex for ex in excl)
             ]
             for fname in filenames:
+                if cancelled and cancelled():
+                    return
                 add_file(current / fname)
 
     if scope == 'custom' and custom_target is not None:
         walk_tree(custom_target)
         return results
 
-    # Stage 1: Rootkit & user persistence hotspots + drop zones
-    hotspots = [
-        Path('/etc/ld.so.preload'),
-        home_dir / '.bashrc',
-        home_dir / '.zshrc',
-        home_dir / '.profile',
-        home_dir / '.bash_profile',
-        home_dir / '.config/autostart',
-        home_dir / '.config/systemd/user',
-        home_dir / '.local/bin',
-        home_dir / 'Downloads',
-        home_dir / 'Desktop',
-        Path('/dev/shm'),
-        Path('/tmp'),
-        Path('/var/tmp'),
-    ]
-    for spot in hotspots:
+    for spot in scan_hotspots(home_dir):
         walk_tree(spot)
 
     if scope == 'full':
@@ -584,6 +617,8 @@ class ScanRunner:
         clamav_info: dict | None = None,
         yara_info: dict | None = None,
         on_progress=None,
+        engine_targets=None,
+        on_checked=None,
     ):
         self.targets = targets
         self.engines = engines  # 'both' | 'clamav' | 'yara'
@@ -592,6 +627,7 @@ class ScanRunner:
         self.clamav_info = clamav_info or clamav_database_info()
         self.yara_info = yara_info or yara_database_info()
         self.on_progress = on_progress
+        self.on_checked = on_checked
 
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
@@ -604,16 +640,11 @@ class ScanRunner:
         use_yara = engines in ('both', 'yara') and self.yara_info.get('ready')
         self.use_clamav = bool(use_clam)
         self.use_yara = bool(use_yara)
-        active_engines = int(self.use_clamav) + int(self.use_yara)
-        self.total_steps = len(targets) * max(1, active_engines)
-
-    def _spawn_preexec(self):
-        os.setsid()
-        if self.lockscreen:
-            try:
-                os.nice(19)
-            except OSError:
-                pass
+        self.clam_targets, self.yara_targets = engine_targets or (targets, targets)
+        self.total_steps = ((len(self.clam_targets) if self.use_clamav else 0)
+                            + (len(self.yara_targets) if self.use_yara else 0))
+        self.failed = ((engines in ('both', 'clamav') and not self.use_clamav)
+                       or (engines in ('both', 'yara') and not self.use_yara))
 
     def _emit(self, stage: str | None) -> None:
         if self.on_progress:
@@ -651,8 +682,9 @@ class ScanRunner:
             proc = self._proc
             if proc and proc.poll() is None:
                 try:
-                    os.killpg(proc.pid, signal.SIGCONT)
-                    os.killpg(proc.pid, signal.SIGTERM)
+                    # Never wake a stopped scanner to cancel it. A retired
+                    # automatic worker must not continue reading on battery.
+                    os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
             self.paused = False
@@ -665,51 +697,65 @@ class ScanRunner:
             time.sleep(0.1)
 
     def run(self) -> dict:
-        meta_by_path = {str(p): (str(p), sz, mt) for p, sz, mt in self.targets}
-        if not self.targets or (not self.use_clamav and not self.use_yara):
-            return {
-                'cancelled': False,
-                'scanned_files': len(self.targets),
-                'threats': [],
-            }
-
-        clam_infected: set[str] = set()
-        if self.use_clamav and not self.cancelled:
-            self._run_clamav(meta_by_path, clam_infected)
-
-        if self.use_yara and not self.cancelled:
-            self._run_yara(meta_by_path, clam_infected)
-
+        if self.use_clamav and self.clam_targets and not self.cancelled:
+            self._run_clamav()
+        if self.use_yara and self.yara_targets and not self.cancelled:
+            self._run_yara()
         return {
             'cancelled': self.cancelled,
+            'complete': not self.cancelled and not self.failed and self.scanned_steps == self.total_steps,
             'scanned_files': len(self.targets),
             'threats': list(self.threats_found),
         }
 
+    def _checked(self, engine, checked):
+        """Keep verified results independent, even when the next engine is interrupted."""
+        if not checked:
+            return
+        if self.on_checked:
+            self.on_checked(engine, checked)
+        elif self.index:
+            clean = [entry for entry, hit in checked if not hit]
+            self.index.mark_verified(clean, self.clamav_info.get('version') if engine == 'clamav' else None,
+                                     self.yara_info.get('version') if engine == 'yara' else None)
+        self.scanned_steps += len(checked)
+        self._emit('ClamAV' if engine == 'clamav' else 'YARA')
+
     def _wrap_ionice(self, cmd: list[str]) -> list[str]:
-        if self.lockscreen and shutil.which('ionice'):
-            return ['ionice', '-c', '3', *cmd]
+        if self.lockscreen:
+            if shutil.which('nice'):
+                cmd = ['nice', '-n', '19', *cmd]
+            if shutil.which('ionice'):
+                cmd = ['ionice', '-c', '3', *cmd]
         return cmd
 
-    def _run_clamav(self, meta_by_path: dict[str, tuple[str, int, int]], infected_paths: set[str]) -> None:
+    def _scan_list(self, cmd, entries, consume, *, clamav=False):
         self._wait_if_paused()
         if self.cancelled:
             return
-        self._emit('ClamAV')
-        fd, list_name = tempfile.mkstemp(prefix='infinityos-clamscan-', suffix='.lst')
-        list_path = Path(list_name)
-        verified_batch: list[tuple[str, int, int]] = []
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-                for p, _, _ in self.targets:
-                    handle.write(f'{p}\n')
-            cmd = self._wrap_ionice(['clamscan', '--stdout', '--no-summary', '-f', str(list_path)])
+        # Both CLIs use a newline-delimited manifest. Never interpret part
+        # of a filename as another target or accept a truncated verdict.
+        with tempfile.TemporaryDirectory(prefix='infinityos-scan-') as tmp:
+            aliases = {}
+            manifest = Path(tmp) / 'paths'
+            with manifest.open('w', encoding='utf-8') as out:
+                for path, _, _ in entries:
+                    if self.cancelled:
+                        return
+                    if '\n' in path or '\r' in path or isinstance(index_path(path), bytes):
+                        # Give the CLI a private, single-line name for this file.
+                        alias = Path(tmp) / f'entry-{len(aliases)}'
+                        alias.symlink_to(path)
+                        aliases[str(alias)] = path
+                        path = str(alias)
+                    out.write(path + '\n')
             with self._lock:
                 if self.cancelled:
                     return
                 proc = subprocess.Popen(
-                    cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                    text=True, errors='replace', preexec_fn=self._spawn_preexec,
+                    self._wrap_ionice([*cmd, str(manifest)]), stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL if clamav else subprocess.STDOUT,
+                    text=True, errors='replace', start_new_session=True,
                 )
                 self._proc = proc
                 if self.paused:
@@ -717,110 +763,107 @@ class ScanRunner:
                         os.killpg(proc.pid, signal.SIGSTOP)
                     except ProcessLookupError:
                         pass
-
-            assert proc.stdout is not None
-            for raw_line in proc.stdout:
-                if self.cancelled:
-                    break
-                line = raw_line.strip()
-                if ': ' not in line:
-                    continue
-                file_part, status_part = line.rsplit(': ', 1)
-                if file_part not in meta_by_path:
-                    continue
-                self.scanned_steps += 1
-                if status_part.endswith(' FOUND'):
-                    sig = status_part[:-6].strip()
-                    infected_paths.add(file_part)
-                    recorded = record_threat(Path(file_part), sig, 'ClamAV')
-                    if recorded:
-                        self.threats_found.append(recorded)
-                elif status_part == 'OK' and self.index and not self.use_yara:
-                    verified_batch.append(meta_by_path[file_part])
-                    if len(verified_batch) >= 64:
-                        self.index.mark_verified(verified_batch, self.clamav_info.get('version'), None)
-                        verified_batch.clear()
-                self._emit('ClamAV')
-            proc.stdout.close()
-            proc.wait()
-            if verified_batch and self.index and not self.cancelled:
-                self.index.mark_verified(verified_batch, self.clamav_info.get('version'), None)
-        finally:
-            with self._lock:
-                self._proc = None
-            list_path.unlink(missing_ok=True)
-
-    def _run_yara(self, meta_by_path: dict[str, tuple[str, int, int]],
-                  clam_infected: set[str] | None = None) -> None:
-        compiled = self.yara_info.get('compiled_path')
-        rule_args = ['-C', compiled] if compiled and Path(compiled).is_file() else list(self.yara_info.get('rule_files') or [])
-        if not rule_args:
-            return
-        prior_infected = clam_infected or set()
-        batch_size = 128
-        paths = [str(p) for p, _, _ in self.targets]
-        thread_args = ['-p', '1'] if self.lockscreen else ['-p', '2']
-        for offset in range(0, len(paths), batch_size):
-            self._wait_if_paused()
-            if self.cancelled:
-                break
-            chunk = paths[offset:offset + batch_size]
-            self._emit('YARA')
-            fd, list_name = tempfile.mkstemp(prefix='infinityos-yara-', suffix='.lst')
-            list_path = Path(list_name)
             try:
-                with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-                    for item in chunk:
-                        handle.write(f'{item}\n')
-                cmd = self._wrap_ionice(['yara', '-w', *thread_args, '--scan-list', *rule_args, str(list_path)])
-                with self._lock:
+                for line in proc.stdout:
                     if self.cancelled:
                         break
-                    proc = subprocess.Popen(
-                        cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                        text=True, errors='replace', preexec_fn=self._spawn_preexec,
-                    )
-                    self._proc = proc
-                    if self.paused:
-                        try:
-                            os.killpg(proc.pid, signal.SIGSTOP)
-                        except ProcessLookupError:
-                            pass
-                assert proc.stdout is not None
-                output = proc.stdout.read()
-                proc.stdout.close()
-                proc.wait()
+                    line = line.rstrip('\r\n')
+                    if aliases:
+                        if clamav:
+                            name, sep, verdict = line.rpartition(': ')
+                            line = aliases.get(name, name) + sep + verdict
+                        else:
+                            rule, sep, name = line.partition(' ')
+                            line = rule + sep + aliases.get(name, name)
+                    consume(line)
+            except BaseException:
+                proc.kill()
+                raise
             finally:
+                proc.stdout.close()
+                code = proc.wait()
                 with self._lock:
                     self._proc = None
-                list_path.unlink(missing_ok=True)
-            if self.cancelled:
-                break
+            return code
 
-            matched_in_chunk: set[str] = set()
-            for raw_line in output.splitlines():
-                line = raw_line.strip()
-                if not line or ' ' not in line:
-                    continue
-                rule_name, matched_path = line.split(' ', 1)
-                matched_path = matched_path.strip()
-                matched_in_chunk.add(matched_path)
-                recorded = record_threat(Path(matched_path), f'YARA.{rule_name}', 'YARA')
+    def _run_clamav(self):
+        self._emit('ClamAV')
+        remaining = {}
+        for path, size, mtime in self.clam_targets:
+            if self.cancelled:
+                return
+            name = str(path)
+            remaining[name] = (name, size, mtime)
+        entries = remaining.values()
+        checked = []
+        detections = 0
+
+        def consume(line):
+            nonlocal detections
+            path, _, verdict = line.rpartition(': ')
+            entry = remaining.pop(path, None)
+            if not entry:
+                return
+            hit = verdict.endswith(' FOUND')
+            if hit:
+                detections += 1
+                recorded = record_threat(Path(path), verdict[:-6].strip(), 'ClamAV', lambda: self.cancelled)
+                if recorded:
+                    self.threats_found.append(recorded)
+            elif verdict != 'OK':
+                self.failed = True
+                return
+            checked.append((entry, hit))
+            # Always hold the final batch until the process exits. Otherwise
+            # an error after its final verdict leaves no work for the retry.
+            if len(checked) >= 64 and remaining:
+                self._checked('clamav', checked)
+                checked.clear()
+
+        code = self._scan_list(['clamscan', '--stdout', '--no-summary', '-f'], entries, consume, clamav=True)
+        valid_exit = code == 0 or (code == 1 and detections > 0)
+        if self.cancelled or valid_exit or remaining or self.failed:
+            # Preserve explicit verdicts on pause and on individual file
+            # failures. Unreported and failed entries stay in the queue.
+            self._checked('clamav', checked)
+        if remaining or not valid_exit:
+            self.failed = True
+
+    def _run_yara(self):
+        compiled = self.yara_info.get('compiled_path')
+        rules = ['-C', compiled] if compiled and Path(compiled).is_file() else list(self.yara_info.get('rule_files') or [])
+        if not rules:
+            self.failed = True
+            return
+        cmd = ['yara', '-w', '-p', '1' if self.lockscreen else '2', '--scan-list', *rules]
+        for offset in range(0, len(self.yara_targets), 128):
+            if self.cancelled:
+                return
+            self._emit('YARA')
+            chunk = [(str(p), sz, mt) for p, sz, mt in self.yara_targets[offset:offset + 128]]
+            paths = {entry[0] for entry in chunk}
+            hits = set()
+            invalid = False
+
+            def consume(line):
+                nonlocal invalid
+                rule, _, path = line.partition(' ')
+                if path not in paths:
+                    # YARA can report individual read errors even on exit 0.
+                    invalid = True
+                    return
+                hits.add(path)
+                recorded = record_threat(Path(path), f'YARA.{rule}', 'YARA', lambda: self.cancelled)
                 if recorded:
                     self.threats_found.append(recorded)
 
-            self.scanned_steps += len(chunk)
-            if self.index:
-                clean_entries = [
-                    meta_by_path[p] for p in chunk
-                    if p in meta_by_path and p not in matched_in_chunk and p not in prior_infected
-                ]
-                self.index.mark_verified(
-                    clean_entries,
-                    self.clamav_info.get('version') if self.use_clamav else None,
-                    self.yara_info.get('version'),
-                )
-            self._emit('YARA')
+            code = self._scan_list(cmd, chunk, consume)
+            if self.cancelled:
+                return
+            if code != 0 or invalid:
+                self.failed = True
+                continue
+            self._checked('yara', [(entry, entry[0] in hits) for entry in chunk])
 
 
 def send_monitor_command(payload: dict, timeout: float = 2.0) -> dict | None:

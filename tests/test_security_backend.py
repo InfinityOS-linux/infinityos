@@ -330,65 +330,373 @@ class SecurityBackendTests(unittest.TestCase):
                 sec.ensure_clamav_initialized(db_dir=db_dir, status_file=status_file, interactive=False)
                 self.assertEqual(len(calls), 1)
 
-    def test_security_coordinator_pauses_on_login_and_continues_on_next_lock(self):
-        with tempfile.TemporaryDirectory() as tmp, \
-                patch.dict(os.environ, {
-                    'XDG_CACHE_HOME': f'{tmp}/cache',
-                    'XDG_DATA_HOME': f'{tmp}/data',
-                    'XDG_STATE_HOME': f'{tmp}/state',
-                    'XDG_RUNTIME_DIR': f'{tmp}/run',
-                }), \
-                patch.object(MONITOR, 'acquire_login1_sleep_inhibitor', return_value=None):
-            coord = MONITOR.SecurityCoordinator(grace_seconds=0.0, auto_init_db=False)
-            self.addCleanup(coord.shutdown)
 
-            events = []
+class Timer:
+    """The test advances the wall clock and fires timers independently."""
+    def __init__(self, seconds, callback):
+        self.seconds, self.fire = seconds, callback
+        self.cancelled = False
 
-            class DummyRunner:
-                paused = False
-                scanned_steps = 35
-                total_steps = 100
+    def start(self):
+        pass
 
-                def pause(self):
-                    self.paused = True
-                    events.append('paused')
-                    return True
+    def cancel(self):
+        self.cancelled = True
 
-                def resume(self):
-                    self.paused = False
-                    events.append('resumed')
-                    return True
 
-                def cancel(self):
-                    events.append('cancelled')
+class AutomaticScanTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.home = base / 'home'
+        self.home.mkdir()
+        self.calls = base / 'calls'
+        self.enabled = True
+        self.excluded = []
+        self.now = 1800000000
+        self.clam = dict(installed=True, ready=True, version='c1')
+        self.yara = dict(installed=True, ready=True, version='y1', rule_files=['example.yar'])
+        self.enterContext(patch.dict(os.environ, HOME=str(self.home),
+                                     XDG_CACHE_HOME=str(base/'cache'), XDG_DATA_HOME=str(base/'data'),
+                                     PATH=str(base) + ':' + os.environ['PATH']))
+        self.enterContext(patch.object(sec, 'scan_hotspots', return_value=[]))
+        self.info = self.enterContext(patch.object(sec, 'clamav_database_info', return_value=self.clam))
+        self.enterContext(patch.object(sec, 'yara_database_info', return_value=self.yara))
+        self.enterContext(patch.object(MONITOR, 'is_live_user', return_value=False))
+        self.enterContext(patch.object(MONITOR, 'read_user_preferences',
+                                       side_effect=lambda: (self.enabled, False, self.excluded)))
+        self.inhibit = self.enterContext(patch.object(MONITOR, 'acquire_login1_sleep_inhibitor',
+                                                      side_effect=lambda: os.open(os.devnull, os.O_RDONLY)))
+        for engine in ('clamscan', 'yara'):
+            executable = base / engine
+            executable.write_text("""#!/usr/bin/python3
+import pathlib, sys, time
+base = pathlib.Path(__file__).parent
+engine = pathlib.Path(__file__).name
+for number, line in enumerate(open(sys.argv[-1])):
+    path = pathlib.Path(line.rstrip('\\n'))
+    with (base/'calls').open('a') as log:
+        print(engine, path.name, file=log)
+    if number == 7 and (base/'stop-after-seven').exists():
+        time.sleep(20)
+    if (base/('block-' + engine)).exists():
+        time.sleep(20)
+    if (base/('fail-' + engine)).exists():
+        sys.exit(2)
+    if engine == 'clamscan':
+        print(f'{path}: OK', flush=True)
+if (base / ('late-fail-' + engine)).exists():
+    sys.exit(2)
+""")
+            executable.chmod(0o755)
+        self.restart()
 
-            coord.runner = DummyRunner()
-            coord.runner_mode = 'lockscreen'
-            coord.screen_locked = True
-            coord.state['lockscreen_scanning'] = True
-            coord.state['percent'] = 35
+    def restart(self):
+        if hasattr(self, 'coord'):
+            self.coord.shutdown()
+        self.coord = MONITOR.SecurityCoordinator(auto_init_db=False, timer=Timer, clock=lambda: self.now)
+        self.addCleanup(self.coord.shutdown)
 
-            # Duplicate lock signal while already locked is idempotent
-            coord.on_screen_locked()
-            self.assertEqual(events, [])
+    def lock_on_ac(self):
+        self.coord.set_power(False)
+        self.coord.on_screen_locked()
 
-            # User logs in / unlocks -> pauses immediately and preserves 35% progress
-            state_after_unlock = coord.on_screen_unlocked()
-            self.assertTrue(state_after_unlock['paused'])
-            self.assertEqual(state_after_unlock['percent'], 35)
-            self.assertEqual(state_after_unlock['status'], 'secured')
-            self.assertEqual(events, ['paused'])
+    def finish_worker(self):
+        job = self.coord.job
+        if job:
+            job.thread.join(timeout=5)
+        with self.coord._lock:
+            self.assertIsNone(self.coord.job)
 
-            # Next lock -> resumes existing scan right at 35%
-            coord.on_screen_locked()
-            for _ in range(20):
-                if not coord.runner.paused:
-                    break
-                time.sleep(0.02)
-            self.assertFalse(coord.runner.paused)
-            self.assertEqual(coord.state['status'], 'scanning')
-            self.assertEqual(coord.state['percent'], 35)
-            self.assertEqual(events, ['paused', 'resumed'])
+    def wait_for(self, condition):
+        for _ in range(300):
+            if condition():
+                return
+            time.sleep(.01)
+        self.fail(f'Timed out with {self.coord.state}')
+
+    def test_power_and_delay_gate_preparation_and_cooldown(self):
+        c = self.coord
+        c.on_screen_locked()
+        self.assertEqual(c.state['automatic_state'], 'power')
+        self.assertIsNone(c._timer)
+        c.set_power(True)
+        self.info.assert_not_called()
+        c.set_power(False)
+        timer = c._timer
+        self.assertEqual(timer.seconds, 60)
+        c.on_screen_locked()
+        c.set_power(False)
+        self.assertIs(c._timer, timer)
+        c.set_power(None)
+        self.assertTrue(timer.cancelled)
+        timer.fire()  # a callback already dispatched cannot start a scan
+        self.info.assert_not_called()
+        c.set_power(False)
+        c.set_sleeping(True)
+        self.assertIsNone(c._timer)
+        c.set_sleeping(False)
+        self.inhibit.assert_not_called()
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['last_automatic'], self.now)
+        self.assertEqual(c.state['next_eligible'], self.now + 86400)
+        self.assertIsNone(c._sleep_inhibit_fd)
+        c.on_screen_unlocked()
+        self.now += 86399
+        self.restart()
+        self.lock_on_ac()
+        self.assertEqual(self.coord.state['automatic_state'], 'cooldown')
+        self.assertEqual(self.coord._timer.seconds, 1)
+        self.info.assert_called_once()
+        self.now += 1
+        self.coord._timer.fire()
+        self.assertEqual(self.coord._timer.seconds, 60)
+        self.coord._timer.fire()
+        self.finish_worker()
+        self.assertEqual(self.info.call_count, 2)
+
+    def test_partial_batch_resumes_at_35_percent(self):
+        for i in range(10):
+            (self.home / f'file-{i}').write_text('test')
+        block = self.home.parent / 'stop-after-seven'
+        block.touch()
+        self.lock_on_ac()
+        c = self.coord
+        # Wait until the monitor has consumed all seven verdicts, independent
+        # of the scanner subprocess's output buffering or thread scheduling.
+        ready = threading.Event()
+        scan_list = sec.ScanRunner._scan_list
+
+        def observe(runner, cmd, entries, consume, **kwargs):
+            def observe_line(line):
+                consume(line)
+                if len(entries) == 3:
+                    ready.set()
+            return scan_list(runner, cmd, entries, observe_line, **kwargs)
+
+        with patch.object(sec.ScanRunner, '_scan_list', observe):
+            c._timer.fire()
+            self.assertTrue(ready.wait(5))
+        first = self.calls.read_text().splitlines()[:7]
+        c.on_screen_unlocked()
+        self.finish_worker()
+        self.assertEqual(c.state['percent'], 35)
+        block.unlink()
+        self.lock_on_ac()
+        self.assertEqual(c._timer.seconds, 10)
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['percent'], 100)
+        calls = self.calls.read_text().splitlines()
+        for checked in first:
+            self.assertEqual(calls.count(checked), 1)
+        self.assertEqual(sum(call.startswith('yara ') for call in calls), 10)
+
+    def test_daily_pass_only_checks_changed_files_or_signatures(self):
+        for name in ('one', 'two'):
+            (self.home / name).write_text('sample')
+        self.lock_on_ac()
+        c = self.coord
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(len(self.calls.read_text().splitlines()), 4)
+        self.calls.unlink()
+        for step in range(2):
+            self.now += 86400
+            if step:
+                self.yara['version'] = 'y2'
+                (self.home / 'one').write_text('new content')
+            c._timer.fire()
+            c._timer.fire()
+            self.finish_worker()
+            self.assertEqual(c.state['last_automatic'], self.now)
+            if not step:
+                self.assertFalse(self.calls.exists())
+        self.assertCountEqual(self.calls.read_text().splitlines(), ['clamscan one', 'yara one', 'yara two'])
+
+    def test_unusual_filenames_cannot_split_a_manifest(self):
+        for name in ('ordinary', 'two\nlines', os.fsdecode(b'non-utf8-\xff')):
+            (self.home / name).write_text('sample')
+        self.lock_on_ac()
+        self.coord._timer.fire()
+        self.finish_worker()
+        self.assertEqual(self.coord.state['last_automatic'], self.now)
+        self.assertEqual(len(self.calls.read_text().splitlines()), 6)
+        self.assertEqual(self.coord.index.prepare(self.coord.index.versions, [], lambda: False), ([], []))
+
+    def test_unlock_resume_across_restart_and_battery(self):
+        file = self.home/'document'
+        file.write_text('this is a test')
+        block = self.home.parent/'block-yara'
+        block.touch()
+        self.lock_on_ac()
+        c = self.coord
+        c._timer.fire()
+        self.wait_for(lambda: self.calls.exists() and 'yara' in self.calls.read_text())
+        c.on_screen_unlocked()
+        self.finish_worker()
+        self.assertTrue(c.state['paused'])
+        self.assertEqual(c.state['percent'], 50)
+        self.assertIsNone(c._sleep_inhibit_fd)
+        self.now += 3*3600
+        self.restart()
+        c = self.coord
+        c.set_power(True)
+        c.on_screen_locked()
+        c.handle_command({'command': 'resume'})
+        self.assertIsNone(c.job)
+        self.assertEqual(c.state['percent'], 50)
+        c.set_power(False)
+        self.assertEqual(c._timer.seconds, 10)
+        block.unlink()
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['percent'], 100)
+        self.assertEqual(self.calls.read_text().splitlines(), ['clamscan document', 'yara document', 'yara document'])
+        self.assertFalse(c.state['automatic_pending'])
+
+    def test_unplug_while_discovering_and_disabling_on_resume(self):
+        (self.home/'sample').write_text('data')
+        c = self.coord
+        started = threading.Event()
+        resume = threading.Event()
+        original = c.index._eligible
+
+        def block(*args):
+            started.set()
+            resume.wait(3)
+            return original(*args)
+
+        with patch.object(c.index, '_eligible', side_effect=block):
+            self.lock_on_ac()
+            c._timer.fire()
+            self.assertTrue(started.wait(2))
+            c.set_power(True)
+            self.assertTrue(c.state['paused'])
+            self.assertIsNone(c._sleep_inhibit_fd)
+            resume.set()
+            self.finish_worker()
+        self.assertFalse(self.calls.exists())
+        c.set_power(False)
+        self.enabled = False
+        c.maintenance_tick()
+        self.assertIsNone(c._timer)
+        self.enabled = True
+        c.maintenance_tick()
+        self.assertEqual(c._timer.seconds, 10)
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['automatic_state'], 'cooldown')
+
+    def test_unplug_during_clamav_and_explicit_cancel(self):
+        (self.home/'sample').write_text('data')
+        block = self.home.parent/'block-clamscan'
+        block.touch()
+        self.lock_on_ac()
+        c = self.coord
+        c._timer.fire()
+        self.wait_for(self.calls.exists)
+        c.set_power(True)
+        self.finish_worker()
+        self.assertEqual(c.state['automatic_state'], 'power')
+        self.assertTrue(c.state['paused'])
+        c.cancel_scan()
+        c.set_power(False)
+        self.assertFalse(c.state['automatic_pending'])
+        self.assertIsNone(c._timer)
+        c.on_screen_unlocked()
+        c.on_screen_locked()
+        self.assertEqual(c._timer.seconds, 60)
+
+    def test_late_clamav_failure_retries_even_after_all_verdicts(self):
+        for i in range(64):
+            (self.home / str(i)).write_text('data')
+        fail = self.home.parent / 'late-fail-clamscan'
+        fail.touch()
+        self.lock_on_ac()
+        c = self.coord
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['automatic_state'], 'retry')
+        self.assertIsNone(c.state['last_automatic'])
+        fail.unlink()
+        self.now += 900
+        c._timer.fire()
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(self.calls.read_text().count('clamscan '), 128)
+        self.assertEqual(self.calls.read_text().count('yara '), 64)
+        self.assertEqual(c.state['last_automatic'], self.now)
+
+    def test_pending_and_failed_states_survive_threat_count_refresh(self):
+        self.assertEqual(sec.default_state()['status'], 'pending')
+        sec.sync_threats_count_in_state(0)
+        self.assertEqual(sec.read_json(sec.state_file_path(), {})['status'], 'pending')
+        self.yara['ready'] = False
+        self.coord.start_manual_scan()
+        self.finish_worker()
+        sec.sync_threats_count_in_state(0)
+        self.assertEqual(sec.read_json(sec.state_file_path(), {})['status'], 'incomplete')
+
+    def test_failed_checks_retry_without_false_clean_state(self):
+        (self.home/'sample').write_text('data')
+        self.lock_on_ac()
+        c = self.coord
+        self.yara['ready'] = False
+        fail = self.home.parent/'fail-yara'
+        fail.touch()
+        for delay in (900, 3600, 21600, 21600):
+            c._timer.fire()
+            self.finish_worker()
+            self.assertEqual(c.state['automatic_state'], 'retry')
+            self.assertIsNone(c.state['last_scan_completed'])
+            self.assertIsNone(c.state['last_automatic'])
+            self.assertEqual(c._timer.seconds, delay)
+            self.yara['ready'] = True
+            self.now += delay
+            c._timer.fire()
+        fail.unlink()
+        c._timer.fire()
+        self.finish_worker()
+        self.assertEqual(c.state['automatic_state'], 'cooldown')
+        self.assertEqual(self.calls.read_text().count('clamscan sample'), 1)
+
+    def test_resumed_queue_revalidates_files_engines_and_exclusions(self):
+        index = self.coord.index
+        for name in ('file-a', 'file-b', 'file-c'):
+            (self.home/name).write_text('sample')
+        index.begin()
+        clam, yara = index.prepare(('a', 'b'), [], lambda: False)
+        self.assertEqual(len(yara), 3)
+        index.checked('clamav', [((str(p), sz, mt), False) for p, sz, mt in clam])
+        (self.home/'file-a').write_text('sample changed')
+        clam, yara = index.prepare(('a', 'b2'), [str(self.home/'file-c')], lambda: False)
+        self.assertEqual([entry[0].name for entry in clam], ['file-a'])
+        self.assertEqual({entry[0].name for entry in yara}, {'file-a', 'file-b'})
+
+    def test_manual_scans_preempt_but_only_full_coverage_replaces_the_daily_pass(self):
+        (self.home/'sample').write_text('data')
+        block = self.home.parent/'block-yara'
+        block.touch()
+        self.lock_on_ac()
+        c = self.coord
+        c._timer.fire()
+        self.wait_for(lambda: self.calls.exists() and 'yara' in self.calls.read_text())
+        c.on_screen_unlocked()
+        c.set_power(True)
+        self.assertTrue(c.start_manual_scan('custom', 'clamav', str(self.home/'sample'))['ok'])
+        self.wait_for(lambda: c.job is None)
+        self.assertTrue(c.state['automatic_pending'])
+        self.assertIsNone(c.state['last_automatic'])
+        self.assertEqual(c.state['percent'], 50)
+        block.unlink()
+        self.assertTrue(c.start_manual_scan()['ok'])
+        self.finish_worker()
+        self.assertFalse(c.state['automatic_pending'])
+        self.assertIsNone(c.state['last_automatic'])
+        self.assertEqual(c.state['next_eligible'], self.now + 86400)
 
 
 if __name__ == '__main__':

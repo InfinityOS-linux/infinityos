@@ -1,6 +1,7 @@
 """Security tab for InfinityConfig: ClamAV & YARA database updates, manual scans, and quarantine."""
 from __future__ import annotations
 
+from datetime import datetime
 import os
 from pathlib import Path
 import threading
@@ -118,7 +119,7 @@ class SecurityPage:
         self.overview_card.add_css_class('infinity-row')
         self.overview_card.append(_text(tr('Automatic protection'), 'infinity-setting-name'))
         self.lock_scan_toggle = Gtk.CheckButton(
-            label=tr('Scan user files automatically during lock screen (pauses on unlock)')
+            label=tr('Scan automatically while the screen is locked')
         )
         self.lock_scan_toggle.get_last_child().set_wrap(True)
         self.lock_scan_toggle.set_active(self._read_pref('lockscreen-scan-enabled', True))
@@ -126,6 +127,11 @@ class SecurityPage:
             'toggled', lambda btn: self._write_pref('lockscreen-scan-enabled', btn.get_active())
         )
         self.overview_card.append(self.lock_scan_toggle)
+        self.overview_card.append(_text(
+            tr('Runs on external power. Unlocking or unplugging pauses the scan. '
+               'Completed scans are at least 24 hours apart.'), 'infinity-muted'))
+        self.schedule_label = _text('', 'infinity-muted')
+        self.overview_card.append(self.schedule_label)
 
         self.auto_update_toggle = Gtk.CheckButton(
             label=tr('Automatically update ClamAV and YARA databases in background')
@@ -413,19 +419,35 @@ class SecurityPage:
             'engines': engines,
             'target': str(custom_target) if custom_target else None,
         })
-        if resp and resp.get('ok'):
+        if resp is not None or sec.control_socket_path().exists():
+            # A busy monitor or lost response must never spawn a second worker.
+            if not resp or not resp.get('ok'):
+                self.app.status.set_text(tr('Scanner busy or unavailable.'))
             self._sync_state_from_disk()
             return
         if self.local_runner is not None:
             return
         self._run_inprocess_scan(scope, engines, custom_target)
 
+    def _place_controls(self, automatic: bool) -> None:
+        card = self.overview_card if automatic else self.scan_card
+        if self.progress.get_parent() == card:
+            return
+        for widget in (self.progress, self.active_controls):
+            widget.get_parent().remove(widget)
+            card.append(widget)
+        if automatic:
+            card.reorder_child_after(self.progress, self.schedule_label)
+            card.reorder_child_after(self.active_controls, self.progress)
+
     def _run_inprocess_scan(self, scope: str, engines: str, custom_target: Path | None) -> None:
         self._set_scan_buttons_sensitive(False)
+        self._place_controls(False)
         self.progress.set_visible(True)
         self.progress.set_fraction(0.0)
         self.progress.set_text(tr('Preparing scan targets…'))
         self.active_controls.set_visible(True)
+        self.pause_btn.set_visible(True)
         self.pause_btn.set_label(tr('Pause'))
         self.status_badge.set_text(tr('Scanning ({percent}%)').format(percent='00'))
 
@@ -474,7 +496,7 @@ class SecurityPage:
             self.status_badge.set_text(tr('Paused'))
         else:
             self.progress.set_text(
-                tr('{engine}: {scanned} / {total} files').format(
+                tr('{engine} · {scanned} / {total} checks').format(
                     engine=label_stage, scanned=scanned, total=total
                 )
             )
@@ -493,6 +515,8 @@ class SecurityPage:
         self._render_threats()
         if result.get('cancelled'):
             self.app.status.set_text(tr('Scan cancelled.'))
+        elif not result.get('complete'):
+            self.app.status.set_text(tr('Scan incomplete'))
         elif result.get('threats'):
             self.app.status.set_text(
                 tr('Scan completed. Threats found: {count}.').format(count=len(result['threats']))
@@ -542,17 +566,52 @@ class SecurityPage:
         pct_num = int(raw_pct) if isinstance(raw_pct, (int, float)) else (int((scanned * 100) // total) if total > 0 else 0)
         pct_str = f'{min(100, max(0, pct_num)):02d}'
 
-        if scanning and paused:
-            self.status_badge.set_text(
-                tr('Paused (screen unlocked)' if state.get('lockscreen_scanning') else 'Paused')
-            )
+        reason = state.get('automatic_state')
+        manual_active = bool(state.get('manual_scanning'))
+        paused_text = tr('Paused')
+        if not manual_active:
+            if reason == 'power':
+                paused_text = tr('Waiting for external power')
+            elif reason == 'retry':
+                paused_text = tr('Scan incomplete')
+            elif reason == 'disabled':
+                paused_text = tr('Automatic scans off')
+            elif reason == 'unlocked':
+                paused_text = tr('Paused (screen unlocked)')
+
+        if threats_count:
+            badge = tr('Threats detected: {count}').format(count=threats_count)
+        elif scanning and paused:
+            badge = paused_text
         elif scanning:
-            self.status_badge.set_text(tr('Scanning ({percent}%)').format(percent=pct_str))
-        elif threats_count > 0:
-            self.status_badge.set_text(tr('Threats detected: {count}').format(count=threats_count))
+            badge = tr('Scanning ({percent}%)').format(percent=pct_str)
+        elif state.get('scan_failed'):
+            badge = tr('Scan incomplete')
+        elif reason == 'power':
+            badge = paused_text
         else:
-            self.status_badge.set_text(tr('No threats detected' if state.get('last_scan_completed')
-                                          else 'No completed scan'))
+            badge = tr('No threats detected' if state.get('last_scan_completed') else 'No completed scan')
+        self.status_badge.set_text(badge)
+
+        def local_time(timestamp):
+            return datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M')
+
+        previous = state.get('last_automatic')
+        due = state.get('next_eligible')
+        lines = [tr('Last automatic scan · {time}').format(time=local_time(previous) if previous else tr('Never'))]
+        if reason == 'disabled':
+            lines.append(tr('Automatic scans off'))
+        elif due and reason in ('cooldown', 'retry'):
+            lines.append(tr('Next eligible · {time}').format(time=local_time(due)))
+        elif reason == 'power':
+            lines.append(tr('Waiting for external power'))
+        elif reason == 'running':
+            lines.append(tr('Scanning…'))
+        else:
+            lines.append(tr('Resumes on the next eligible lock') if state.get('automatic_pending')
+                         else tr('Due on the next eligible lock'))
+        self.schedule_label.set_text('\n'.join(lines))
+        self.schedule_label.set_visible(bool(reason))
 
         last_done = state.get('last_scan_completed')
         if last_done:
@@ -562,20 +621,23 @@ class SecurityPage:
                 tr('Antivirus, rootkit scanning and signature updates')
             )
 
-        manual_active = bool(state.get('manual_scanning'))
+        self._place_controls(scanning and not manual_active)
+        self.pause_btn.set_visible(manual_active)
         self._set_scan_buttons_sensitive(not manual_active)
         self.progress.set_visible(scanning)
         self.active_controls.set_visible(scanning)
         if scanning:
             self.progress.set_fraction(min(1.0, (scanned / total) if total > 0 else (pct_num / 100.0)))
             stage = state.get('engine_stage') or 'ClamAV / YARA'
-            if stage == 'initializing':
+            if paused:
+                self.progress.set_text(f'{paused_text} · {pct_num}%')
+            elif stage == 'initializing':
                 self.progress.set_text(tr('Initializing ClamAV database…'))
-            elif paused:
-                self.progress.set_text(tr('Paused'))
+            elif stage == 'preparing':
+                self.progress.set_text(tr('Preparing scan targets…'))
             else:
                 self.progress.set_text(
-                    tr('{engine}: {scanned} / {total} files').format(
+                    tr('{engine} · {scanned} / {total} checks').format(
                         engine=stage, scanned=scanned, total=total
                     )
                 )
@@ -604,7 +666,8 @@ class SecurityPage:
             heading = _text(f"[{item.get('engine', 'Security')}] {item.get('signature', '')} — {badge}",
                             'infinity-setting-name', selectable=True)
             row.append(heading)
-            row.append(_text(str(item.get('path', '')), 'infinity-muted', selectable=True))
+            name = os.fsencode(item.get('path', '')).decode('utf-8', 'replace')
+            row.append(_text(name, 'infinity-muted', selectable=True))
             actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             tid = item['id']
             if not quarantined:

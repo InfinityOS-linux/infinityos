@@ -7,6 +7,7 @@ URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-config-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       systemd
+Requires:       upower
 Requires:       python3-gobject
 Requires:       gtk4
 Requires:       lact >= 0.10.2

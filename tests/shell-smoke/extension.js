@@ -1792,12 +1792,13 @@ export default class Smoke extends Extension {
         try {
             check(!security._widget.visible, 'lock-screen security indicator must stay hidden in user session mode');
             security._isLockscreenActive = () => true;
+            GLib.file_set_contents(security._statePath, JSON.stringify({status: 'pending'}));
             try {
                 security._onSessionStateChanged();
                 await wait();
                 check(security._widget.visible && security._widget.opacity === 255 &&
-                      security._label.text === 'Secured' && !security._spinnerBadge.visible,
-                    'lock-screen security indicator did not animate in to Secured state on unlock-dialog');
+                      security._label.text === 'Scan pending' && !security._spinnerBadge.visible,
+                    'lock-screen security indicator did not animate in to pending state on unlock-dialog');
                 const primary = Main.layoutManager.primaryMonitor;
                 check(security._widget.x > primary.x + primary.width / 2 &&
                       security._widget.y > primary.y + primary.height / 2,
@@ -1811,6 +1812,14 @@ export default class Smoke extends Extension {
                       Boolean(security._dimVeil),
                     'lock-screen security indicator did not show Scanning (5%), continuous spinner, and dim veil');
                 await this._checkLockscreenWake(security, seat, wait);
+                GLib.file_set_contents(security._statePath, JSON.stringify({
+                    automatic_state: 'power', lockscreen_scanning: true, paused: true, percent: 35,
+                }));
+                security._refreshState();
+                check(security._label.text.includes('Waiting for power') &&
+                      security._label.text.includes('35%') && !security._spinnerBadge.visible &&
+                      !security._wantInhibit && !security._dimVeil,
+                    'paused lock-screen scan did not restore normal sleep and dimming');
             } finally {
                 delete security._isLockscreenActive;
                 security._onSessionStateChanged();

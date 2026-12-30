@@ -15,11 +15,23 @@ POLISH = {
     'Paused': 'Wstrzymano',
     'Threat found': 'Wykryto zagrożenie',
     'Threats detected: {count}': 'Wykryte zagrożenia: {count}',
-    'Last completed scan: {time}': 'Ostatnie pełne skanowanie: {time}',
+    'Last completed scan: {time}': 'Ostatnie ukończone skanowanie: {time}',
     'No completed scan yet. User files scan automatically during lock screen.':
         'Brak ukończonego skanowania. Pliki użytkownika są skanowane automatycznie na ekranie blokady.',
-    'Scan user files automatically during lock screen (pauses on unlock)':
-        'Automatycznie skanuj pliki użytkownika na ekranie blokady (wstrzymuje po odblokowaniu)',
+    'Scan automatically while the screen is locked': 'Skanuj automatycznie po zablokowaniu ekranu',
+    'Runs on external power. Unlocking or unplugging pauses the scan. Completed scans are at least 24 hours apart.':
+        'Skanowanie działa przy zasilaniu zewnętrznym. Odblokowanie ekranu lub odłączenie zasilania wstrzymuje skanowanie. '
+        'Po zakończeniu kolejne skanowanie rozpocznie się najwcześniej za 24 godziny.',
+    'Last automatic scan · {time}': 'Ostatnie automatyczne skanowanie · {time}',
+    'Next eligible · {time}': 'Następne skanowanie najwcześniej · {time}',
+    'Never': 'Nigdy',
+    'Waiting for external power': 'Oczekiwanie na zasilanie zewnętrzne',
+    'Automatic scans off': 'Automatyczne skanowanie wyłączone',
+    'Due on the next eligible lock': 'Skanowanie po zablokowaniu ekranu przy zasilaniu zewnętrznym',
+    'Resumes on the next eligible lock': 'Wznowienie po zablokowaniu ekranu przy zasilaniu zewnętrznym',
+    'Scan incomplete': 'Skanowanie nieukończone',
+    'Scanner busy or unavailable.': 'Skaner jest zajęty lub niedostępny.',
+    '{engine} · {scanned} / {total} checks': '{engine} · {scanned} / {total} kontroli',
     'Automatically update ClamAV and YARA databases in background':
         'Automatycznie aktualizuj bazy ClamAV i YARA w tle',
     'ClamAV Antivirus': 'Antywirus ClamAV',

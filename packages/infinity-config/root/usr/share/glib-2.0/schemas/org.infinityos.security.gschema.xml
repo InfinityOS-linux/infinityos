@@ -4,7 +4,7 @@
     <key name="lockscreen-scan-enabled" type="b">
       <default>true</default>
       <summary>Scan user files while the screen is locked</summary>
-      <description>Run ClamAV and YARA background scans during the lock screen and pause immediately upon unlock.</description>
+      <description>Scan while locked on external power. Resume interrupted checks and wait 24 hours after successful coverage.</description>
     </key>
     <key name="auto-update-enabled" type="b">
       <default>true</default>

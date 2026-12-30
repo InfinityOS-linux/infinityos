@@ -152,7 +152,7 @@ export default class InfinitySecurityExtension extends Extension {
 
         this._label = new St.Label({
             style_class: 'infinity-lockscreen-security-label',
-            text: this._tr('Secured'),
+            text: this._tr('Scan pending'),
             x_align: Clutter.ActorAlign.CENTER,
         });
 
@@ -190,6 +190,11 @@ export default class InfinitySecurityExtension extends Extension {
         const map = {
             'Secured': 'Zabezpieczono',
             'Scanning': 'Skanowanie',
+            'Paused': 'Wstrzymano',
+            'Waiting for power': 'Czeka na zasilanie',
+            'Scan incomplete': 'Skan nieukończony',
+            'Scan pending': 'Skan oczekuje',
+            'Automatic scans off': 'Skanowanie\nwyłączone',
             'Threat found': 'Wykryto zagrożenie',
             'Security alert': 'Alert bezpieczeństwa',
             'Threats were detected during lock-screen scan. Open InfinityConfig → Security to review.':
@@ -373,26 +378,39 @@ export default class InfinitySecurityExtension extends Extension {
         if (!this._widget || !this._label || !this._shieldIcon || !this._spinnerBadge)
             return;
 
-        if (scanning && locked) {
-            const pctStr = String(this._computePercent(state));
+        const active = scanning && locked;
+        const reason = state.automatic_state;
+        const pct = this._computePercent(state);
+        this._syncPowerAndDimming(active && Boolean(state.lockscreen_scanning));
+        this._spinnerBadge.visible = active;
+        if (active)
+            this._startSpinner();
+        else
+            this._stopSpinner();
+
+        if (threats > 0) {
+            this._shieldIcon.gicon = this._alertGIcon;
+            this._shieldIcon.add_style_class_name('infinity-lockscreen-shield-alert');
+            this._label.text = this._tr('Threat found');
+        } else {
             this._shieldIcon.gicon = this._shieldGIcon;
             this._shieldIcon.remove_style_class_name('infinity-lockscreen-shield-alert');
-            this._label.text = `${this._tr('Scanning')} (${pctStr}%)`;
-            this._spinnerBadge.visible = true;
-            this._startSpinner();
-            this._syncPowerAndDimming(true);
-        } else {
-            this._syncPowerAndDimming(false);
-            this._stopSpinner();
-            if (threats > 0) {
-                this._shieldIcon.gicon = this._alertGIcon;
-                this._shieldIcon.add_style_class_name('infinity-lockscreen-shield-alert');
-                this._label.text = this._tr('Threat found');
-            } else {
-                this._shieldIcon.gicon = this._shieldGIcon;
-                this._shieldIcon.remove_style_class_name('infinity-lockscreen-shield-alert');
+            if (active)
+                this._label.text = `${this._tr('Scanning')} (${pct}%)`;
+            else if (state.manual_scanning && state.paused)
+                this._label.text = `${this._tr('Paused')} · ${pct}%`;
+            else if (reason === 'power')
+                this._label.text = this._tr('Waiting for power') + (state.paused ? `\n${pct}%` : '');
+            else if (reason === 'disabled')
+                this._label.text = this._tr('Automatic scans off');
+            else if (reason === 'retry' || state.scan_failed || state.status === 'incomplete')
+                this._label.text = this._tr('Scan incomplete');
+            else if (state.paused)
+                this._label.text = `${this._tr('Paused')} · ${pct}%`;
+            else if (state.status === 'secured' && (!reason || reason === 'cooldown'))
                 this._label.text = this._tr('Secured');
-            }
+            else
+                this._label.text = this._tr('Scan pending');
         }
         if (locked)
             this._reposition();
