@@ -510,8 +510,11 @@ export default class Smoke extends Extension {
                 win.make_fullscreen();
                 await wait();
                 checkLayer(overlay._root);
+                // GNOME startup banners can cover the panel header in CI.
+                // Click through the centre of the actual scaled game panel.
                 const [left, top] = overlay._motion.layer.get_transformed_position();
-                const x = Math.round(left + 50), y = Math.round(top + 50);
+                const [width, height] = overlay._motion.layer.get_transformed_size();
+                const x = Math.round(left + width / 2), y = Math.round(top + height / 2);
                 // As in the GTK cursor test, the first motion can be clamped to y=0.
                 for (let i = 0; i < 2; i++) {
                     pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
