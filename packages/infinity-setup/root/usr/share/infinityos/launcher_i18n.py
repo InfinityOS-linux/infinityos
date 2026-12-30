@@ -31,6 +31,23 @@ POLISH = {
     "Downloading · {done} of {total} · {left} left": "Pobieranie · {done} z {total} · pozostało {left}",
     "Incomplete download.": "Pobieranie nie zostało ukończone.",
     "Model download ended before completion.": "Przerwano pobieranie modelu.",
+    "NVIDIA sleep fix": "Naprawa uśpienia NVIDIA",
+    "Try this if your laptop freezes or shows a black screen after waking. Restart after enabling or disabling it.":
+        "Wypróbuj, jeśli po wybudzeniu laptop się zawiesza lub ekran pozostaje czarny. Po włączeniu lub wyłączeniu uruchom komputer ponownie.",
+    "Updating boot images. This may take a few minutes…": "Aktualizowanie obrazów rozruchowych. Może to potrwać kilka minut…",
+    "Restart to apply the NVIDIA sleep fix.": "Uruchom komputer ponownie, aby zastosować poprawkę uśpienia NVIDIA.",
+    "Restart to finish removing the NVIDIA sleep fix.": "Uruchom komputer ponownie, aby dokończyć usuwanie poprawki uśpienia NVIDIA.",
+    "Administrator approval is required to change NVIDIA sleep settings.":
+        "Zmiana ustawień uśpienia NVIDIA wymaga zgody administratora.",
+    "Could not change NVIDIA sleep settings.": "Nie udało się zmienić ustawień uśpienia NVIDIA.",
+    "NVIDIA sleep settings changed. Reopen Tweaks and try again.":
+        "Ustawienia uśpienia NVIDIA uległy zmianie. Otwórz ponownie Narzędzia i spróbuj jeszcze raz.",
+    "Check that InfinityOS is up to date and the boot partitions are mounted.":
+        "Sprawdź, czy system InfinityOS jest aktualny, a partycje rozruchowe są zamontowane.",
+    "Could not update the boot images. The previous settings were restored.":
+        "Nie udało się zaktualizować obrazów rozruchowych. Przywrócono poprzednie ustawienia.",
+    "Boot image recovery failed. Check free space on the boot partitions and repair the boot images before restarting.":
+        "Nie udało się przywrócić obrazów rozruchowych. Sprawdź wolne miejsce na partycjach rozruchowych i napraw obrazy przed ponownym uruchomieniem.",
     "NVIDIA graphics": "Grafika NVIDIA",
     "Install driver": "Zainstaluj sterownik",
     "Install the NVIDIA driver first?": "Najpierw zainstalować sterownik NVIDIA?",

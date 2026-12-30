@@ -51,6 +51,23 @@ class TweaksPageTests(unittest.TestCase):
         self.assertFalse(self.controls.busy)
         self.assertTrue(all(button.get_sensitive() for button in self.controls.buttons.values()))
 
+    def test_nvidia_sleep_fix_is_opt_in_and_reversible(self):
+        button = self.controls.buttons["nvidia"]
+        row = button.get_parent()
+        self.assertFalse(row.get_visible())
+        self.controls._finished({}, None)
+        self.assertFalse(row.get_visible())
+        for enabled, label in ((False, "Enable"), (True, "Disable")):
+            self.controls._finished({"nvidia": enabled}, None)
+            self.assertTrue(row.get_visible())
+            self.assertEqual(button.get_label(), self.ui.tr(label))
+            with patch.object(self.ui.threading, "Thread") as thread:
+                button.emit("clicked")
+                self.assertEqual(thread.call_args.kwargs["args"], ("nvidia", not enabled))
+            self.assertFalse(button.get_sensitive())
+        self.controls._finished({}, None)
+        self.assertFalse(row.get_visible())
+
     def test_in_progress_tweak_blocks_window_close(self):
         from config import InfinityConfig
         self.owner.tweaks = self.controls

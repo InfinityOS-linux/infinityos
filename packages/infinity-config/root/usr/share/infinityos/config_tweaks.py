@@ -80,12 +80,17 @@ def set_surround(enabled, home=None):
 
 
 def status():
+    import config_tweaks_nvidia as nvidia
     config, hrtf = surround_paths()
-    return {
+    state = {
         "surround": config.is_file() and hrtf.is_file(),
         "cec": subprocess.run(["systemctl", "is-enabled", "--quiet", CEC_SERVICE],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
     }
+    sleep = nvidia.status()
+    if sleep is not None:
+        state["nvidia"] = sleep
+    return state
 
 
 def repair_boot_menu():
@@ -105,6 +110,17 @@ def repair_boot_menu():
 
 
 def apply(action, enabled=True):
+    if action == "nvidia":
+        operation = "nvidia-enable" if enabled else "nvidia-disable"
+        result = subprocess.run(["pkexec", "/usr/bin/python3", "-Es", HELPER, operation],
+                                text=True, capture_output=True)
+        if result.returncode in (126, 127):
+            return "Administrator approval is required to change NVIDIA sleep settings."
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr.strip()
+                               else "Could not change NVIDIA sleep settings.")
+        return ("Restart to apply the NVIDIA sleep fix." if enabled else
+                "Restart to finish removing the NVIDIA sleep fix.")
     if action == "boot":
         return repair_boot_menu()
     from launcher_backend import _run
@@ -204,6 +220,9 @@ def system_action(action):
         install_displaylink()
     elif action == "mirrors":
         optimize_mirrors()
+    elif action in ("nvidia-enable", "nvidia-disable"):
+        import config_tweaks_nvidia as nvidia
+        nvidia.change(action == "nvidia-enable", atomic_write)
     elif action == "cec-enable":
         run(["dnf", "-y", "install", "libcec", "v4l-utils"])
         cec_device()
