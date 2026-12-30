@@ -26,7 +26,7 @@ apps=['org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'org.gnome.Lo
 [org/gnome/desktop/app-folders/folders/Utilities]
 name='X-GNOME-Shell-Utilities.directory'
 translate=true
-apps=['org.gnome.Decibels.desktop', 'org.gnome.Connections.desktop', 'org.gnome.Papers.desktop', 'org.gnome.FileRoller.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop', 'app.drey.Warp.desktop', 'nvidia-settings.desktop']
+apps=['org.gnome.Decibels.desktop', 'org.gnome.Connections.desktop', 'org.gnome.Papers.desktop', 'org.gnome.FileRoller.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop', 'app.drey.Warp.desktop', 'nvidia-settings.desktop', 'io.github.ilya_zlobintsev.LACT.desktop']
 
 [org/gnome/desktop/app-folders/folders/YaST]
 name='suse-yast.directory'

@@ -26,7 +26,7 @@ def clear(box):
         box.remove(child)
 
 
-def chart(lines, height=28):
+def chart(lines, height=28, selected=None):
     area = Gtk.DrawingArea(content_height=height, hexpand=True)
 
     def draw(widget, cr, width, h):
@@ -37,6 +37,11 @@ def chart(lines, height=28):
         left, bottom = min(xs), min(values)
         span = max(1, max(xs) - left)
         vertical = max(1, max(values) - bottom)
+
+        def position(x, y):
+            return (6 + max(0, width - 12) * (x - left) / span,
+                    h - 6 - (h - 12) * (y - bottom) / vertical)
+
         color = widget.get_color()
         for i, line in enumerate(lines):
             cr.set_source_rgba(color.red, color.green, color.blue, .35 if i + 1 < len(lines) else 1)
@@ -45,10 +50,19 @@ def chart(lines, height=28):
                 if y is None:
                     cr.new_sub_path()
                 else:
-                    cr.line_to(3 + (width - 6) * (x - left) / span,
-                               h - 4 - (h - 8) * (y - bottom) / vertical)
+                    cr.line_to(*position(x, y))
             cr.stroke()
-    area.add_css_class('config-icon')
+        if selected:
+            x, y = position(*selected())
+            cr.set_source_rgba(color.red, color.green, color.blue, .45)
+            cr.set_line_width(1)
+            cr.move_to(x, 0)
+            cr.line_to(x, h)
+            cr.stroke()
+            cr.set_source_rgb(color.red, color.green, color.blue)
+            cr.arc(x, y, 5, 0, math.tau)
+            cr.fill()
+    area.add_css_class('oc-chart')
     area.set_draw_func(draw)
     return area
 
@@ -74,7 +88,7 @@ class OverclockingPage:
         self.page.add_css_class('config-tools')
         self.page.add_css_class('oc-page')
         self.scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.body = Gtk.Box(orientation=V, spacing=12, margin_end=5)
+        self.body = Gtk.Box(orientation=V, spacing=12, margin_end=5, margin_bottom=12)
         self.scroll.set_child(self.body)
         self.page.append(self.scroll)
         self.footer = Gtk.Box(orientation=V if compact else Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -204,14 +218,19 @@ class OverclockingPage:
 
     def sample(self, stats):
         sensor, values = lact.readings(stats)
-        for i, (name, value, graph, unit) in enumerate(self.metrics):
-            if i == 0:
-                name.set_text(tr('Temperature') + (f' · {sensor}' if sensor else ''))
-            latest = values[i]
-            value.set_text('—' if latest is None else f'{latest:.0f} {unit}')
-            line = self.history[i]
+        self.sensor = sensor
+        for line, latest in zip(self.history, values):
             line.append((line[-1][0] + 1 if line else 0, latest))
             del line[:-45]
+        self.update_metrics()
+
+    def update_metrics(self):
+        for i, (name, value, graph, unit) in enumerate(self.metrics):
+            if i == 0:
+                name.set_text(tr('Temperature') + (f' · {self.sensor}' if self.sensor else ''))
+            latest = self.history[i][-1][1]
+            value.set_text(tr('Unavailable') if latest is None else f'{latest:.0f} {unit}')
+            graph.set_visible(latest is not None)
             graph.queue_draw()
 
     def header(self, editing):
@@ -231,7 +250,7 @@ class OverclockingPage:
                 picker.connect('notify::selected', self.choose)
                 picker.update_property([Gtk.AccessibleProperty.LABEL], [tr('Graphics card')])
                 row.append(picker)
-            else:
+            elif not self.compact:
                 row.append(Gtk.Box(hexpand=True))
             actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
             self.tools(actions)
@@ -244,9 +263,7 @@ class OverclockingPage:
                                            ('GPU clock', 'MHz'), ('Fan speed', 'RPM')]):
             cell = Gtk.Box(orientation=V, spacing=2)
             name = copy(tr(title))
-            value = copy('—', 'infinity-page-title')
-            if self.history[i] and self.history[i][-1][1] is not None:
-                value.set_text(f'{self.history[i][-1][1]:.0f} {unit}')
+            value = copy('', 'infinity-page-title')
             trace = chart([self.history[i]])
             values = Gtk.Box(spacing=7)
             values.append(value)
@@ -256,6 +273,8 @@ class OverclockingPage:
             grid.attach(cell, i % columns, i // columns, 1, 1)
             self.metrics.append((name, value, trace, unit))
         self.body.append(grid)
+        if self.history[0]:
+            self.update_metrics()
         self.scroll.get_vadjustment().set_value(0)
 
     def choose(self, picker, *_):
@@ -273,6 +292,8 @@ class OverclockingPage:
             return
         self.body.append(section(tr('Manual tuning')))
         self.rows = {}
+        self.units = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self.ends = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self.body.append(self.form())
         if self.curve:
             self.curve_editor()
@@ -297,7 +318,7 @@ class OverclockingPage:
     def control(self, key):
         field = self.snapshot.fields[key]
         row = Gtk.Box(orientation=V if self.compact else Gtk.Orientation.HORIZONTAL, spacing=10)
-        label = Gtk.Box(orientation=V, width_request=185)
+        label = Gtk.Box(orientation=V, width_request=185, valign=Gtk.Align.CENTER)
         title = tr(field.title)
         label.append(copy(title, 'infinity-setting-name'))
         detail = copy('')
@@ -317,10 +338,16 @@ class OverclockingPage:
             widget.update_property([Gtk.AccessibleProperty.LABEL], [title + ' ' + field.unit])
         controls.append(scale)
         controls.append(value)
-        controls.append(Gtk.Label(label=field.unit))
+        # Reserve the same trailing space even when only some rows have a reset.
+        end = Gtk.Box(spacing=8)
+        unit = Gtk.Label(label=field.unit, xalign=0)
+        self.units.add_widget(unit)
+        end.append(unit)
         reset = Gtk.Button(icon_name='edit-undo-symbolic', tooltip_text=tr('Use driver default'),
                            valign=Gtk.Align.CENTER, visible=field.configured)
-        controls.append(reset)
+        end.append(reset)
+        self.ends.add_widget(end)
+        controls.append(end)
         row.append(controls)
         self.rows[key] = row, detail, reset
         current = self.edits.get(key, field.current)
@@ -364,7 +391,8 @@ class OverclockingPage:
         box.append(copy(tr('Choose a voltage and set its clock. Flatten limits higher voltage points to that clock.')))
         self.line = []
         baseline = [(f.voltage, f.current) for f in self.curve.values()]
-        self.graph = chart([baseline, self.line], 104)
+        self.graph = chart([baseline, self.line], 104,
+                           selected=lambda: (self.curve[self.point].voltage, self.target(self.point)))
         box.append(self.graph)
         legend = Gtk.Box(spacing=8)
         for value in (min(v for v, _ in baseline), max(v for v, _ in baseline)):

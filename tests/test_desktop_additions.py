@@ -45,6 +45,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (marker.parent / 'recent-windows-v1').touch()
             (marker.parent / 'welcome-folder-v1').touch()
             (marker.parent / 'utilities-launchers-v1').touch()
+            (marker.parent / 'lact-folder-v1').touch()
             (marker.parent / 'chromium-folder-v1').touch()
             self.assertEqual(funcs['main'](), 0)
             settings.set_strv.assert_called_once_with('enabled-extensions', ['custom@test', 'panel@test'])
@@ -78,6 +79,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             (state / 'recent-windows-v1').touch()
             (state / 'welcome-folder-v1').touch()
             (state / 'utilities-launchers-v1').touch()
+            (state / 'lact-folder-v1').touch()
             (state / 'chromium-folder-v1').touch()
             marker = state / 'media-controls-v1'
             self.assertEqual(funcs['main'](), 1)
@@ -120,7 +122,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             state = Path(directory) / 'infinityos'
             state.mkdir()
             for name in ('desktop-additions', 'gamehelper', 'recent-windows', 'phone-panel', 'media-controls',
-                         'security', 'welcome-folder', 'utilities-launchers', 'chromium-folder'):
+                         'security', 'welcome-folder', 'utilities-launchers', 'chromium-folder', 'lact-folder'):
                 if name != target:
                     (state / f'{name}-v1').touch()
             marker = state / f'{target}-v1'
@@ -188,7 +190,7 @@ class DesktopAdditionsTests(unittest.TestCase):
         self.assertNotIn('org.chromium.Chromium.desktop', apps)
         self.assertNotIn('eu.infinityos.InfinityLauncher.desktop', apps)
 
-    def test_utilities_defaults_include_warp_and_nvidia_and_hide_fluxcast(self):
+    def test_utilities_defaults_include_warp_nvidia_and_lact_and_hide_fluxcast(self):
         defaults = configparser.ConfigParser()
         defaults.read(ROOT / 'root/usr/share/infinityos/gnome-defaults')
         folder_path = 'org/gnome/desktop/app-folders'
@@ -197,11 +199,16 @@ class DesktopAdditionsTests(unittest.TestCase):
         self.assertEqual(ast.literal_eval(utilities['name']), 'X-GNOME-Shell-Utilities.directory')
         self.assertTrue(utilities.getboolean('translate'))
         apps = ast.literal_eval(utilities['apps'])
-        self.assertEqual(apps[-2:], ['app.drey.Warp.desktop', 'nvidia-settings.desktop'])
+        self.assertEqual(apps[-3:], ['app.drey.Warp.desktop', 'nvidia-settings.desktop',
+                                    'io.github.ilya_zlobintsev.LACT.desktop'])
+        self.assertEqual(len(apps), len(set(apps)))
         self.assertNotIn('fluxcast.desktop', apps)
 
     def test_utilities_migration_adds_launchers_to_custom_list_once(self):
         self.check_folder_migration('Utilities', 'utilities-launchers-v1', 'app.drey.Warp.desktop')
+
+    def test_lact_migration_runs_after_previous_utilities_migration(self):
+        self.check_folder_migration('Utilities', 'lact-folder-v1', 'io.github.ilya_zlobintsev.LACT.desktop')
 
     def test_chromium_migration_adds_to_custom_system_list_once(self):
         self.check_folder_migration('System', 'chromium-folder-v1', 'chromium-browser.desktop')
@@ -230,7 +237,7 @@ class DesktopAdditionsTests(unittest.TestCase):
             for name in ('desktop-additions', 'gamehelper', 'phone-panel', 'recent-windows', 'media-controls', 'security', 'welcome-folder'):
                 (state / f'{name}-v1').touch()
             marker = state / migration
-            for other in ('utilities-launchers-v1', 'chromium-folder-v1'):
+            for other in ('utilities-launchers-v1', 'chromium-folder-v1', 'lact-folder-v1'):
                 if other != migration:
                     (state / other).touch()
             folder.set_strv.return_value = False

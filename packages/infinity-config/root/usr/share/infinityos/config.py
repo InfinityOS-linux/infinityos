@@ -64,11 +64,30 @@ window.infinity-window box.oc-page spinbutton:disabled,
 window.infinity-window box.oc-page scale:disabled, window.infinity-window box.oc-page label:disabled { opacity: 1; }
 window.infinity-window:not(.light-mode) box.oc-page scale:disabled label,
 window.infinity-window:not(.light-mode) box.oc-page spinbutton:disabled text { color: #c1b9d1; }
-box.oc-page scale highlight { background: #9977ca; }
-box.oc-page scale slider { background: #e3d4ff; border: 2px solid #9777c7; min-width: 16px; min-height: 16px; }
-box.oc-page scale label { font-size: 11px; }
-box.oc-page drawingarea { color: #bda0ed; }
-window.light-mode box.oc-page drawingarea { color: #694195; }
+/* Orchis uses -15px margins for its 32px thumb. Give our 20px thumb
+   matching margins so GTK always allocates a 6px track. */
+box.oc-page scale.horizontal { padding: 10px 18px 0; }
+box.oc-page scale.horizontal > trough,
+box.oc-page scale.horizontal > trough > highlight {
+    min-height: 6px; border: none; border-radius: 3px; box-shadow: none;
+}
+box.oc-page scale.horizontal > trough { background: #817a93; }
+box.oc-page scale.horizontal > trough > highlight { background: #c4a0ff; }
+box.oc-page scale.horizontal > trough > slider {
+    min-width: 16px; min-height: 16px; margin: -7px;
+    background: #f3ebff; border: 2px solid #9970da; border-radius: 50%; box-shadow: none;
+}
+box.oc-page scale.horizontal > marks.bottom { margin: 9px 0 0; }
+box.oc-page scale.horizontal > marks indicator { min-height: 4px; background: #938aa6; }
+box.oc-page scale label { font-size: 12px; }
+window.light-mode box.oc-page scale.horizontal > trough { background: #9489a5; }
+window.light-mode box.oc-page scale.horizontal > trough > highlight { background: #684493; }
+window.light-mode box.oc-page scale.horizontal > trough > slider { background: white; border-color: #684493; }
+box.oc-page scale.horizontal:focus-visible > trough > slider,
+box.oc-page scale.horizontal:hover > trough > slider { box-shadow: 0 0 0 4px rgba(166,126,228,.32); }
+box.oc-page scale.horizontal:disabled > trough { opacity: .58; }
+box.oc-page .oc-chart { color: #c6a9fa; }
+window.light-mode box.oc-page .oc-chart { color: #694195; }
 label.snapshot-ok, label.snapshot-warning { padding: 4px 9px; border-radius: 12px; font-size: 12px; font-weight: 700; }
 label.snapshot-ok { color: #a7f3cb; background: rgba(57,188,112,.16); }
 label.snapshot-warning { color: #ffcd8b; background: rgba(255,154,82,.16); }

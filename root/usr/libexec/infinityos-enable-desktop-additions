@@ -152,6 +152,7 @@ def main():
     welcome_marker = state / 'welcome-folder-v1'
     chromium_marker = state / 'chromium-folder-v1'
     utilities_marker = state / 'utilities-launchers-v1'
+    lact_marker = state / 'lact-folder-v1'
     shell = Gio.Settings.new('org.gnome.shell')
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
@@ -235,7 +236,11 @@ def main():
         return 1
 
     migrate_utility_apps = not utilities_marker.exists()
-    if migrate_utility_apps and not migrate_folder_apps(Gio, 'Utilities', UTILITIES_APPS):
+    migrate_lact = not lact_marker.exists()
+    utility_apps = list(UTILITIES_APPS) if migrate_utility_apps else []
+    if migrate_lact:
+        utility_apps.append('io.github.ilya_zlobintsev.LACT.desktop')
+    if utility_apps and not migrate_folder_apps(Gio, 'Utilities', utility_apps):
         return 1
 
     if updated != enabled and not shell.set_strv('enabled-extensions', updated):
@@ -244,7 +249,8 @@ def main():
         (helper_marker, migrate_helper), (chromium_marker, migrate_chromium),
         (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
         (security_marker, migrate_security), (welcome_marker, migrate_welcome),
-        (utilities_marker, migrate_utility_apps), (recent_windows_marker, migrate_recent_windows),
+        (utilities_marker, migrate_utility_apps), (lact_marker, migrate_lact),
+        (recent_windows_marker, migrate_recent_windows),
     ) if migrated]
     if completed_markers or updated != enabled:
         Gio.Settings.sync()

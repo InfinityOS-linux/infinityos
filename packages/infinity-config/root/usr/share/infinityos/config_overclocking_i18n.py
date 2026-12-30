@@ -31,7 +31,7 @@ POLISH = {
     'LACT found no supported GPU. Check the graphics driver and refresh.':
         'LACT nie wykrył obsługiwanej karty. Sprawdź sterownik i odśwież widok.',
     'Temperature': 'Temperatura', 'Default profile': 'Profil domyślny', 'Graphics card': 'Karta graficzna',
-    'Power draw': 'Pobór mocy', 'GPU clock': 'Zegar GPU', 'Fan speed': 'Wentylator',
+    'Power draw': 'Pobór mocy', 'GPU clock': 'Zegar GPU', 'Fan speed': 'Wentylator', 'Unavailable': 'Brak danych',
     'Monitoring only': 'Tylko monitorowanie', 'Manual tuning': 'Ustawienia ręczne',
     'Discard': 'Odrzuć', 'Review changes': 'Przejrzyj zmiany', 'Use driver default': 'Przywróć ustawienie sterownika',
     'Voltage–frequency curve': 'Krzywa napięcia i częstotliwości',
