@@ -50,7 +50,7 @@ def signature(operations, origin):
 def remember_failure(path, fingerprint, message):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as stream:
-        json.dump({'plan': fingerprint, 'message': message[-2000:]}, stream)
+        json.dump({'plan': fingerprint, 'message': message[-2000:], 'session_client': True}, stream)
     os.replace(stream.name, path)
 
 
@@ -70,5 +70,10 @@ def classify(scope, ref, version, origin):
     except (OSError, ValueError):
         failure = {}
     if isinstance(failure, dict) and failure.get('plan') == fingerprint:
+        # Give only old pkexec session-bus failures one normal retry. If
+        # the session client also fails, keep the usual per-plan hold.
+        if (scope == 'system' and not failure.get('session_client') and
+                'Cannot autolaunch D-Bus without X11 $DISPLAY' in str(failure.get('message'))):
+            return item
         item.update(deferred=True, problem=failure.get('message') or tr('Flatpak installation failed.'), retryable=True)
     return item

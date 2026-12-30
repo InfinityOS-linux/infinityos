@@ -1,3 +1,4 @@
+import json
 import os
 import runpy
 from pathlib import Path
@@ -38,14 +39,42 @@ class FlatpakUpdateTests(unittest.TestCase):
                 plan.return_value = []
                 self.assertIsNone(fp.classify('user', ref, '', 'fedora'))
 
-    def test_broker_accepts_only_a_single_full_ref_after_fixed_update_options(self):
+    def test_system_and_user_updates_keep_the_desktop_session(self):
+        ref = 'runtime/org.fedoraproject.Platform.GL.default/x86_64/f45'
+        for scope in ('system', 'user'):
+            row = {'kind': 'Flatpak ' + scope, 'ref': ref}
+            label, args = updater.install_commands([row])[0]
+            self.assertEqual(label, ref)
+            self.assertEqual(args, ['flatpak', 'update', '--' + scope,
+                                    '--noninteractive', '--assumeyes', ref])
+
+    def test_broker_rejects_flatpak_updates(self):
         allowed = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-install-session'))['allowed']
-        prefix = ['/usr/bin/flatpak', 'update', '--system', '--noninteractive', '--assumeyes']
-        ref = 'runtime/org.fedoraproject.Platform.GL.default/x86_64/45'
+        ref = 'runtime/org.fedoraproject.Platform.GL.default/x86_64/f45'
         with patch.dict(os.environ, PKEXEC_UID='1000'):
-            self.assertTrue(allowed(prefix + [ref]))
-            for suffix in ([ref, ref], ['--commit=abc'], ['org.example.Reader'], [ref + '/extra']):
-                self.assertFalse(allowed(prefix + suffix))
+            for binary in ('flatpak', '/usr/bin/flatpak'):
+                prefix = [binary, 'update', '--system', '--noninteractive', '--assumeyes']
+                self.assertFalse(allowed(prefix))
+                self.assertFalse(allowed(prefix + [ref]))
+
+    def test_old_system_bus_failure_retries_without_releasing_other_holds(self):
+        ref = 'app/org.kde.kdenlive/x86_64/stable'
+        error = 'error: Cannot autolaunch D-Bus without X11 $DISPLAY'
+        ops = [(ref, 'abc')]
+        signature = fp.signature(ops, 'fedora')
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_STATE_HOME=directory), \
+                patch.object(fp, 'plan', return_value=ops):
+            for scope, message in [('user', error), ('system', 'disk full'), ('system', error)]:
+                path = fp.failure_path(scope, ref)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({'plan': signature, 'message': message}))
+                item = fp.classify(scope, ref, '', 'fedora')
+                if scope == 'system' and message == error:
+                    self.assertNotIn('deferred', item)
+                else:
+                    self.assertTrue(item['deferred'])
+            fp.remember_failure(path, signature, error)
+            self.assertTrue(fp.classify('system', ref, '', 'fedora')['retryable'])
 
     def test_planning_error_visible_next_to_one_ref(self):
         with patch.object(fp, 'plan', side_effect=RuntimeError('runtime unavailable')):

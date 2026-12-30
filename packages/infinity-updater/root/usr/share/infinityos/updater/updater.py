@@ -293,9 +293,10 @@ def install_commands(updates):
     for item in updates:
         if item['kind'] in ('Flatpak system', 'Flatpak user'):
             scope = item['kind'].split()[1]
-            program = ['pkexec', '/usr/bin/flatpak'] if scope == 'system' else ['flatpak']
-            commands.append((item['ref'], program + ['update', '--' + scope, '--noninteractive',
-                                                      '--assumeyes', item['ref']]))
+            # Fedora's OCI authenticator needs the caller's session bus. Even
+            # for --system, Flatpak delegates deployment to its system helper.
+            commands.append((item['ref'], ['flatpak', 'update', '--' + scope, '--noninteractive',
+                                           '--assumeyes', item['ref']]))
     if 'Firmware' in kinds:
         commands.append(('Device firmware', ['pkexec', '/usr/bin/fwupdmgr', 'update',
                                              '--assume-yes', '--no-reboot-check']))

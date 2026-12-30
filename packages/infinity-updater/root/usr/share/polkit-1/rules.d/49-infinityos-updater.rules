@@ -11,9 +11,7 @@ polkit.addRule(function(action, subject) {
         program === '/usr/libexec/infinityos-upgrade-release')
         return polkit.Result.YES;
 
-    if ((program === '/usr/bin/flatpak' &&
-         command === '/usr/bin/flatpak update --system --noninteractive --assumeyes') ||
-        (program === '/usr/bin/fwupdmgr' &&
-         command === '/usr/bin/fwupdmgr update --assume-yes --no-reboot-check'))
+    if (program === '/usr/bin/fwupdmgr' &&
+        command === '/usr/bin/fwupdmgr update --assume-yes --no-reboot-check')
         return polkit.Result.YES;
 });

@@ -73,8 +73,7 @@ def allowed(command):
             'org.libreoffice.LibreOffice',
         }
         return (len(args) == 5 and args[:4] == ['uninstall', '--system', '--noninteractive', '--assumeyes'] and
-                args[4] in catalog_flatpaks) or args == [
-                    'update', '--system', '--noninteractive', '--assumeyes']
+                args[4] in catalog_flatpaks)
     if program == '/usr/bin/python3':
         if args[:1] == ['/usr/share/infinityos/launcher_phone.py']:
             return args[1:] in (['--enable-firewall'], ['--remove-firewall'])
@@ -105,10 +104,6 @@ def allowed(command):
         return not args or (len(args) == 2 and args[0] == '--local-rpm' and
                             args[1].startswith('/tmp/infinity-updater-rpm-') and
                             owned_temporary(args[1], 'infinity-updater-rpm-', '.rpm'))
-    if program == '/usr/bin/flatpak':
-        update = ['update', '--system', '--noninteractive', '--assumeyes']
-        return args == update or (len(args) == 5 and args[:4] == update and
-            re.fullmatch(r'(?:app|runtime)/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+/[A-Za-z0-9_]+/[A-Za-z0-9][A-Za-z0-9_.-]*', args[4]) is not None)
     if program == '/usr/bin/fwupdmgr':
         return args == ['update', '--assume-yes', '--no-reboot-check']
     return False
