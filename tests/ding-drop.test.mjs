@@ -403,3 +403,43 @@ test('dragging over a wrapped filename and right-clicking keeps both trash targe
     manager.doTrash();
     assert.deepEqual(calls, [['file:///first', 'file:///second']]);
 });
+
+test('Firefox drops replace stale Home and keyboard selections for both trash actions', () => {
+    const {DesktopManager, context} = setup();
+    const manager = Object.create(DesktopManager.prototype);
+    const calls = [];
+    context.DBusUtils = {RemoteFileOperations: {TrashURIsRemote: files => calls.push([...files])}};
+    const icon = (uri, isSpecial = false) => ({
+        uri, isSpecial, isSelected: false, isKeyboardSelected: false,
+        file: {get_uri: () => uri}, removeFromGrid() {},
+        setSelected() { this.isSelected = true; },
+        unsetSelected() { this.isSelected = false; },
+    });
+    const home = 'file:///home/test';
+    const old = home + '/Desktop/old.txt';
+    const png = home + '/Desktop/intelligence2.png';
+    manager._fileList = [icon(home, true), icon(old)];
+    manager._fileList[0].setSelected();
+    manager._fileList[1].isKeyboardSelected = true;
+    manager._placeAllFilesOnGrids = () => {};
+    manager._fileItemMenu = {refreshedIcons() {}};
+    const draw = drop => {
+        const image = icon(png);
+        image.dropCoordinates = drop;
+        manager._drawDesktop([icon(home, true), icon(old), image]);
+        return image;
+    };
+    for (const drop of [[220, 230], null]) {
+        const image = draw(drop);
+        assert.equal(image.isSelected, true);
+        manager.selected(image, context.Enums.Selection.RIGHT_BUTTON);
+        assert.equal(manager.checkIfSpecialFilesAreSelected(), false);
+        assert.deepEqual(Array.from(manager.prepareDrag(image), item => item.uri), [png]);
+        manager.doTrash();
+        assert.deepEqual(calls.pop(), [png]);
+    }
+    // A routine refresh must still preserve deliberate multi-selection.
+    manager._fileList[1].setSelected();
+    const image = draw(null);
+    assert.deepEqual(Array.from(manager.prepareDrag(image), item => item.uri), [png, old]);
+});

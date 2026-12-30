@@ -1410,8 +1410,12 @@ export var DesktopManager = class {
         // Clear stacking data that references items about to be destroyed
         this._allFileList = null;
         this.stackInitialCoordinates = null;
-        const selected = new Set(this._fileList.filter(item => item.isSelected).map(item => item.uri));
-        const focused = this._getCurrentKeyboardIcon()?.uri;
+        // A drop starts a new selection. Restoring Home or Trash alongside
+        // a browser image would disable Move to Trash and hide its Gdk.FileList.
+        const dropped = fileList.filter(item => item.dropCoordinates && !item.isSpecial);
+        const selected = new Set((dropped.length ? dropped : this._fileList.filter(item => item.isSelected))
+            .map(item => item.uri));
+        const focused = dropped.length ? null : this._getCurrentKeyboardIcon()?.uri;
         this._removeAllFilesFromGrids();
         this._fileList = fileList;
         for (const item of fileList) {

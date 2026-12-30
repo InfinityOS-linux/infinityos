@@ -119,6 +119,23 @@ class Menu(unittest.TestCase):
             self.write_menu(self.esp)
         self.assertNotIn('7.3.11',self.generate())
 
+    def test_encrypted_boot_arguments(self):
+        args = ['rd.luks.uuid=luks-' + id for id in
+                ('11111111-2222-3333-4444-555555555555', '11111111-2222-3333-4444-666666666666')]
+        args.append('rd.vconsole.keymap=us')
+        cmd = self.esp/'cmdline'
+        cmd.write_text(cmd.read_text() + ' ' + ' '.join(args))
+        for _ in range(2):
+            signed = self.generate()
+            refind = (self.esp/'EFI/refind/refind.conf').read_text()
+            for menu, prefix in [(signed, 'linux '), (refind, 'options ')]:
+                entries = [line for line in menu.splitlines() if line.strip().startswith(prefix)]
+                self.assertTrue(entries)
+                for entry in entries:
+                    for arg in args:
+                        self.assertIn(arg, entry)
+            (self.esp/'ready').touch()
+
     def test_tv_selection(self):
         (self.esp/'next').write_text('steam\n')
         (self.esp/'tv/steam').write_text('yes')

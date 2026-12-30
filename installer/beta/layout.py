@@ -8,6 +8,12 @@ EFI = 'C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
 LINUX = '0FC63DAF-8483-4772-8E79-3D69D8477DE4'
 
 
+def valid_passphrase(value):
+    # Early boot uses the US console keymap. Also keep the pipe protocol line-safe.
+    return (isinstance(value, str) and 8 <= len(value) <= 128 and
+            value.isascii() and value.isprintable() and bool(value.strip()))
+
+
 def geometry(sectors, table=None):
     """Expose just partition numbers and geometry, never labels, paths or commands."""
     if type(sectors) is not int or sectors < MIN_GIB * GIB:

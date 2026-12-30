@@ -19,7 +19,7 @@ sha256sum --check InfinityOS-2.1-Chroma-Installer-VM-Beta-x86_64.iso.sha256
 bash run-vm install
 ```
 
-Choose **Launch system** at the rEFInd menu. The wizard opens after GNOME starts. Choose a language and click Next to check the destination. Choose a disk layout, select a profile picture, then enter a username and confirm the password. Review your choices before installing. Shut down from the final screen. Once QEMU exits, start the installed disk without the ISO.
+Choose **Launch system** at the rEFInd menu. The wizard opens after GNOME starts. Choose a language and click Next to check the destination. Choose a disk layout and optionally enable [disk encryption](pc/README.md#optional-disk-encryption). Then select a profile picture, then enter a username and confirm the password. Review your choices before installing. Shut down from the final screen. Once QEMU exits, start the installed disk without the ISO.
 
 ```bash
 bash run-vm boot
@@ -65,7 +65,7 @@ The live wizard uses the GameHub SDL3 reader while focused. Use the D-pad or lef
 ## Scope
 
 - x86_64 QEMU/KVM, UEFI, Secure Boot off, one blank or standard GPT VirtIO disk named vda, serial CHROMA-BETA, minimum 40 GiB. The launcher assigns the serial. No storage passthrough. Standard GNOME Boxes defaults alone will not meet the disk checks.
-- Automatic and Custom require at least 40 GiB of contiguous free space. All modes require 512-byte logical sectors and a standard 128-entry GPT on partitioned disks. No shrinking, individual partition deletion, disk encryption, physical GPU driver provisioning or ARM support. A disk without recognized signatures can still contain files. Always use a new disposable guest.
+- Automatic and Custom require at least 40 GiB of contiguous free space. All modes require 512-byte logical sectors and a standard 128-entry GPT on partitioned disks. No shrinking, individual partition deletion, physical GPU driver provisioning or ARM support. A disk without recognized signatures can still contain files. Always use a new disposable guest.
 - English and Polish UI. The system preferences include 15 language choices. Automatic suggestions require permission and a working GNOME location service. Nearest-city guesses may be wrong. Offline or unsupported regions can be configured manually. The first user is a local administrator (wheel). Choose one of eight pictures, a username starting with a lowercase ASCII letter (up to 31 lowercase letters, digits, hyphens or underscores), and a password of 8–128 printable characters. After reboot, sign in with that password.
 - This is a separate build artifact. The release ISO remains the source of the live desktop. The install archive is built from its pristine read-only EROFS tree, independently of live-session changes. This adds approximately 4.18 GB. It avoids rsync during deployment. A damaged source ISO can still prevent a build. SHA-256 verification here detects damaged bytes and does not authenticate a maliciously replaced ISO.
 

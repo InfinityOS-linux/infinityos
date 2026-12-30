@@ -474,6 +474,11 @@ for package in gnome-shell-extension-appindicator gnome-shell-extension-blur-my-
     fi
 done
 test -x "$rootpoint/usr/bin/lact"
+if [[ $efi_arch == x64 ]]; then
+    test -x "$rootpoint/usr/bin/cryptsetup"
+    test -x "$rootpoint/usr/lib/systemd/system-generators/systemd-cryptsetup-generator"
+    test -x "$rootpoint/usr/lib/systemd/systemd-cryptsetup"
+fi
 test -f "$rootpoint/usr/share/infinityos/config_overclocking_page.py"
 test -L "$rootpoint/etc/systemd/system/multi-user.target.wants/lactd.service"
 for package in gnome-software mpv infinity-config lact infinity-terminal infinityos-fluxcast; do

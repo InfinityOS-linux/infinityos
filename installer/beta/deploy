@@ -1,7 +1,16 @@
 #!/bin/bash
 # Called only by the guest service after validating the submitted plan.
 set -euo pipefail
+set +x
 export LC_ALL=C
+case ${CHROMA_ENCRYPTION:?} in
+    luks2)
+        IFS= read -r disk_secret
+        [[ ${#disk_secret} -ge 8 && ${#disk_secret} -le 128 && $disk_secret =~ [^[:space:]] ]]
+        ;;
+    off) ;;
+    *) exit 1 ;;
+esac
 seq=$1 lang=$2 zone=$3 keys=$4 extra=$5
 archive=/run/initramfs/live/Chroma/system.tar.zst
 [[ $EUID == 0 && -e /run/infinityos-chroma/installer ]]
@@ -41,16 +50,48 @@ for node in "${@:8}"; do
     verify_node "$node" "${ids[i++]}"
 done
 target=$(mktemp -d /run/chroma-target.XXXXXXXX)
+mappings=()
 cleanup() {
-    if mountpoint -q "$target"; then umount -R "$target"; fi
-    rmdir "$target"
+    local failed=0 name
+    unset disk_secret
+    if mountpoint -q "$target"; then umount -R "$target" || failed=1; fi
+    for name in "${mappings[@]}"; do
+        cryptsetup close "$name" || failed=1
+    done
+    rmdir "$target" || failed=1
+    if (( failed )); then exit 1; fi
 }
 trap cleanup EXIT
+encrypt_volume() {
+    local node=$1 guid=$2 id name dm
+    verify_node "$node" "$guid"
+    printf '%s' "$disk_secret" | cryptsetup luksFormat --type luks2 --batch-mode --key-file=- "$node"
+    id=$(cryptsetup luksUUID "$node")
+    [[ $id =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+    name=luks-$id
+    verify_node "$node" "$guid"
+    printf '%s' "$disk_secret" | cryptsetup open --type luks2 --key-file=- "$node" "$name"
+    mappings+=("$name")
+    mapped=/dev/mapper/$name
+    dm=$(readlink -e "$mapped")
+    [[ -b $mapped && -e /sys/class/block/${dm##*/}/slaves/${node##*/} ]]
+}
 verify_node "$efi_dev" "${ids[0]}"
 mkfs.vfat -F32 "$efi_dev"
 verify_node "$boot_dev" "${ids[1]}"
 mkfs.ext4 -q "$boot_dev"
-verify_node "$system_dev" "${ids[2]}"
+if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
+    echo 'CHROMA:Encrypting disk'
+    encrypt_volume "$system_dev" "${ids[2]}"
+    system_dev=$mapped
+    if [[ -n $home_dev ]]; then
+        encrypt_volume "$home_dev" "${ids[3]}"
+        home_dev=$mapped
+    fi
+    unset disk_secret
+else
+    verify_node "$system_dev" "${ids[2]}"
+fi
 mkfs.btrfs -q "$system_dev"
 mount "$system_dev" "$target"
 btrfs subvolume create "$target/root"
@@ -60,7 +101,7 @@ umount "$target"
 mount -o subvol=root,compress=zstd:1 "$system_dev" "$target"
 mkdir -p "$target"/{home,boot}
 if [[ -n $home_dev ]]; then
-    verify_node "$home_dev" "${ids[3]}"
+    if [[ $CHROMA_ENCRYPTION == off ]]; then verify_node "$home_dev" "${ids[3]}"; fi
     mkfs.btrfs -q "$home_dev"
     home_options=compress=zstd:1
 else
@@ -93,7 +134,19 @@ UUID=$esp /boot/efi vfat umask=0077,shortname=winnt 0 2
 FSTAB
 echo 'CHROMA:Configuring language and startup'
 mkdir -p "$target/etc/kernel"
-echo "root=UUID=$uuid ro rootflags=subvol=root rhgb quiet" > "$target/etc/kernel/cmdline"
+options="root=UUID=$uuid ro rootflags=subvol=root rhgb quiet"
+if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
+    [[ ${#mappings[@]} == $(($#-9)) ]]
+    install -m 0600 /dev/null "$target/etc/crypttab"
+    for name in "${mappings[@]}"; do
+        printf '%s UUID=%s none luks,x-initrd.attach\n' "$name" "${name#luks-}" >> "$target/etc/crypttab"
+        options+=" rd.luks.uuid=$name"
+    done
+    options+=" rd.vconsole.keymap=us"
+    mkdir -p "$target/etc/dracut.conf.d"
+    echo 'add_dracutmodules+=" crypt systemd-cryptsetup "' > "$target/etc/dracut.conf.d/95-chroma-crypt.conf"
+fi
+echo "$options" > "$target/etc/kernel/cmdline"
 for dir in dev sys proc; do
     mount --rbind "/$dir" "$target/$dir"
     mount --make-rslave "$target/$dir"
@@ -139,6 +192,11 @@ rm -f /boot/{initramfs-*.img,vmlinuz-0-rescue-*} /boot/loader/entries/*.conf
 version=$(uname -r)
 test -s "/usr/lib/modules/$version/vmlinuz"
 dracut --force --no-hostonly --no-hostonly-cmdline --kver "$version" "/boot/initramfs-$version.img"
+if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
+    modules=$(lsinitrd -m "/boot/initramfs-$version.img")
+    grep -Fxq crypt <<< "$modules"
+    grep -Fxq systemd-cryptsetup <<< "$modules"
+fi
 if [[ $5 == --signed-* ]]; then
     /usr/libexec/infinityos-liveinstall-boot-setup "$5"
 else
@@ -148,6 +206,12 @@ else
 fi
 test -s /boot/efi/EFI/BOOT/BOOTX64.EFI
 test -s "/boot/efi/os/initramfs-$version.img"
+if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
+    while read -r name _; do
+        grep -Fq "rd.luks.uuid=$name" /boot/efi/EFI/refind/refind.conf
+        if [[ $5 == --signed-* ]]; then grep -Fq "rd.luks.uuid=$name" /boot/efi/EFI/fedora/grub.cfg; fi
+    done < /etc/crypttab
+fi
 test -e /etc/infinityos/refind-installed
 test ! -d /home/liveuser
 GUEST

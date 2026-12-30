@@ -105,6 +105,18 @@ window.chroma {
 .chroma button.pad-key { min-width: 32px; min-height: 30px; padding: 3px; border-radius: 8px; }
 .chroma button.pad-key.chosen { background: #cfbcff; color: #211535; }
 .chroma .account-entry image { color: #d3c9e6; }
+.chroma .encryption {
+  background: #171e2b; color: #cfbaff; border: 1px solid #364157;
+  border-radius: 15px; padding: 12px 17px;
+}
+.chroma .encryption.protected { background: #1b1d30; border-color: #9279c8; }
+.chroma .encryption checkbutton, .chroma .encryption checkbutton label {
+  color: #f9f8ff; font-size: 18px; font-weight: 600;
+}
+.chroma .encryption check { min-width: 20px; min-height: 20px; margin-right: 8px; }
+.chroma .encryption check:not(:checked) { background: #111623; border: 1px solid #aca0c6; }
+.chroma .encryption .muted { color: #cacde1; font-size: 15px; }
+.chroma .key-warning { color: #ffcd9d; font-size: 15px; }
 
 .chroma .story-title { color: #f1f3fc; font-size: 46px; font-weight: 700; letter-spacing: -1.7px; line-height: .96; }
 .chroma .story-lead { font-size: 21px; font-weight: 500; color: #f0f3ff; line-height: 1.16; margin-top: 6px; }

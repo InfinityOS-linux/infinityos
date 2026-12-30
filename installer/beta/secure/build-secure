@@ -42,6 +42,7 @@ xorriso -indev "$base" -outdev "$name" -compliance iso_9660_level=3 \
     -map "$src/../profile_view.py" "$app/profile_view.py" -map "$src/../live-start" "$app/live-start" \
     -map "$src/../install-os.desktop" "$app/install-os.desktop" -map "$src/../launch" "$app/launch" \
     -map "$src/../deploy" "$app/deploy" -map "$src/../engine.py" "$app/engine.py" \
+    -map "$src/../layout.py" "$app/layout.py" \
     -map "$src/../storage.py" "$app/storage.py" -map "$src/../disk_view.py" "$app/disk_view.py" \
     -map "$src/../ui.py" "$app/ui.py" -map "$src/../slides.py" "$app/slides.py" -map "$src/../globe.py" "$app/globe.py" \
     -map "$src/../welcome.py" "$app/welcome.py" -map "$src/../music.py" "$app/music.py" \

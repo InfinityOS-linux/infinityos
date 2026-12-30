@@ -121,8 +121,6 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             this._monitorTrashId = 0;
         }
         this._updateName();
-        if (this._dropCoordinates)
-            this.setSelected();
 
         if (this._desktopManager.showDropPlace) {
             this._setDropDestination(this.container);

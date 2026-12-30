@@ -1,7 +1,7 @@
 """The disk editor is a local preview. Only the final review sends an install request."""
 from gi.repository import Gdk, Graphene, Gtk
 
-from layout import GIB, MIB, MIN_GIB, MIN_HOME, capacity, plan, suggested, whole_drive
+from layout import GIB, MIB, MIN_GIB, MIN_HOME, capacity, plan, suggested, valid_passphrase, whole_drive
 from widgets import box, button, dropdown, label
 
 COLORS = {'keep':'#8190ad', 'boot':'#ffb888', 'root':'#b89aff', 'home':'#68dfce', 'free':'#393945'}
@@ -54,6 +54,25 @@ class DiskEditor:
         self.can_keep = bool(disk['gaps']) and len(disk['kept']) <= 125
         self.choice = suggested(disk) if self.can_keep else None
         self.custom = dict(self.choice, mode='custom') if self.choice else None
+        self.encrypted = False
+        self.entries = [Gtk.PasswordEntry(show_peek_icon=True) for _ in range(2)]
+        for entry in self.entries:
+            entry.connect('changed', self.key_changed)
+
+    def key_changed(self, entry):
+        win = self.pad.window
+        if self.encrypted and win.step == 3 and win.editor is self:
+            self.update_feedback()
+            win.refresh()
+
+    def clear_keys(self):
+        for field in self.entries:
+            field.set_text('')
+
+    def valid(self):
+        return bool(self.choice) and (not self.encrypted or (
+            valid_passphrase(self.entries[0].get_text()) and
+            self.entries[0].get_text() == self.entries[1].get_text()))
 
     def switch(self, win, mode):
         if self.choice and mode == self.choice['mode']:
@@ -138,7 +157,87 @@ class DiskEditor:
         self.note = label('', 'muted')
         self.note.set_max_width_chars(92)
         panel.append(self.note)
+        self.encryption_controls(win, panel)
         self.sync()
+
+    def encryption_controls(self, win, panel):
+        t = win.tr
+        card = box(gap=8)
+        card.add_css_class('encryption')
+        panel.append(card)
+        heading = box(False, 10)
+        card.append(heading)
+        self.encrypt_check = Gtk.CheckButton(
+            label=t('Encrypt InfinityOS and my files', 'Zaszyfruj InfinityOS i moje pliki'),
+            active=self.encrypted, hexpand=True)
+        heading.append(self.pad.add(self.encrypt_check))
+        heading.append(Gtk.Image(icon_name='changes-prevent-symbolic', pixel_size=20))
+        fields = box(False, 14)
+        fields.set_homogeneous(True)
+        card.append(fields)
+        self.feedback = label('', 'muted')
+        self.feedback.set_max_width_chars(92)
+        card.append(self.feedback)
+        warning = label(t('Keep this passphrase safe. Losing it can lock you out of your files.',
+                          'Zachowaj to hasło. Jeśli je utracisz, możesz stracić dostęp do plików.'), 'key-warning')
+        warning.set_max_width_chars(90)
+        card.append(warning)
+
+        for entry, name in zip(self.entries, (t('Disk passphrase','Hasło dysku'),
+                                               t('Confirm passphrase','Powtórz hasło dysku'))):
+            # Keep the masked GTK buffers when rebuilding the same drive's editor.
+            if entry.get_parent():
+                entry.get_parent().remove(entry)
+            entry.add_css_class('account-entry')
+            entry.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            column = box(gap=4)
+            column.append(label(name, 'value'))
+            column.append(self.pad.add(entry))
+            fields.append(column)
+
+        def toggle(widget, initial=False):
+            self.encrypted = widget.get_active()
+            fields.set_visible(self.encrypted)
+            fields.set_sensitive(self.encrypted)
+            warning.set_visible(self.encrypted)
+            if self.encrypted:
+                card.add_css_class('protected')
+            else:
+                card.remove_css_class('protected')
+                self.clear_keys()
+            self.update_feedback()
+            if not initial:
+                self.sync()
+                win.refresh()
+                if self.encrypted:
+                    self.entries[0].grab_focus()
+                    # Wait for the expanded card to be allocated before scrolling.
+                    def reveal(widget, clock):
+                        if widget.get_height() == 0:
+                            return True
+                        adjustment = win.scroll.get_vadjustment()
+                        adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+                        return False
+                    fields.add_tick_callback(reveal)
+
+        self.encrypt_check.connect('toggled', toggle)
+        toggle(self.encrypt_check, initial=True)
+
+    def update_feedback(self):
+        t = self.t
+        if not self.encrypted:
+            message = t('Require a disk passphrase at startup. EFI and /boot stay unencrypted.',
+                        'Wymagaj hasła dysku przy starcie. EFI i /boot pozostaną bez szyfrowania.')
+        elif not valid_passphrase(self.entries[0].get_text()):
+            message = t('Use 8–128 printable ASCII characters. Startup uses the US keyboard layout.',
+                        'Użyj 8–128 drukowalnych znaków ASCII. Przy starcie działa układ klawiatury USA.')
+        elif not self.valid():
+            message = t('Enter the same disk passphrase in both fields.',
+                        'Wpisz to samo hasło dysku w obu polach.')
+        else:
+            message = t('✓  Passphrases match. Unlock at startup using the US keyboard layout.',
+                        '✓  Hasła są zgodne. Przy starcie użyj układu klawiatury USA.')
+        self.feedback.set_text(message)
 
     def controls(self, panel):
         t = self.t
@@ -245,6 +344,8 @@ class DiskEditor:
             dot = label('●')
             dot.set_markup(f'<span foreground="{COLORS[role]}">●</span>')
             row.append(dot)
+            if self.encrypted and role in ('root', 'home'):
+                row.append(Gtk.Image(icon_name='changes-prevent-symbolic', pixel_size=15))
             row.append(label(name+'  '+amount(total), 'key'))
             self.legend.append(row)
         count = len(self.disk['kept'])
@@ -295,6 +396,11 @@ class DiskEditor:
         if c['home']:
             sizes += '   ·   /home '+amount(c['home'])
         panel.append(label(sizes, 'muted'))
+        if self.encrypted:
+            panel.append(label(t('LUKS2 · System and files encrypted. EFI and /boot remain unencrypted.',
+                                 'LUKS2 · System i pliki zaszyfrowane. EFI i /boot bez szyfrowania.'), 'hint'))
+        else:
+            panel.append(label(t('Disk encryption off', 'Dysk bez szyfrowania'), 'muted'))
         notice = t('New partitions will be formatted. This cannot be undone.',
                    'Nowe partycje zostaną sformatowane. Tej operacji nie można cofnąć.')
         if c['mode'] == 'erase':

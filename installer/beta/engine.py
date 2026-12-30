@@ -17,7 +17,7 @@ import traceback
 APP = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP))
 from locale_data import settings
-from layout import geometry, plan
+from layout import geometry, plan, valid_passphrase
 import storage
 from account import validate
 
@@ -169,10 +169,22 @@ def install_source():
         root.rmdir()
 
 
-def install(args, choice, account):
+def check_encryption(source):
+    root = Path(source or '/')
+    if not all(path.is_file() for path in (
+            Path('/usr/bin/cryptsetup'), root/'usr/lib/systemd/systemd-cryptsetup',
+            root/'usr/lib/systemd/system-generators/systemd-cryptsetup-generator')):
+        raise ValueError('Encryption tools missing. No disk changes were made.')
+    sp.run(['modprobe', 'dm_crypt'], check=True)
+    sp.run(['cryptsetup', '--version'], check=True)
+
+
+def install(args, choice, account, passphrase):
     with open('/run/infinityos-chroma/install.log', 'w') as log:
         try:
             with install_source() as source:
+                if passphrase is not None:
+                    check_encryption(source)
                 if identity != (inspect(), fingerprint()):
                     raise ValueError('Storage changed. Restart the live session.')
                 update('Preparing disk')
@@ -181,14 +193,20 @@ def install(args, choice, account):
                     env['CHROMA_SOURCE'] = source
                 nodes = storage.apply(identity[0], choice, inspect, env)
                 env['CHROMA_TARGET'] = selected or storage.DEVICE
+                env['CHROMA_ENCRYPTION'] = 'luks2' if passphrase is not None else 'off'
                 username, avatar, password = account
                 cmd = ['bash', str(APP/'deploy'), identity[0][0], *args, username, avatar, *nodes]
                 with sp.Popen(cmd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.STDOUT, text=True,
                               errors='replace') as proc:
+                    if passphrase is not None:
+                        # The deploy script consumes this line before starting any children.
+                        proc.stdin.write(passphrase + '\n')
+                        proc.stdin.flush()
+                        passphrase = None
                     for line in proc.stdout:
                         log.write(line)
                         log.flush()
-                        if line.strip() == 'CHROMA:Creating account':
+                        if line.strip() == 'CHROMA:Creating account' and not proc.stdin.closed:
                             # Deliver the secret only when the target chpasswd is about to read it.
                             proc.stdin.write(f'{username}:{password}\n')
                             proc.stdin.close()
@@ -223,10 +241,15 @@ def request(data):
             plan(status['disk'], choice)
             if data.get('erase_confirmed', False) is not (choice['mode'] == 'erase'):
                 raise ValueError('Whole-drive formatting requires explicit confirmation.')
+            encrypted = data.get('encrypted')
+            passphrase = data.get('passphrase')
+            if (type(encrypted) is not bool or
+                    (not valid_passphrase(passphrase) if encrypted else 'passphrase' in data)):
+                raise ValueError('Invalid disk encryption request.')
             account = validate(data['account'])
             args = settings(data['lang'], data['key'], data['zone'], data['extra'])
             status = {'phase':'Rechecking disk'}
-            threading.Thread(target=install, args=(args, choice, account)).start()
+            threading.Thread(target=install, args=(args, choice, account, passphrase)).start()
         return dict(status)
 
 
@@ -250,7 +273,9 @@ def serve():
                     if struct.unpack('3i', peer)[1] != uid:
                         continue
                     data = json.loads(client.makefile('rb').readline(8192))
-                    client.sendall(json.dumps(request(data)).encode())
+                    reply = request(data)
+                    del data
+                    client.sendall(json.dumps(reply).encode())
                 except (OSError, KeyError, TypeError, AttributeError, ValueError):
                     continue
 

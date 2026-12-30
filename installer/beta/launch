@@ -2,6 +2,7 @@
 set -eu
 app=/usr/libexec/infinityos-chroma
 [[ ${1:-} == chroma && -d /run/initramfs/live ]] || exit 2
+ulimit -c 0
 exec 9<"$app/install-os.desktop"
 if ! flock -xn 9; then
     notify-send 'InfinityOS' 'Install OS is already open.' || :

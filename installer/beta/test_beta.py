@@ -42,7 +42,7 @@ class VmBeta(unittest.TestCase):
     @patch('engine.threading.Thread')
     def test_confirmation(self, thread, _):
         disk = geometry(48 * GIB)
-        data = dict(op='install', account=self.profile, layout=suggested(disk), token='review',lang='Polski',key='pl',zone='Europe/Warsaw',extra=False)
+        data = dict(op='install', account=self.profile, layout=suggested(disk), encrypted=False, token='review',lang='Polski',key='pl',zone='Europe/Warsaw',extra=False)
         with patch.object(engine,'status',dict(phase='ready',token='review',disk=disk)):
             with self.assertRaises(ValueError):
                 engine.request(dict(data,token='old'))
@@ -58,6 +58,33 @@ class VmBeta(unittest.TestCase):
             engine.request(data)
             engine.request(data)
             thread.return_value.start.assert_called_once()
+
+    @patch('account.available_faces', return_value=['gamepad'])
+    @patch('engine.threading.Thread')
+    def test_encryption_request(self, thread, _):
+        disk = geometry(48 * GIB)
+        data = dict(op='install', account=self.profile, layout=suggested(disk),
+                    token='review', lang='Polski', key='pl', zone='Europe/Warsaw', extra=False)
+        with patch.object(engine, 'status', dict(phase='ready', token='review', disk=disk)):
+            secret = ' example $! key '
+            for fields in [{}, dict(encrypted=1, passphrase=secret), dict(encrypted=True),
+                           dict(encrypted=False, passphrase=secret)] + [
+                    dict(encrypted=True, passphrase=key) for key in
+                    (None, '', 'short', ' '*10, 'z'*129, 'example\nkey', '00\x00secret', 'hasło1234')]:
+                with self.subTest(fields=fields), self.assertRaises(ValueError):
+                    engine.request(dict(data, **fields))
+            thread.assert_not_called()
+            result = engine.request(dict(data, encrypted=True, passphrase=secret))
+            self.assertEqual(result, {'phase':'Rechecking disk'})
+            thread.return_value.start.assert_called_once()
+            self.assertEqual(thread.call_args.kwargs['args'][-1], secret)
+            self.assertNotIn(secret, str(engine.request(dict(op='status'))))
+
+    def test_encryption_preflight(self):
+        with tempfile.TemporaryDirectory() as empty, patch.object(engine.sp, 'run') as command:
+            with self.assertRaisesRegex(ValueError, 'Encryption tools missing'):
+                engine.check_encryption(empty)
+            command.assert_not_called()
 
     def test_locales(self):
         for lang,(locale,key,zone,_) in LANGUAGES.items():

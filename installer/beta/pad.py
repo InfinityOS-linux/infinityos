@@ -143,6 +143,8 @@ class Gamepad:
                 candidate = self.items[self.index]
                 if win.step != 3 or (candidate.is_sensitive() and candidate.get_visible()
                                      and candidate.get_parent().get_visible()):
+                    if win.step == 3:
+                        candidate.grab_focus()
                     break
         elif key == 'accept' and item.is_sensitive():
             if isinstance(item, (Gtk.Entry, Gtk.PasswordEntry)):

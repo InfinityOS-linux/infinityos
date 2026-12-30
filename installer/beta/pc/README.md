@@ -7,7 +7,7 @@ This image can erase a real internal drive. Use a spare PC and a drive you can a
 1. Use an x86_64 UEFI machine with readable Secure Boot status and writable EFI variables. The USB starts through Fedora shim and GRUB. With Secure Boot off, GRUB opens the main ISO’s rEFInd menu and the installed system uses rEFInd directly. With Secure Boot on, both menus use signed Fedora GRUB. Keep the same firmware setting after installation. The firmware must trust the loader when verification is enabled. No keys are enrolled. No automatic third-party module signing is provided.
 2. Check the ISO against its SHA-256 file. Write the raw image to a USB stick of at least 8 GB. This replaces everything on that USB stick. Boot in UEFI mode and choose **Check media** or **Check media and start InfinityOS**. Use **Safe graphics** if needed.
 3. Check display, keyboard, touchpad, wireless and power in the live session first. Open **Install OS** on the desktop if the wizard is closed. Quit before confirming installation to leave the target unchanged.
-4. Choose the internal disk by model, device path, serial suffix and capacity. Confirm the same identity on the final review. **Format drive** deletes all partitions on that disk. Automatic and Custom allocate new partitions in one unused region without shrinking existing filesystems. Disk encryption is unavailable. Back up your files and save your recovery keys before changing partitions.
+4. Choose the internal disk by model, device path, serial suffix and capacity. Confirm the same identity on the final review. **Format drive** deletes all partitions on that disk. Automatic and Custom allocate new partitions in one unused region without shrinking existing filesystems. To enable LUKS2, check **Encrypt InfinityOS and my files**, then enter and confirm your disk passphrase. Back up your files and save your recovery keys before changing partitions.
 5. Choose one of eight Chroma pictures and set up your administrator account. The selected picture appears on the login screen. All eight are copied into the installed system’s profile picture directory.
 6. Keep AC power and the USB connected until completion. Shut down, remove the USB, boot **Infinity OS rEFInd** (Secure Boot off) or **InfinityOS Chroma** (Secure Boot on) and sign in. Step 2 of desktop setup offers Wi-Fi. Connect or choose **Skip for now** to continue offline. Check startup again after a reboot, then verify suspend, updates, audio, graphics and networking. Test recovery on disposable hardware before relying on it.
 
@@ -18,6 +18,14 @@ For an existing installation, run **InfinityUpdater**, then open **InfinityConfi
 The installer needs an idle SATA or NVMe drive with a stable identifier and 512-byte logical sectors, including 512e. Use a blank disk or a standard GPT with matching primary and backup copies, 128 slots and no active volumes. Allow at least 40 GiB of contiguous unallocated space for Automatic or Custom. A separate home partition needs at least 4 GiB more. Legacy BIOS, native 4K sectors, external targets, storage pools and RAID are outside this installer. If a disk is missing, unmount volumes and restart the live session. Never repair the USB image's partition table to make it an installation target.
 
 The installer adds a new EFI system partition, a separate boot partition and a Btrfs system. It registers a new firmware entry and may change boot order. Existing firmware entries are left in place. If installation fails, record the error and inspect `/run/infinityos-chroma/install.log` and `journalctl -u chroma-beta` before restarting. A failed operation can leave a partially modified target. Review logs for personal information before sharing.
+
+## Optional disk encryption
+
+Encryption starts off. It applies to the new InfinityOS system, including your files and any separate home partition you create in Custom. The EFI and boot partitions remain readable without a key. Existing partitions kept in Automatic or Custom are outside this protection. Formatting the drive still erases all its partitions.
+
+Use a strong disk passphrase of 8–128 printable ASCII characters. Startup uses the US keyboard layout. Keep a safe copy away from the computer. After reboot, enter this passphrase before signing in with your account password. If prompted separately for Home, enter the same disk passphrase again. Chroma does not create a recovery key.
+
+Chroma uses [cryptsetup](https://man7.org/linux/man-pages/man8/cryptsetup-luksFormat.8.html) to format each new encrypted volume and [systemd-cryptsetup-generator](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptsetup-generator.html) for early boot. The boot configuration identifies volumes by UUID.
 
 ## Official release
 

@@ -57,6 +57,69 @@ class WizardTests(unittest.TestCase):
         self.win.go(5)
         self.assertEqual(self.win.step, 5)
 
+    def test_encryption_review_and_commit(self):
+        from ui import Gtk
+        win = self.win
+        win.go(3)
+        editor = win.editor
+        self.assertFalse(editor.encrypt_check.get_active())
+        self.pad.index = self.pad.items.index(editor.encrypt_check)
+        self.press('right')
+        self.assertNotIn(self.pad.items[self.pad.index], editor.entries)
+        self.press('left accept')
+        self.assertTrue(editor.encrypted)
+        self.assertFalse(win.next.is_sensitive())
+        first, repeat = editor.entries
+        secret = 'example disk key'
+        first.set_text(secret)
+        repeat.set_text('mismatch')
+        win.go(4)
+        self.assertEqual(win.step, 3)
+        self.assertFalse(win.next.is_sensitive())
+        repeat.set_text(secret)
+        self.assertTrue(win.next.is_sensitive())
+        editor.switch(win, 'custom')
+        self.assertTrue(editor.valid())
+        win.go(4)
+        self.fill_account()
+
+        def labels(widget):
+            if isinstance(widget, Gtk.Label):
+                yield widget.get_text()
+            for child in widget:
+                yield from labels(child)
+
+        review = ' '.join(labels(win.scroll))
+        self.assertIn('LUKS2', review)
+        self.assertNotIn(secret, review)
+        self.assertNotIn('test only', review)
+        win.arm_at = 0
+        win.commit()
+        win.commit()
+        win.send.assert_called_once()
+        data = win.send.call_args.args[0]
+        self.assertTrue(data['encrypted'])
+        self.assertEqual(data['passphrase'], secret)
+        self.assertEqual(data['account']['password'], 'test only')
+        self.assertEqual([field.get_text() for field in editor.entries], ['', ''])
+
+    def test_disable_and_change_drive_clear_keys(self):
+        win = self.win
+        win.go(3)
+        editor = win.editor
+        for change in ('disable', 'drive'):
+            editor.encrypt_check.set_active(True)
+            for field in editor.entries:
+                field.set_text('example disk key')
+            if change == 'disable':
+                editor.encrypt_check.set_active(False)
+                self.assertTrue(win.next.is_sensitive())
+            else:
+                win.receive(dict(win.status, token='different'))
+                self.assertIsNot(win.editor, editor)
+                self.assertFalse(win.editor.encrypted)
+            self.assertEqual([field.get_text() for field in editor.entries], ['', ''])
+
     def test_pc_drive_selection(self):
         win = self.win
         win.status = dict(phase='select',token='pick',
@@ -331,7 +394,7 @@ class WizardTests(unittest.TestCase):
         reviewed = self.win.profile.data()
         self.press('accept accept')
         self.assertEqual(self.win.profile.password, '')
-        self.win.send.assert_called_once_with(dict(op='install', account=reviewed, erase_confirmed=False, layout=suggested(self.win.status['disk']), token='review', lang='English (US)',
+        self.win.send.assert_called_once_with(dict(op='install', account=reviewed, encrypted=False, erase_confirmed=False, layout=suggested(self.win.status['disk']), token='review', lang='English (US)',
                                                    key='us', zone='America/New_York', extra=True))
 
     def test_blocked_or_changed_disk(self):

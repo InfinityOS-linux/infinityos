@@ -185,6 +185,8 @@ class Wizard(Gtk.ApplicationWindow):
         self.stop_slides()
         self.pending = None
         self.profile.clear()
+        if self.editor:
+            self.editor.clear_keys()
         if self.lookup:
             self.lookup.cancel()
             self.lookup = None
@@ -269,7 +271,7 @@ class Wizard(Gtk.ApplicationWindow):
     def go(self, step):
         if step == 5 and not self.profile.valid():
             step = 4
-        if step in (4,5) and (not self.editor or not self.editor.choice or self.status['phase'] != 'ready'
+        if step in (4,5) and (not self.editor or not self.editor.valid() or self.status['phase'] != 'ready'
                           or self.editor.token != self.status.get('token')):
             step = 3
         if self.lookup:
@@ -282,6 +284,9 @@ class Wizard(Gtk.ApplicationWindow):
         self.stop_slides()
         old, self.step = self.step, step
         self.erase_check = None
+        if self.editor and (step not in (3, 4, 5) or self.editor.token != self.status.get('token')):
+            editor, self.editor = self.editor, None
+            editor.clear_keys()
         if step > 5:
             self.profile.clear()
         t = self.tr
@@ -378,7 +383,7 @@ class Wizard(Gtk.ApplicationWindow):
             content.set_valign(Gtk.Align.CENTER)
             content.set_size_request(810 if step == 3 else 438, -1)
             wrap.append(content)
-            panel = box(gap=12 if step == 5 else 16)
+            panel = box(gap=10 if step == 3 else 12 if step == 5 else 16)
             show(content, panel, 70)
             if step == 2:
                 self.regional(panel)
@@ -415,11 +420,11 @@ class Wizard(Gtk.ApplicationWindow):
                 GLib.timeout_add(630,self.refresh)
                 panel.append(label(t('Ready to install?', 'Zainstalować?'), 'title'))
                 self.reviewed = dict(self.editor.choice)
+                self.reviewed_encryption = self.editor.encrypted
                 self.editor.review(self, panel)
                 panel.append(label(self.lang + (' + English (US)' if self.secondary() else ''), 'subtitle'))
                 panel.append(label(KEYS[self.key]+'   ·   '+self.zone.replace('_',' '), 'muted'))
                 self.profile.review(self, panel)
-                panel.append(label(t('Disk encryption off', 'Dysk bez szyfrowania'), 'muted'))
                 if self.reviewed['mode'] == 'erase':
                     device = self.editor.device
                     self.erase_check = Gtk.CheckButton(label=t(f'Erase everything on {device}',
@@ -440,7 +445,7 @@ class Wizard(Gtk.ApplicationWindow):
                     panel.append(button(t('Return to desktop','Wróć do pulpitu'),self.close))
             if step <= 5:
                 row = box(False)
-                row.set_margin_top(26)
+                row.set_margin_top(16 if step == 3 else 26)
                 back = button(t('←   Back','←   Wstecz'),lambda:self.navigate(step-1))
                 row.append(back)
                 row.append(Gtk.Box(hexpand=True))
@@ -694,7 +699,7 @@ class Wizard(Gtk.ApplicationWindow):
             if self.disk_token != self.status.get('token'):
                 self.go(3)
                 return
-            self.next.set_sensitive(phase == 'ready' and bool(self.editor.choice))
+            self.next.set_sensitive(phase == 'ready' and self.editor.valid())
             if phase not in ('ready','select'):
                 info = self.status.get('message', phase)
                 if 'progress' in self.status:
@@ -713,6 +718,7 @@ class Wizard(Gtk.ApplicationWindow):
             polish = {'Rechecking disk':'Ponowne sprawdzanie dysku',
                       'Creating account':'Tworzenie konta',
                       'Preparing disk':'Przygotowywanie dysku',
+                      'Encrypting disk':'Szyfrowanie dysku',
                       'Installing system files':'Instalowanie plików systemowych',
                       'Configuring language and startup':'Konfiguracja języka i rozruchu',
                       'Checking the installed system':'Sprawdzanie instalacji'}
@@ -720,8 +726,9 @@ class Wizard(Gtk.ApplicationWindow):
                                self.tr(phase, polish.get(phase, phase)))
 
     def confirmed(self):
-        return self.profile.valid() and (self.reviewed['mode'] != 'erase' or
-                                         bool(self.erase_check and self.erase_check.get_active()))
+        return (self.editor and self.editor.valid() and self.editor.choice == self.reviewed
+                and self.editor.encrypted == self.reviewed_encryption and self.profile.valid()
+                and (self.reviewed['mode'] != 'erase' or bool(self.erase_check and self.erase_check.get_active())))
 
     def commit(self):
         if (self.step != 5 or not self.confirmed() or self.status['phase'] != 'ready' or self.token != self.status.get('token')
@@ -729,8 +736,11 @@ class Wizard(Gtk.ApplicationWindow):
             return False
         # Leave review synchronously. Two clicks can never queue two installs.
         request = dict(op='install', token=self.token, layout=self.reviewed,
+                       encrypted=self.reviewed_encryption,
                        erase_confirmed=bool(self.erase_check and self.erase_check.get_active()),
                        account=self.profile.data(), lang=self.lang, key=self.key, zone=self.zone, extra=self.extra)
+        if self.reviewed_encryption:
+            request['passphrase'] = self.editor.entries[0].get_text()
         self.next.set_sensitive(False)
         self.go(6)
         self.submit(request)

@@ -25,6 +25,7 @@
 	</packages>
 	<packages type="image" profiles="Infinity-GNOME-Live,Infinity-GNOME-Disk">
 		<package name="bsdtar"/>
+		<package name="cryptsetup" arch="x86_64"/>
 		<package name="infinityos-wallpapers"/>
 		<package name="infinityos-repos"/>
 		<package name="infinityos-ramdrive"/>
