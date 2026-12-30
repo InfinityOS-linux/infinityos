@@ -14,6 +14,18 @@ from gi.repository import GLib
 
 
 class SharedCatalogTests(unittest.TestCase):
+    def test_winboat_login_notice_only_for_new_group_access(self):
+        windows = shared.catalog()[1]["Windows"]
+        gid = shared.os.getgid() + 1
+        with patch.object(shared.grp, "getgrnam", return_value=Mock(gr_gid=gid)), \
+             patch.object(shared.os, "getgroups", return_value=[]) as session, \
+             patch.object(shared.os, "getgrouplist", return_value=[]) as saved:
+            self.assertEqual(shared.session_notices([windows]), {})
+            saved.return_value = [gid]
+            self.assertEqual(shared.session_notices([windows]), {windows: shared.WINBOAT_LOGIN})
+            session.return_value = [gid]
+            self.assertEqual(shared.session_notices([windows]), {})
+
     def test_notice_follows_shell_discovery(self):
         metadata = Path(__file__).resolve().parents[1] / "root/usr/share/gnome-shell/extensions" / PANEL_UUID / "metadata.json"
         version = json.loads(metadata.read_text())["version"]

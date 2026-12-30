@@ -2,6 +2,17 @@
 from gi.repository import GLib
 
 POLISH = {
+    "WinBoat needs Docker Engine and Compose. Setup starts Docker now and at boot, "
+    "and adds your account to the docker group. This grants root-level access. "
+    "Sign out and back in once to activate new permissions.":
+        "WinBoat wymaga silnika Docker i wtyczki Compose. Instalator uruchomi Dockera teraz i przy każdym "
+        "starcie systemu oraz doda Twoje konto do grupy docker. Daje to uprawnienia roota. "
+        "Aby je aktywować, wyloguj się i zaloguj ponownie.",
+    "Sign out and back in before opening WinBoat to activate Docker access.":
+        "Przed uruchomieniem WinBoat wyloguj się i zaloguj ponownie, aby uzyskać dostęp do Dockera.",
+    "Docker did not create its group or socket.": "Docker nie utworzył grupy lub gniazda.",
+    "The Docker socket does not allow access by the docker group.": "Grupa docker nie ma dostępu do gniazda Dockera.",
+    "Could not verify docker group membership.": "Nie udało się potwierdzić członkostwa w grupie docker.",
     "Connect to Wi-Fi": "Połącz się z Wi-Fi",
     "Get online to add your accounts and download apps.": "Połącz się z internetem, aby dodać konta i pobrać aplikacje.",
     "Looking for networks…": "Wyszukiwanie sieci…",

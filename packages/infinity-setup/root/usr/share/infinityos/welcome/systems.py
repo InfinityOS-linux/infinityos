@@ -40,7 +40,8 @@ def _apply_selected(selected, preview, report, mail_accounts):
         app = apps[name]
         if not backend.available(app):
             raise RuntimeError(tr("{name} is unavailable on this architecture.").format(name=tr(name)))
-        if backend.installed(app):
+        # A previous attempt can install the RPM before Docker access is granted.
+        if (name != "Windows" or preview) and backend.installed(app):
             if name == PHONE and not preview:
                 subprocess.run(["gsettings", "set", "org.gnome.Shell.Extensions.GSConnect",
                                 "show-indicators", "true"], check=True)

@@ -38,7 +38,8 @@ def allowed(command):
                     ["config-manager", "addrepo", "--from-repofile=https://openrazer.github.io/hardware:razer.repo"]):
             return True
         for prefix in (("-y", "install"), ("--refresh", "-y", "install"),
-                       ("--enablerepo=docker-ce-stable", "-y", "install")):
+                       ("--enablerepo=docker-ce-stable", "-y", "install"),
+                       ("--refresh", "--enablerepo=docker-ce-stable", "-y", "install")):
             if tuple(args[:len(prefix)]) == prefix and len(args) > len(prefix):
                 return all(re.fullmatch(r'[A-Za-z0-9_.+-]+', item) or
                            item in ('https://discord.com/api/download?platform=linux&format=rpm',
@@ -87,9 +88,10 @@ def allowed(command):
     if program == 'systemctl':
         return args in (['enable', '--now', 'docker.service'], ['enable', '--now', 'ollama.service'])
     if program == 'groupadd':
-        return args == ['-f', 'plugdev']
+        return args in (['-f', 'plugdev'], ['--system', '-f', 'docker'])
     if program == 'gpasswd':
-        return args == ['-a', pwd.getpwuid(int(uid)).pw_name, 'plugdev']
+        return (len(args) == 3 and args[0] == '-a' and args[1] == pwd.getpwuid(int(uid)).pw_name
+                and args[2] in ('plugdev', 'docker'))
     if program == 'sh':
         return len(args) == 1 and args[0].startswith('/tmp/infinity-ollama-') and owned_temporary(args[0], 'infinity-ollama-', 'install.sh')
     if program == '/usr/libexec/infinityos-tv-control':

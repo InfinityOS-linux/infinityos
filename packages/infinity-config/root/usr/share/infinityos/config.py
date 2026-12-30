@@ -14,7 +14,7 @@ from config_design_widgets import banner, icon, section
 from config_design import DesignPage, TouchpadPage, DESIGN_CSS
 from diagnostics import write_report
 from launcher_i18n import tr
-from launcher_surface import Surface, STYLE, banner_style, caption
+from launcher_surface import CONTENT_INSET, Surface, STYLE, banner_style, caption
 from config_ai_i18n import tr as ai_tr
 from config_ai_page import AiPage
 from config_proton_page import ProtonPage
@@ -128,7 +128,7 @@ button.infinity-action { background: #211b2b; border: 1px solid #3d314e; border-
 button.infinity-action image { color: #f3eef8; }
 button.infinity-action:hover { background: #352942; border-color: #8c6db5; }
 button.infinity-action:focus-visible { outline: 2px solid #c3a2ef; }
-box.infinity-footer { border-top: 1px solid #392d49; padding-top: 16px; }
+box.infinity-footer { border-top: 1px solid #392d49; padding-top: 12px; }
 window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
 window.infinity-window.light-mode box.infinity-card { background: #ffffff; border-color: #d5c6e6; color: #291f36; box-shadow: 0 24px 72px rgba(30, 19, 44, 0.22); }
 window.infinity-window.light-mode label.infinity-eyebrow,
@@ -319,9 +319,9 @@ class InfinityConfig(Gtk.Application):
 
         footer = Gtk.Box()
         footer.add_css_class("infinity-footer")
-        footer.set_margin_start(28)
-        footer.set_margin_end(28)
-        footer.set_margin_bottom(14)
+        footer.set_margin_start(CONTENT_INSET)
+        footer.set_margin_end(CONTENT_INSET)
+        footer.set_margin_bottom(16)
         self.status = label("Changes apply immediately.", "infinity-muted")
         self.status.set_wrap(True)
         footer.append(self.status)

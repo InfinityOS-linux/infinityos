@@ -83,8 +83,8 @@ class OverclockingPage:
         self.tab.set_group(group)
         self.tab.connect('toggled', app._select_tab, 'Overclocking')
         nav.append(self.tab)
-        self.page = Gtk.Box(orientation=V, spacing=12, margin_start=20, margin_end=20,
-                            margin_top=10, margin_bottom=15)
+        self.page = Gtk.Box(orientation=V, spacing=12, margin_start=24, margin_end=24,
+                            margin_top=12, margin_bottom=16)
         self.page.add_css_class('config-tools')
         self.page.add_css_class('oc-page')
         self.scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)

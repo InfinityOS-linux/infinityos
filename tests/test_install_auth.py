@@ -29,6 +29,19 @@ class Input(io.StringIO):
 
 
 class InstallAuthTests(unittest.TestCase):
+    def test_docker_group_is_only_for_the_authorizing_caller(self):
+        user = helper.pwd.getpwuid(os.getuid()).pw_name
+        with patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}):
+            self.assertTrue(helper.allowed(['gpasswd', '-a', user, 'docker']))
+            self.assertTrue(helper.allowed(['groupadd', '--system', '-f', 'docker']))
+            self.assertFalse(helper.allowed(['groupadd', '--system', '-f', 'other']))
+            self.assertFalse(helper.allowed(['gpasswd', '-a', user + '2', 'docker']))
+            self.assertFalse(helper.allowed(['gpasswd', '-a', user, 'wheel']))
+            self.assertFalse(helper.allowed(['gpasswd', '-d', user, 'docker']))
+            self.assertTrue(helper.allowed(['systemctl', 'enable', '--now', 'docker.service']))
+            self.assertTrue(helper.allowed(['dnf', '--refresh', '--enablerepo=docker-ce-stable',
+                                            '-y', 'install', 'docker-ce']))
+
     def test_authorization_diagnostics_do_not_corrupt_helper_messages(self):
         with tempfile.TemporaryDirectory() as directory:
             executable = Path(directory) / 'pkexec'

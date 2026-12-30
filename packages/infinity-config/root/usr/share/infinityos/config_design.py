@@ -34,7 +34,7 @@ CATEGORIES = {
 }
 
 DESIGN_CSS = b"""
-box.design-page { margin: 12px 22px 6px; }
+box.design-page { margin: 12px 24px; }
 box.design-rail { padding-right: 8px; border-right: 1px solid alpha(currentColor, .13); }
 button.design-category { border: 0; border-radius: 8px; background: transparent; color: inherit; box-shadow: none; padding: 7px 9px; }
 button.design-category:hover { background: alpha(currentColor, .06); }

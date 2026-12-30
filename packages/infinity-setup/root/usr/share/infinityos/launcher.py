@@ -2,6 +2,7 @@
 """InfinityApps application chooser."""
 
 import os
+import re
 import sys
 import threading
 from functools import lru_cache
@@ -17,12 +18,12 @@ try:
 except ImportError:
     Pango = None
 
-from launcher_backend import (APPS, CRAFT_SUITE, active_local_model, configured_apps, available, deactivate_local_model,
+from launcher_backend import (APPS, CRAFT_SUITE, active_local_model, matches_local_model, available, deactivate_local_model,
                               install, progress_reporting, privileged_transaction, installed, installed_flatpaks, catalog_state, selected_ai, downloaded_local_models,
                               open_lutris_installer, removable, uninstall)
 import launcher_shared as shared
 from launcher_i18n import tr
-from launcher_surface import Surface, STYLE, banner_style, caption
+from launcher_surface import CONTENT_INSET, Surface, STYLE, banner_style, caption
 from launcher_tv import enabled as tv_enabled, set_enabled as set_tv_enabled
 
 try:
@@ -52,7 +53,9 @@ TV_MODES = {
 }
 
 CSS = b"""
-window.infinity-window box.crystal-body box.catalog-results box.infinity-row { padding: 6px 12px; }
+window.infinity-window label.transfer-percent { font-weight: 700; font-variant-numeric: tabular-nums; color: #c8baff; }
+window.infinity-window.light-mode label.transfer-percent { color: #58416e; }
+window.infinity-window label.transfer-details { font-size: 12px; font-variant-numeric: tabular-nums; }
 window.infinity-window box.catalog-results label.infinity-muted { font-size: 13px; }
 window.infinity-window button.infinity-link { min-width: 22px; min-height: 22px; padding: 2px; }
 
@@ -101,8 +104,8 @@ button.infinity-close image { color: #d9deeb; }
 button.infinity-close:hover { background: rgba(255, 255, 255, 0.15); color: white; }
 box.infinity-footer { background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.09); padding-top: 12px; }
 label.infinity-muted { color: #a7adbd; }
-progressbar.infinity-install-progress trough { min-height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 0 0 22px 22px; }
-progressbar.infinity-install-progress progress { min-height: 5px; background: #9991E3; border-radius: 0 0 22px 22px; }
+progressbar.infinity-install-progress trough { min-height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; }
+progressbar.infinity-install-progress progress { min-height: 6px; background: #9991E3; border-radius: 3px; }
 button.infinity-link { color: #C2BEF6; }
 button.infinity-link label { color: #C2BEF6; }
 window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
@@ -503,7 +506,7 @@ class InfinityApps(Gtk.Application):
         tab.add_css_class("infinity-tab")
         if group:
             tab.set_group(group)
-        content = Gtk.Box(spacing=10, halign=Gtk.Align.START)
+        content = Gtk.Box(spacing=12, halign=Gtk.Align.START)
         graphite = "infinityapps-" + icon.removesuffix("-symbolic")
         theme = Gtk.IconTheme.get_for_display(self.window.get_display())
         if theme.has_icon(graphite):
@@ -531,8 +534,8 @@ class InfinityApps(Gtk.Application):
             tab.connect("toggled", self._select_tab, section, description)
             self.tabs[section.lower()] = tab
             self.stack.add_named(self._page(section), section.lower())
-        self.results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
-                               margin_start=24, margin_end=24, margin_bottom=12)
+        self.results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                               margin_start=CONTENT_INSET, margin_end=CONTENT_INSET, margin_bottom=12)
         self.results.add_css_class("catalog-results")
         self.result_scroll = Gtk.ScrolledWindow(child=self.results)
         self.result_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -544,7 +547,7 @@ class InfinityApps(Gtk.Application):
         self.search.connect("search-changed", self._filter_catalog)
         self.surface.controls.append(self.search)
         banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, vexpand=False,
-                         margin_start=24, margin_end=24, margin_bottom=12)
+                         margin_start=CONTENT_INSET, margin_end=CONTENT_INSET, margin_bottom=12)
         banner.add_css_class("crystal-banner")
         banner.add_css_class("apps")
         self.page_title = label("", "crystal-heading")
@@ -564,9 +567,9 @@ class InfinityApps(Gtk.Application):
 
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         footer.add_css_class("infinity-footer")
-        footer.set_margin_start(28)
-        footer.set_margin_end(28)
-        footer.set_margin_top(10)
+        footer.set_margin_start(CONTENT_INSET)
+        footer.set_margin_end(CONTENT_INSET)
+        footer.set_margin_top(12)
         footer.set_margin_bottom(16)
         self.status = label(tr("Your changes take effect when you click Apply."), "infinity-muted")
         self.status.set_single_line_mode(True)
@@ -576,7 +579,25 @@ class InfinityApps(Gtk.Application):
             self.status.set_ellipsize(Pango.EllipsizeMode.END)
         self.status.set_valign(Gtk.Align.CENTER)
         self.status.set_hexpand(True)
-        footer.append(self.status)
+        activity = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, hexpand=True,
+                           valign=Gtk.Align.CENTER)
+        line = Gtk.Box(spacing=10)
+        line.append(self.status)
+        self.percent = label("", "transfer-percent")
+        self.percent.set_visible(False)
+        line.append(self.percent)
+        activity.append(line)
+        self.progress = Gtk.ProgressBar(visible=False, pulse_step=0.04)
+        self.progress.add_css_class("infinity-install-progress")
+        activity.append(self.progress)
+        self.transfer_details = label("", "infinity-muted")
+        self.transfer_details.add_css_class("transfer-details")
+        self.transfer_details.set_ellipsize(Pango.EllipsizeMode.END)
+        self.transfer_details.set_width_chars(1)
+        self.transfer_details.set_max_width_chars(44)
+        self.transfer_details.set_visible(False)
+        activity.append(self.transfer_details)
+        footer.append(activity)
         self.details_button = Gtk.Button(label=tr("View details"))
         self.details_button.add_css_class("infinity-secondary")
         self.details_button.set_valign(Gtk.Align.CENTER)
@@ -596,22 +617,14 @@ class InfinityApps(Gtk.Application):
         footer.append(self.save_button)
         self.session_notice = label("", "infinity-muted")
         self.session_notice.set_wrap(True)
-        self.session_notice.set_margin_start(28)
-        self.session_notice.set_margin_end(28)
+        self.session_notice.set_margin_start(CONTENT_INSET)
+        self.session_notice.set_margin_end(CONTENT_INSET)
         self.session_notice.set_visible(False)
         backdrop.append(self.session_notice)
         backdrop.append(footer)
-        self.progress = Gtk.ProgressBar()
-        self.progress.add_css_class("infinity-install-progress")
-        self.progress.set_pulse_step(0.04)
-        # Keep the activity strip inside the card's rounded bottom corners.
-        self.progress.set_margin_start(18)
-        self.progress.set_margin_end(18)
-        self.progress.set_margin_bottom(2)
-        self.progress.set_visible(False)
-        backdrop.append(self.progress)
         for switch in (*self.switches.values(), *self.tv_switches.values()):
             switch.connect("notify::active", self._selection_changed)
+        self._selection_changed()
         self.window.present()
         self.ai_selection = (selected_ai(), active_local_model(), self.ai_models)
         self.window.connect("notify::is-active", self._refresh_ai)
@@ -630,7 +643,7 @@ class InfinityApps(Gtk.Application):
             GLib.idle_add(self._apply_ai_refresh, models)
         threading.Thread(target=work, daemon=True).start()
 
-    def _apply_ai_refresh(self, models, keep_pending=False):
+    def _apply_ai_refresh(self, models):
         self.refreshing_ai = False
         if self.closing or self.window is None or self.busy:
             return False
@@ -645,7 +658,7 @@ class InfinityApps(Gtk.Application):
         pending = {}
         for app in list(self.switches):
             if app.category == "AI":
-                if keep_pending or app.kind != "local-model":
+                if app.kind != "local-model" or selection[1] == self.ai_selection[1]:
                     selected = self.switches[app].get_active()
                     if selected != self.initial_active[app]:
                         pending[app] = selected
@@ -653,9 +666,6 @@ class InfinityApps(Gtk.Application):
                 if hasattr(self, "rows"):
                     self.rows.pop(app, None)
         self.ai_models = models
-        for item in configured_apps(models=models):
-            if item.kind == "local-model":
-                self.catalog_status[item] = item.source.removesuffix(":latest") in {m.removesuffix(":latest") for m in models}
         self.stack.remove(old)
         self.stack.add_named(self._page("AI"), "ai")
         for app, switch in self.switches.items():
@@ -668,9 +678,9 @@ class InfinityApps(Gtk.Application):
         if visible == "results":
             self._filter_catalog()
         self._selection_changed()
-        self.ai_selection = selection
-        if not keep_pending:
+        if selection[1] != self.ai_selection[1]:
             self.status.set_text(tr("AI changed in InfinityConfig. Review your selection again."))
+        self.ai_selection = selection
         return False
 
     def _sync_color_scheme(self, *_args):
@@ -713,22 +723,21 @@ class InfinityApps(Gtk.Application):
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_overlay_scrolling(False)
-        scroller.set_margin_start(28)
-        scroller.set_margin_end(28)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        body.set_margin_bottom(16)
-        body.set_margin_end(12)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                       margin_start=CONTENT_INSET, margin_end=CONTENT_INSET, margin_bottom=12)
+        # Keep the scrollbar inside the same gutter as the header and footer.
+        bar = scroller.get_vscrollbar()
+        bar.connect("map", lambda widget: body.set_margin_end(
+            max(4, CONTENT_INSET - widget.measure(Gtk.Orientation.HORIZONTAL, -1)[1])))
+        bar.connect("unmap", lambda _widget: body.set_margin_end(CONTENT_INSET))
         scroller.set_child(body)
         if section == "Office":
             self._add_craft_suite(body)
         previous_group = None
         selected_model = active_local_model() if section == "AI" else None
-        catalog = APPS
-        if section == "AI":
-            catalog = configured_apps(models=self.ai_models)
         droidloom_row = None
         droidloom_right = None
-        for app in (item for item in catalog if item.category == section):
+        for app in (item for item in APPS if item.category == section):
             if app.kind == "droidloom-gapps" and droidloom_right is not None:
                 supported = available(app)
                 already = supported and self.catalog_status.get(app, False)
@@ -790,7 +799,7 @@ class InfinityApps(Gtk.Application):
                 status.set_ellipsize(Pango.EllipsizeMode.END)
             status.set_visible(False)
             details.append(status)
-            if app.kind == "gsconnect" or app.source == "openrazer-meta":
+            if app.kind in ("gsconnect", "winboat-rpm") or app.source == "openrazer-meta":
                 extra = label("", "infinity-muted")
                 extra.set_wrap(True)
                 extra.set_visible(False)
@@ -829,17 +838,24 @@ class InfinityApps(Gtk.Application):
                 row.append(button)
                 body.append(row)
                 continue
-            if app.kind == "local-model":
-                switch = Gtk.CheckButton()
-                switch.connect("toggled", self._local_model_toggled, app)
-            else:
-                switch = Gtk.Switch()
+            switch = Gtk.Switch()
             switch.set_valign(Gtk.Align.CENTER)
             supported = available(app)
             already = supported and self.catalog_status.get(app, False)
-            initial = already if app.kind != "local-model" else app.source == selected_model
+            initial = already
+            if app.kind == "local-model":
+                initial = matches_local_model(app, selected_model)
+                already = initial or any(matches_local_model(app, name) for name in self.ai_models)
+                self.catalog_status[app] = already
+                switch.update_property([Gtk.AccessibleProperty.LABEL], [tr(app.name)])
             switch.set_active(initial)
             self.initial_active[app] = initial
+            if app.kind == "winboat-rpm":
+                self.docker_button = Gtk.Button(label=tr("Set up Docker"), visible=already,
+                                               halign=Gtk.Align.START)
+                self.docker_button.connect("clicked", self._setup_docker, app)
+                self.installer_buttons.append((self.docker_button, app))
+                details.append(self.docker_button)
             switch.set_sensitive(supported and (app.kind == "local-model" or
                                                 not already or removable(app, known_installed=already)))
             if app.kind == "local-model":
@@ -860,7 +876,9 @@ class InfinityApps(Gtk.Application):
                 switch.connect("notify::active", self._droidloom_toggled)
             elif app.kind == "droidloom-gapps":
                 switch.connect("notify::active", self._droidloom_gapps_toggled)
-            if app.kind != "local-model":
+            if app.kind == "local-model":
+                switch.connect("notify::active", self._local_model_toggled, app)
+            else:
                 switch.connect("notify::active", self._app_switch_changed, app)
             control_host.append(switch)
             body.append(row)
@@ -951,6 +969,8 @@ class InfinityApps(Gtk.Application):
         note.remove_css_class("pending-remove")
         active = switch.get_active()
         initial = self.initial_active[app]
+        if app.kind == "winboat-rpm":
+            self.docker_button.set_visible(active and initial)
         if active != initial:
             if active:
                 note.set_text(tr("Will install"))
@@ -999,12 +1019,25 @@ class InfinityApps(Gtk.Application):
                     droidloom_switch.set_active(True)
                     break
 
-    def _local_model_toggled(self, switch, app):
-        if not switch.get_active():
-            return
-        for other, widget in self.switches.items():
-            if other.kind == "local-model" and other != app and widget.get_active():
-                widget.set_active(False)
+    def _local_model_toggled(self, switch, _property, app):
+        active = switch.get_active()
+        if active:
+            for other, widget in self.switches.items():
+                if other.kind == "local-model" and other != app and widget.get_active():
+                    widget.set_active(False)
+        note = self.notes[app]
+        downloaded = self.catalog_status[app]
+        pending = active != self.initial_active[app]
+        note.remove_css_class("pending-install")
+        if pending:
+            note.add_css_class("pending-install")
+            if active:
+                message = "Will activate" if downloaded else "Will download and activate"
+            else:
+                message = "Will deactivate · Files stay on this device"
+        else:
+            message = "Active local model" if active else "Downloaded; inactive" if downloaded else "Not downloaded"
+        note.set_text(tr(message))
 
     def _open_lutris_installer(self, button, app, note):
         if self.close_when_idle:
@@ -1034,7 +1067,7 @@ class InfinityApps(Gtk.Application):
             if self.close_when_idle:
                 self._begin_close()
             else:
-                self.save_button.set_sensitive(True)
+                self._update_apply_button(retry=bool(self.last_errors))
         return False
 
     def _add_craft_suite(self, body):
@@ -1144,12 +1177,18 @@ class InfinityApps(Gtk.Application):
         self.stack.set_visible_child_name("results")
         self.result_scroll.get_vadjustment().set_value(0)
 
+    def _update_apply_button(self, retry=False):
+        changes, modes = self._changes()
+        count = len(changes) + len(modes)
+        label = "Retry pending changes" if retry else "Review changes"
+        self.save_button.set_label(tr(label if count else "Apply"))
+        self.save_button.set_sensitive(count > 0 and not self.busy and not self.opening_installers)
+        return count
+
     def _selection_changed(self, *_args):
         if self.busy or not hasattr(self, "save_button"):
             return
-        changes, modes = self._changes()
-        count = len(changes) + len(modes)
-        self.save_button.set_label(tr("Review changes" if count else "Apply"))
+        count = self._update_apply_button()
         self.status.set_text(tr("Changes: {count}").format(count=count) if count
                              else tr("Your changes take effect when you click Apply."))
 
@@ -1165,12 +1204,32 @@ class InfinityApps(Gtk.Application):
                       if switch.get_active() != self.tv_initial[mode]]
         return changes, tv_changes
 
-    def _save(self, _button):
-        changes, tv_changes = self._changes()
-        changes.sort(key=lambda change: 0 if change[0].kind == "local-model" and not change[1] else 1)
-        if not changes and not tv_changes:
-            self._complete()
+    def _setup_docker(self, _button, app):
+        if self.busy or self.opening_installers or not self.initial_active[app]:
             return
+        dialog = Gtk.AlertDialog(message=tr("Set up Docker for WinBoat?"), detail=tr(shared.WINBOAT_DOCKER),
+                                 buttons=[tr("Back"), tr("Set up Docker")], cancel_button=0, default_button=0)
+
+        def respond(alert, result):
+            try:
+                if alert.choose_finish(result) == 1 and not self.busy and self.initial_active[app]:
+                    self._start_install([(app, True)], [])
+            except GLib.Error:
+                return
+
+        dialog.choose(self.window, None, respond)
+
+    def _save(self, _button):
+        if self.busy or self.opening_installers:
+            return
+        changes, tv_changes = self._changes()
+        if not changes and not tv_changes:
+            return
+        if (any(app.kind == "winboat-rpm" and active for app, active in changes) and
+                any(app.source == "docker-ce" and not active for app, active in changes)):
+            self.status.set_text(tr("Keep Docker CE selected to install WinBoat."))
+            return
+        changes.sort(key=lambda change: 0 if change[0].kind == "local-model" and not change[1] else 1)
         dialog = self._review_dialog(changes, tv_changes)
 
         def respond(window, response):
@@ -1202,8 +1261,12 @@ class InfinityApps(Gtk.Application):
         content.append(header)
 
         installs, removals, enables, disables = [], [], [], []
+        activate, deactivate = [], []
         for app, enabled in changes:
-            (installs if enabled else removals).append((tr(app.name), self._app_icon(app)))
+            group = installs if enabled else removals
+            if app.kind == "local-model" and (not enabled or self.catalog_status.get(app)):
+                group = activate if enabled else deactivate
+            group.append((tr(app.name), self._app_icon(app)))
         for mode, enabled in tv_changes:
             name, icon, _description = TV_MODES[mode]
             (enables if enabled else disables).append((tr(name), Gtk.Image.new_from_icon_name(icon)))
@@ -1212,12 +1275,19 @@ class InfinityApps(Gtk.Application):
         for title, icon, items, removal in (
                 ("To install", "list-add-symbolic", installs, False),
                 ("To remove", "list-remove-symbolic", removals, True),
+                ("Activate model", "emblem-ok-symbolic", activate, False),
+                ("Deactivate model · Keep files", "media-playback-pause-symbolic", deactivate, False),
                 ("Enable TV modes", "video-display-symbolic", enables, False),
                 ("Disable TV modes", "video-display-symbolic", disables, True)):
             if items:
                 summary.append(self._review_group(title, icon, items, removal))
         scroll = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=330)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        if any(enabled and app.kind == "winboat-rpm" for app, enabled in changes):
+            hint = label(tr(shared.WINBOAT_DOCKER), "review-note")
+            hint.set_wrap(True)
+            hint.set_width_chars(1)
+            summary.prepend(hint)
         scroll.set_child(summary)
         content.append(scroll)
 
@@ -1348,6 +1418,9 @@ class InfinityApps(Gtk.Application):
         self.busy = True
         self.suite_switch.set_sensitive(False)
         self.save_button.set_sensitive(False)
+        self.save_button.set_visible(False)
+        self.progress_known = False
+        self.progress.set_fraction(0)
         self.progress.set_visible(True)
         self.progress_source = GLib.timeout_add(80, self._pulse_progress)
         for switch in self.switches.values():
@@ -1359,23 +1432,63 @@ class InfinityApps(Gtk.Application):
         threading.Thread(target=self._install, args=(changes, tv_changes), daemon=True).start()
 
     def _pulse_progress(self):
-        self.progress.pulse()
+        if not self.progress_known:
+            self.progress.pulse()
         return True
 
     def _install(self, changes, tv_changes):
         def report(line):
-            GLib.idle_add(self._set_operation_status, self.operation_label + "\n" + line)
+            GLib.idle_add(self._set_operation_status, self.operation_label, line, 0, 0, self.operation_model)
+
+        last_update = 0
+
+        def download(received, total):
+            nonlocal last_update
+            now = GLib.get_monotonic_time()
+            if received < total and now - last_update < 100_000:
+                return
+            last_update = now
+            GLib.idle_add(self._set_operation_status, self.operation_label, "", received, total,
+                          self.operation_model)
+
         try:
-            with progress_reporting(report), privileged_transaction():
+            with progress_reporting(report, download), privileged_transaction():
                 errors, steam_tv_installed = self._install_work(changes, tv_changes)
         except Exception as error:
             errors, steam_tv_installed = [str(error)], False
         GLib.idle_add(self._finished, errors, steam_tv_installed)
 
-    def _set_operation_status(self, message):
-        if not self.close_when_idle:
-            compact = " — ".join(line.strip() for line in str(message).splitlines() if line.strip())
-            self.status.set_text(compact)
+    def _set_operation_status(self, message, detail="", received=0, total=0, model=None):
+        if self.close_when_idle:
+            return False
+        self.status.set_text(" — ".join(line.strip() for line in message.splitlines() if line.strip()))
+        if not hasattr(self, "percent"):
+            return False
+        fraction = None
+        if total > 0:
+            received = max(0, min(received, total))
+            fraction = received / total
+            percent = received * 100 // total
+            detail = tr("Downloading · {done} of {total} · {left} left").format(
+                done=GLib.format_size(received), total=GLib.format_size(total),
+                left=GLib.format_size(total - received))
+        else:
+            match = re.search(r"(?<![.,\d])(100|[0-9]{1,2}(?:[.,][0-9]+)?)\s*%", detail)
+            if match:
+                value = float(match[1].replace(",", "."))
+                fraction, percent = value / 100, int(value)
+                detail = (detail[:match.start()] + detail[match.end():]).strip()
+        self.progress_known = fraction is not None
+        if self.progress_known:
+            self.progress.set_fraction(fraction)
+            self.percent.set_text(f"{percent}%")
+        self.percent.set_visible(self.progress_known)
+        self.transfer_details.set_text(detail)
+        self.transfer_details.set_tooltip_text(detail or None)
+        self.transfer_details.set_visible(bool(detail))
+        if model is not None:
+            self.notes[model].set_text(
+                tr("Downloading…") if total else tr("Setting up model…"))
         return False
 
     def _install_work(self, changes, tv_changes):
@@ -1411,7 +1524,8 @@ class InfinityApps(Gtk.Application):
                     "EmulationStation (ES-DE)" if item == "esde" else "Steam Big Picture")
             self.operation_label = tr("Applying {index}/{total}: {name}…").format(
                 index=index, total=total, name=name)
-            GLib.idle_add(self._set_operation_status, self.operation_label)
+            self.operation_model = item if kind == "app" and item.kind == "local-model" and enabled else None
+            GLib.idle_add(self._set_operation_status, self.operation_label, "", 0, 0, self.operation_model)
             if kind == "app" and item.source == "com.valvesoftware.Steam" and \
                     not enabled and steam_tv_disable_failed:
                 errors.append(f"{name}: {tr('Could not disable Steam TV Mode; Steam was left installed.')}")
@@ -1429,7 +1543,7 @@ class InfinityApps(Gtk.Application):
                         install(item, defer_system_dependencies=True)
                     else:
                         install(item)
-                    if item.kind in ("droidloom-gapps", "winboat-rpm"):
+                    if item.kind == "droidloom-gapps" or (item.kind == "winboat-rpm" and not self.initial_active[item]):
                         dock_ids.append(shared.dock_launcher(item))
                         shared.pin_launchers(dock_ids)
                 elif item.kind == "local-model":
@@ -1437,7 +1551,7 @@ class InfinityApps(Gtk.Application):
                 else:
                     uninstall(item)
             except Exception as exc:
-                errors.append(f"{name}: {exc}")
+                errors.append(f"{name}: {tr(str(exc))}")
                 if kind == "tv" and item == "steam" and not enabled:
                     steam_tv_disable_failed = True
                 if kind == "app" and item.source == "com.valvesoftware.Steam" and enabled:
@@ -1470,11 +1584,17 @@ class InfinityApps(Gtk.Application):
                         else tr("Installed") if enabled else "")
         status.set_visible(enabled or app.kind == "local-model")
         self.initial_active[app] = enabled
+        if app.kind == "winboat-rpm":
+            self.docker_button.set_visible(enabled)
         if hasattr(self, "catalog_status") and (app.kind != "local-model" or enabled):
             # Deactivation keeps the downloaded model on disk.
             self.catalog_status[app] = enabled
         if enabled and app.kind == "local-model" and hasattr(self, "ai_models"):
-            self.ai_models = (*self.ai_models, app.source)
+            self.ai_models = tuple(dict.fromkeys((*self.ai_models, app.source)))
+        if app.kind == "local-model" and hasattr(self, "ai_selection"):
+            # _installed updated these rows in place. Keep the current scroll
+            # position instead of rebuilding the AI page after a download.
+            self.ai_selection = (selected_ai(), active_local_model(), self.ai_models)
         return False
 
     def _finished(self, errors, steam_tv_installed=False):
@@ -1490,18 +1610,21 @@ class InfinityApps(Gtk.Application):
             self.stop_button.set_visible(False)
             self.search.set_sensitive(True)
         self.progress.set_visible(False)
+        self.save_button.set_visible(True)
+        if hasattr(self, "percent"):
+            self.percent.set_visible(False)
+            self.transfer_details.set_visible(False)
         self.suite_switch.set_sensitive(True)
         for app, switch in self.switches.items():
+            if app.kind == "local-model" and switch.get_active() != self.initial_active[app]:
+                self._local_model_toggled(switch, None, app)
             switch.set_sensitive(available(app) and
                                  (app.kind == "local-model" or not self.initial_active[app] or removable(app, known_installed=True)))
         for switch in self.tv_switches.values():
             switch.set_sensitive(True)
         for button, app in self.installer_buttons:
             button.set_sensitive(available(app))
-        self.save_button.set_label(tr("Retry pending changes") if errors else tr("Apply"))
-        self.save_button.set_sensitive(True)
-        if hasattr(self, "ai_selection") and self.ai_models != self.ai_selection[2]:
-            self._apply_ai_refresh(self.ai_models, keep_pending=True)
+        self._update_apply_button(retry=bool(errors))
         if hasattr(self, "installed_tab") and self.installed_tab.get_active():
             self._filter_catalog()
         self.last_errors = list(errors)
@@ -1537,8 +1660,6 @@ class InfinityApps(Gtk.Application):
         self.last_errors = []
         if hasattr(self, "details_button"):
             self.details_button.set_visible(False)
-        if hasattr(self, "save_button"):
-            self.save_button.set_label(tr("Apply"))
         message = tr("Installation complete.")
         if steam_tv_installed:
             message += " " + tr("TV Mode is installed. Open Steam from the desktop to finish its first update.")

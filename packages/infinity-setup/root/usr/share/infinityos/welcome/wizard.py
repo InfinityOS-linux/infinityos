@@ -595,6 +595,10 @@ class Wizard(Adw.Application):
         self.play_check.connect("toggled", self.toggle_play)
         self.play_option.set_child(self.play_check)
         self.body.append(self.play_option)
+        self.docker_info = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                       transition_duration=220, reveal_child="Windows" in self.selected)
+        self.docker_info.set_child(label(shared.WINBOAT_DOCKER, "message"))
+        self.body.append(self.docker_info)
 
     def tv_modes(self):
         self.body.append(label("Couch mode: engaged. Grab your controller.", "wizard-title"))
@@ -738,6 +742,8 @@ class Wizard(Adw.Application):
             if not tile.get_active():
                 self.play_check.set_active(False)
             self.reveal_option(self.play_option, tile.get_active())
+        elif name == "Windows":
+            self.reveal_option(self.docker_info, tile.get_active())
         elif name == PHONE:
             self.reveal_option(self.phone_info, tile.get_active())
         elif name == "Emulators":
@@ -781,6 +787,8 @@ class Wizard(Adw.Application):
         self.body.append(group)
         if not self.selected:
             group.append(label("No optional software selected.", "message"))
+        if "Windows" in self.selected and not self.complete:
+            group.append(label(shared.WINBOAT_DOCKER, "message"))
         if any(name in self.selected for name in TV_CHOICES):
             group.append(label("TV mode automatically signs you in to this account.", "message"))
             group.append(label(shared.TV_BOOT, "message"))

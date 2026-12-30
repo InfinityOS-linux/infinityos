@@ -15,6 +15,18 @@ from gi.repository import GLib, Gtk
 
 
 class WelcomeTests(unittest.TestCase):
+    def test_windows_retry_finishes_docker_even_when_rpm_was_installed(self):
+        backend, apps = systems.catalog()
+        with patch.object(backend, "installed", return_value=True), patch.object(backend, "available", return_value=True), \
+             patch.object(backend, "install") as install, patch.object(systems, "dock_launcher"), \
+             patch.object(systems, "pin_launchers") as pin:
+            systems.apply_choices(("Windows",), True, Mock())
+            install.assert_not_called()
+            pin.assert_not_called()
+            systems.apply_choices(("Windows",), False, Mock())
+            install.assert_called_once_with(apps["Windows"])
+            pin.assert_called_once()
+
     def test_play_only_cannot_reinstall_removed_android(self):
         backend, apps = systems.catalog()
         with patch.object(backend, "installed", return_value=False) as installed, \
@@ -237,6 +249,13 @@ class WelcomeTests(unittest.TestCase):
 
                 if index == wizard.SYSTEMS:
                     _, apps = systems.catalog()
+                    windows = app.play_option.get_prev_sibling().get_first_child().get_next_sibling()
+                    self.assertFalse(app.docker_info.get_reveal_child())
+                    windows.set_active(True)
+                    self.assertTrue(app.docker_info.get_reveal_child())
+                    self.assertIn("root", app.docker_info.get_child().get_text())
+                    windows.set_active(False)
+                    self.assertFalse(app.docker_info.get_reveal_child())
                     app.shared_state_changed({apps["Android"]: True, apps["Windows"]: True}, {}, {})
                     tile = app.play_option.get_prev_sibling().get_first_child()
                     self.assertTrue(tile.get_active())

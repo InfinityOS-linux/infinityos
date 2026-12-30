@@ -15,12 +15,11 @@ def controller():
     methods = [n for n in original.body if isinstance(n, ast.FunctionDef) and n.name in
                ('_install', '_install_work', '_installed', '_finished', '_refresh_ai',
                 '_apply_ai_refresh', '_complete', '_close_requested', '_request_stop',
-                '_set_operation_status', '_installer_opened')]
+                '_set_operation_status', '_installer_opened', '_update_apply_button', '_changes')]
     module = ast.Module(body=[ast.ClassDef(name='Callbacks', bases=[], keywords=[], body=methods, decorator_list=[])], type_ignores=[])
-    context = {'shared': Mock(), 'progress_reporting': lambda callback: nullcontext(), 'privileged_transaction': nullcontext, 'threading': SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)), 'GLib': SimpleNamespace(idle_add=lambda fn, *args: fn(*args), source_remove=Mock()),
+    context = {'shared': Mock(), 'progress_reporting': lambda callback, download: nullcontext(), 'privileged_transaction': nullcontext, 'threading': SimpleNamespace(Thread=lambda target, daemon: SimpleNamespace(start=target)), 'GLib': SimpleNamespace(idle_add=lambda fn, *args: fn(*args), source_remove=Mock()),
                'tr': lambda value: value, 'install': Mock(), 'uninstall': Mock(),
                'deactivate_local_model': Mock(), 'set_tv_enabled': Mock(),
-               'configured_apps': lambda **kwargs: (),
                'available': lambda app: True, 'installed': Mock(return_value=True),
                'removable': Mock(return_value=False)}
     exec(compile(ast.fix_missing_locations(module), str(SOURCE), 'exec'), context)
@@ -35,6 +34,18 @@ def controller():
 
 
 class SetupTransactionsTests(unittest.TestCase):
+    def test_winboat_repair_does_not_change_dock_pins(self):
+        from collections import namedtuple
+        windows = namedtuple("App", "kind source name")("winboat-rpm", "winboat-org/winboat", "Windows")
+        for repair in (False, True):
+            app, context = controller()
+            app.initial_active = {windows: repair}
+            app._finished = Mock()
+            app._install([(windows, True)], [])
+            context["install"].assert_called_once_with(windows)
+            self.assertEqual(context["shared"].pin_launchers.called, not repair)
+            app._finished.assert_called_once_with([], False)
+
     def test_close_stops_the_queue_and_closes_after_transaction_completion(self):
         app, context = controller()
         app.busy = True
@@ -214,19 +225,20 @@ class SetupTransactionsTests(unittest.TestCase):
     def test_failed_partial_install_remains_retryable(self):
         app, context = controller()
         item = type('App', (), {'kind': 'driver'})()
-        switch = SimpleNamespace(set_sensitive=Mock())
+        switch = SimpleNamespace(set_sensitive=Mock(), get_sensitive=lambda: True, get_active=lambda: True)
         app.switches = {item: switch}
         app.initial_active = {item: False}
         app.progress_source = 0
         app.progress = SimpleNamespace(set_visible=Mock())
         app.suite_switch = SimpleNamespace(set_sensitive=Mock())
-        app.save_button = SimpleNamespace(set_sensitive=Mock(), set_label=Mock())
+        app.save_button = SimpleNamespace(set_sensitive=Mock(), set_label=Mock(), set_visible=Mock())
         app.tv_switches = {}
         app.installer_buttons = []
         app._finished(['Droidloom: [1/10] downloading\n[2/10] verifying\nlast installation step failed'])
         switch.set_sensitive.assert_called_once_with(True)
         context['installed'].assert_not_called()
         app.save_button.set_label.assert_called_once_with('Retry pending changes')
+        app.save_button.set_sensitive.assert_called_once_with(True)
         self.assertEqual(app.status.set_text.call_args.args[0],
                          'Could not apply changes: Droidloom: last installation step failed')
 

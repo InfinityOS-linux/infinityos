@@ -86,4 +86,4 @@ class AuditRegressionTests(unittest.TestCase):
         self.assertEqual(sum(args[0] == 'flatpak' for args in calls), 2)
         self.assertFalse(any(args[0] == 'ollama' for args in calls))
         self.assertEqual(models, ('infinity-qwen-9b:latest',))
-        self.assertNotIn('infinity-qwen-9b', {app.source for app in states})
+        self.assertTrue(next(value for app, value in states.items() if app.source == 'infinity-qwen-9b'))

@@ -257,13 +257,55 @@ class LauncherBackendTests(unittest.TestCase):
         self.assertTrue(backend.available(app, "x86_64"))
         self.assertEqual((app.category, app.group), ("Systems", "Windows"))
         self.assertNotIn(app, [item for item in backend.APPS if item.category == "Gaming"])
-        with patch.object(backend, "_latest_rpm", return_value=Path("/tmp/winboat-0.9.2-x86_64.rpm")) as latest, \
+        user = backend.pwd.getpwuid(backend.os.getuid())
+        with patch.object(backend, "installed", return_value=False), \
+             patch.object(backend, "available", return_value=True), \
+             patch.object(backend, "_docker_available", return_value=False), \
+             patch.object(backend.grp, "getgrnam", return_value=SimpleNamespace(gr_gid=123)), \
+             patch.object(Path, "stat", return_value=SimpleNamespace(st_mode=stat.S_IFSOCK | 0o660, st_gid=123)), \
+             patch.object(backend.os, "getgrouplist", side_effect=[[], [123]]), \
+             patch.object(backend, "_latest_rpm", return_value=Path("/tmp/winboat-0.9.2-x86_64.rpm")) as latest, \
              patch.object(backend, "_run") as run:
             backend.install(app)
         self.assertEqual(latest.call_args.args[0], app)
-        self.assertEqual(run.call_args.args[0], [
-            "pkexec", "dnf", "-y", "install", "podman", "podman-compose", "freerdp",
-            "/tmp/winboat-0.9.2-x86_64.rpm"])
+        commands = [c.args[0] for c in run.call_args_list]
+        self.assertIn("docker-compose-plugin", commands[0])
+        self.assertIn("docker-ce", commands[0])
+        self.assertEqual(commands[1:], [
+            ["/usr/bin/docker", "compose", "version"],
+            ["pkexec", "systemctl", "enable", "--now", "docker.service"],
+            ["systemctl", "is-enabled", "docker.service"],
+            ["systemctl", "is-active", "docker.service"],
+            ["pkexec", "dnf", "-y", "install", "freerdp", "/tmp/winboat-0.9.2-x86_64.rpm"],
+            ["pkexec", "gpasswd", "-a", user.pw_name, "docker"]])
+
+    def test_winboat_repair_reuses_existing_install_and_checks_access(self):
+        app = next(app for app in backend.APPS if app.kind == "winboat-rpm")
+        socket = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o660, st_gid=123)
+        with patch.object(backend, "installed", return_value=True), \
+             patch.object(backend, "_docker_available", return_value=True), \
+             patch.object(backend.grp, "getgrnam", return_value=SimpleNamespace(gr_gid=123)) as lookup, \
+             patch.object(Path, "stat", return_value=socket), \
+             patch.object(backend.shutil, "which", return_value="/usr/bin/xfreerdp"), \
+             patch.object(backend.os, "getgrouplist", return_value=[123]) as groups, \
+             patch.object(backend, "_latest_rpm") as latest, patch.object(backend, "_run") as run:
+            backend._setup_winboat(app)
+            self.assertEqual([c.args[0] for c in run.call_args_list if c.args[0][0] == "pkexec"],
+                             [["pkexec", "systemctl", "enable", "--now", "docker.service"]])
+            run.reset_mock()
+            lookup.side_effect = [KeyError("docker"), SimpleNamespace(gr_gid=123)]
+            backend._setup_winboat(app)
+            self.assertEqual(run.call_args_list[0].args[0], ["pkexec", "groupadd", "--system", "-f", "docker"])
+            lookup.side_effect = None
+            groups.return_value = []
+            with self.assertRaisesRegex(RuntimeError, "membership"):
+                backend._setup_winboat(app)
+            socket.st_gid = 999
+            run.reset_mock()
+            with self.assertRaisesRegex(RuntimeError, "socket"):
+                backend._setup_winboat(app)
+            self.assertFalse(any("gpasswd" in c.args[0] for c in run.call_args_list))
+            latest.assert_not_called()
 
     def test_winboat_release_asset_matches_upstream_rpm_name(self):
         app = next(app for app in backend.APPS if app.kind == "winboat-rpm")
@@ -830,22 +872,56 @@ class LauncherBackendTests(unittest.TestCase):
                     backend.install(app, home)
             self.assertEqual(config.read_text(), "infinity-gemma-12b\n")
 
-    def test_setup_hides_downloaded_models_but_offers_other_curated_downloads(self):
-        with tempfile.TemporaryDirectory() as home:
-            apps = backend.configured_apps(home, ('custom:q4', 'infinity-qwen-9b:latest',
-                backend.LOCAL_MODELS["infinity-gemma-12b"].remote))
-            self.assertEqual([a.source for a in apps if a.kind == "local-model"], ["infinity-qwen-35b"])
-            self.assertIsNone(backend.active_local_model(home))
+    def test_model_inventory_recognizes_aliases_and_raw_weights_once(self):
+        names = ('custom:q4', 'infinity-qwen-9b:latest', backend.LOCAL_MODELS['infinity-gemma-12b'].remote)
+        states = {a.source: backend.installed(a, model_names=names) for a in backend.APPS if a.kind == "local-model"}
+        self.assertEqual(states, {'infinity-qwen-9b': True, 'infinity-gemma-12b': True, 'infinity-qwen-35b': False})
 
-    def test_active_config_model_is_absent_from_setup_even_without_model_inventory(self):
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            marker = home / ".config/infinityos/local-ai-model"
-            marker.parent.mkdir(parents=True)
-            marker.write_text("infinity-qwen-9b:latest")
-            self.assertNotIn("infinity-qwen-9b", {app.source for app in backend.configured_apps(home)})
-            marker.write_text("infinity-config-1000")
-            self.assertEqual(backend.configured_apps(home), backend.APPS)
+    def test_download_progress_and_incomplete_body(self):
+        received = []
+        for length in ('10', '11', ''):
+            source = io.BytesIO(b'0123456789')
+            source.headers = {'Content-Length': length}
+            output = io.BytesIO()
+            with backend.progress_reporting(None, lambda done, total: received.append((done, total))):
+                if length == '11':
+                    with self.assertRaisesRegex(RuntimeError, 'Incomplete'):
+                        backend._copy_download(source, output)
+                else:
+                    backend._copy_download(source, output)
+                    self.assertEqual(output.getvalue(), b'0123456789')
+        self.assertEqual(received, [(10, 10), (10, 11)])
+        self.assertIsNone(backend._download_reporter.get())
+
+    def test_streamed_ollama_file_progress_verification_and_errors(self):
+        progress, messages = [], []
+        events = b'{"status":"pulling weights","completed":12,"total":30}\n{"status":"verifying"}\n'
+        with patch.dict(backend.os.environ, OLLAMA_HOST=''), \
+                patch.object(backend.urllib.request, 'build_opener') as opener, \
+                backend.progress_reporting(messages.append, lambda done, total: progress.append((done, total))):
+            request = opener.return_value.open
+            request.return_value = io.BytesIO(events + b'{"status":"success"}\n')
+            backend._pull_model('ollama', 'example')
+            self.assertEqual(progress, [(12, 30)])
+            self.assertEqual(messages, ['verifying'])
+            self.assertEqual(request.call_args.args[0].full_url, 'http://127.0.0.1:11434/api/pull')
+            for data, error in [(events, 'ended before completion'), (b'{"error":"no space"}', 'no space')]:
+                request.return_value = io.BytesIO(data)
+                with self.assertRaisesRegex(RuntimeError, error):
+                    backend._pull_model('ollama', 'example')
+
+    def test_existing_weights_only_need_an_alias(self):
+        model = next(a for a in backend.APPS if a.source == 'infinity-qwen-9b')
+        with tempfile.TemporaryDirectory() as home, \
+             patch.object(backend, 'ollama_binary', return_value='ollama'), \
+             patch.object(backend.shutil, 'which', side_effect=lambda name: name if name == 'opencode' else None), \
+             patch.object(backend.subprocess, 'run', side_effect=[SimpleNamespace(returncode=1), SimpleNamespace(returncode=0)]), \
+             patch.object(backend, '_run') as run:
+            backend.install(model, home)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertTrue(any(c[:2] == ['ollama', 'create'] for c in commands))
+            self.assertFalse(any(c[:2] == ['ollama', 'pull'] for c in commands))
+            self.assertEqual(backend.active_local_model(home), model.source)
 
     def test_antigravity_installs_both_clients_and_refreshes_terminal(self):
         app = next(app for app in backend.APPS if app.kind == "antigravity")

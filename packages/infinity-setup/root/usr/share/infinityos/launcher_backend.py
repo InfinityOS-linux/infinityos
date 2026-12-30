@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import errno
+import grp
 import hashlib
 import io
 import json
@@ -244,12 +245,9 @@ def downloaded_local_models():
     return tuple(m['name'] for m in models if isinstance(m, dict) and valid_model(m.get('name')))
 
 
-def configured_apps(home=None, models=()):
-    """Offer models to download here. InfinityConfig manages downloaded models."""
-    model = active_local_model(home)
-    downloaded = {name.removesuffix(":latest") for name in (*models, model or "")}
-    return tuple(app for app in APPS if app.kind != "local-model" or
-                 downloaded.isdisjoint((app.source, LOCAL_MODELS[app.source].remote)))
+def matches_local_model(app, name):
+    """Ollama can report the upstream weights, the local alias, or both."""
+    return bool(name) and name.removesuffix(":latest") in (app.source, LOCAL_MODELS[app.source].remote)
 
 
 def deactivate_local_model(home=None):
@@ -414,7 +412,7 @@ def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None
         return binary.is_file() and os.access(binary, os.X_OK) and desktop.is_file() and antigravity_cli_present(home)
     if app.kind == "local-model":
         if model_names is not None:
-            return app.source.removesuffix(":latest") in {name.removesuffix(":latest") for name in model_names}
+            return any(matches_local_model(app, name) for name in model_names)
         ollama = ollama_binary()
         return bool(ollama and subprocess.run(
             [ollama, "show", app.source], stdout=subprocess.DEVNULL,
@@ -461,12 +459,13 @@ def catalog_state(home=None):
         models = downloaded_local_models()
     except (OSError, ValueError, KeyError, RuntimeError):
         models = ()
-    apps = configured_apps(home, models)
-    states = {app: available(app) and installed(app, home, flatpaks, rpms, models)
-              for app in apps if app.kind != 'lutris-installer'}
+    inventory = (*models, active_local_model(home))
+    states = {app: available(app) and installed(app, home, flatpaks, rpms, inventory)
+              for app in APPS if app.kind != 'lutris-installer'}
     return flatpaks, models, states
 
 
+_download_reporter = ContextVar('infinity_download_progress', default=None)
 _progress_reporter = ContextVar('infinity_install_progress', default=None)
 _privileged_session = ContextVar('infinity_privileged_session', default=None)
 
@@ -569,12 +568,61 @@ def run_privileged(command, report=None):
 
 
 @contextmanager
-def progress_reporting(callback):
+def progress_reporting(callback, download=None):
+    transfer = _download_reporter.set(download)
     token = _progress_reporter.set(callback)
     try:
         yield
     finally:
         _progress_reporter.reset(token)
+        _download_reporter.reset(transfer)
+
+
+def _copy_download(response, output, total=None):
+    report = _download_reporter.get()
+    if not total:
+        length = getattr(response, "headers", {}).get("Content-Length", "")
+        total = int(length) if length.isdecimal() else 0
+    if not report or total <= 0:
+        shutil.copyfileobj(response, output)
+        return
+    received = 0
+    while chunk := response.read(1024 * 1024):
+        output.write(chunk)
+        received += len(chunk)
+        report(received, total)
+    if received != total:
+        raise RuntimeError("Incomplete download.")
+
+
+def _pull_model(binary, remote):
+    # Keep the CLI for non-interactive callers and custom Ollama endpoints.
+    report = _download_reporter.get()
+    if not report or os.environ.get("OLLAMA_HOST"):
+        _run([binary, "pull", remote])
+        return
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/pull",
+        data=json.dumps({"model": remote, "stream": True}).encode(),
+        headers={"Content-Type": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=300) as response:
+        for line in response:
+            if not line.strip():
+                continue
+            event = json.loads(line)
+            if event.get("error"):
+                raise RuntimeError(str(event["error"]))
+            status = event.get("status", "")
+            if status == "success":
+                return
+            total, done = event.get("total"), event.get("completed", 0)
+            if isinstance(total, int) and total > 0 and isinstance(done, int):
+                # Totals describe this file, not the entire install queue.
+                report(done, total)
+            elif status and not status.startswith("pulling ") and (notify := _progress_reporter.get()):
+                notify(status)
+    raise RuntimeError("Model download ended before completion.")
 
 
 _TRANSIENT_MARKERS = (
@@ -835,7 +883,7 @@ def _latest_rpm(app, arch, directory):
     url = asset["browser_download_url"]
     destination = Path(directory) / asset["name"]
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InfinityApps"}), timeout=60) as response, destination.open("wb") as output:
-        shutil.copyfileobj(response, output)
+        _copy_download(response, output, asset["size"])
     if destination.stat().st_size != asset["size"]:
         raise RuntimeError("Release download size did not match GitHub metadata.")
     with destination.open("rb") as package:
@@ -889,7 +937,7 @@ def _latest_appimage(app, arch, directory):
     digest = asset["digest"]
     destination = Path(directory) / asset["name"]
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InfinityApps"}), timeout=60) as response, destination.open("wb") as output:
-        shutil.copyfileobj(response, output)
+        _copy_download(response, output, asset["size"])
     if destination.stat().st_size != asset["size"]:
         raise RuntimeError("AppImage download size did not match GitHub metadata.")
     with destination.open("rb") as package:
@@ -1022,10 +1070,60 @@ def _install_steam_rpm(app):
         _run(["pkexec", *command] if scope == "--system" else command)
 
 
+def _install_docker_ce():
+    if not Path("/etc/yum.repos.d/docker-ce.repo").exists():
+        _run(["pkexec", "dnf", "config-manager", "addrepo",
+              "--from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo"])
+    _run(["pkexec", "dnf", "--enablerepo=docker-ce-stable", "-y", "install",
+          "docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"])
+
+
+def _docker_available():
+    # A docker command alone may be the Podman compatibility wrapper.
+    return (Path("/usr/lib/systemd/system/docker.service").is_file()
+            and Path("/usr/bin/docker").is_file()
+            and subprocess.run(["/usr/bin/docker", "compose", "version"], timeout=15,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0)
+
+
+def _setup_winboat(app):
+    # Reuse an existing engine. Never replace a user's Windows VM on repair.
+    with tempfile.TemporaryDirectory(prefix="infinity-setup-", dir="/tmp") as directory:
+        package = None if installed(app) else _latest_rpm(app, os.uname().machine, directory)
+        if not _docker_available():
+            _install_docker_ce()
+            _run(["/usr/bin/docker", "compose", "version"])
+        # A partial RPM installation can leave docker.socket without its group.
+        try:
+            grp.getgrnam("docker")
+        except KeyError:
+            _run(["pkexec", "groupadd", "--system", "-f", "docker"])
+        _run(["pkexec", "systemctl", "enable", "--now", "docker.service"])
+        _run(["systemctl", "is-enabled", "docker.service"])
+        _run(["systemctl", "is-active", "docker.service"])
+        try:
+            group = grp.getgrnam("docker")
+            socket = Path("/run/docker.sock").stat()
+        except (KeyError, FileNotFoundError) as error:
+            raise RuntimeError("Docker did not create its group or socket.") from error
+        if not (stat.S_ISSOCK(socket.st_mode) and socket.st_gid == group.gr_gid and socket.st_mode & stat.S_IWGRP):
+            raise RuntimeError("The Docker socket does not allow access by the docker group.")
+        if package:
+            _run(["pkexec", "dnf", "-y", "install", "freerdp", str(package)])
+        elif not (shutil.which("xfreerdp") or shutil.which("xfreerdp3")):
+            _run(["pkexec", "dnf", "-y", "install", "freerdp"])
+
+    user = pwd.getpwuid(os.getuid())
+    if group.gr_gid not in os.getgrouplist(user.pw_name, user.pw_gid):
+        _run(["pkexec", "gpasswd", "-a", user.pw_name, "docker"])
+        if group.gr_gid not in os.getgrouplist(user.pw_name, user.pw_gid):
+            raise RuntimeError("Could not verify docker group membership.")
+
+
 def install(app, home=None, *, defer_system_dependencies=False):
     """Install one selected app. Calling this is the only installation trigger."""
     home = Path(home or Path.home())
-    if (app.kind in ("streaming", "droidloom", "droidloom-gapps") or
+    if (app.kind in ("streaming", "droidloom", "droidloom-gapps", "winboat-rpm") or
             app.source == "aarron-lee/crunchyroll-linux") and not available(app):
         raise RuntimeError(f"{app.name} is not available for this architecture.")
     if app.kind == "droidloom":
@@ -1087,10 +1185,7 @@ def install(app, home=None, *, defer_system_dependencies=False):
             package = _latest_rpm(app, os.uname().machine, directory)
             _run(["pkexec", "dnf", "-y", "install", str(package)])
     elif app.kind == "winboat-rpm":
-        with tempfile.TemporaryDirectory(prefix="infinity-setup-", dir="/tmp") as directory:
-            package = _latest_rpm(app, os.uname().machine, directory)
-            _run(["pkexec", "dnf", "-y", "install", "podman", "podman-compose",
-                  "freerdp", str(package)])
+        _setup_winboat(app)
     elif app.kind == "driver":
         if app.source not in DRIVERS:
             raise ValueError(f"Unknown controller driver: {app.source}")
@@ -1104,9 +1199,7 @@ def install(app, home=None, *, defer_system_dependencies=False):
         if app.source == "mpv":
             _run(["pkexec", "dnf", "-y", "install", "mpv"])
         elif app.source == "docker-ce":
-            if not Path("/etc/yum.repos.d/docker-ce.repo").exists():
-                _run(["pkexec", "dnf", "config-manager", "addrepo", "--from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo"])
-            _run(["pkexec", "dnf", "--enablerepo=docker-ce-stable", "-y", "install", "docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"])
+            _install_docker_ce()
             _run(["pkexec", "systemctl", "enable", "--now", "docker.service"])
         elif app.source == "openrazer-meta":
             if not Path("/etc/yum.repos.d/hardware:razer.repo").exists():
@@ -1186,6 +1279,8 @@ def _install_arm_steam(home, install_dependencies=True):
                     raise RuntimeError("Steam client archive exceeds the manifest size.")
                 sha.update(chunk)
                 output.write(chunk)
+                if report := _download_reporter.get():
+                    report(received, size)
         if received != size or sha.hexdigest() != digest:
             raise RuntimeError("Steam client archive failed size or SHA-256 verification.")
         extracted = staging / "extracted"
@@ -1284,7 +1379,7 @@ def _install_epic_native(app, home):
             if url.scheme != "https" or not (url.hostname or "").endswith(".epicgames.com"):
                 raise RuntimeError("Unexpected Epic Games download URL.")
             expected_size = response.headers.get("Content-Length")
-            shutil.copyfileobj(response, output)
+            _copy_download(response, output)
         if expected_size and package.stat().st_size != int(expected_size):
             raise RuntimeError("Epic Games download size did not match server metadata.")
         payload = None
@@ -1352,8 +1447,11 @@ def _install_local_model(app, home):
     needs_model = not ollama or subprocess.run([ollama, "show", app.source],
                                                stdout=subprocess.DEVNULL,
                                                stderr=subprocess.DEVNULL, check=False).returncode != 0
-    # Fail before installing runtimes when the selected weights cannot fit.
-    if needs_model:
+    # A previous download can exist even if alias creation was interrupted.
+    needs_pull = needs_model and not (ollama and model and subprocess.run(
+        [ollama, "show", model.remote], stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, check=False).returncode == 0)
+    if needs_pull:
         if model is None:
             raise RuntimeError("Import this model again in InfinityConfig.")
         if shutil.disk_usage(home).free < model.disk_gb * 1_000_000_000:
@@ -1377,7 +1475,8 @@ def _install_local_model(app, home):
 
     _run(["pkexec", "systemctl", "enable", "--now", "ollama.service"])
     if needs_model:
-        _run([ollama, "pull", model.remote])
+        if needs_pull:
+            _pull_model(ollama, model.remote)
         with tempfile.TemporaryDirectory(prefix="infinity-model-") as directory:
             modelfile = Path(directory) / "Modelfile"
             modelfile.write_text(f"FROM {model.remote}\nPARAMETER num_ctx 65536\n", encoding="utf-8")

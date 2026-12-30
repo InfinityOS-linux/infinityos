@@ -18,6 +18,10 @@ MAIL_CLIENTS = {"GNOME Evolution": "org.gnome.Evolution", "Mozilla Thunderbird":
 PHONE_LOGIN = "Sign out and back in to load the updated phone controls."
 PHONE_EXTENSION_ERROR = "The phone extension could not start. Check its status in Extensions."
 RAZER_LOGIN = "Sign out and back in to use your new Razer device permissions."
+WINBOAT_DOCKER = ("WinBoat needs Docker Engine and Compose. Setup starts Docker now and at boot, "
+                  "and adds your account to the docker group. This grants root-level access. "
+                  "Sign out and back in once to activate new permissions.")
+WINBOAT_LOGIN = "Sign out and back in before opening WinBoat to activate Docker access."
 TV_BOOT = "Restart and select TV Mode from the boot menu."
 BUS_INTERFACE = "org.infinityos.Setup"
 BUS_PATH = "/org/infinityos/Setup"
@@ -114,6 +118,14 @@ def session_notices(installed_apps):
                 notices[app] = PHONE_EXTENSION_ERROR
             elif states != [1, 1] or panel.get("version", 0) < 3:
                 notices[app] = PHONE_LOGIN
+        elif app.kind == "winboat-rpm":
+            try:
+                gid = grp.getgrnam("docker").gr_gid
+            except KeyError:
+                continue
+            user = pwd.getpwuid(os.getuid())
+            if gid not in {*os.getgroups(), os.getgid()} and gid in os.getgrouplist(user.pw_name, user.pw_gid):
+                notices[app] = WINBOAT_LOGIN
         elif app.source == "openrazer-meta":
             try:
                 group = grp.getgrnam("plugdev")
@@ -129,7 +141,7 @@ def read_state():
     import launcher_tv
     backend, apps = catalog()
     tracked = set(apps.values())
-    tracked.update(app for app in backend.APPS if app.source in ("openrazer-meta", "com.valvesoftware.Steam"))
+    tracked.update(app for app in backend.APPS if app.source in ("openrazer-meta", "com.valvesoftware.Steam", "docker-ce"))
     flatpaks = backend.installed_flatpaks()
     states = {app: backend.available(app) and backend.installed(app, flatpak_ids=flatpaks) for app in tracked}
     modes = {mode: launcher_tv.enabled(mode) for mode in TV_MODES.values()}

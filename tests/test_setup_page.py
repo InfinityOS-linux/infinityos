@@ -15,6 +15,64 @@ except (ImportError, ValueError):
 
 @unittest.skipUnless(Gtk, 'GTK requires Fedora and Xvfb')
 class SetupPageTests(unittest.TestCase):
+    def test_apply_requires_pending_changes_and_an_idle_installer(self):
+        if not Gtk.init_check():
+            self.skipTest('GTK needs a display')
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-setup/root/usr/share/infinityos'))
+        import launcher
+
+        app = launcher.InfinityApps()
+        app.save_button = Gtk.Button()
+        app.status = Gtk.Label()
+        app.progress = Gtk.ProgressBar()
+        app.suite_switch = Gtk.Switch()
+        item = type('App', (), {'kind': 'rpm'})()
+        switch = app.switches[item] = Gtk.Switch()
+        app.initial_active[item] = False
+        app.notes[item] = Gtk.Label()
+        tv = app.tv_switches['esde'] = Gtk.Switch()
+        app.tv_initial['esde'] = False
+        for widget in (switch, tv):
+            widget.connect('notify::active', app._selection_changed)
+
+        app._selection_changed()
+        self.assertFalse(app.save_button.get_sensitive())
+        with patch.object(app, '_complete') as complete, patch.object(app, '_review_dialog') as review:
+            app._save(app.save_button)
+            complete.assert_not_called()
+            review.assert_not_called()
+        switch.set_active(True)
+        self.assertTrue(app.save_button.get_sensitive())
+        tv.set_active(True)
+        switch.set_active(False)
+        self.assertTrue(app.save_button.get_sensitive())
+        tv.set_active(False)
+        self.assertFalse(app.save_button.get_sensitive())
+
+        app.opening_installers = 1
+        switch.set_active(True)
+        self.assertFalse(app.save_button.get_sensitive())
+        app._installer_opened(Gtk.Button(), Gtk.Label(), '')
+        self.assertTrue(app.save_button.get_sensitive())
+        with patch.object(launcher.shared, 'notify_changed'), patch.object(launcher, 'available', return_value=True), \
+                patch.object(launcher, 'removable', return_value=True), patch.object(launcher.threading, 'Thread'):
+            app.search = Gtk.SearchEntry()
+            app.stop_button = Gtk.Button()
+            app.session_notice = Gtk.Label()
+            app._start_install([(item, True)], [])
+            self.assertFalse(app.save_button.get_sensitive())
+            app._installed(item, True)
+            app._finished([])
+            self.assertFalse(app.save_button.get_sensitive())
+            self.assertEqual(app.status.get_text(), launcher.tr('Installation complete.'))
+            switch.set_active(False)
+            self.assertTrue(app.save_button.get_sensitive())
+            switch.set_active(True)
+            self.assertFalse(app.save_button.get_sensitive())
+            app.opening_installers = 1
+            app._installer_opened(Gtk.Button(), Gtk.Label(), '')
+            self.assertFalse(app.save_button.get_sensitive())
+
     def test_review_groups_changes_and_shows_the_migration_note(self):
         if not Gtk.init_check():
             self.skipTest('GTK needs a display')
@@ -29,7 +87,8 @@ class SetupPageTests(unittest.TestCase):
                                 icon='applications-games-symbolic')
         other = SimpleNamespace(name='Example', kind='rpm', source='example',
                                 icon='package-x-generic-symbolic')
-        review = app._review_dialog([(steam, True), (other, False)], [('steam', True)])
+        windows = launcher.shared.catalog()[1]["Windows"]
+        review = app._review_dialog([(steam, True), (other, False), (windows, True)], [('steam', True)])
         self.addCleanup(review.destroy)
         self.assertTrue(review.has_css_class('light-mode'))
         self.assertEqual(review.get_widget_for_response(Gtk.ResponseType.ACCEPT).get_label(),
@@ -48,6 +107,7 @@ class SetupPageTests(unittest.TestCase):
                 pending.append(child)
                 child = child.get_next_sibling()
         self.assertIn(launcher.tr('To install'), labels)
+        self.assertIn(launcher.tr(launcher.shared.WINBOAT_DOCKER), labels)
         self.assertIn(launcher.tr('To remove'), labels)
         self.assertIn(launcher.tr('Enable TV modes'), labels)
         self.assertIn('Steam Big Picture', labels)
@@ -66,6 +126,64 @@ class SetupPageTests(unittest.TestCase):
         self.assertEqual(install_only.right_actions.get_halign(), Gtk.Align.END)
         self.assertTrue(install_only.spacer.get_hexpand())
         self.assertNotIsInstance(install_only.scrim, Gtk.Window)
+
+    def test_curated_models_stay_visible_and_show_real_download_progress(self):
+        if not Gtk.init_check():
+            self.skipTest('GTK needs a display')
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-setup/root/usr/share/infinityos'))
+        import launcher
+        app = launcher.InfinityApps()
+        app.window = Gtk.Window()
+        self.addCleanup(app.window.destroy)
+        app.stack = Gtk.Stack()
+        app.card = Gtk.Box()
+        app.window.set_child(app.card)
+        app._build_toolbar()
+        app.catalog_status = {}
+        app.ai_models = ('infinity-gemma-12b:latest',)
+        with patch.object(launcher, 'active_local_model', return_value='infinity-qwen-9b:latest'), \
+             patch.object(launcher, 'tv_enabled', return_value=False), patch.object(app, '_refresh_ai'):
+            app._build_catalog()
+        active, downloaded, new = [a for a in app.switches if a.kind == 'local-model']
+        self.assertIsInstance(app.switches[active], Gtk.Switch)
+        self.assertTrue(app.switches[active].get_active())
+        self.assertEqual(app.notes[downloaded].get_text(), launcher.tr('Downloaded; inactive'))
+        self.assertEqual(app.notes[new].get_text(), launcher.tr('Not downloaded'))
+        app.installed_tab.set_active(True)
+        self.assertIs(app.rows[active].get_parent(), app.results)
+        self.assertIs(app.rows[downloaded].get_parent(), app.results)
+        self.assertIsNot(app.rows[new].get_parent(), app.results)
+        app.switches[downloaded].set_active(True)
+        self.assertFalse(app.switches[active].get_active())
+        self.assertEqual(app.notes[downloaded].get_text(), launcher.tr('Will activate'))
+        self.assertEqual(app.notes[active].get_text(), launcher.tr('Will deactivate · Files stay on this device'))
+        app.tabs['ai'].set_active(True)
+        app.switches[new].set_active(True)
+        self.assertFalse(app.switches[downloaded].get_active())
+        self.assertEqual(app.notes[new].get_text(), launcher.tr('Will download and activate'))
+        app._set_operation_status('Applying 1/2', '', 13, 20, new)
+        self.assertAlmostEqual(app.progress.get_fraction(), .65)
+        self.assertEqual(app.percent.get_text(), '65%')
+        self.assertTrue(app.percent.get_visible())
+        self.assertEqual(app.notes[new].get_text(), launcher.tr('Downloading…'))
+        self.assertIn(launcher.GLib.format_size(7), app.transfer_details.get_text())
+        app._set_operation_status('Applying 1/2', 'Verifying')
+        self.assertFalse(app.percent.get_visible())
+        app._set_operation_status('Applying 2/2', 'Downloading 42.5%')
+        self.assertAlmostEqual(app.progress.get_fraction(), .425)
+        app._installed(active, False)
+        app._installed(new, True)
+        with patch.object(launcher.shared, 'notify_changed'), \
+             patch.object(launcher, 'active_local_model', return_value=new.source):
+            app._finished([])
+        self.assertFalse(app.percent.get_visible())
+        app.installed_tab.set_active(True)
+        self.assertTrue(all(app.rows[a].get_parent() == app.results for a in [active, downloaded, new]))
+        app.search.set_text('Qwen')
+        app._filter_catalog()
+        self.assertIs(app.rows[active].get_parent(), app.results)
+        self.assertIs(app.rows[new].get_parent(), app.results)
+        self.assertNotEqual(app.rows[downloaded].get_parent(), app.results)
 
     def test_global_search_preserves_selection(self):
         if not Gtk.init_check():
@@ -91,9 +209,11 @@ class SetupPageTests(unittest.TestCase):
         with patch.object(app, '_animate'), patch.object(app, '_refresh_ai'), \
              patch.object(launcher, 'tv_enabled', return_value=False):
             app._build_catalog()
+        self.assertFalse(app.save_button.get_sensitive())
         _, shared_apps = launcher.shared.catalog()
         android, windows, phone = (shared_apps[k] for k in ("Android", "Windows", launcher.shared.PHONE))
         app.switches[windows].set_active(True)  # Pending local choice.
+        self.assertTrue(app.save_button.get_sensitive())
         app._shared_state_changed({android: True, windows: False, phone: True}, {"esde": True},
                                   {phone: launcher.shared.PHONE_LOGIN})
         self.assertTrue(app.initial_active[android])
@@ -107,6 +227,23 @@ class SetupPageTests(unittest.TestCase):
         self.assertFalse(app.switches[phone].get_active())
         self.assertFalse(app.notice_rows[phone].get_visible())
         app.switches[windows].set_active(False)
+        self.assertFalse(app.save_button.get_sensitive())
+        self.assertFalse(app.docker_button.get_visible())
+        app._shared_state_changed({windows: True}, {}, {windows: launcher.shared.WINBOAT_LOGIN})
+        self.assertTrue(app.docker_button.get_visible())
+        self.assertTrue(app.notice_rows[windows].get_visible())
+        with patch.object(launcher.Gtk, 'AlertDialog') as alert, patch.object(app, '_start_install') as start:
+            app.docker_button.emit('clicked')
+            dialog = alert.return_value
+            respond = dialog.choose.call_args.args[-1]
+            dialog.choose_finish.return_value = 0
+            respond(dialog, None)
+            start.assert_not_called()
+            dialog.choose_finish.return_value = 1
+            respond(dialog, None)
+            start.assert_called_once_with([(windows, True)], [])
+        app._shared_state_changed({windows: False}, {}, {})
+        self.assertFalse(app.docker_button.get_visible())
         self.assertEqual(list(app.tabs)[0], 'system')
         self.assertEqual(list(app.tabs)[-1], 'ai')
         self.assertEqual(app.stack.get_visible_child_name(), 'system')
@@ -186,6 +323,8 @@ class SetupPageTests(unittest.TestCase):
         app.tabs['code'].set_active(True)
         self.assertIs(app.rows[candidate].get_parent(), original)
         self.assertFalse(app.notes[candidate].has_css_class('pending-install'))
+        app._selection_changed()
+        self.assertFalse(app.save_button.get_sensitive())
 
         app.card.set_size_request(1020, 640)
         initial_min, initial_nat, _, _ = app.card.measure(Gtk.Orientation.HORIZONTAL, -1)
@@ -241,6 +380,6 @@ class SetupPageTests(unittest.TestCase):
         self.assertIsNone(app.error_dialog)
         self.assertTrue(app.card.get_sensitive())
         self.assertTrue(app.window.has_css_class('shell-backdrop'))
-        self.assertTrue(app.save_button.get_sensitive())
+        self.assertFalse(app.save_button.get_sensitive())
         self.assertTrue(app.search.get_sensitive())
         self.assertGreaterEqual(app.stack.get_height() or app.stack.get_size_request()[1], 280)
