@@ -1,5 +1,6 @@
 """Validate release markers and split unsigned CI artifacts before signing."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -12,6 +13,17 @@ SOURCES = ('mutter', 'gnome-control-center', 'gnome-shell')
 EXPECTED = ({(name, arch) for name in NATIVE for arch in ARCHES} |
             {(name, 'noarch') for name in COMMON} | {(name, 'src') for name in SOURCES})
 BETA = re.compile(r'\.infinityos\.(\d+)\.beta\.\d+$')
+
+
+# Only these reviewed packages may come from the pinned beta checkout.
+COMPONENTS = (
+    {(name, 'noarch') for name in ('infinityos-shell-extensions', 'infinity-setup', 'infinityos-fluxcast')}
+    | {(name, arch) for arch in ARCHES for name in (
+        'sushi', 'infinityos-droidloom-presenter', 'libinput', 'libinput-utils', 'libinput-devel', 'libinput-test')}
+    | {(name, 'src') for name in ('gamescope', 'sushi', 'infinityos-droidloom-presenter', 'libinput')}
+    | {('gamescope', 'x86_64')})
+# Sushi returns to Fedora. The stable Gamescope job ships only its binary.
+EXTERNAL = {('sushi', arch) for arch in (*ARCHES, 'src')} | {('gamescope', 'src')}
 
 
 def metadata(file):
@@ -47,10 +59,19 @@ def route(stable, hdr, beta, channel):
             raise ValueError(f'Beta package leaked into stable input {file.name}')
         existing[key] = file
     beta.mkdir(exist_ok=True)
+    run = os.environ.get('BETA_COMPONENT_RUN')
+    seen = set()
     for file in beta.glob('*.rpm'):
         key, release, vendor = metadata(file)
-        if not BETA.search(release) or vendor != 'InfinityOS' or key in replacements or key not in existing:
+        if key in seen or key in replacements or vendor != 'InfinityOS' or not BETA.search(release):
+            raise ValueError(f'Untrusted or duplicate beta artifact {file.name}')
+        seen.add(key)
+        if run and (key not in COMPONENTS or not release.endswith(f'.infinityos.{run}.beta.1')):
+            raise ValueError(f'Unexpected component or build number {file.name}')
+        if key not in existing and not (run and key in EXTERNAL):
             raise ValueError(f'Unexpected beta artifact or missing stable equivalent {file.name}')
+    if run and seen != COMPONENTS:
+        raise ValueError(f'Missing beta components {COMPONENTS - seen}')
     for key, file in replacements.items():
         if channel == 'stable' and key in existing:
             existing[key].unlink()
