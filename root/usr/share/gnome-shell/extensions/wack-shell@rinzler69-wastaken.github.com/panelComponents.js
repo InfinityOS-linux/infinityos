@@ -19,6 +19,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {populateInfinityMenu} from '../globalmenu@ShiroOSL.github.io/infinityMenu.js';
 import * as Constants from './constants.js';
 
 const INACTIVE_WORKSPACE_DOT_SCALE = 0.75;
@@ -1130,11 +1131,16 @@ export const WackAppMenuButton = GObject.registerClass({
 export const WackWorkspaceButton = GObject.registerClass(
     class WackWorkspaceButton extends PanelMenu.Button {
         _init(extension) {
-            super._init(0.5, 'WackWorkspaceButton', true);
+            this._translate = text => extension.gettext(text);
+            const logo = extension._settings.get_int('workspace-widget-type') === 2;
+            super._init(0.5, 'WackWorkspaceButton', !logo);
+            this.hasInfinityMenu = logo;
+            if (logo)
+                populateInfinityMenu(this, extension._desktopCorner);
             this.set({
                 name: 'panelActivities',
-                accessible_role: Atk.Role.TOGGLE_BUTTON,
-                accessible_name: _('Activities'),
+                accessible_role: logo ? Atk.Role.MENU : Atk.Role.TOGGLE_BUTTON,
+                accessible_name: this._translate('Activities'),
             });
             this.add_style_class_name('wack-workspace-button');
 
@@ -1152,7 +1158,7 @@ export const WackWorkspaceButton = GObject.registerClass(
 
             // Label (GNOME 40+ Activities style)
             this._label = new St.Label({
-                text: _('Activities'),
+                text: this._translate('Activities'),
                 y_align: Clutter.ActorAlign.CENTER,
             });
             this._container.add_child(this._label);
@@ -1199,7 +1205,7 @@ export const WackWorkspaceButton = GObject.registerClass(
 
         _updateWidget() {
             const type = this._settings.get_int('workspace-widget-type');
-            this.accessible_name = type === 2 ? _('Show Applications') : _('Activities');
+            this.accessible_name = type === 2 ? this._translate('InfinityOS Menu') : this._translate('Activities');
 
             if (type === 0) { // Workspace Indicators (dots)
                 this._label.hide();
@@ -1259,28 +1265,20 @@ export const WackWorkspaceButton = GObject.registerClass(
             if (showNum) {
                 const activeWorkspace = global.workspace_manager.get_active_workspace();
                 const index = activeWorkspace.index() + 1; // 1-indexed
-                this._label.set_text(`${_('Activities')} • ${index}`);
+                this._label.set_text(`${this._translate('Activities')} • ${index}`);
             } else {
-                this._label.set_text(_('Activities'));
+                this._label.set_text(this._translate('Activities'));
             }
         }
 
         vfunc_event(event) {
-            if (event.type() === Clutter.EventType.TOUCH_END ||
-                event.type() === Clutter.EventType.BUTTON_RELEASE) {
-                const overview = Main.overview;
-                if (overview.shouldToggleByCornerOrButton()) {
-                    if (this._settings.get_int('workspace-widget-type') !== 2) {
-                        overview.toggle();
-                    } else if (!overview.visible) {
-                        overview.showApps();
-                    } else if (overview.dash.showAppsButton.checked) {
-                        overview.hide();
-                    } else {
-                        overview.dash.showAppsButton.checked = true;
-                    }
-                    return Clutter.EVENT_STOP;
-                }
+            if (this.hasInfinityMenu)
+                return Clutter.EVENT_PROPAGATE;
+            if ((event.type() === Clutter.EventType.TOUCH_END ||
+                event.type() === Clutter.EventType.BUTTON_RELEASE) &&
+                Main.overview.shouldToggleByCornerOrButton()) {
+                Main.overview.toggle();
+                return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         }

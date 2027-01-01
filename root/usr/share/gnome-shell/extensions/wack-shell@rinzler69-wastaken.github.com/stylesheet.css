@@ -726,3 +726,21 @@
   color: #095b58;
   background-color: rgba(8, 118, 110, 0.15);
 }
+
+/* The panel popup's outer surface and tint belong to the Chroma blur pipeline. */
+.infinity-system-menu {
+    min-width: 244px;
+    padding: 8px;
+}
+.infinity-system-menu .popup-menu-item {
+    padding: 7px 12px;
+    border-radius: 11px;
+    spacing: 12px;
+}
+.infinity-system-menu .popup-menu-icon {
+    icon-size: 16px;
+}
+.infinity-system-menu .popup-separator-menu-item {
+    margin: 3px 11px;
+    padding: 2px 0;
+}
