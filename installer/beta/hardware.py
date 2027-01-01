@@ -1,5 +1,6 @@
 """Read-only inventory for the PC installer. Never take device paths from the UI."""
 import json
+import platform
 from pathlib import Path
 import re
 import subprocess as sp
@@ -14,7 +15,7 @@ def require_pc():
     if ('rd.infinityos.pc=1' not in Path('/proc/cmdline').read_text().split()
             or not Path('/sys/firmware/efi/efivars').is_mount()
             or 'rw' not in storage.read('findmnt','-no','OPTIONS','-M','/sys/firmware/efi/efivars').split(',')):
-        raise ValueError('Start the PC installer in UEFI mode with writable firmware variables.')
+        raise ValueError('Start Chroma in UEFI mode with writable firmware variables.')
     storage.read('efibootmgr')
 
 
@@ -35,8 +36,14 @@ def eligible(disk, live, path):
     name = disk['name']
     nvme = disk['tran'] == 'nvme' and re.fullmatch(r'nvme[0-9]+n[1-9][0-9]*', name)
     sata = disk['tran'] in ('sata','ata') and re.fullmatch(r'sd[a-z]+', name)
-    if (disk['type'] != 'disk' or name == live or not (nvme or sata)
-            or not path.startswith('/sys/devices/pci') or '/usb' in path
+    # ARM PCI hosts may be children of platform devices. VirtIO block
+    # targets must also have the kernel's VirtIO topology and a stable ID.
+    arm = platform.machine() == 'aarch64'
+    bus = path.startswith('/sys/devices/pci') or (arm and path.startswith('/sys/devices/platform/'))
+    virtio = (arm and disk['tran'] in (None, 'virtio') and re.fullmatch(r'vd[a-z]+', name)
+              and re.search(r'/virtio[0-9]+/block/' + name + r'$', path))
+    if (disk['type'] != 'disk' or name == live or not (nvme or sata or virtio)
+            or not bus or '/usb' in path
             or disk['hotplug'] != 0 or disk['ro'] != 0 or disk['rm'] != 0
             or not (disk['serial'] or disk['wwn']) or disk['size'] < 40 * 1024**3
             or disk['log-sec'] != 512 or disk['fstype'] or disk['pttype'] not in (None, 'gpt')
@@ -68,7 +75,7 @@ def describe(disk, live):
     storage.kernel_check(table, device)
     if seq != (path/'diskseq').read_text().strip():
         raise ValueError('Storage changed during inspection.')
-    model = ' '.join((disk['model'] or disk['tran']).split())[:36]
+    model = ' '.join((disk['model'] or disk['tran'] or 'VirtIO').split())[:36]
     serial = (disk['serial'] or disk['wwn']).strip()
     info.update(device=device, title=f'{model} · {device} · …{serial[-8:]}',
                 identity=[str(path),disk['maj:min'],disk['serial'],disk['wwn'],disk['tran']])
@@ -88,5 +95,8 @@ def inventory(only=None):
         except (ValueError, OSError, sp.CalledProcessError) as exc:
             print(disk['name'], exc, flush=True)
     if not result:
-        raise ValueError('No eligible drive. Use an idle internal SATA or NVMe drive with a blank or healthy GPT layout and at least 40 GiB. Unmount volumes and restart the live session.')
+        types = 'SATA, NVMe or VirtIO' if platform.machine() == 'aarch64' else 'SATA or NVMe'
+        raise ValueError(f'No eligible drive. Use an idle internal {types} drive with a stable ID, '
+                         'a blank or healthy GPT layout and at least 40 GiB. '
+                         'Unmount volumes and restart the live session.')
     return result

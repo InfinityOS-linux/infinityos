@@ -19,13 +19,9 @@ This repository is the source for the Infinity OS KIWI images, desktop configura
 - [Third-party components](THIRD_PARTY.md) and [redistribution review](docs/REDISTRIBUTION.md) for sources, font licenses, codecs, and driver obligations.
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
 
-## Advanced Recovery Install
+## Check the installation media
 
-If the installer cannot read files from the live image, back up any data you need to keep and verify the downloaded ISO checksum. Boot the USB drive again and choose **Advanced Recovery Install** in the UEFI menu. Keep the USB drive connected. Open the installer and review the destination disk and partitions again. This starts a new installation and can overwrite data.
-
-Recovery checks the live image and uses a RAM copy when there is enough space. It retries a source copy error once and can restore unreadable InfinityIcons files from a separate verified copy on the USB drive. The extra checks take time. If the image fails verification, write a verified ISO to another USB drive. Persistent system file errors or destination write failures stop the installation.
-
-Older images without this menu entry need a new ISO. **Check media** tests the written image. **Recovery** shows boot diagnostics.
+If Chroma cannot read the live image, verify the ISO checksum and choose **Check media** in the UEFI menu. If verification fails, write a verified ISO to another USB drive. **Recovery** shows boot diagnostics. The **Advanced Recovery Install** option on older Anaconda images is unavailable in Chroma.
 
 ## Security and privacy
 
@@ -128,7 +124,7 @@ Double-click a shell, Python, or other supported script in Files or on the deskt
 
 At the Zsh prompt, **Shift+Arrow** selects command text, **Ctrl+Shift+Left/Right** selects whole words, and typing, pasting, or Backspace replaces the selection. **Alt+C** copies it to the system clipboard; **Alt+Up/Down** searches command history by the prefix already typed. Ghostty also provides **Ctrl+Shift+F** for scrollback search, **Ctrl+Shift+P** for its command palette, and **Ctrl+Shift+Page Up/Down** to jump between prompts. In terminal output, select text with the pointer first, then Shift+Arrow extends that selection.
 
-The x64 Chroma installer works offline. It uses the graphics drivers bundled with the live system. Install any required proprietary NVIDIA driver separately after setup. Test graphics on the live desktop first.
+Chroma works offline on x64 and ARM64. It uses the graphics drivers bundled with the live system. Install any required proprietary NVIDIA driver separately after setup. Test graphics on the live desktop first.
 
 GNOME starts with desktop icons, AppIndicator support, dynamic Blur My Shell, and the Window Is Ready notification remover. Locking the session uses the native GNOME lock screen. WACK Shell puts the Infinity logo on the panel's overview button. The signed `gnome-rounded-blur` helper fixes dynamic blur corners; its COPR repository is restricted to that package. Titlebars show minimize and maximize buttons. **Alt+Tab** switches to the last window you used. Release **Alt** and press **Alt+Tab** again to switch back. Hold **Alt** and tap **Tab** to cycle through more windows, or add **Shift** to go backwards. Firefox keeps **Ctrl+T** for a new tab. Location Services start enabled, and automatic problem reporting starts disabled.
 
@@ -186,17 +182,28 @@ inputs; `kiwi-ng system create` on an old root can reproduce old applications.
 
 Each build resolves the latest stable Proview and Iosevka releases, requires upstream SHA-256 digests, and stages their matching license files. Exact versions, download URLs, and checksums are recorded inside the image at `/usr/share/infinityos/upstream-versions.json`. Resolution failure stops the build instead of falling back to an older release.
 
-Build a Live ISO from the repository root:
+Build the intermediate live ISO from the repository root in a disposable Fedora builder:
 
 ```sh
 sudo ./kiwi-build --kiwi-file=InfinityOS.kiwi --image-type=iso \
   --image-profile=Infinity-GNOME-Live --output-dir=/var/tmp/infinityos-iso
 ```
 
+To add Chroma to this base, use the same builder and checkout. The release workflow runs this step on both architectures. Only the resulting ISO in the Chroma output directory includes the installer.
+
+```sh
+sudo dnf install mtools tar zstd util-linux diffutils findutils
+if [ "$(uname -m)" = x86_64 ]; then
+  sudo dnf install grub2-tools grub2-efi-x64 shim-x64 pesign
+fi
+mkdir /var/tmp/infinityos-chroma
+sudo env GITHUB_SHA="$(scripts/infinityos-source-revision)" installer/beta/pc/from-release \
+  /var/tmp/infinityos-iso-build/*.iso /var/tmp/infinityos-chroma
+```
+
 The wrapper checks the media checksum, embedded EROFS filesystem, source
 revision, eight RPM revisions, and essential desktop files before accepting an
-Infinity OS ISO. Run `sudo scripts/verify-infinity-iso IMAGE.iso` again after
-copying an image to another machine. An ISO from an old prepared root fails
+Infinity OS ISO. Run `sudo scripts/verify-infinity-iso IMAGE.iso` on the intermediate image. Verify the final ISO against its generated SHA-256 file after copying it. An ISO from an old prepared root fails
 this check. On Fedora 45 the wrapper also prepares a fresh bootstrap root with
 Fedora DNF before KIWI installs the rest of the live image, so RPM `sysusers`
 hooks have their interpreter available. It also stages the Fedora, RPM Fusion,
@@ -219,7 +226,7 @@ on the Btrfs root subvolume so desktop services can start. The resulting RAW dis
 
 The rEFInd **Backups (Btrfs)** entry opens a text console for listing, creating, deleting, and restoring complete system recovery points. Snapshots are stored in the separate `infinityos-snapshots` Btrfs subvolume, so they remain available after a restore. The first boot sets this up and switches normal boot entries to the Btrfs default root; subsequent kernel entry changes refresh Backups automatically. A restore first saves the current system and `/var`, prepares writable copies of the selected recovery point, and switches the default root and its matching `/var`. `/home` is preserved. Older root-only or incomplete backups cannot be selected. Previous roots and service data remain on disk for recovery.
 
-The [x64 Chroma installer](installer/beta/pc/README.md) shares one read-only system image with the live desktop. It boots via rEFInd with Secure Boot off and signed Fedora shim and GRUB with Secure Boot on. ARM64 retains Anaconda and rEFInd with Secure Boot off. Both architectures require UEFI. The first-login wizard offers optional Wi-Fi setup before online accounts.
+The [Chroma installer](installer/beta/pc/README.md) shares one read-only system image with the live desktop on both x64 and ARM64. Both require UEFI and use rEFInd with Secure Boot off. Only x64 also supports Secure Boot via signed Fedora shim and GRUB. The first-login wizard offers optional Wi-Fi setup before online accounts.
 
 ## Project layout
 

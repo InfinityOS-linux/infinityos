@@ -1,23 +1,31 @@
 #!/bin/bash
-# Overlay shared by the local remaster and the official x64 release builder.
+# Overlay shared by the local remaster and both release architectures.
 set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 version=${1:?version}
 [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
 dest=updates/usr/libexec/infinityos-chroma
-mkdir -p "$dest/secure"
+arch=${2:?target architecture}
+case $arch in
+    x86_64|aarch64) ;;
+    *) echo "Unsupported Chroma architecture: $arch" >&2; exit 1 ;;
+esac
+mkdir -p "$dest"
 install -m 0644 "$src"/{engine,hardware,storage,layout,ui,slides,music,welcome,disk_view,globe,account,locale_data,profile_view,pad,widgets}.py "$dest"
 install -m 0644 "$src"/{deploy,install-os.desktop,land.json,style.css,install-os.svg,language.svg,disk.svg,review.svg} "$dest"
 install -m 0755 "$src"/{live-start,launch} "$dest/"
 install -d "$dest/avatars"
 install -m 0644 "$src"/avatars/{duck,chad,cat,frog,capy,toast,ufo,ghost}.jpg "$dest/avatars/"
-echo pc-image > "$dest/pc-image"
-install -m 0755 "$src"/secure/infinityos-* "$src"/../../root/usr/libexec/{infinityos-liveinstall-boot-setup,infinityos-refind-config} "$dest/secure"
+echo "$arch" > "$dest/pc-image"
 install -D -m 0644 "$src/chroma-beta.service" updates/usr/lib/systemd/system/chroma-beta.service
 install -D -m 0644 "$src/chroma.conf" updates/usr/lib/systemd/system/multi-user.target.d/chroma.conf
 # Autostart only in the live overlay. The installed root never gets these files.
 install -D -m 0644 "$src/chroma.desktop" updates/etc/xdg/autostart/org.fedoraproject.welcome-screen.desktop
 install -m 0644 "$src"/../../root/usr/share/cockpit/anaconda-webui/infinityos-installer-{intro-logo.png,music.mp3} "$dest/"
+# ARM64 boots directly through its native rEFInd loader.
+if [[ $arch == aarch64 ]]; then exit 0; fi
+mkdir -p "$dest/secure"
+install -m 0755 "$src"/secure/infinityos-* "$src"/../../root/usr/libexec/{infinityos-liveinstall-boot-setup,infinityos-refind-config} "$dest/secure"
 cp "$src/pc/redirect.cfg" grub.cfg
 sed "s/rd.live.image/rd.live.image rd.infinityos.pc=1/g;s/Start InfinityOS 2.1 Chroma/Start InfinityOS $version Chroma/" "$src/secure/live.cfg" >>grub.cfg
 grub2-script-check grub.cfg

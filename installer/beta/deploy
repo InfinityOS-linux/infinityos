@@ -16,12 +16,16 @@ archive=/run/initramfs/live/Chroma/system.tar.zst
 [[ $EUID == 0 && -e /run/infinityos-chroma/installer ]]
 disk=${CHROMA_TARGET:?}
 prefix=$disk
-if [[ -f $(dirname "$0")/pc-image ]]; then
+arch=$(uname -m)
+app=$(dirname "$0")
+if [[ -f $app/pc-image ]]; then
     source=${CHROMA_SOURCE:?}
     [[ $source == /run/chroma-source.* && $(findmnt -no FSTYPE -M "$source") == erofs ]]
     [[ ,$(findmnt -no OPTIONS -M "$source"), == *,ro,* ]]
     grep -qw 'rd.infinityos.pc=1' /proc/cmdline
-    [[ $disk =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[1-9][0-9]*)$ ]]
+    [[ $(<"$app/pc-image") == "$arch" ]]
+    [[ $disk =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[1-9][0-9]*)$ ||
+       ($arch == aarch64 && $disk =~ ^/dev/vd[a-z]+$) ]]
     if [[ $disk == /dev/nvme* ]]; then prefix+=p; fi
 else
     [[ -s $archive ]]
@@ -31,7 +35,7 @@ fi
 [[ $# == 10 || $# == 11 ]]
 username=$6 avatar=$7
 [[ $username =~ ^[a-z][a-z0-9_-]{0,30}$ && $avatar =~ ^[a-z0-9]+$ ]]
-faces=$(dirname "$0")/avatars
+faces=$app/avatars
 [[ -s $faces/$avatar.jpg ]]
 efi_dev=$8 boot_dev=$9 system_dev=${10} home_dev=${11:-}
 read -ra ids <<< "${CHROMA_PARTS:?}"
@@ -112,7 +116,7 @@ mount -o "$home_options" "$home_dev" "$target/home"
 mount "$boot_dev" "$target/boot"
 echo 'CHROMA:Installing system files'
 attrs=(--numeric-owner --xattrs --xattrs-include='*' --acls --selinux)
-if [[ -f $(dirname "$0")/pc-image ]]; then
+if [[ -f $app/pc-image ]]; then
     tar "${attrs[@]}" --one-file-system -C "$source" -cf - . |
         tar "${attrs[@]}" --same-owner --same-permissions -C "$target" -xf -
 else
@@ -156,10 +160,11 @@ mkdir -p "$target/run/udev"
 mount --bind /run/udev "$target/run/udev"
 mount -o remount,bind,ro "$target/run/udev"
 boot_mode=standard
-secure=$(dirname "$0")/secure
+secure=$app/secure
 if [[ -d $secure ]]; then
+    [[ $arch == x86_64 ]]
     boot_mode=--signed-vm
-    if [[ $disk != /dev/vda ]]; then
+    if [[ -f $app/pc-image ]]; then
         flag=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
         case $(od -An -tu1 -j 4 -N 1 "$flag" | tr -d ' ') in
             0) boot_mode=standard ;;
@@ -197,14 +202,19 @@ if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
     grep -Fxq crypt <<< "$modules"
     grep -Fxq systemd-cryptsetup <<< "$modules"
 fi
+case $(uname -m) in
+    x86_64) loader=refind_x64.efi; fallback=BOOTX64.EFI ;;
+    aarch64) loader=refind_aa64.efi; fallback=BOOTAA64.EFI ;;
+    *) exit 1 ;;
+esac
 if [[ $5 == --signed-* ]]; then
     /usr/libexec/infinityos-liveinstall-boot-setup "$5"
 else
     /usr/libexec/infinityos-liveinstall-boot-setup
-    cmp /boot/efi/EFI/refind/refind_x64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+    cmp "/boot/efi/EFI/refind/$loader" "/boot/efi/EFI/BOOT/$fallback"
     cmp /boot/efi/EFI/refind/refind.conf /boot/efi/EFI/BOOT/refind.conf
 fi
-test -s /boot/efi/EFI/BOOT/BOOTX64.EFI
+test -s "/boot/efi/EFI/BOOT/$fallback"
 test -s "/boot/efi/os/initramfs-$version.img"
 if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
     while read -r name _; do

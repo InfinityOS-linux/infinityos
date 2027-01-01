@@ -1,33 +1,38 @@
 #!/bin/bash
-# Add the main image's graphical menu alongside Fedora's signed first stage.
-# Both callers validate the source ISO against a SHA-256 digest first.
+# x64 starts via signed shim. ARM64 starts directly via rEFInd.
 set -euo pipefail
 src=$(realpath "${1:?verified InfinityOS ISO with rEFInd}")
 esp=$2
+case ${3:?target architecture} in
+    x86_64) fallback=BOOTX64.EFI; loader=refind_x64.efi; drivers=drivers_x64 ;;
+    aarch64) fallback=BOOTAA64.EFI; loader=$fallback; drivers=drivers_aa64 ;;
+    *) exit 1 ;;
+esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/images"
 xorriso -osirrox on -indev "$src" -extract_boot_images "$work/images"
 source_esp="$work/images/gpt_part2_efi.img"
 [[ -s $source_esp ]]
-mcopy -i "$source_esp" ::/EFI/BOOT/BOOTX64.EFI "$work/refind_x64.efi"
-mcopy -s -i "$source_esp" ::/EFI/BOOT/infinity-theme ::/EFI/BOOT/drivers_x64 ::/EFI/Xbox360 "$work/"
+mcopy -i "$source_esp" "::/EFI/BOOT/$fallback" "$work/$loader"
+mcopy -s -i "$source_esp" ::/EFI/BOOT/infinity-theme "::/EFI/BOOT/$drivers" ::/EFI/Xbox360 "$work/"
 mcopy -i "$source_esp" ::/EFI/BOOT/refind.conf "$work/original.conf"
-# The Anaconda recovery copy hook is not part of the Chroma archive installer.
+# The Anaconda recovery copy hook is not part of Chroma.
 sed -e '/^menuentry "Advanced Recovery Install" {$/,/^}$/d' \
     -e 's/rd.live.image/rd.live.image rd.infinityos.pc=1/g' "$work/original.conf" > "$work/refind.conf"
 grep -Fxq 'default_selection "Launch system"' "$work/refind.conf"
 grep -Fxq 'scanfor manual' "$work/refind.conf"
+if grep -Fq 'rd.infinityos.recovery=' "$work/refind.conf"; then exit 1; fi
 [[ $(grep -c '^menuentry ' "$work/refind.conf") == 4 ]]
 [[ $(grep -c 'rd.live.image rd.infinityos.pc=1' "$work/refind.conf") == 4 ]]
 for name in 'Launch system' 'Check media' 'Safe graphics' 'Recovery'; do
     grep -Fxq "menuentry \"$name\" {" "$work/refind.conf"
 done
-for file in refind_x64.efi drivers_x64/UsbXbox360Dxe.efi infinity-theme/theme.conf Xbox360/config.ini; do
+for file in "$loader" "$drivers"/UsbXbox360Dxe.efi infinity-theme/theme.conf Xbox360/config.ini; do
     [[ -s $work/$file ]]
 done
-mcopy -s -i "$esp" "$work"/{refind_x64.efi,refind.conf,infinity-theme,drivers_x64} ::/EFI/BOOT/
+mcopy -s -i "$esp" "$work/$loader" "$work"/{refind.conf,infinity-theme} "$work/$drivers" ::/EFI/BOOT/
 mcopy -s -i "$esp" "$work/Xbox360" ::/EFI/
-for file in refind_x64.efi refind.conf drivers_x64/UsbXbox360Dxe.efi infinity-theme/theme.conf; do
+for file in "$loader" refind.conf "$drivers"/UsbXbox360Dxe.efi infinity-theme/theme.conf; do
     mcopy -i "$esp" "::/EFI/BOOT/$file" - | cmp - "$work/$file"
 done

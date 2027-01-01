@@ -401,8 +401,9 @@ class Wizard(Gtk.ApplicationWindow):
                         title = drive['title'] + f"   ·   {drive['gib']:g} GiB"
                         ctl = button(title, lambda key=drive['key']: self.choose_drive(key), 'mode')
                         panel.append(self.pad.add(ctl))
-                    panel.append(label(t('Only eligible internal SATA and NVMe drives are shown.',
-                                         'Wyświetlamy tylko obsługiwane dyski wewnętrzne SATA i NVMe.'), 'hint'))
+                    drives = 'SATA, NVMe, VirtIO' if platform.machine() == 'aarch64' else 'SATA, NVMe'
+                    panel.append(label(t(f'Only eligible internal drives are shown ({drives}).',
+                                         f'Wyświetlamy tylko obsługiwane dyski wewnętrzne ({drives}).'), 'hint'))
                 elif self.status['phase'] == 'ready':
                     if not self.editor or self.editor.token != self.disk_token:
                         self.editor = DiskEditor(self.disk_token, self.status['disk'])

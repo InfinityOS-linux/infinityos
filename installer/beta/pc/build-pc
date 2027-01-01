@@ -13,7 +13,7 @@ cd "$work"
 echo "6ade6fce3bf44cccbed1efdeab9e58e335e5b4dea26524ae3be893edb5d8086d  $base" | sha256sum --check
 app=/updates/usr/libexec/infinityos-chroma
 dest=updates/usr/libexec/infinityos-chroma
-"$src/pc/stage" 2.1
+"$src/pc/stage" 2.1 x86_64
 xorriso -osirrox on -indev "$base" -extract /LiveOS/squashfs.img filesystem.img \
     -extract "$app/secure" signed
 install -m 0644 signed/{SHA256SUMS,shimx64.efi,grubx64.efi,mmx64.efi} "$dest/secure/"

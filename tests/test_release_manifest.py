@@ -63,9 +63,9 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'https://infinityos-linux.github.io/infinityos/rpm/', kiwi)), 1)
 
     def test_iso_name_uses_the_image_release(self):
-        workflow = (ROOT / '.github/workflows/build-arm-iso.yml').read_text()
-        self.assertIn('version=$(cat root/usr/share/infinityos/image-release-version)', workflow)
-        self.assertIn('name="InfinityOS-${version}-Fedora45-GNOME51-${TARGET_ARCH}-', workflow)
+        builder = (ROOT / 'installer/beta/pc/from-release').read_text()
+        self.assertIn('version=$(<root/usr/share/infinityos/image-release-version)', builder)
+        self.assertIn('name="InfinityOS-$version-Fedora45-GNOME51-Chroma-$arch-${GITHUB_SHA:0:7}-$date_tag.iso"', builder)
 
     def test_archived_versions_are_unique_and_older(self):
         manifest = json.loads((ROOT / 'releases/stable.json').read_text())

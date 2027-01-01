@@ -47,24 +47,27 @@ class LiveBootContractTests(unittest.TestCase):
             # EFI boot image with rEFInd before release.
             self.assertNotIn("inst.sdboot", image.get("kernelcmdline", ""))
 
-    def test_installer_must_report_failed_conversion(self):
+    def test_both_release_jobs_use_chroma(self):
+        workflow = (REPO / ".github/workflows/build-arm-iso.yml").read_text()
+        for arch in ("aarch64", "x86_64"):
+            self.assertIn(f"- arch: {arch}", workflow)
+        self.assertIn("installer/beta/pc/from-release /output/base.kiwi /output", workflow)
+        self.assertNotIn('mv "${images[0]}" "/output/$name"', workflow)
         setup = (REPO / "config.sh").read_text()
-        self.assertIn("%post --erroronfail --log=/var/log/infinityos-boot-install.log", setup)
-        # Anaconda's automatic partitioning omits the ESP when its bootloader
-        # is disabled, so conversion must run after normal UEFI partitioning.
-        self.assertNotIn("bootloader --location=none", setup)
         verifier = (REPO / "scripts/verify-infinity-iso").read_text()
-        self.assertIn("if grep -Fqx 'bootloader --location=none'", verifier)
-        self.assertIn("cat >> /usr/share/anaconda/interactive-defaults.ks <<'BOOT_POST_EOF'", setup)
         self.assertIn('rpm -e "${legacy_packages[@]}"', setup)
-        self.assertIn("Unexpected Anaconda packages on x64", verifier)
-        self.assertNotIn("cat > /usr/share/anaconda/post-scripts/91-infinityos-boot.ks", setup)
-        self.assertNotIn("Infinity OS boot setup deferred to first boot", setup)
+        self.assertNotIn('interactive-defaults.ks', setup)
+        self.assertIn("Unexpected Anaconda packages in Chroma base", verifier)
+        workstation = ET.parse(REPO / "teams/workstation.xml")
+        crypto = workstation.find(".//package[@name='cryptsetup']")
+        self.assertEqual(set(crypto.get("arch").split(",")), {"aarch64", "x86_64"})
 
-    def test_installer_creates_branded_efi_directory(self):
-        setup = (REPO / "config.sh").read_text()
-        self.assertIn('EFI_HOME=$2', setup)
-        self.assertIn('mkdir -p "$EFI_HOME"', setup)
+    def test_chroma_installs_and_checks_both_efi_loaders(self):
+        deploy = (REPO / "installer/beta/deploy").read_text()
+        self.assertIn("aarch64) loader=refind_aa64.efi; fallback=BOOTAA64.EFI", deploy)
+        self.assertIn("x86_64) loader=refind_x64.efi; fallback=BOOTX64.EFI", deploy)
+        self.assertIn('cmp "/boot/efi/EFI/refind/$loader" "/boot/efi/EFI/BOOT/$fallback"', deploy)
+        self.assertIn('test -s "/boot/efi/EFI/BOOT/$fallback"', deploy)
 
     def test_boot_entry_reads_partition_number_without_padding(self):
         installer = (REPO / "root/usr/libexec/infinityos-refind-install").read_text()
@@ -72,18 +75,10 @@ class LiveBootContractTests(unittest.TestCase):
 
     def test_live_installer_keeps_dock_active(self):
         setup = (REPO / "config.sh").read_text()
-        self.assertIn("installer_desktop=/usr/share/applications/liveinst.desktop", setup)
-        self.assertIn("grep -qx 'Exec=liveinst'", setup)
-        self.assertIn("Exec=/usr/libexec/infinityos-liveinst", setup)
-        self.assertIn("Icon=infinity-installer", setup)
-        icon = REPO / "root/usr/share/icons/hicolor/256x256/apps/infinity-installer.png"
-        self.assertTrue(icon.is_file())
-        data = icon.read_bytes()
-        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertEqual(unpack(">II", data[16:24]), (256, 256))
-        self.assertEqual(data[25], 6)  # RGBA
+        desktop = (REPO / "installer/beta/install-os.desktop").read_text()
+        self.assertIn("Exec=/usr/libexec/infinityos-chroma/launch chroma", desktop)
+        self.assertIn("Icon=/usr/libexec/infinityos-chroma/install-os.svg", desktop)
         self.assertNotIn("disable-user-extensions", setup)
-        self.assertTrue((REPO / "root/usr/libexec/infinityos-liveinst").is_file())
         defaults = (REPO / "root/usr/share/infinityos/gnome-defaults").read_text()
         favorites = defaults.split("favorite-apps=", 1)[1].splitlines()[0]
         self.assertNotIn("com.infinityos.GhosTTY.desktop", favorites)
@@ -131,11 +126,9 @@ class LiveBootContractTests(unittest.TestCase):
                       (REPO / "scripts/finalize-infinity-disk").read_text())
 
     def test_welcome_art_is_separate_from_installer_launcher(self):
-        setup = (REPO / "config.sh").read_text()
-        self.assertIn("iconName: 'infinityos-welcome'", setup)
-        self.assertIn("Icon=infinity-installer", setup)
-        verifier = (REPO / "scripts/verify-infinity-iso").read_text()
-        self.assertIn("iconName: 'infinityos-welcome'", verifier)
+        stage = (REPO / "installer/beta/pc/stage").read_text()
+        self.assertIn("infinityos-installer-{intro-logo.png,music.mp3}", stage)
+        self.assertIn("install-os.svg", stage)
         welcome_icon = REPO / "root/usr/share/icons/hicolor/256x256/apps/infinityos-welcome.png"
         self.assertEqual(welcome_icon.read_bytes(), (
             REPO / "root/usr/share/cockpit/anaconda-webui/infinityos-installer-mascot.png"

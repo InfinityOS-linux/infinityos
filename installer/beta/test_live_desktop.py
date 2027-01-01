@@ -71,6 +71,35 @@ class LiveDesktop(unittest.TestCase):
             fcntl.flock(guard, fcntl.LOCK_EX)
             self.assertIn('already open', run('chroma').stdout)
 
+    def test_release_overlays_share_chroma(self):
+        def stage(arch):
+            build = self.app/arch
+            build.mkdir()
+            sp.run([BASE/'pc/stage', '2.1', arch], cwd=build, env=self.env, check=True)
+            overlay = build/'updates'
+            app = overlay/'usr/libexec/infinityos-chroma'
+            self.assertEqual((app/'pc-image').read_text().strip(), arch)
+            self.assertEqual((overlay/'etc/xdg/autostart/org.fedoraproject.welcome-screen.desktop').read_bytes(),
+                             (BASE/'chroma.desktop').read_bytes())
+            self.assertTrue(os.access(app/'launch', os.X_OK))
+            self.assertTrue(os.access(app/'live-start', os.X_OK))
+            for path in ('ui.py', 'engine.py', 'hardware.py', 'deploy', 'install-os.desktop'):
+                self.assertEqual((app/path).read_bytes(), (BASE/path).read_bytes())
+            self.assertEqual((app/'secure').exists(), arch == 'x86_64')
+            self.assertEqual((build/'grub.cfg').exists(), arch == 'x86_64')
+            return {p.relative_to(overlay): p.read_bytes() for p in overlay.rglob('*')
+                    if p.is_file() and 'secure' not in p.parts and p.name != 'pc-image'}
+
+        if not shutil.which('grub2-script-check', path=self.env['PATH']):
+            # CI checks the generated GRUB config again in the Fedora x64 builder.
+            checker = self.app/'grub2-script-check'
+            checker.write_text('#!/bin/sh\ntest -s "$1"\n')
+            checker.chmod(0o755)
+        self.assertEqual(stage('aarch64'), stage('x86_64'))
+        bad = sp.run([BASE/'pc/stage', '2.1', 'unknown'], cwd=self.app, capture_output=True)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertFalse((self.app/'updates').exists())
+
     def test_single_live_filesystem(self):
         builder = (BASE/'pc/from-release').read_text()
         self.assertIn('! -e live/Chroma/system.tar.zst', builder)

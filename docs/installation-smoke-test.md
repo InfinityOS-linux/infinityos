@@ -3,41 +3,31 @@
 For the short source, ISO and desktop checks first, use
 [Infinity OS versus Fedora regression gates](infinityos-delta-tests.md).
 
-An ISO content check does not prove that Anaconda ran its post-install script.
-Test each release on a **new** UEFI VM with a blank virtual disk. Do not reuse
-an installed Infinity OS disk: it can hide a broken installer.
+Test each final Chroma ISO on a new UEFI VM with writable firmware variables.
+Use a disposable 48 GiB NVMe disk with a unique serial and 512-byte logical
+sectors. Attach the ISO as read-only media. Do not pass through host disks.
 
-1. Record the ISO path, SHA-256 and source revision. Run
-   `scripts/verify-infinity-iso IMAGE.iso REVISION` on a Linux builder.
-2. Confirm the ISO opens the themed rEFInd menu, start the live session, then choose the entire blank virtual disk in the graphical
-   installer, complete installation, and reboot without the ISO attached.
-3. Confirm the rEFInd menu offers Launch system and Backups, then log in.
-4. Run `sudo /usr/libexec/infinityos-audit-install` in the installed system.
-   Every line must be `PASS` and the command must exit 0. Save its output and
-   `/var/log/infinityos-boot-install.log` with the release evidence.
-5. Open Infinity Config, InfinityApps, Terminal and Updater; check the wallpaper,
-   dock and enabled desktop extensions. Perform one reboot from the installed
-   system and run the audit again.
+1. Record the ISO path, SHA-256 and source revision. Verify the SHA-256 against
+   the release checksum. The build runs `scripts/verify-infinity-iso` on the
+   intermediate KIWI image before adding the Chroma overlay.
+2. With Secure Boot off, choose **Check media** from rEFInd. Confirm that Chroma
+   opens automatically and **Install OS** reopens it after closing. Check that
+   the ISO never appears as a target. Confirm the disk identity before formatting.
+3. Choose a language, layout, avatar and account. Complete the installation.
+   Save `/run/infinityos-chroma/install.log` and `journalctl -u chroma-beta`
+   before shutting down. Detach the ISO.
+4. Start from the installed disk and check **Launch system** and **Backups**.
+   Sign in with the new account and check the avatar, locale and first-run wizard.
+   Confirm that the live installer service and shortcut are absent.
+5. Run `sudo /usr/libexec/infinityos-audit-install`. Save the output and check
+   the exit status. Reboot and repeat the audit.
 
-Record ARM and x86_64 results independently. A successful ARM VM install does
-not validate x86_64 hardware, NVIDIA detection or firmware updates.
-
-## Advanced Recovery Install
-
-Repeat the fresh install and installed audit on each architecture using the
-**Advanced Recovery Install** entry and a new blank disk. Test with both
-limited RAM and enough space for the live image in `/dev/shm` with at least
-4 GiB of available memory left over. Check for `Verified recovery image`
-with `media` or `RAM` in the Anaconda log. Confirm that the default boot
-and diagnostic entries omit `rd.infinityos.recovery=`.
-
-In a disposable VM, change one hex digit of the first recovery digest in
-the boot options. Check that the installer rejects the source before disk
-selection and that the report preview shows `payload-failed` if offered.
-On a test image with a reproducible InfinityIcons read failure, confirm
-that recovery restores the theme, including symlinks and SELinux labels.
-Repeat with a wrong second digest and confirm that the restore fails.
-Do not submit test reports to the public tracker.
+Record ARM64 and x64 results independently. On ARM64 check that the installed
+`EFI/BOOT/BOOTAA64.EFI` matches `EFI/refind/refind_aa64.efi`. Repeat with a
+serial-numbered VirtIO block target. On x64 also test signed GRUB with Secure
+Boot enabled. For both, repeat on fresh disks with LUKS2 and with existing GPT
+data in a partition outside the chosen free region. Verify that encrypted
+volumes unlock and that the preserved files still match their original checksums.
 
 ## 2026-10-20 ARM result
 

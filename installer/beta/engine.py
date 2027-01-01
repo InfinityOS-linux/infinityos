@@ -60,11 +60,25 @@ def eligible(devices):
     return disk
 
 
-def check_firmware(secure, payload, lockdown=Path('/sys/kernel/security/lockdown'), pc=False):
+def check_firmware(secure, payload, lockdown=Path('/sys/kernel/security/lockdown'), pc=False, arch='x86_64'):
     if not secure.parent.is_dir():
         raise ValueError('UEFI firmware is required.')
-    state = secure.read_bytes()[4:] if secure.exists() else None
-    if pc and (not payload.is_dir() or state not in (b'\x00', b'\x01')):
+    try:
+        state = secure.read_bytes()[4:]
+    except FileNotFoundError:
+        state = None
+    if pc and arch == 'aarch64':
+        # QEMU's non-Secure-Boot AAVMF firmware omits the variable entirely.
+        # Never treat malformed data or a read error as a disabled setting.
+        if payload.exists():
+            raise ValueError('ARM64 requires the rEFInd image.')
+        if state == b'\x00':
+            return
+        if (state is None and lockdown.is_file() and '[none]' in lockdown.read_text().split()
+                and output('systemd-detect-virt', '--vm') in ('qemu', 'kvm')):
+            return
+        raise ValueError('ARM64 requires Secure Boot off. Check the UEFI settings.')
+    if pc and (arch != 'x86_64' or not payload.is_dir() or state not in (b'\x00', b'\x01')):
         raise ValueError('The signed PC image and readable UEFI settings are required.')
     if payload.is_dir():
         if state == b'\x01':
@@ -84,7 +98,10 @@ def preflight():
     if not PC and output('systemd-detect-virt', '--vm') not in ('kvm', 'qemu'):
         raise ValueError('This VM image only installs in QEMU or KVM.')
     secure = Path('/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c')
-    check_firmware(secure, APP/'secure', pc=PC)
+    arch = os.uname().machine
+    if PC and (APP/'pc-image').read_text().strip() != arch:
+        raise ValueError('The Chroma installer does not match the live system architecture.')
+    check_firmware(secure, APP/'secure', pc=PC, arch=arch)
     if PC:
         hardware.require_pc()
 
