@@ -17,13 +17,63 @@ gi.require('St', Config.LIBMUTTER_API_VERSION);
 Gio._promisify(GPaste.Client.prototype, 'get_favourites', 'get_favourites_finish');
 Gio._promisify(GPaste.Client.prototype, 'get_history_size', 'get_history_size_finish');
 Gio._promisify(GPaste.Client.prototype, 'list_histories', 'list_histories_finish');
-Gio._promisify(GPaste.Client.prototype, 'search', 'search_finish');
+Gio._promisify(GPaste.Client.prototype, 'search_text', 'search_text_finish');
 Gio._promisify(GPaste.Client.prototype, 'get_item_at_index', 'get_item_at_index_finish');
 Gio._promisify(GPaste.Client.prototype, 'get_item', 'get_item_finish');
 // What an item's kind promises but its value does not carry: the image bytes,
 // which would dwarf every listing if they rode along with it. A colour needs no
 // call -- it is the item's value.
 Gio._promisify(GPaste.Client.prototype, 'get_image', 'get_image_finish');
+
+/**
+ * The callback for a call nothing waits on: the menu has closed on it, or never
+ * needed its answer, so a refusal -- a daemon busy handing its store over, say --
+ * has nowhere to go but the log, and would otherwise be dropped without a trace.
+ *
+ * @param {string} finish - the name of the call's _finish method
+ * @returns {Function} the callback to pass the call
+ */
+export function logFailure(finish) {
+    return (client, result) => {
+        try {
+            client[finish](result);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+}
+
+/**
+ * What a row's own read failing is said with: at debug level, the menu
+ * rebinding every row on each copy and each opening, so one message per binding
+ * would fill the journal -- as the graphical tool's rows avoid too. A read
+ * failing is a GLib.Error; anything else thrown on the way -- a programming
+ * error filling the row -- is said as an error, which is what gets it noticed.
+ *
+ * @param {Error} error - what the read failed with
+ */
+export function debugFailure(error) {
+    if (error instanceof GLib.Error)
+        console.debug(`GPaste: ${error.message}`);
+    else
+        console.error(error);
+}
+
+/**
+ * Whether a call failed because its daemon left -- the presence's to say next,
+ * and nothing to log.
+ *
+ * Asked of the error's type first, as awaitReply () asks it:
+ * GPaste.Client.is_daemon_gone_error () takes a GLib.Error, and GJS throws a
+ * TypeError for anything else -- a programming error thrown down the call --
+ * from inside the catch that asks, which then fails instead of sorting it.
+ *
+ * @param {Error} error - what the call failed with
+ * @returns {boolean} whether the daemon was gone
+ */
+export function daemonGone(error) {
+    return error instanceof GLib.Error && GPaste.Client.is_daemon_gone_error(error);
+}
 
 /**
  * Cancel the request still in flight and hand back the cancellable its successor
@@ -78,4 +128,31 @@ export async function awaitReply(cancellable, call) {
     }
 
     return [!cancellable.is_cancelled(), value];
+}
+
+/**
+ * The width a row asks for without the @revealed buttons it shows only while
+ * it is looked at -- under the pointer, or the keyboard on it -- for the row's
+ * vfunc_get_preferred_width (): a menu is as wide as its widest row, so a
+ * button appearing would otherwise widen the whole menu, where it is meant to
+ * take its room from the row's expanding label. Measured while they show
+ * rather than reserved while they do not, a button St has not styled yet
+ * measuring nothing.
+ *
+ * @param {St.BoxLayout} row - the row, laid out by its box layout
+ * @param {number[]} width - the minimum and natural widths its class asks for
+ * @param {St.Widget[]} revealed - the buttons a look at the row shows
+ * @param {number} forHeight - the height the width is asked for
+ * @returns {number[]} the minimum and natural widths to ask for
+ */
+export function widthWithoutRevealed(row, [min, natural], revealed, forHeight) {
+    const spacing = row.layout_manager.spacing;
+    let shown = 0;
+
+    for (const button of revealed) {
+        if (button.visible)
+            shown += button.get_preferred_width(forHeight)[1] + spacing;
+    }
+
+    return [min, Math.max(min, natural - shown)];
 }

@@ -17,8 +17,8 @@ fetch() {
     printf '%s  %s\n' "$checksum" "$output" | sha256sum --check
 }
 
-fetch 'https://codeload.github.com/IlyaP358/fluxcast/tar.gz/518a2c68747129aa4016aaf69a3f6180526b8afc' \
-    b644ea69b7fa198c077690dee3f26fd9991e6fdc8752f2945a418c4baf9fac60 "$work/fluxcast.tar.gz"
+fetch 'https://codeload.github.com/IlyaP358/fluxcast/tar.gz/c79b040d7234c3265bb9c099f1d612acd74a242d' \
+    41fa24a94feac962f27933348de22cf5d440ab69e98ca54051a29bbb0aff0dec "$work/fluxcast.tar.gz"
 tar -xzf "$work/fluxcast.tar.gz" --strip-components=1 -C "$upstream"
 patch --directory "$upstream" --strip=1 --fuzz=0 < "$package_dir/desktop-integration.patch"
 cp -a "$upstream/src/." "$app/"
@@ -29,8 +29,8 @@ install -Dm 0755 "$package_dir/fluxcast" "$root/usr/bin/fluxcast"
 
 # Fedora lacks compatible versions of these pure-Python modules. Install
 # them beside the application so they do not shadow system Python packages.
-fetch 'https://files.pythonhosted.org/packages/f2/af/6e2365c5955b7b006b95b5e9e0e2f278c310ed56ed7768a7a4fc1d66e01a/upnpclient-1.0.3-py3-none-any.whl' \
-    1fb1b58af8eae9bb31758152e762f13aaf8608c89110e6d1a1d7d979677ac0df "$work/upnpclient.whl"
+fetch 'https://files.pythonhosted.org/packages/d1/85/a96e21ceca5d612852d0f319a689da827f7be93b26b39faf3224d02847d1/upnpclient-2.0.3-py3-none-any.whl' \
+    01b5930a16799f5ca2096b520207fa0ae85ecd2627529fc7f96a8e02c4d0e656 "$work/upnpclient.whl"
 fetch 'https://files.pythonhosted.org/packages/56/ed/46dfe384d86f4dbdcbb19505bbbf39aea686a6507db9984e735544e4c6a9/pychromecast-14.1.1-py2.py3-none-any.whl' \
     c7a4f56790b3b4c3790baf7426a0ee9345a0bf082effe485b1f23eb049f1ca54 "$work/pychromecast.whl"
 fetch 'https://files.pythonhosted.org/packages/5c/64/927a4b9024196a4799eba0180e0ca31568426f258a4a5c90f87a97f51d28/pystray-0.19.5-py2.py3-none-any.whl' \

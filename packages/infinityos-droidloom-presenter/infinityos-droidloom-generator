@@ -12,13 +12,19 @@ gpu=$(sed -n 's/^DROIDLOOM_GPU=//p' "$runtime")
 driver=$(readlink "/sys/bus/pci/devices/$gpu/driver") || exit 0
 [[ ${driver##*/} == nvidia ]] || exit 0
 
-# Only pair with verified release 66 host binaries. New releases use their own
+# Only pair with verified release 66 or 75 host binaries. New releases use their own
 # presenter automatically, even if the InfinityOS RPM has not yet been updated.
 case $(uname -m) in
-    x86_64) digest=4b02acd7803740968db9d111dd570e2cf0bd11644f5a5f8facc4c67b8d08c360 ;;
-    aarch64) digest=58b71622a7796f41f0bab86798708df1784292a13075bbe4fb948da3a06334c6 ;;
+    x86_64) digest=4b02acd7803740968db9d111dd570e2cf0bd11644f5a5f8facc4c67b8d08c360; current=401df91f3cbf425e8204a3367d30444558fe870f81c76221798b7355b4e63012 ;;
+    aarch64) digest=58b71622a7796f41f0bab86798708df1784292a13075bbe4fb948da3a06334c6; current=a622ef709cda6cea615371c0f765e1cb6bfb16fbf662a9cffeb902ebfadd566a ;;
     *) exit 0 ;;
 esac
-printf '%s  /usr/bin/droidloom-wayland\n' "$digest" | sha256sum --check --status || exit 0
+actual=$(sha256sum /usr/bin/droidloom-wayland) || exit 0
+case ${actual%% *} in
+    "$digest") presenter+=-66 ;;
+    "$current") ;;
+    *) exit 0 ;;
+esac
+[[ -x $presenter ]] || exit 0
 mkdir -p "$1/droidloom.service.d"
 printf '[Service]\nExecStart=\nExecStart=%s\n' "$presenter" > "$1/droidloom.service.d/50-infinityos-nvidia.conf"

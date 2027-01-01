@@ -56,8 +56,10 @@ function takeurl() {
   curl -L "$1" > "$data"
   tar xf "$data"
   thedir="$(tar tf "$data" | head -n 1)"
+  # The first entry may be a file, e.g. `package/package.json` in npm tarballs
+  thedir="${${thedir#./}%%/*}"
   rm "$data"
-  cd "$thedir"
+  cd "${thedir:-.}"
 }
 
 function takezip() {
@@ -71,8 +73,8 @@ function takezip() {
 }
 
 function takegit() {
-  git clone "$1"
-  cd "$(basename ${1%%.git})"
+  git clone "$1" || return
+  cd "$(basename ${${1%/}%.git})"
 }
 
 function take() {
@@ -80,7 +82,7 @@ function take() {
     takeurl "$1"
   elif [[ $1 =~ ^(https?|ftp).*\.(zip)$ ]]; then
     takezip "$1"
-  elif [[ $1 =~ ^([A-Za-z0-9]\+@|https?|git|ssh|ftps?|rsync).*\.git/?$ ]]; then
+  elif [[ $1 =~ ^([A-Za-z0-9._-]\+@|https?|git|ssh|ftps?|rsync).*\.git/?$ ]]; then
     takegit "$1"
   else
     takedir "$@"
@@ -166,20 +168,22 @@ zmodload zsh/langinfo
 # Returns nonzero if encoding failed.
 #
 # Usage:
-#  omz_urlencode [-r] [-m] [-P] <string> [<string> ...]
+#  omz_urlencode [-r] [-m] [-P] [--] <string> [<string> ...]
 #
 #    -r causes reserved characters (;/?:@&=+$,) to be escaped
 #
 #    -m causes "mark" characters (_.!~*''()-) to be escaped
 #
 #    -P causes spaces to be encoded as '%20' instead of '+'
+#
+#    -- ends the options, for strings that may start with "-"
 function omz_urlencode() {
   emulate -L zsh
   setopt norematchpcre
 
   local -a opts
   # Quote the specs so global aliases (e.g. common-aliases' P) don't expand here
-  zparseopts -D -E -a opts 'r' 'm' 'P'
+  zparseopts -D -a opts 'r' 'm' 'P'
 
   local in_str="$@"
   local url_str=""
@@ -192,7 +196,7 @@ function omz_urlencode() {
   local safe_encodings
   safe_encodings=(UTF-8 utf8 US-ASCII)
   if [[ -z ${safe_encodings[(r)$encoding]} ]]; then
-    str=$(echo -E "$str" | iconv -f $encoding -t UTF-8)
+    str=$(print -r -- "$str" | iconv -f $encoding -t UTF-8)
     if [[ $? != 0 ]]; then
       echo "Error converting string from $encoding to UTF-8" >&2
       return 1
@@ -231,11 +235,11 @@ function omz_urlencode() {
         url_str+="$byte"
       else
         ord=$(( [##16] #byte ))
-        url_str+="%$ord"
+        url_str+="%${(l:2::0:)ord}"
       fi
     fi
   done
-  echo -E "$url_str"
+  print -r -- "$url_str"
 }
 
 # URL-decode a string

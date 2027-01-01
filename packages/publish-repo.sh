@@ -28,7 +28,7 @@ beta="$repo/.build/beta-output"
 python3 "$repo/packages/hdr/route.py" "$rpms" "$repo/.build/hdr-output" "$beta"
 source_dir="$release_dir/source"
 mkdir -p "$source_dir"
-cp "$rpms"/{libinput,gnome-control-center,infinityos-droidloom-presenter}-*.src.rpm "$source_dir/"
+cp "$rpms"/{libinput,gnome-control-center,infinityos-droidloom-presenter,gamescope,sushi}-*.src.rpm "$source_dir/"
 mkdir -p "$release_dir/beta/source"
 for source_rpm in "$beta"/*.src.rpm; do
   [[ -f $source_rpm ]] || continue
@@ -80,7 +80,7 @@ for arch in aarch64 x86_64; do
         echo "Missing $required RPM for $arch" >&2; exit 1;
       }
   done < "$repo/packages/source-stamped-rpms.txt"
-  for required in nautilus nautilus-extensions gnome-control-center; do
+  for required in nautilus nautilus-extensions gnome-control-center sushi; do
     compgen -G "$rpms/$required-51.*.infinityos.*.$arch.rpm" >/dev/null || {
       echo "Missing patched $required RPM for $arch" >&2; exit 1;
     }

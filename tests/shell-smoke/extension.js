@@ -40,11 +40,12 @@ import {Dot} from '../dash2dock-animated@infinityos.org/apps/dot.js';
 import {PanelBlur} from '../blur-my-shell@aunetx/components/panel.js';
 import {MenuManager} from '../globalmenu@ShiroOSL.github.io/menuManager.js';
 import {PopupBlur} from '../blur-my-shell@aunetx/components/popup.js';
-import {Settings} from '../blur-my-shell@aunetx/conveniences/settings.js';
-import {KEYS} from '../blur-my-shell@aunetx/conveniences/keys.js';
-import {EffectsManager} from '../blur-my-shell@aunetx/conveniences/effects_manager.js';
+import {Settings} from '../blur-my-shell@aunetx/settings/settings.js';
+import {KEYS} from '../blur-my-shell@aunetx/settings/keys.js';
+import {EffectsManager} from '../blur-my-shell@aunetx/pipelines/effects_manager.js';
 import BlurMyShell from '../blur-my-shell@aunetx/extension.js';
 import PanelIndicators from '../wack-shell@rinzler69-wastaken.github.com/panelIndicators.js';
+import {DesktopCorner} from '../wack-shell@rinzler69-wastaken.github.com/desktopCorner.js';
 import {WackWorkspaceButton} from '../wack-shell@rinzler69-wastaken.github.com/panelComponents.js';
 import RamdriveRestart from '../wack-shell@rinzler69-wastaken.github.com/ramdriveRestart.js';
 import {SessionBadge} from '../wack-shell@rinzler69-wastaken.github.com/sessionBadge.js';
@@ -61,6 +62,45 @@ export default class Smoke extends Extension {
             this.run().catch(error => { console.error(`INFINITY_SMOKE_FAIL ${error.message} ${error.stack}`); });
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    async _testDesktopCorner(pointer, window, wait) {
+        const corner = new DesktopCorner();
+        const enabled = corner._settings.get_boolean('enable-hot-corners');
+        const move = async (x, y) => {
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+            await wait(120);
+        };
+        const push = async (dx, dy) => {
+            await move(400, 200);
+            await move(global.stage.width - 2, 2);
+            for (let i = 0; i < 10; i++) {
+                pointer.notify_relative_motion(GLib.get_monotonic_time(), dx, dy);
+                await wait(35);
+            }
+            await wait(400);
+        };
+        try {
+            corner._settings.set_boolean('enable-hot-corners', true);
+            await push(0, -32);
+            check(window.minimized, 'upward pressure in the top-right corner did not show the desktop');
+            await push(32, 0);
+            check(!window.minimized && global.display.focus_window === window,
+                'rightward pressure on the panel did not restore window focus');
+            window.minimize();
+            await wait(400);
+            await push(32, -32);
+            check(window.minimized, 'the corner restored an independently minimized window');
+            window.unminimize();
+            corner._settings.set_boolean('enable-hot-corners', false);
+            await wait(400);
+            await push(32, -32);
+            check(!window.minimized, 'disabled hot corners still changed the desktop');
+        } finally {
+            await move(400, 200);
+            corner._settings.set_boolean('enable-hot-corners', enabled);
+            corner.destroy();
+        }
     }
 
     async _testGridDownloads(wait, openGrid) {
@@ -106,7 +146,7 @@ export default class Smoke extends Extension {
             openGrid();
             await wait();
             check(Main.overview.visible && Main.overview.dash.showAppsButton.checked,
-                'Infinity logo did not open the app grid');
+                'App grid did not open');
             for (const [position, count] of [['bottom', 2], ['left', 1]]) {
                 dock._position = position;
                 if (position === 'left') {
@@ -600,6 +640,17 @@ export default class Smoke extends Extension {
         const popups = new PopupBlur(new Connections(), popupSettings, popupEffects);
         const globalMenuExtension = new Extension(metadata('globalmenu@ShiroOSL.github.io'));
         const globalMenus = new MenuManager(globalMenuExtension.uuid, globalMenuExtension.getSettings());
+        const panel = new Extension(metadata('wack-shell@rinzler69-wastaken.github.com'));
+        panel.initTranslations();
+        panel._settings = panel.getSettings();
+        panel._settings.set_int('workspace-widget-type', 2);
+        panel._desktopCorner = new DesktopCorner();
+        const logo = new WackWorkspaceButton(panel);
+        Main.panel.addToStatusArea('wack-workspace-button', logo, 0, 'left');
+        const rows = logo.menu._getMenuItems().filter(item => item.reactive);
+        check(rows.length === 9 && rows.map(row => row.label?.text ?? row.get_children().find(c => c instanceof St.Label)?.text).join('|') ===
+            'About InfinityOS|Recent Items|Show All Windows|Show Desktop|Force Quit…|InfinityConfig|InfinityApps|System Settings|InfinityLauncher',
+            'Infinity menu order or actions changed');
         try {
             popups.enable();
             globalMenus.updateMenuForWindow(null);
@@ -877,7 +928,7 @@ export default class Smoke extends Extension {
                     check(scroll.vscrollbar_policy === originalPolicy, 'clock teardown changed scrolling policy');
                     check(!clockIndicator.menu.box.has_style_class_name('infinity-clock') &&
                         clockIndicator._messageList._clearButton.get_parent() === clock.controls, 'clock teardown left custom controls');
-                    for (const indicator of [Main.panel.statusArea.quickSettings, ...globalMenus._buttons]) {
+                    for (const indicator of [logo, Main.panel.statusArea.quickSettings, ...globalMenus._buttons]) {
                         indicator.menu.open();
                         await checkOpenMenu(indicator.menu);
                     }
@@ -902,6 +953,8 @@ export default class Smoke extends Extension {
                 }
             }
         } finally {
+            logo.destroy();
+            panel._desktopCorner.destroy();
             globalMenus.destroy();
             popups.disable();
             popups.interface_settings.reset('gtk-theme');
@@ -910,21 +963,19 @@ export default class Smoke extends Extension {
             effectSignals.disconnect_all();
             popupSettings.disconnect_all_settings();
         }
-        const logo = {_settings: {get_int: () => 2}};
-        const clickLogo = () => WackWorkspaceButton.prototype.vfunc_event.call(
-            logo, {type: () => Clutter.EventType.BUTTON_RELEASE});
+        // The app grid remains available independently of the Infinity menu.
         const overview = Main.overview;
         try {
-            await this._testGridDownloads(wait, clickLogo);
-            clickLogo();
+            await this._testGridDownloads(wait, () => overview.showApps());
+            overview.hide();
             await wait();
-            check(!overview.visible, 'Infinity logo did not close the app grid');
+            check(!overview.visible, 'App grid did not close');
             overview.show();
             await wait();
             check(overview.visible && !overview.dash.showAppsButton.checked, 'workspace preview did not open');
-            clickLogo();
+            overview.dash.showAppsButton.checked = true;
             await wait();
-            check(overview.visible && overview.dash.showAppsButton.checked, 'Infinity logo did not switch to the app grid');
+            check(overview.visible && overview.dash.showAppsButton.checked, 'overview did not switch to the app grid');
         } finally {
             overview.hide();
             await wait();
@@ -1919,6 +1970,7 @@ export default class Smoke extends Extension {
                 check(geometry.size <= 1 && (!geometry.size || geometry.has('[32,32,16,20]')),
                     `GTK ${name} cursor uses the wrong theme or changes geometry`);
             }
+            await this._testDesktopCorner(clientPointer, clientWindow, wait);
         } finally {
             cursorClient.force_exit();
             clientPointer.run_dispose();

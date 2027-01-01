@@ -93,7 +93,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
         buttonMenuController.button = 3;
         this._container.add_controller(buttonMenuController);
         this.connectSignal(buttonMenuController, 'pressed', (controller, nPress, x, y) => {
-            this._desktopManager.onPressRightButton(controller, x, y, this._container);
+            this._desktopManager.onPressRightButton(controller, x, y, this._container, this);
         });
 
         if (this._asDesktop) {
@@ -299,6 +299,7 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
         });
 
         dropDestination.add_controller(dropTarget);
+        dropDestination.add_css_class('nodropborder');
     }
 
     receiveLeave() {

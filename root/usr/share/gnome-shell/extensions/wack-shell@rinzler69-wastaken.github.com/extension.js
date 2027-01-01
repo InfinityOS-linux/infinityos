@@ -15,6 +15,7 @@ import {
     WackWorkspaceButton,
     QuickSettingsPowerManager
 } from './panelComponents.js';
+import {DesktopCorner} from './desktopCorner.js';
 import VibrancyManager from './vibrancyManager.js';
 import InstallerDim from './installerDim.js';
 import {SteamInput} from './steamInput.js';
@@ -51,6 +52,7 @@ export default class WackShellExtension extends Extension {
         this._activities = activities;
 
         this._logoButton = null;
+        this._desktopCorner = new DesktopCorner();
         this._workspaceButton = null;
         this._appMenuButton = null;
 
@@ -63,6 +65,7 @@ export default class WackShellExtension extends Extension {
 
 this._settings.connectObject(
     'changed::show-logo-menu', () => this._syncLogoMenu(),
+    'changed::workspace-widget-type', () => this._syncWorkspaceWidget(),
     'changed::show-workspace-widget', () => this._syncWorkspaceWidget(),
     'changed::show-app-menu', () => this._syncAppMenu(),
     'changed::show-app-menu-icon', () => this._appMenuButton?._updateAppMenuVisibility(),
@@ -220,6 +223,8 @@ this._settings.connectObject(
         if (this._heightClass)
             Main.panel.remove_style_class_name(this._heightClass);
         this._heightClass = null;
+        this._desktopCorner.destroy();
+        this._desktopCorner = null;
         this._settings.disconnectObject(this);
         this._settings = null;
 
@@ -313,6 +318,12 @@ this._settings.connectObject(
 
     _syncWorkspaceWidget() {
         const show = this._settings.get_boolean('show-workspace-widget');
+        // PanelMenu.Button chooses a real menu or a dummy at construction.
+        const logo = this._settings.get_int('workspace-widget-type') === 2;
+        if (this._workspaceButton && this._workspaceButton.hasInfinityMenu !== logo) {
+            this._workspaceButton.destroy();
+            this._workspaceButton = null;
+        }
 
         if (show) {
             if (!this._workspaceButton) {

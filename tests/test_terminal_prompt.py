@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCE = Path(os.environ.get('GHOSTTY_RESOURCES_DIR', '/usr/share/ghostty'))
 ZSH = RESOURCE / 'shell-integration/zsh'
-THEME = Path('/usr/share/oh-my-zsh/custom/themes/powerlevel10k/powerlevel10k.zsh-theme')
+THEME = ROOT / Path('root/usr/share/oh-my-zsh/custom/themes/powerlevel10k/powerlevel10k.zsh-theme')
 
 
 @unittest.skipUnless(shutil.which('zsh') and THEME.exists() and (ZSH / '.zshenv').exists(),

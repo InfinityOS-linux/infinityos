@@ -105,7 +105,7 @@ test('a selected folder yields the drop so the group can move one row and retain
     function handlers(item, method) {
         const signals = {};
         item.connectSignal = (_target, signal, callback) => { signals[signal] = callback; };
-        item[method]({add_controller() {}});
+        item[method]({add_controller() {}, add_css_class(name) { assert.equal(name, 'nodropborder'); }});
         return signals;
     }
     const local = {

@@ -6,12 +6,14 @@ import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {debug} from './utils.js';
 
 const MAX_APPS = 6;
+const CLOSE_NOW = Number.parseInt(PACKAGE_VERSION) >= 51 ? {animate: false} : false;
 const MAX_DOCUMENTS = 8;
 const BOOKMARKS_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'recently-used.xbel']);
 const OPEN_KEYS = [Clutter.KEY_Right, Clutter.KEY_Return, Clutter.KEY_KP_Enter, Clutter.KEY_space];
@@ -168,7 +170,7 @@ class RecentFlyout extends PopupMenu.PopupMenu {
 
 export const RecentItemsRow = GObject.registerClass(
 class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
-    _init(parentMenu, menuManager) {
+    _init(parentMenu, menuManager, showIcon = true) {
         // activate: false, so a click doesn't close the System Menu
         super._init({activate: false, can_focus: true, hover: true});
 
@@ -177,10 +179,12 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
         this._flyout = null;
         this._loading = null;
 
-        this.add_child(new St.Icon({
-            icon_name: 'document-open-recent-symbolic',
-            style_class: 'popup-menu-icon',
-        }));
+        if (showIcon) {
+            this.add_child(new St.Icon({
+                icon_name: 'document-open-recent-symbolic',
+                style_class: 'popup-menu-icon',
+            }));
+        }
         this.add_child(new St.Label({
             text: 'Recent Items',
             x_expand: true,
@@ -204,7 +208,7 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
 
         parentMenu.connectObject('open-state-changed', (_menu, isOpen) => {
             if (!isOpen)
-                this._flyout?.close(false);
+                this._flyout?.close(CLOSE_NOW);
         }, this);
     }
 

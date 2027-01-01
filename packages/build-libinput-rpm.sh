@@ -5,7 +5,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 output="$repo/.build/rpm-output"
 mkdir -p "$output"
 "${CONTAINER_ENGINE:-docker}" run --rm \
-  -e INFINITY_PACKAGE_RELEASE="${INFINITY_PACKAGE_RELEASE:-1}" \
+  -e INFINITY_BETA_RUN -e INFINITY_PACKAGE_RELEASE="${INFINITY_PACKAGE_RELEASE:-1}" \
   -v "$repo/packages/libinput:/source:ro" -v "$output:/output" \
   registry.fedoraproject.org/fedora:45 bash -euo pipefail -c '
     dnf -qy install dnf5-plugins fedora-gpg-keys rpm-build
@@ -23,7 +23,7 @@ mkdir -p "$output"
     cp /source/libinput-macos-touchpad-accel.patch /source/COPYING.maccurves /build/rpmbuild/SOURCES/
     grep -Eq "^%autosetup .*(-p1)" "$spec"
     sed -i -e "/^Vendor:/d" \
-      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}\nVendor: InfinityOS\nProvides: libinput-maccurves = 1\nPatch900: libinput-macos-touchpad-accel.patch\nSource900: COPYING.maccurves" \
+      -e "/^Release:/cRelease: ${release}.infinityos.${INFINITY_PACKAGE_RELEASE}${INFINITY_BETA_RUN:+.beta.1}\nVendor: InfinityOS\nProvides: libinput-maccurves = 1\nPatch900: libinput-macos-touchpad-accel.patch\nSource900: COPYING.maccurves" \
       -e "/^License:/s/$/ AND AGPL-3.0-only/" \
       -e "/^%autosetup /a cp %{SOURCE900} COPYING.maccurves" \
       -e "/^%files$/a %license COPYING.maccurves" "$spec"

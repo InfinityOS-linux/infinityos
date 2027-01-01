@@ -4,6 +4,7 @@
 import './dependencies.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 import {Button} from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -16,23 +17,49 @@ import St from 'gi://St';
 import GPaste from 'gi://GPaste?version=3';
 
 import {addGPasteFooter} from './actions.js';
-import {awaitReply, replaceCancellable} from './dependencies.js';
+import {awaitReply, daemonGone, debugFailure, logFailure, replaceCancellable} from './dependencies.js';
 import {GPasteDummyHistoryItem} from './dummyHistoryItem.js';
 import {GPasteHistorySwitcher} from './historySwitcher.js';
 import {GPasteItem} from './item.js';
+import {GPasteItemActionsItem} from './itemActions.js';
 import {GPasteSearchItem} from './searchItem.js';
 import {GPasteStateSwitch} from './stateSwitch.js';
+
+// Kept outside the indicator's method: the pending D-Bus call holds this
+// callback until its reply, and its scope carries only the weak handle.
+function onUploadDone(indicator, client, result) {
+    try {
+        client.upload_and_copy_finish(result);
+    } catch (e) {
+        // Logged whatever became of the menu; shown only while the extension
+        // is still there, like every path resuming after a call.
+        console.error(e);
+        const current = indicator.deref();
+        if (current && !current._destroyed)
+            Main.notifyError(_('Could not upload the item'), e.message);
+        return;
+    }
+
+    // Said without the address, as the graphical tool's toast is: a paste's
+    // can carry the key to it (PrivateBin puts it in the fragment), and the
+    // daemon has already put it where the user can paste it.
+    const current = indicator.deref();
+    if (current && !current._destroyed)
+        Main.notify(_('The item was uploaded, and its address copied'));
+}
 
 export const GPasteIndicator = GObject.registerClass(
 class GPasteIndicator extends Button {
     static _CONNECT_RETRIES = 3;
-    // The reconnect ladder, in seconds: 1, 2, 4, ... 64, which is a little over
-    // two minutes of trying in all. Past it the placeholder row is the way back.
-    static _RECONNECT_FIRST_DELAY = 1;
-    static _RECONNECT_LAST_DELAY = 64;
     // Rows to load before any have been laid out (and a real row height is
     // known); _maybeLoadMore() then tops the list up to fill the viewport.
     static _DEFAULT_BATCH = 20;
+    // How long a search waits for the typing to pause, in milliseconds:
+    // GtkSearchEntry's own, which the graphical tool's search uses.
+    static _SEARCH_DELAY = 150;
+    // What the search box is sized for when element-size sets no limit: the
+    // schema's default size.
+    static _UNLIMITED_ELEMENT_SIZE = 80;
 
     constructor(extension) {
         super(0.0, 'GPaste');
@@ -46,7 +73,10 @@ class GPasteIndicator extends Button {
         }));
         this.add_child(this._statusIcon);
 
-        this._settings = new GPaste.Settings();
+        // The extension's, shared with the in-shell daemon when there is one:
+        // one settings instance per process (GPasteDaemonRunner), however many
+        // times an unlock builds the indicator again.
+        this._settings = extension.settings;
         this._destroyed = false;
 
         // The rows currently materialised in the scrollable history section.
@@ -63,15 +93,22 @@ class GPasteIndicator extends Button {
         // keystroke: cancelling the others is what keeps a term the user has
         // typed past from painting the list (see replaceCancellable ()).
         this._listing = null;
+        // The first row the pass out on _listing is to rebind, and whether it
+        // is to leave the list where it was scrolled to, which the pass that
+        // gives it up takes over: see _beginPass (). null once one answered,
+        // one that failed leaving its first row to the next (_passFailed ()).
+        this._passFrom = null;
+        this._passKeepsPlace = true;
+        // The row the keyboard was on when the daemon went, handed back once
+        // the next one's rows are there: see _parkRowFocus (). -1 for none.
+        this._owedRowFocus = -1;
+        // Whether the keyboard was on anything else the daemon took out of the
+        // menu, owed to the search once it is back: see _parkMenuFocus ().
+        this._owedSearchFocus = false;
 
-        // Whether there is a daemon to talk to, and the reconnect ladder we
-        // walk while there is none.
+        // Whether there is a daemon to talk to. The client follows it while
+        // there is none (g_paste_client_follow_daemon ()).
         this._connected = false;
-        this._reconnectId = 0;
-        this._reconnectDelay = 0;
-        // Whether the ladder has been walked to its end with nothing found: the
-        // placeholder then stops saying "wait" and starts offering a retry.
-        this._reconnectSpent = false;
         this._connecting = false;
         // The backoff between connection attempts, and what resumes _connect ()
         // when a teardown cuts one short.
@@ -79,20 +116,20 @@ class GPasteIndicator extends Button {
         this._resumeConnect = null;
         // The focus grab an opening menu defers to an idle.
         this._selectSearchId = 0;
-        // The probe in flight, cancelled and replaced by the next: the ladder is
-        // the latest one's to step, an older one having been overtaken.
-        this._probe = null;
+        // The search a keystroke waits to make (_onSearchChanged ()).
+        this._searchDelayId = 0;
 
         this._dummyHistoryItem = new GPasteDummyHistoryItem();
         // Its own signal rather than 'activate', which would close the menu on
         // the row about to report what this did. Emitted only while it is saying
-        // there is no daemon, that being the one state where the row is an offer
-        // rather than a label.
+        // there is no daemon, or that the history could not be listed
+        // (showFailed ()): the two states where the row is an offer rather than
+        // a label, which _retry () tells apart.
         this._dummyHistoryItem.connect('retry', this._retry.bind(this));
         this.menu.addMenuItem(this._dummyHistoryItem);
 
         this._searchItem = new GPasteSearchItem();
-        this._searchItem.connect('text-changed', this._reloadCurrent.bind(this));
+        this._searchItem.connect('text-changed', this._onSearchChanged.bind(this));
         this._searchItem.connect('favourites-changed', this._reloadCurrent.bind(this));
 
         this._settings.connectObject(
@@ -101,12 +138,6 @@ class GPasteIndicator extends Button {
             'notify::images-preview-size', this._resetImagesPreview.bind(this),
             this);
         this._resetElementSize();
-
-        // Connected here rather than at the end of _setup (): the settings
-        // above are already connected and a reconnect may already be pending
-        // by the time _setup () gives up, and a teardown before it finishes
-        // has to take those with it too.
-        this.connect('destroy', this._onDestroy.bind(this));
 
         this._setup().catch(console.error);
     }
@@ -211,6 +242,19 @@ class GPasteIndicator extends Button {
             overlay_scrollbars: true,
         });
         this._scrollView.child = this._historySection.actor;
+
+        // One row of actions for every item row, moved under whichever asked
+        // for it rather than one built per row: the list holds as many rows as
+        // the menu is scrolled through, and only ever one of them is asked.
+        this._itemActions = new GPasteItemActionsItem(this._scrollView);
+        this._itemActions.connect('strip-rich-text', (item, uuid) => this._stripRichText(uuid));
+        this._itemActions.connect('upload', (item, uuid) => this._upload(uuid));
+        this._historySection.addMenuItem(this._itemActions);
+        this._itemActions.hide();
+        // The row they are open under: rows are recycled, so which item it
+        // shows can change under them, and rebinding it folds them (_refresh ()).
+        this._itemActionsRow = null;
+
         // Fade the history out near the top/bottom edges rather than hard-clipping
         // it against the dummy row and the footer separator.
         this._scrollView.update_fade_effect(new Clutter.Margin({top: 16, bottom: 16}));
@@ -226,6 +270,7 @@ class GPasteIndicator extends Button {
         // indicator lives on; recompute it when the monitor layout changes
         // (resolution, monitor hot-plug, panel moved to another monitor).
         Main.layoutManager.connectObject('monitors-changed', this._updateScrollHeight.bind(this), this);
+        St.ThemeContext.get_for_stage(global.stage).connectObject('notify::scale-factor', this._updateScrollHeight.bind(this), this);
 
         // "changed" fires when the content/viewport is resized (fill until the
         // viewport overflows); "notify::value" fires on scroll (load the next
@@ -239,8 +284,9 @@ class GPasteIndicator extends Button {
             'update', this._update.bind(this),
             'show-history', this._popup.bind(this),
             'tracking', this._toggle.bind(this),
-            'notify::history', this._onDaemonStateChanged.bind(this),
+            'notify::daemon-presence', this._onDaemonPresenceChanged.bind(this),
             this);
+        this._client.follow_daemon(false);
 
         // The proxy is built whether or not a daemon answered, and it follows
         // the bus name across a re-exec on its own, so this is the first place
@@ -280,8 +326,8 @@ class GPasteIndicator extends Button {
         // while it is in flight rejects the call, and a rejection out of here
         // abandons the rest of this function -- so everything that notices a
         // daemon leaving and offers a way back is connected above it, where an
-        // abandoned setup costs the indicator neither its daemon handler nor its
-        // ladder for the session.
+        // abandoned setup costs the indicator neither its daemon handler nor the
+        // client's wait for one for the session.
         if (this._connected)
             await this._reload();
     }
@@ -307,32 +353,21 @@ class GPasteIndicator extends Button {
         if (reported)
             this._onStateChanged(false);
 
-        // destroy() fires the 'destroy' signal connected in the constructor,
-        // which runs _onDestroy(); don't call it a second time here.
+        // destroy() runs _onDestroy(); don't call it a second time here.
         this.destroy();
 
         return reported;
     }
 
-    // Which history is in use is the daemon's own property, cached off the
-    // proxy, and it reads back null while there is no daemon: whether it has a
-    // value is therefore the honest answer to "is there one to ask".
-    //
-    // The bus name is not that answer. Both daemons own the name *before*
-    // building the object that serves it, so the proxy's GetAll on a new owner
-    // finds nothing at that path and leaves the cache empty; what fills it is
-    // the daemon's own PropertiesChanged a moment later. A reload driven off
-    // "g-name-owner" would run in that gap and find the very null it is meant
-    // to be past -- which is what a re-exec leaves a client sitting in.
+    // What the client says of the daemon, which reads a daemon that owns the
+    // bus name but has not built what it serves yet as starting, not there.
     _daemonReady() {
-        return !!this._client?.get_history_name();
+        return this._client?.daemon_presence === GPaste.DaemonPresence.READY;
     }
 
     // A daemon appearing or going away is a change of what the whole menu can
     // say, so it is answered here rather than by each path finding out for
-    // itself that its call went nowhere. "notify::history" carries both edges:
-    // the proxy invalidates every cached property the moment the name loses its
-    // owner, and fills them again once there is something to fill them from.
+    // itself that its call went nowhere.
     //
     // Returns whether the state actually moved, which is what _reconcileConnection()
     // asks: a caller that gave up on a daemon still sitting there has been told
@@ -351,11 +386,16 @@ class GPasteIndicator extends Button {
         return true;
     }
 
+    // Between those two edges, the daemon going from starting to absent -- a
+    // second after it left nobody owning the name, or once the client gave up
+    // on an owner that never served -- is what the placeholder row says.
+    _onDaemonPresenceChanged() {
+        if (!this._onDaemonStateChanged() && !this._connected)
+            this._updateVisibility(true);
+    }
+
     _onDaemonAppeared() {
         this._connected = true;
-        this._cancelReconnect();
-        this._reconnectDelay = 0;
-        this._reconnectSpent = false;
         // Held back for as long as there was no daemon to tell, this one having
         // come up after the extension did.
         this._onStateChanged(true);
@@ -375,6 +415,13 @@ class GPasteIndicator extends Button {
     }
 
     _onDaemonGone() {
+        const focusIndex = this._focusedRowIndex();
+        const focus = global.stage.get_key_focus();
+        // The search, its star, the tracking switch and the history switcher go
+        // with the daemon too (_updateVisibility ()), and their focus with them.
+        const menuFocus = focusIndex < 0 && focus !== null && focus !== this.menu.actor &&
+            this.menu.actor.contains(focus);
+
         this._connected = false;
         // A reply about the history that just went away must not land on the
         // rows the next daemon fills. Cancelled and no more: every path that
@@ -382,107 +429,19 @@ class GPasteIndicator extends Button {
         // installed here would be replaced before a request could go out on it.
         this._listing?.cancel();
         this._forgetHistory();
-
-        this._reconnectDelay = 0;
-        this._reconnectSpent = false;
-        this._scheduleReconnect();
-    }
-
-    // The daemon is bus-activatable, so an ordinary method call is what brings
-    // it back -- which is exactly what _fetchAvailable ()'s cached-name guard
-    // exists to avoid doing by accident, and what this one is for.
-    //
-    // @activate: whether asking may be what starts a daemon. Only the user gets
-    // to say so, by activating the placeholder row: a ladder that activated on
-    // its own would put back the daemon they had just stopped, within a second
-    // of their stopping it, with no way to suppress it short of turning the
-    // extension off. So a scheduled probe waits for the name to have an owner
-    // and only then asks -- which is the gap it exists for anyway, a daemon
-    // owning the name before it exports anything.
-    //
-    // The reply is not the answer, and a failure is not one either: a daemon
-    // that has just been activated owns the name before it exports anything, so
-    // the call that started it is as likely as not to come back "object does not
-    // exist". What says it worked is _onDaemonStateChanged () firing.
-    async _probeDaemon(activate = false) {
-        if (this._destroyed || !this._client || this._connected)
-            return;
-
-        if (!activate && !this._client.get_name_owner()) {
-            this._scheduleReconnect();
-            return;
-        }
-
-        // Only the latest probe's reply is worth anything: a retry landing while
-        // a scheduled one is still awaiting its call restarts the ladder, and the
-        // overtaken probe stepping it on its way out would walk it twice per
-        // click -- spending it well before the two minutes it is meant to cover.
-        const cancellable = this._probe = replaceCancellable(this._probe);
-
-        try {
-            await this._client.get_history_size(cancellable);
-        } catch {
-            // Nothing to report: a probe that got nowhere is what the next rung
-            // is for, and the last rung leaves the placeholder row to be asked
-            // again. A cancelled probe lands here as well, and the check below
-            // is what keeps that one out of the ladder.
-        }
-
-        // A daemon that did come up announced itself, which cancelled what is
-        // scheduled here; one that did not leaves the ladder to carry on --
-        // unless a newer probe has taken it over, which owns what happens next.
-        // Asked of the cancellable this probe went out on, a cancel not
-        // unqueueing a reply already on its way.
-        if (this._destroyed || this._connected || cancellable.is_cancelled())
-            return;
-
-        this._scheduleReconnect();
-        // And the row says which of "starting" and "not running" is true now, a
-        // retry having left it saying neither.
-        this._updateVisibility(true);
-    }
-
-    // Back off between tries so a session with no daemon to activate is not
-    // polled forever, and stop once the ladder is walked: two minutes is long
-    // enough for a re-exec, an upgrade or a manual restart, and past that
-    // retrying is the user's call.
-    _scheduleReconnect() {
-        this._cancelReconnect();
-
-        const delay = this._reconnectDelay
-            ? this._reconnectDelay * 2
-            : GPasteIndicator._RECONNECT_FIRST_DELAY;
-
-        if (delay > GPasteIndicator._RECONNECT_LAST_DELAY) {
-            // Nothing is coming to fix this on its own, so the placeholder stops
-            // saying "starting" and becomes the way back -- including for a
-            // daemon that owns the bus name and never answered, which is what
-            // "Loading…" was waiting on and has now waited out.
-            this._reconnectSpent = true;
-            this._updateVisibility(true);
-            return;
-        }
-
-        this._reconnectDelay = delay;
-        this._reconnectId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delay, () => {
-            this._reconnectId = 0;
-            this._probeDaemon().catch(console.error);
-            return GLib.SOURCE_REMOVE;
-        });
-        GLib.Source.set_name_by_id(this._reconnectId, '[GPaste] daemon reconnect');
-    }
-
-    _cancelReconnect() {
-        if (this._reconnectId) {
-            GLib.Source.remove(this._reconnectId);
-            this._reconnectId = 0;
-        }
+        this._parkRowFocus(focusIndex);
+        if (menuFocus)
+            this._parkMenuFocus();
     }
 
     // The placeholder row was activated: try again now -- asking for a daemon
     // rather than waiting for one, since this is the user asking -- and start
-    // the ladder over from its first rung rather than from where it left off.
+    // the client's wait over.
     _retry() {
+        // Neither guard here is one a row alone can reach -- the placeholder goes
+        // with the menu, and shows Loading, insensitive, while _connecting --
+        // which is why no test sees one missing: they keep a stray call
+        // harmless.
         if (this._destroyed)
             return;
 
@@ -491,16 +450,19 @@ class GPasteIndicator extends Button {
         if (this._connecting)
             return;
 
-        this._reconnectDelay = 0;
-        this._reconnectSpent = false;
-        this._cancelReconnect();
-
         // The menu stays open on activation, so this is the row the user is
         // still looking at: it says the offer was taken before anything goes out
         // on the bus, and whoever answers paints the outcome over it. It also
         // stops being an offer while that is in flight, a second click having
         // nothing to add to the first.
         this._dummyHistoryItem.showLoading();
+
+        // A daemon there whose listing failed (_reconcileConnection ()): asked
+        // again.
+        if (this._connected) {
+            this._reloadCurrent();
+            return;
+        }
 
         // Running out of connect retries leaves no proxy at all, so there is
         // nothing to probe with, and the row would be an offer that does
@@ -511,7 +473,7 @@ class GPasteIndicator extends Button {
             return;
         }
 
-        this._probeDaemon(true).catch(console.error);
+        this._client.retry_daemon();
     }
 
     _onIndexKeyPress() {
@@ -567,7 +529,8 @@ class GPasteIndicator extends Button {
 
     _resetElementSize() {
         const size = this._settings.get_element_size();
-        this._searchItem.resetSize(size / 2 + 3);
+        // 0 is no limit on the rows, not a three-character search box.
+        this._searchItem.resetSize((size || GPasteIndicator._UNLIMITED_ELEMENT_SIZE) / 2 + 3);
         this._history.forEach(i => {
             i.setTextSize(size);
         });
@@ -596,14 +559,177 @@ class GPasteIndicator extends Button {
         // arrow-key navigation never lands on a row clipped outside the
         // viewport (and so Up from the actions reveals the last row).
         item.connect('key-focus-in', () => ensureActorVisibleInScrollView(this._scrollView, item));
+        item.connect('actions', (row, shown, fromKeyboard) => this._toggleItemActions(row, shown, fromKeyboard));
+        // Appended at the end, which leaves open actions under their row.
         this._historySection.addMenuItem(item);
         this._history.push(item);
         return item;
     }
 
     _clearRows() {
+        // Before the rows go, and without handing the focus back: the row it
+        // would go to is among them (see _hideItemActions ()).
+        this._hideItemActions(false);
         this._history.forEach(i => i.destroy());
         this._history = [];
+    }
+
+    // As the history switcher's _toggleActions () does its rows'.
+    _toggleItemActions(row, uuid, fromKeyboard) {
+        if (this._itemActions.visible && this._itemActionsRow === row) {
+            this._hideItemActions();
+            return;
+        }
+
+        const index = this._history.indexOf(row);
+
+        if (index < 0)
+            return;
+
+        this._itemActionsRow = row;
+        this._itemActions.reset(uuid);
+        this._historySection.moveMenuItem(this._itemActions, index + 1);
+        this._itemActions.show();
+        // The list is scrolled, and the row that asked may be the last one in
+        // view: the actions would otherwise open below the viewport.
+        ensureActorVisibleInScrollView(this._scrollView, this._itemActions);
+
+        if (fromKeyboard)
+            this._itemActions.focus();
+    }
+
+    // As the history switcher's _hideActions() says: the keyboard goes back to
+    // the row the actions were for. _refresh() and _rebuild() pick a surviving
+    // focus target after changing the rows. Reached from teardown as well,
+    // which may come before _setup () has built any of this.
+    _hideItemActions(refocus = true) {
+        if (!this._itemActions)
+            return;
+
+        const focus = global.stage.get_key_focus();
+
+        if (refocus && focus !== null && this._itemActions.contains(focus))
+            this._itemActionsRow?.grab_key_focus();
+
+        this._itemActions.hide();
+        this._itemActions.reset();
+        this._itemActionsRow = null;
+    }
+
+    // Whether @focus is where the focus a row is owed waits: the menu's actor,
+    // or the placeholder row, which the Shell hands the focus of a menu with no
+    // active item to once it turns sensitive (popupMenu.js, notify::sensitive)
+    // -- after the grace second, when the presence reads absent.
+    _holdsOwedFocus(focus) {
+        return (this._owedRowFocus >= 0 || this._owedSearchFocus) &&
+            (focus === this.menu.actor || focus === this._dummyHistoryItem);
+    }
+
+    // Which row the keyboard is on, the actions under one counting as that
+    // row, and its pin and delete buttons too: -1 for none. Where the focus a
+    // row is owed waits counts as that row.
+    _focusedRowIndex() {
+        const focus = global.stage.get_key_focus();
+
+        if (focus === null || focus === global.stage)
+            return -1;
+        if (focus === this.menu.actor || this._holdsOwedFocus(focus))
+            return this._owedRowFocus;
+        if (this._itemActions.contains(focus))
+            return this._history.indexOf(this._itemActionsRow);
+
+        return this._history.findIndex(row => row === focus || row.contains(focus));
+    }
+
+    // After a pass that may have dropped the row @index was the keyboard on,
+    // or hidden the actions under it: the focus goes to the nearest row left,
+    // or the history switcher when none is -- but only if it was lost, Clutter
+    // handing a destroyed or hidden actor's focus to the stage.
+    _restoreRowFocus(index) {
+        const focus = global.stage.get_key_focus();
+        const parked = this._holdsOwedFocus(focus);
+
+        if (index < 0 || (focus !== null && focus !== global.stage && !parked))
+            return;
+
+        // A focus owed across a daemon's absence waits for rows to give it to:
+        // the first answer of the next daemon can be an empty one, its history
+        // still loading, and the history switcher is not where it was.
+        if (parked && this._history.length === 0)
+            return;
+
+        this._owedRowFocus = -1;
+        (this._history[Math.min(index, this._history.length - 1)] ?? this._historySwitcher).grab_key_focus();
+    }
+
+    // The rows go with the daemon, and the switch, the history switcher and
+    // the search with them, which leaves nothing in the menu to take a focus
+    // that was on a row: Clutter would hand it to the stage, and the keyboard
+    // would reach nothing until the menu reopened. So the menu itself holds
+    // it, and the row is owed it back once the next daemon's rows are there
+    // (_rebuild ()) -- however briefly the daemon was away, a handoff to
+    // another being one such spell. The graphical tool's list does the same
+    // (g_paste_ui_history_clear_display ()).
+    _parkRowFocus(index) {
+        const focus = global.stage.get_key_focus();
+
+        if (index < 0 || (focus !== null && focus !== global.stage))
+            return;
+
+        this._owedRowFocus = index;
+        this.menu.actor.grab_key_focus();
+    }
+
+    // As _parkRowFocus () for a focus that was on anything else in the menu
+    // the daemon took away: held by the menu, and owed to the search once the
+    // daemon is back (_restoreSearchFocus ()).
+    _parkMenuFocus() {
+        const focus = global.stage.get_key_focus();
+
+        if (focus !== null && focus !== global.stage)
+            return;
+
+        this._owedSearchFocus = true;
+        this.menu.actor.grab_key_focus();
+    }
+
+    // As _restoreRowFocus () for that focus: the search's, or the history
+    // switcher's when the history is empty, the search hidden with it.
+    _restoreSearchFocus() {
+        if (!this._owedSearchFocus)
+            return;
+
+        const parked = this._holdsOwedFocus(global.stage.get_key_focus());
+
+        // As in _restoreRowFocus ().
+        if (parked && this._history.length === 0)
+            return;
+
+        this._owedSearchFocus = false;
+        if (!parked)
+            return;
+
+        if (this._searchItem.visible)
+            this._searchItem.grabFocus();
+        else
+            this._historySwitcher.grab_key_focus();
+    }
+
+    _stripRichText(uuid) {
+        this._hideItemActions();
+        this._client.strip_rich_text(uuid, null, logFailure('strip_rich_text_finish'));
+    }
+
+    // Uploaded, and the address put where the user can paste it, daemon-side
+    // (UploadAndCopy's doc in the D-Bus XML says why there): the address
+    // arrives in the list as an item of its own, through the update the daemon
+    // raises for it, unless the history refused it. This only tells the user
+    // how it went.
+    _upload(uuid) {
+        this._hideItemActions();
+        // An upload may outlive a destroyed indicator until the D-Bus call's
+        // ten-minute deadline; its callback only needs the indicator to notify.
+        this._client.upload_and_copy(uuid, null, onUploadDone.bind(null, new WeakRef(this)));
     }
 
     _scrollToTop() {
@@ -683,11 +809,11 @@ class GPasteIndicator extends Button {
     //
     // Returns whether the caller may carry on.
     async _fetchAvailable(cancellable) {
-        // Sizing asks about the current history, whichever that is. Its name is
-        // only read here to tell a live daemon from one off the bus: the
-        // property's cache is empty while there is none, and there is nothing
-        // to size then.
-        if (!this._client.get_history_name())
+        // Sizing asks about the current history, whichever that is, of a
+        // daemon that is there: the presence says so, not the history the
+        // proxy has cached, which mid-handoff is still the old daemon's -- the
+        // one the call would reach.
+        if (!this._daemonReady())
             return false;
 
         let wanted, available;
@@ -699,7 +825,9 @@ class GPasteIndicator extends Button {
         try {
             [wanted, available] = await awaitReply(cancellable, this._client.get_history_size(cancellable));
         } catch (e) {
-            console.error(e);
+            // Its daemon gone, the presence says so next: no failure to log.
+            if (!daemonGone(e))
+                console.error(e);
             return false;
         }
 
@@ -714,16 +842,41 @@ class GPasteIndicator extends Button {
         if (!this._client)
             return;
 
-        const cancellable = this._listing = replaceCancellable(this._listing);
+        const [cancellable] = this._beginPass(0, false);
+        const filtered = this._filteredUuids;
 
         this._filteredUuids = [];
 
         if (!await this._fetchAvailable(cancellable)) {
-            this._reconcileConnection(cancellable);
+            // Rows bound to a filtered answer, in a list the cleared search or
+            // filter now counts unfiltered: kept, lazy loading would append
+            // history rows after them, and an update at a position would re-read
+            // whichever stood there. Gone, the placeholder says why.
+            if (filtered.length > 0 && !cancellable.is_cancelled())
+                this._clearRows();
+            this._passFailed(cancellable);
             return;
         }
 
+        // The entry may have taken a search since: typing over its whole text
+        // empties it first, which lists the history at once, and only then
+        // arms the search's delay (_onSearchChanged ()). The rows wait for that
+        // search, which rebinds every one of them, rather than be rebuilt for a
+        // filtered list this answer has nothing of -- blanked until it lands.
+        if (this._isFiltered())
+            return;
+
+        this._passFrom = null;
         this._rebuild(this._available === 0);
+    }
+
+    // A pass that failed leaves the next one its first row -- the rows it never
+    // rebound still need rebinding -- but not its place: a failed reload's,
+    // inherited, would send an update's refresh back to the top of the list.
+    _passFailed(cancellable) {
+        if (!cancellable.is_cancelled())
+            this._passKeepsPlace = true;
+        this._reconcileConnection(cancellable);
     }
 
     // A fetch gives up when there is no daemon left to ask, and nothing on that
@@ -731,70 +884,89 @@ class GPasteIndicator extends Button {
     // it is not reached, so the rows and the placeholder would go on describing
     // a daemon that has gone -- or, for a reload that ran right after one came
     // back, one that is here. So the state is reconciled instead, which is the
-    // same question "notify::history" answers and lands in the same place. A
-    // newer reload owns it once it has cancelled @cancellable.
+    // same question "notify::daemon-presence" answers and lands in the same
+    // place. A newer reload owns it once it has cancelled @cancellable.
     //
     // Guarded like every other path resuming after an await: the indicator may
     // have been destroyed while the call was out, and _onDaemonGone() would then
-    // paint destroyed actors and schedule a reconnect nothing is left to cancel.
+    // paint destroyed actors.
     _reconcileConnection(cancellable) {
         if (this._destroyed || cancellable.is_cancelled())
             return;
 
         // A daemon that has gone is a change of state, and _onDaemonStateChanged()
         // repaints the whole menu for it. One that is still there and simply did
-        // not answer is not a change of anything: giving up covers a call that
-        // *failed* as much as one with nothing to ask, and the rows would go on
-        // showing a history this pass could not size. So they go instead, and the
-        // menu says only what it knows -- the next menu opening, update or
-        // keystroke asks again.
-        if (this._onDaemonStateChanged())
+        // not answer is not a change of anything -- nor is one whose call failed
+        // because it was leaving, before the presence says so: the rows a failed
+        // call could not refresh stay as they are, as the graphical tool's do,
+        // and where there are none the placeholder says the history could not
+        // be listed and offers to try again (_retry ()), the search staying for
+        // a keystroke to ask again too.
+        if (this._onDaemonStateChanged() || this._history.length > 0)
             return;
 
-        this._forgetHistory();
+        // The controls a daemon there offers -- the search, the tracking
+        // switch, the history switcher -- only a pass that answered shows
+        // otherwise, and this one may be the first since the daemon turned up.
+        this._updateVisibility(false);
+        this._dummyHistoryItem.showFailed();
     }
 
     // A search asks the daemon to match; the favourites filter asks it for the
     // pinned items; with both on, only the matches are left to sift, and those
     // are the narrow set already.
-    async _runFilter() {
+    // @keepPlace for one an update re-runs, the list staying where it was
+    // scrolled to rather than going back to its top (_rebuild ()).
+    async _runFilter(keepPlace = false) {
         if (!this._client)
             return;
 
-        const cancellable = this._listing = replaceCancellable(this._listing);
-        const search = this._searchItem.text.toLowerCase();
+        const [cancellable, , keptPlace] = this._beginPass(0, keepPlace);
         let wanted, items;
 
-        // A daemon that has gone fails the match rather than answering an empty
-        // one, and nothing further down repaints the menu: reconciled here as a
-        // fetch that gave up is, so a filtered list does not go on showing rows
-        // for a history nobody can reach.
+        // As typed, the daemon matching whatever the case. A daemon that has
+        // gone fails the match rather than answering an empty one, and nothing
+        // further down repaints the menu: reconciled here as a fetch that gave
+        // up is, so a filtered list does not go on showing rows for a history
+        // nobody can reach.
         try {
             [wanted, items] = await awaitReply(cancellable, this._hasSearch()
-                ? this._client.search(search, cancellable)
+                ? this._client.search_text(this._searchItem.text, cancellable)
                 : this._client.get_favourites(cancellable));
         } catch (e) {
-            console.error(e);
-            this._reconcileConnection(cancellable);
+            // As in _fetchAvailable ().
+            if (!daemonGone(e))
+                console.error(e);
+            this._passFailed(cancellable);
             return;
         }
 
         if (!wanted || !this._client)
             return;
 
+        this._passFrom = null;
         this._filteredUuids = items
             .filter(item => !this._hasSearch() || !this._searchItem.favourites || item.is_favourite())
             .map(item => item.get_uuid());
-        this._rebuild(this._filteredUuids.length === 0);
+        this._rebuild(this._filteredUuids.length === 0, keptPlace);
     }
 
     // Reconcile the materialised rows with the current content (history or
     // search results) in place rather than tearing them all down: update the
     // rows we keep, drop any surplus, create any shortfall, then scroll back to
-    // the top. Reusing the actors avoids the flicker (and focus loss) of
-    // rebuilding the whole list on every search keystroke and when entering or
-    // leaving search. Shared by the full reload and the search paths.
-    _rebuild(empty) {
+    // the top unless @keepPlace. Reusing the actors avoids the flicker (and
+    // focus loss) of rebuilding the whole list on every search keystroke and
+    // when entering or leaving search. Shared by the full reload and the
+    // search paths.
+    _rebuild(empty, keepPlace = false) {
+        // The rows are about to be rebound, dropped and added: which of them
+        // shows the item the actions are open for is not known again until
+        // those rebindings land, and the list has moved under whoever opened
+        // them anyway.
+        const focusIndex = this._focusedRowIndex();
+
+        this._hideItemActions(false);
+
         // Hold off lazy loading while the row count (and thus the scroll
         // adjustment) is in flux, so a re-entrant _maybeLoadMore() can't fire.
         this._loading = true;
@@ -814,9 +986,9 @@ class GPasteIndicator extends Button {
 
             for (let i = 0; i < this._history.length; ++i) {
                 if (filtered)
-                    this._history[i].setUuid(this._filteredUuids[i]).catch(console.error);
+                    this._history[i].setUuid(this._filteredUuids[i]).catch(debugFailure);
                 else
-                    this._history[i].setIndex(i).catch(console.error);
+                    this._history[i].setIndex(i).catch(debugFailure);
             }
 
             for (let i = this._history.length; i < target; ++i)
@@ -826,7 +998,46 @@ class GPasteIndicator extends Button {
         }
 
         this._updateVisibility(empty);
-        this._scrollToTop();
+        // A new list starts at its top; one an update re-listed stays where it
+        // was, the keyboard on the same slot: scrolled back up, a row it went on
+        // to would be out of view, and a second Delete would delete an item the
+        // user cannot see.
+        if (!keepPlace)
+            this._scrollToTop();
+        this._restoreRowFocus(focusIndex);
+        this._restoreSearchFocus();
+
+        const focused = this._history[this._focusedRowIndex()];
+
+        if (keepPlace && focused)
+            ensureActorVisibleInScrollView(this._scrollView, focused);
+    }
+
+    _cancelSearchDelay() {
+        if (this._searchDelayId) {
+            GLib.Source.remove(this._searchDelayId);
+            this._searchDelayId = 0;
+        }
+    }
+
+    // A search waits for the typing to pause, as GtkSearchEntry's own delay has
+    // the graphical tool's: cancelling the one before only drops its reply,
+    // D-Bus having no way to call off a method already sent, so without it the
+    // daemon would match the whole history once per character. An emptied
+    // entry lists the history at once.
+    _onSearchChanged() {
+        this._cancelSearchDelay();
+
+        if (!this._hasSearch()) {
+            this._reloadCurrent();
+            return;
+        }
+
+        this._searchDelayId = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, GPasteIndicator._SEARCH_DELAY, () => {
+            this._searchDelayId = 0;
+            this._reloadCurrent();
+        });
+        GLib.Source.set_name_by_id(this._searchDelayId, '[GPaste] search delay');
     }
 
     _reloadCurrent() {
@@ -847,30 +1058,84 @@ class GPasteIndicator extends Button {
     // than tearing them all down and rebuilding: drop the rows past the new
     // size, re-fetch the content of those at and after @from (their items
     // shifted), then top up if the viewport gained room.
-    async _refresh(from) {
+    async _refresh(refreshFrom) {
         if (!this._client)
             return;
 
-        const cancellable = this._listing = replaceCancellable(this._listing);
+        const [cancellable, from, keepPlace] = this._beginPass(refreshFrom, true);
 
         if (!await this._fetchAvailable(cancellable)) {
-            this._reconcileConnection(cancellable);
+            this._passFailed(cancellable);
             return;
         }
 
+        this._passFrom = null;
+
         const available = this._available;
+
+        // The rows from @from on are about to show other items, and those past
+        // the new size to go: actions open under one of them would be under a
+        // row that no longer shows what they act on.
+        const focusIndex = this._focusedRowIndex();
+
+        if (this._history.indexOf(this._itemActionsRow) >= from)
+            this._hideItemActions(false);
 
         while (this._history.length > available)
             this._history.pop().destroy();
 
         for (let i = from; i < this._history.length; ++i)
-            this._history[i].setIndex(i).catch(console.error);
+            this._history[i].setIndex(i).catch(debugFailure);
 
         this._updateVisibility(available === 0);
-        this._maybeLoadMore();
+        if (!keepPlace)
+            this._scrollToTop();
+
+        // A list with no row lays out at no height, which _maybeLoadMore ()
+        // takes for one not allocated yet: its rows are made outright, as
+        // _rebuild () makes them.
+        if (this._history.length === 0 && available > 0)
+            this._loadMore();
+        else
+            this._maybeLoadMore();
+
+        // Once the rows are there: a focus owed across a daemon's absence goes
+        // to one of them, or the search, as _rebuild () pays it.
+        this._restoreRowFocus(focusIndex);
+        this._restoreSearchFocus();
+    }
+
+    // Every pass repopulating the list goes out on _listing, giving up the one
+    // before -- whose reply, dropped, then never rebinds the rows it was to,
+    // from its own @from on, nor scrolls back to the top a new list starts at.
+    // So the pass that gives it up rebinds from the earlier of the two -- a
+    // refresh superseding a reload or a filter, which rebind every row, from
+    // the first -- and leaves the list where it was only if both were to: an
+    // update's re-run superseding a new search, or a refresh an emptied one,
+    // would otherwise show the new list at the old one's offset. Returns the
+    // cancellable, that row and whether the list keeps its place.
+    _beginPass(from, keepPlace) {
+        if (this._passFrom !== null) {
+            from = Math.min(from, this._passFrom);
+            keepPlace &&= this._passKeepsPlace;
+        }
+
+        this._passFrom = from;
+        this._passKeepsPlace = keepPlace;
+        this._listing = replaceCancellable(this._listing);
+
+        return [this._listing, from, keepPlace];
     }
 
     _update(client, action, target, uuid, position) {
+        // Nothing to apply an update to while the daemon is away, the rows
+        // having gone with it, and the next one is listed afresh. The client
+        // forwards no update from a daemon that has lost the name
+        // (g_paste_client_g_signal ()), so this keeps one rule -- a daemon to
+        // ask is the presence being ready -- rather than leaning on that.
+        if (!this._connected)
+            return;
+
         // A filtered list maps its rows to uuids rather than to history
         // positions, so a position says nothing to it. One item changing in
         // place is still worth catching by uuid; anything else means re-running
@@ -888,7 +1153,7 @@ class GPasteIndicator extends Button {
                 }
             }
 
-            this._runFilter().catch(console.error);
+            this._runFilter(true).catch(console.error);
             return;
         }
 
@@ -911,8 +1176,9 @@ class GPasteIndicator extends Button {
 
     _updateVisibility(empty) {
         // The tracking switch acts on a daemon: offered with none there it
-        // would either fail unreported or quietly start one behind the ladder's
-        // back, showing the state the user just set either way.
+        // would either fail unreported or quietly start the one the client
+        // waits for without calling, showing the state the user just set
+        // either way.
         if (this._switch)
             this._switch.visible = this._connected;
 
@@ -923,17 +1189,13 @@ class GPasteIndicator extends Button {
             this._historySwitcher.visible = this._connected;
 
         if (!this._connected) {
-            // A daemon that owns the bus name but has not answered yet is
-            // starting, not missing: it owns the name before it exports
-            // anything, and a migration or passphrase dialog can hold it there
-            // for as long as the user takes to answer. A _connect () still
-            // retrying is that same state with nothing to ask it of -- there is
-            // no proxy yet, so no name to have an owner -- and a row offering a
-            // retry there is one _retry () refuses, the connection in flight
-            // owning the rebuild. Both hold until the ladder runs out: one that
-            // never answers is not starting any more, and a row that only ever
-            // says "Loading…" is not reactive and offers no way out of it.
-            if ((this._connecting || this._client?.get_name_owner()) && !this._reconnectSpent)
+            // A _connect () still retrying is a daemon starting with nothing to
+            // ask it of -- there is no proxy yet -- and a row offering a retry
+            // there is one _retry () refuses, the connection in flight owning
+            // the rebuild. A row that only ever says "Loading…" is not reactive
+            // and offers no way out, which is why the client stops reporting a
+            // daemon that never serves as starting once its wait gives up.
+            if (this._connecting || this._client?.daemon_presence === GPaste.DaemonPresence.STARTING)
                 this._dummyHistoryItem.showLoading();
             else
                 this._dummyHistoryItem.showDisconnected();
@@ -973,18 +1235,20 @@ class GPasteIndicator extends Button {
     // Reported only while there is a daemon to report it to. The proxy is built
     // with G_DBUS_PROXY_FLAGS_NONE, so this is an ordinary call on an
     // activatable service: made with none there it would start the very daemon
-    // the ladder refuses to start on its own, within a second of the user
+    // the client's wait refuses to start on its own, within a second of the user
     // stopping it and with nothing they could do about it short of turning the
     // extension off.
     _onStateChanged(state) {
         if (this._client && this._connected)
-            this._client.report_extension_state(state, null, null);
+            this._client.report_extension_state(state, null, logFailure('report_extension_state_finish'));
     }
 
     _onOpenStateChanged(menu, state) {
         // Whatever the last change scheduled was for a menu in the state it has
-        // just left.
+        // just left: a search typed just before closing is not run on the
+        // closed menu, and the next opening lists afresh anyway.
         this._cancelSelectSearch();
+        this._cancelSearchDelay();
 
         if (state) {
             // The menu opens on the history, so both filters go; reset() drops
@@ -1006,6 +1270,13 @@ class GPasteIndicator extends Button {
             // Never reopen expanded: the menu opens on the history it is already
             // in, and the chooser is a detour from that.
             this._historySwitcher?.collapse();
+            // Nor reopen on the actions of a row: the focus is the menu's own
+            // to hand back here, so they are folded without taking it.
+            this._hideItemActions(false);
+            // The focus goes with the menu, and a row owed it is not owed it
+            // on the next opening, nor is the search.
+            this._owedRowFocus = -1;
+            this._owedSearchFocus = false;
         }
         super._onOpenStateChanged(menu, state);
     }
@@ -1073,32 +1344,48 @@ class GPasteIndicator extends Button {
         // not always the primary one.
         const monitor = Main.layoutManager.findIndexForActor(this);
         const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor);
+        // The work area is in physical pixels, and St scales a stylesheet's by
+        // the UI scale factor: divided out, as PanelMenu's own max-height is.
+        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
 
-        this._scrollView.style = `max-height: ${Math.floor(workArea.height * 0.6)}px`;
+        this._scrollView.style = `max-height: ${Math.floor(workArea.height * 0.6 / scaleFactor)}px`;
     }
 
+    // An override of PanelMenu's own, which its constructor connects to
+    // 'destroy' before ours has run a line: a teardown before _setup () has
+    // finished, settings connected and a reconnect perhaps pending, reaches it
+    // all the same. Chained up last, since that is what destroys the menu the
+    // rows are in.
     _onDestroy() {
         // Set here and not only in shutdown (): the actor can be destroyed by
-        // other routes, and a _probeDaemon () suspended on its call would
-        // otherwise resume past this and schedule a reconnect nothing is left to
-        // cancel.
+        // other routes, and a _setup () suspended on its connection would
+        // otherwise resume past this and build its menu into an actor that has
+        // gone.
         this._destroyed = true;
         // And the reads still out go with it: nothing is left to show them, and
         // what awaits them stops at the reply rather than reaching for a menu
-        // that has gone.
+        // that has gone. Both this and the select-search idle below are
+        // doubled -- by _reconcileConnection ()'s _destroyed check, and by the
+        // menu's own close on destroy (_onOpenStateChanged ()) -- which is why
+        // no test sees either missing alone.
         this._listing?.cancel();
-        this._probe?.cancel();
-        this._cancelReconnect();
         this._cancelConnectRetry();
         this._cancelSelectSearch();
+        this._cancelSearchDelay();
         Main.layoutManager.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._settings.disconnectObject(this);
+        // Disconnect before PanelMenu destroys the adjustment with its menu.
+        this._scrollView?.vadjustment.disconnectObject(this);
         this._clearRows();
-
-        if (!this._client)
-            return;
-
-        this._client.disconnectObject(this);
+        // The history switcher holds the client too, and a GC may hold it for
+        // longer still: its wait is ours to stop. Once our handlers are off
+        // it, since stopping moves the presence, and the notify would land on
+        // an indicator whose actors are going.
+        this._client?.disconnectObject(this);
+        this._client?.unfollow_daemon();
         this._client = null;
+
+        super._onDestroy();
     }
 });

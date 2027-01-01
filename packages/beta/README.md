@@ -35,3 +35,11 @@ Promotion to `stable` in a later run supersedes the older beta releases, replace
 the regular Settings packages and leaves a signed beta index available.
 The publisher rejects missing architectures, mixed runs, incorrectly marked
 HDR packages and beta releases in the normal input.
+
+## Component updates on the beta branch
+
+The RPM workflow on main uses `BETA_COMPONENT_REVISION` to select a reviewed beta commit. Leave it empty after promotion. An empty pin keeps the signed beta repository available without rebuilding or republishing the last component preview. Normal stable updates continue to reach users who keep Beta Updates enabled.
+
+For a new preview, start from current main, set the pin on main to the reviewed beta commit and verify the component jobs on both architectures. The builds run separately from signing. The publisher checks the package names, architectures, vendor and run numbers. Updating the beta branch alone does not publish.
+
+To promote, merge the tested sources, clear the pin and verify that each stable RPM sorts above its last beta build. In particular Gamescope and Sushi need a higher release prefix when dropping the beta suffix. Keep Setup and the Droidloom presenter on matching releases.

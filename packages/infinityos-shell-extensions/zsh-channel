@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# Image 2.1 installed an unowned system loader. Redirect only that exact file.
+# User dotfiles, locally edited loaders and the original theme stay untouched.
+set -eu
+cd /usr/share/oh-my-zsh || exit 0
+loader=oh-my-zsh.sh
+backup=.infinityos-2.1-loader
+entry=/usr/share/infinityos/zsh-runtime/entry.zsh
+stock=c2cf03254924309b0bd6366346f4edbb957dc036ec7cb5205d81a810a769c865
+case "$1" in
+    enable)
+        [[ -f $loader && ! -L $loader && -f $entry && ! -e $backup ]] || exit 0
+        [[ $(sha256sum "$loader") == "$stock  $loader" ]] || exit 0
+        ln "$loader" "$backup"
+        ln -s "$entry" "$backup.next"
+        mv -Tf "$backup.next" "$loader"
+        ;;
+    restore)
+        [[ $(readlink "$loader") == "$entry" && -f $backup ]] || exit 0
+        mv -Tf "$backup" "$loader"
+        ;;
+esac

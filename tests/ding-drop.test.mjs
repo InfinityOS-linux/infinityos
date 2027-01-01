@@ -43,7 +43,7 @@ test('desktop requests a copy for a Firefox URI list and a move for a file manag
         coordinatesLocalToGlobal: (x, y) => [x, y],
         _desktopManager: {onDragMotion() {}},
     };
-    DesktopGrid.prototype.setDropDestination.call(grid, {add_controller() {}});
+    DesktopGrid.prototype.setDropDestination.call(grid, {add_controller() {}, add_css_class(name) { assert.equal(name, 'nodropborder'); }});
 
     for (const [mime, expected] of [
         [formats.URI_LIST, DragAction.COPY], [formats.PNG, DragAction.COPY],

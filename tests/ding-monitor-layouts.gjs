@@ -9,7 +9,7 @@ const {FileItem} = await import(GLib.filename_to_uri(`${appPath}/fileItem.js`, n
 const Layouts = await import(GLib.filename_to_uri(`${appPath}/monitorLayouts.js`, null));
 const laptop = {x: 0, y: 0, width: 800, height: 600, scaleFactor: 1};
 const external = {...laptop, x: 800};
-const manager = {_iconLayoutKey: Layouts.layoutKey([laptop, external])};
+const manager = {getPrimaryMonitor: () => laptop, _iconLayoutKey: Layouts.layoutKey([laptop, external])};
 const directory = GLib.dir_make_tmp('infinity-ding-metadata-XXXXXX');
 const file = Gio.File.new_for_path(`${directory}/icon.txt`);
 GLib.file_set_contents(file.get_path(), 'desktop contents remain unchanged\n');

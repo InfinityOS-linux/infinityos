@@ -22,8 +22,6 @@ COMPONENTS = (
         'sushi', 'infinityos-droidloom-presenter', 'libinput', 'libinput-utils', 'libinput-devel', 'libinput-test')}
     | {(name, 'src') for name in ('gamescope', 'sushi', 'infinityos-droidloom-presenter', 'libinput')}
     | {('gamescope', 'x86_64')})
-# Sushi returns to Fedora. The stable Gamescope job ships only its binary.
-EXTERNAL = {('sushi', arch) for arch in (*ARCHES, 'src')} | {('gamescope', 'src')}
 
 
 def metadata(file):
@@ -68,7 +66,11 @@ def route(stable, hdr, beta, channel):
         seen.add(key)
         if run and (key not in COMPONENTS or not release.endswith(f'.infinityos.{run}.beta.1')):
             raise ValueError(f'Unexpected component or build number {file.name}')
-        if key not in existing and not (run and key in EXTERNAL):
+        if not run and 'BETA_COMPONENT_RUN' in os.environ:
+            patch = Path(__file__).resolve().parents[1] / 'beta' / f'{key[0]}.patch'
+            if key[1] != 'noarch' or not patch.is_file():
+                raise ValueError(f'Unpinned component in beta output {file.name}')
+        if key not in existing:
             raise ValueError(f'Unexpected beta artifact or missing stable equivalent {file.name}')
     if run and seen != COMPONENTS:
         raise ValueError(f'Missing beta components {COMPONENTS - seen}')

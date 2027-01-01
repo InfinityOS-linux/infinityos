@@ -1,5 +1,5 @@
 Name:           infinityos-fluxcast
-Version:        0.3.2
+Version:        0.3.3
 Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Wireless display casting for Infinity OS
 License:        GPL-3.0-or-later AND MIT AND LGPL-3.0-or-later

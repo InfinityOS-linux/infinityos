@@ -3,7 +3,7 @@
  * workspaceThumbnail.js
  *
  * @author     GdH <G-dH@github.com>
- * @copyright  2022 - 2025
+ * @copyright  2022 - 2026
  * @license    GPL-3.0
  *
  */
@@ -200,12 +200,16 @@ const WorkspaceThumbnailCommon = {
             });
 
             // Align thumbnail background with the workspace background
+            const controlsManager = Main.overview._overview.controls;
             const primaryMonitor = this.monitorIndex === global.display.get_primary_monitor();
-            if (primaryMonitor && !opt.PANEL_MODE && opt.PANEL_POSITION_TOP)
-                this._bgManager.backgroundActor.translation_y = -Main.panel.height;
+            if (primaryMonitor) {
+                const workAreaBox = controlsManager.layout_manager._workAreaBox;
+                this._bgManager.backgroundActor.translation_x = -workAreaBox.x1;
+                this._bgManager.backgroundActor.translation_y = -workAreaBox.y1;
+            }
 
             // In this case, the background is there for transition to the APP_GRID state
-            if (!opt.SHOW_WS_TMB_BG && Main.overview._overview.controls._stateAdjustment.value !== ControlsState.APP_GRID)
+            if (!opt.SHOW_WS_TMB_BG && controlsManager._stateAdjustment.value !== ControlsState.APP_GRID)
                 this._bgManager.backgroundActor.opacity = 0;
 
             this._viewport.add_child(backgroundGroup);
@@ -333,7 +337,7 @@ const WorkspaceThumbnailCommon = {
     _closeWorkspace() {
         // CLOSE_WS_BUTTON_MODE 1: single click, 2: double-click, 3: Ctrl
         if (opt.CLOSE_WS_BUTTON_MODE === 2) {
-            const doubleClickTime = Clutter.Settings.get_default().double_click_time;
+            const doubleClickTime = 400; // default double-click time
             const clickDelay = Date.now() - this._lastCloseClickTime;
             if (clickDelay > doubleClickTime) {
                 this._lastCloseClickTime = Date.now();
@@ -453,6 +457,7 @@ const ThumbnailsBoxCommon = {
         this._boxOrientation = orientation;
         // Block propagation of the button-release-event
         this.connect('button-release-event', () => Clutter.EVENT_STOP);
+        this.connect('destroy', () => this._clearDropPlaceholderLater());
     },
 
     fixThumbnailsIfNeeded(force = false) {
@@ -609,6 +614,14 @@ const ThumbnailsBoxCommon = {
             return DND.DragMotionResult.CONTINUE;
     },
 
+    _clearDropPlaceholderLater() {
+        if (!this._dropPlaceholderLater)
+            return;
+
+        global.compositor.get_laters().remove(this._dropPlaceholderLater);
+        delete this._dropPlaceholderLater;
+    },
+
     _createThumbnails() {
         if (this._thumbnails.length > 0)
             return;
@@ -634,11 +647,15 @@ const ThumbnailsBoxCommon = {
             this._stateCounts[ThumbnailState[key]] = 0;
 
         this.addThumbnails(0, workspaceManager.n_workspaces);
+        this._indicator.show();
 
         this._updateShouldShow();
     },
 
     _animateReorder() {
+        if (!this.visible)
+            return;
+
         // Store the original position of each thumbnail
         // so it can be used while thumbnails are still transitioning
         // from the previous reorder.
@@ -933,10 +950,16 @@ const ThumbnailsBoxVertical = {
             this._dropPlaceholder.allocate_preferred_size(
                 ...this._dropPlaceholder.get_position());
 
-            const laters = global.compositor.get_laters();
-            laters.add(Meta.LaterType.BEFORE_REDRAW, () => {
-                this._dropPlaceholder.hide();
-            });
+            this._clearDropPlaceholderLater();
+            if (this._dropPlaceholder.visible) {
+                const laters = global.compositor.get_laters();
+                this._dropPlaceholderLater = laters.add(
+                    Meta.LaterType.BEFORE_REDRAW, () => {
+                        this._dropPlaceholder.hide();
+                        delete this._dropPlaceholderLater;
+                        return GLib.SOURCE_REMOVE;
+                    });
+            }
         }
 
         let childBox = new Clutter.ActorBox();
@@ -964,10 +987,16 @@ const ThumbnailsBoxVertical = {
 
                 this._dropPlaceholder.allocate(childBox);
 
-                const laters = global.compositor.get_laters();
-                laters.add(Meta.LaterType.BEFORE_REDRAW, () => {
-                    this._dropPlaceholder.show();
-                });
+                this._clearDropPlaceholderLater();
+                if (!this._dropPlaceholder.visible) {
+                    const laters = global.compositor.get_laters();
+                    this._dropPlaceholderLater = laters.add(
+                        Meta.LaterType.BEFORE_REDRAW, () => {
+                            this._dropPlaceholder.show();
+                            delete this._dropPlaceholderLater;
+                            return GLib.SOURCE_REMOVE;
+                        });
+                }
                 y += placeholderHeight + spacing;
             }
 
@@ -1213,16 +1242,22 @@ const ThumbnailsBoxHorizontal = {
         let indicatorLeftFullBorder = indicatorThemeNode.get_padding(St.Side.LEFT) + indicatorThemeNode.get_border_width(St.Side.LEFT);
         let indicatorRightFullBorder = indicatorThemeNode.get_padding(St.Side.RIGHT) + indicatorThemeNode.get_border_width(St.Side.RIGHT);
 
-        let x = box.x1;
+        let x = rtl ? 0 : box.x1;
 
         if (this._dropPlaceholderPos === -1) {
             this._dropPlaceholder.allocate_preferred_size(
                 ...this._dropPlaceholder.get_position());
 
-            const laters = global.compositor.get_laters();
-            laters.add(Meta.LaterType.BEFORE_REDRAW, () => {
-                this._dropPlaceholder.hide();
-            });
+            this._clearDropPlaceholderLater();
+            if (this._dropPlaceholder.visible) {
+                const laters = global.compositor.get_laters();
+                this._dropPlaceholderLater = laters.add(
+                    Meta.LaterType.BEFORE_REDRAW, () => {
+                        this._dropPlaceholder.hide();
+                        delete this._dropPlaceholderLater;
+                        return GLib.SOURCE_REMOVE;
+                    });
+            }
         }
 
         let childBox = new Clutter.ActorBox();
@@ -1250,10 +1285,16 @@ const ThumbnailsBoxHorizontal = {
 
                 this._dropPlaceholder.allocate(childBox);
 
-                const laters = global.compositor.get_laters();
-                laters.add(Meta.LaterType.BEFORE_REDRAW, () => {
-                    this._dropPlaceholder.show();
-                });
+                this._clearDropPlaceholderLater();
+                if (!this._dropPlaceholder.visible) {
+                    const laters = global.compositor.get_laters();
+                    this._dropPlaceholderLater = laters.add(
+                        Meta.LaterType.BEFORE_REDRAW, () => {
+                            this._dropPlaceholder.show();
+                            delete this._dropPlaceholderLater;
+                            return GLib.SOURCE_REMOVE;
+                        });
+                }
                 x += placeholderWidth + spacing;
             }
 
