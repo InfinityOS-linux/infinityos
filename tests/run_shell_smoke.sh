@@ -71,11 +71,11 @@ dbus-run-session -- bash -euo pipefail -c '
     gsettings set org.gnome.desktop.interface cursor-theme InfinityOS-Modern-Ice
     gsettings set org.gnome.desktop.interface cursor-size 32
     gsettings set org.gnome.shell enabled-extensions "[\"infinity-smoke@test\"]"
-    gnome-shell --headless --virtual-monitor 1280x800 >"$SMOKE_LOG" 2>&1 &
+    gnome-shell --no-x11 --headless --virtual-monitor 1280x800 >"$SMOKE_LOG" 2>&1 &
     shell_pid=$!
     trap '\''kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" 2>/dev/null || true'\'' EXIT
     # Allow fullscreen game transitions, two lock-screen cycles and desktop and phone playback.
-    for attempt in $(seq 1 240); do
+    for attempt in $(seq 1 360); do
         if grep -q INFINITY_SMOKE_PASS "$SMOKE_LOG"; then
             if grep -q "JS ERROR" "$SMOKE_LOG"; then cat "$SMOKE_LOG"; exit 1; fi
             WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
@@ -101,7 +101,7 @@ dbus-run-session -- bash -euo pipefail -c '
             done
             exit 0
         fi
-        if grep -q INFINITY_SMOKE_FAIL "$SMOKE_LOG" || ! kill -0 "$shell_pid" 2>/dev/null; then cat "$SMOKE_LOG"; exit 1; fi
+        if grep -Eq "INFINITY_SMOKE_FAIL|Extension infinity-smoke@test:" "$SMOKE_LOG" || ! kill -0 "$shell_pid" 2>/dev/null; then cat "$SMOKE_LOG"; exit 1; fi
         sleep 1
     done
     cat "$SMOKE_LOG"; exit 1

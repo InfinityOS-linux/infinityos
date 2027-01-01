@@ -1,0 +1,146 @@
+diff --git a/graphics/droidloom-wayland/src/gpu_layouts.rs b/graphics/droidloom-wayland/src/gpu_layouts.rs
+index 2b6ba8b..a9bdebd 100644
+--- a/graphics/droidloom-wayland/src/gpu_layouts.rs
++++ b/graphics/droidloom-wayland/src/gpu_layouts.rs
+@@ -1,11 +1,10 @@
+ //! Window targets in the compositor GPU's own DMA-BUF layouts.
+ //!
+-//! A compositor that offers no linear buffers, as `KWin` on NVIDIA, still
+-//! imports some of its GPU's own layouts. Android renders a window target
+-//! through GPU forwarding on that GPU's Vulkan driver, so a target lies in
+-//! one the driver also draws into, the only ones the forwarding accepts, and
+-//! is allocated on that GPU: with several GPUs the presenter's render node
+-//! may be another one.
++//! A compositor can import its GPU's own layouts even when linear buffers
++//! are unavailable. Android can render into those targets through GPU
++//! forwarding when Vulkan uses the same GPU. Allocate the targets on the
++//! compositor's GPU: with several GPUs the presenter's render node may
++//! belong to another one.
+
+ use std::fs::{File, OpenOptions};
+ use std::os::unix::fs::MetadataExt;
+@@ -26,6 +25,21 @@ pub struct Targets {
+     pub layouts: Vec<u64>,
+ }
+
++/// Whether Android forwards Vulkan to the NVIDIA GPU driving this compositor.
++pub fn is_forwarded_nvidia(device: u64) -> bool {
++    let Some(forwarded) = std::env::var_os("DROIDLOOM_GPU") else {
++        return false;
++    };
++    let (major, minor) = (libc::major(device), libc::minor(device));
++    let device = PathBuf::from(format!("/sys/dev/char/{major}:{minor}/device"));
++    let Ok(device) = device.canonicalize() else {
++        return false;
++    };
++    device.file_name() == Some(forwarded.as_os_str())
++        && std::fs::read_link(device.join("driver"))
++            .is_ok_and(|driver| driver.file_name().is_some_and(|name| name == "nvidia"))
++}
++
+ /// Open the render node of the compositor's main device, `dev_t` `device`
+ /// from its DMA-BUF feedback, and ask its Vulkan driver for its layouts.
+ ///
+diff --git a/graphics/droidloom-wayland/src/main.rs b/graphics/droidloom-wayland/src/main.rs
+index 7c3f913..a8b90b7 100644
+--- a/graphics/droidloom-wayland/src/main.rs
++++ b/graphics/droidloom-wayland/src/main.rs
+@@ -489,7 +489,7 @@ struct App {
+     syncobj: SyncobjDevice,
+     gbm: GbmDevice<File>,
+     /// The compositor's GPU and its own layouts Vulkan draws into, opened
+-    /// only when the compositor offers no linear buffers.
++    /// when linear buffers are missing or unreliable on NVIDIA.
+     gpu_targets: std::cell::OnceCell<Option<gpu_layouts::Targets>>,
+     listener: DenialEndpointListener,
+     window_policy: WindowPolicyStore,
+@@ -1140,51 +1140,46 @@ impl App {
+             modifiers.dedup();
+             modifiers
+         };
+-        // Host Mesa and Android Mesa can disagree about compressed or tiled
+-        // layouts even when Wayland advertises them. Linear DMA-BUFs keep the
+-        // shared render targets importable across that boundary, including
+-        // laptops with multiple GPUs.
+-        for fourcc in [DrmFourcc::Argb8888, DrmFourcc::Xrgb8888] {
+-            if offered(fourcc).contains(&u64::from(Modifier::Linear)) {
+-                return Ok((fourcc, vec![Modifier::Linear], &self.gbm));
+-            }
+-        }
+-        // A compositor without linear buffers, as KWin on NVIDIA: its GPU's
+-        // own layouts it imports and Vulkan, which Android renders with
+-        // through GPU forwarding, draws into. The forwarding offers Android
+-        // only layouts the compositor imports with and without alpha.
+-        let gpu = self
+-            .gpu_targets
+-            .get_or_init(|| match gpu_layouts::open(feedback.main_device()) {
+-                Ok(gpu) => {
+-                    eprintln!(
+-                        "Droidloom: the compositor offers no linear buffers; window targets use \
+-                         the {} layouts the Vulkan driver of {} draws into",
+-                        gpu.layouts.len(),
+-                        gpu.node.display()
+-                    );
+-                    Some(gpu)
+-                }
+-                Err(error) => {
+-                    eprintln!(
+-                        "Droidloom: the compositor offers no linear buffers, and its GPU \
+-                         answers no layouts: {error}"
+-                    );
+-                    None
+-                }
+-            })
+-            .as_ref()
+-            .ok_or(PresenterError::NoRenderFormat)?;
+-        let opaque = offered(DrmFourcc::Xrgb8888);
+-        let modifiers = offered(DrmFourcc::Argb8888)
++        let linear = [DrmFourcc::Argb8888, DrmFourcc::Xrgb8888]
+             .into_iter()
+-            .filter(|modifier| opaque.contains(modifier) && gpu.layouts.contains(modifier))
+-            .map(Modifier::from)
+-            .collect::<Vec<_>>();
+-        if modifiers.is_empty() {
+-            return Err(PresenterError::NoRenderFormat);
++            .find(|&fourcc| offered(fourcc).contains(&u64::from(Modifier::Linear)));
++        // Linear targets are portable across GPUs and different Mesa versions.
++        // Mutter on NVIDIA can advertise linear targets and then reject the
++        // exported buffer. Prefer Vulkan-renderable GPU layouts when Android
++        // forwards rendering to that same NVIDIA device.
++        let device = feedback.main_device();
++        if let Some(fourcc) = linear.filter(|_| !gpu_layouts::is_forwarded_nvidia(device)) {
++            return Ok((fourcc, vec![Modifier::Linear], &self.gbm));
++        }
++        // Forwarding exposes the formats that the compositor imports both
++        // with and without alpha.
++        if let Some(gpu) = self.gpu_targets.get_or_init(|| match gpu_layouts::open(device) {
++            Ok(gpu) => {
++                eprintln!(
++                    "Droidloom: {} Vulkan-renderable window layouts on {}",
++                    gpu.layouts.len(),
++                    gpu.node.display()
++                );
++                Some(gpu)
++            }
++            Err(error) => {
++                eprintln!("Droidloom: could not query the compositor GPU's window layouts: {error}");
++                None
++            }
++        }) {
++            let opaque = offered(DrmFourcc::Xrgb8888);
++            let modifiers = offered(DrmFourcc::Argb8888)
++                .into_iter()
++                .filter(|modifier| opaque.contains(modifier) && gpu.layouts.contains(modifier))
++                .map(Modifier::from)
++                .collect::<Vec<_>>();
++            if !modifiers.is_empty() {
++                return Ok((DrmFourcc::Argb8888, modifiers, &gpu.gbm));
++            }
+         }
+-        Ok((DrmFourcc::Argb8888, modifiers, &gpu.gbm))
++        linear
++            .map(|fourcc| (fourcc, vec![Modifier::Linear], &self.gbm))
++            .ok_or(PresenterError::NoRenderFormat)
+     }
+
+     fn published_formats(&self) -> Result<Vec<FormatModifier>, PresenterError> {

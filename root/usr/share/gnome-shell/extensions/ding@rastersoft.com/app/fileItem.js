@@ -278,7 +278,16 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
     }
 
     _readSavedPositions(fileInfo) {
-        this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position');
+        this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position2');
+        if (this._savedCoordinates === null) {
+            this._savedCoordinates = this._readCoordinatesFromAttribute(fileInfo, 'metadata::nautilus-icon-position');
+        } else {
+            const primaryMonitor = this._desktopManager.getPrimaryMonitor() ?? {x: 0, y: 0};
+            if (primaryMonitor !== null) {
+                this._savedCoordinates[0] += primaryMonitor.x;
+                this._savedCoordinates[1] += primaryMonitor.y;
+            }
+        }
         this._monitorPositions = MonitorLayouts.readLayouts(fileInfo.get_attribute_as_string(MonitorLayouts.ATTRIBUTE));
         this._legacyCoordinates = this._readCoordinatesFromAttribute(fileInfo, MonitorLayouts.LEGACY_POSITION_ATTRIBUTE);
         // A file with no profiles may still have its original pre-upgrade location.
@@ -288,14 +297,17 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
 
     _readCoordinatesFromAttribute(fileInfo, attribute) {
         let savedCoordinates = fileInfo.get_attribute_as_string(attribute);
-        if ((savedCoordinates !== null) && (savedCoordinates !== '')) {
-            savedCoordinates = savedCoordinates.split(',');
-            if (savedCoordinates.length >= 2) {
-                if (!isNaN(savedCoordinates[0]) && !isNaN(savedCoordinates[1]))
-                    return [Number(savedCoordinates[0]), Number(savedCoordinates[1])];
-            }
-        }
-        return null;
+        if ((savedCoordinates === null) || (savedCoordinates === ''))
+            return null;
+
+        savedCoordinates = savedCoordinates.split(',');
+        if (savedCoordinates.length < 2)
+            return null;
+
+        if (isNaN(savedCoordinates[0]) || isNaN(savedCoordinates[1]))
+            return null;
+
+        return [Number(savedCoordinates[0]), Number(savedCoordinates[1])];
     }
 
     _doLabelSizeAllocated() {
@@ -441,8 +453,10 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             return;
         }
 
-        if (this._isAppImageFile)
+        if (this._isAppImageFile) {
             this._launchAppImageFile(context, fileList);
+            return;
+        }
 
 
         if (this._isDirectory) {
@@ -1050,10 +1064,15 @@ export var FileItem = class extends desktopIconItem.desktopIconItem {
             const info = new Gio.FileInfo();
             if (pos !== null) {
                 this._savedCoordinates = [pos[0], pos[1]];
-                info.set_attribute_string('metadata::nautilus-icon-position', `${pos[0]},${pos[1]}`);
+                const primaryMonitor = this._desktopManager.getPrimaryMonitor() ?? {x: 0, y: 0};
+                const primaryX = primaryMonitor.x;
+                const primaryY = primaryMonitor.y;
+                info.set_attribute_string('metadata::nautilus-icon-position', pos.join(','));
+                info.set_attribute_string('metadata::nautilus-icon-position2', `${pos[0] - primaryX},${pos[1] - primaryY}`);
             } else {
                 this._savedCoordinates = null;
                 info.set_attribute_string('metadata::nautilus-icon-position', '');
+                info.set_attribute_string('metadata::nautilus-icon-position2', '');
             }
             this._monitorPositions = MonitorLayouts.rememberPosition(this._monitorPositions,
                 this._desktopManager._iconLayoutKey, pos);

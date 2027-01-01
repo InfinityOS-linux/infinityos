@@ -7,7 +7,7 @@ case "$package" in
   infinity-setup) version=1.1.1 ;;
   infinity-terminal) version=1.4.0 ;;
   infinity-updater) version=1.1.4 ;;
-  infinityos-fluxcast) version=0.3.2 ;;
+  infinityos-fluxcast) version=0.3.3 ;;
   infinityos-repos) version=1.0.0 ;;
   infinityos-wallpapers) version=1.3.0 ;;
   infinityos-ramdrive) version=1.1.0 ;;
@@ -324,8 +324,24 @@ else
     > "$work/source/$package-$version/usr/share/licenses/infinity-terminal/KORA-LICENSE"
 fi
 
+if [[ $package == infinityos-shell-extensions && -n ${INFINITY_BETA_RUN:-} ]]; then
+  runtime="$source_root/usr/share/infinityos/beta-zsh"
+  cp -a "$repo/root/usr/share/oh-my-zsh" "$runtime"
+  chmod -R go-w "$runtime"
+  # Both themes pin identical per-architecture gitstatusd releases and hashes.
+  daemon=custom/themes/powerlevel10k/gitstatus/usrbin
+  rm "$runtime/$daemon/.gitkeep"
+  rmdir "$runtime/$daemon"
+  ln -s "/usr/share/oh-my-zsh/$daemon" "$runtime/$daemon"
+  install -m 0644 "$repo/packages/beta/zsh-entry.zsh" "$runtime/entry.zsh"
+  install -m 0755 "$repo/packages/beta/zsh-channel" "$runtime/channel"
+fi
 # Do not package local Python caches left by source tests or development runs.
 COPYFILE_DISABLE=1 tar --exclude='__pycache__' -czf "$work/rpmbuild/SOURCES/$package-$version.tar.gz" -C "$work/source" "$package-$version"
+if [[ -n ${INFINITY_BETA_RUN:-} ]]; then
+  # The beta builder supplies the release and vendor after staging.
+  exit 0
+fi
 if [[ "$package" == infinityos-shell-extensions ]]; then
   # Build inside the container filesystem. Docker Desktop presents files on a
   # macOS bind mount as executable, which makes RPM's shebang check reject

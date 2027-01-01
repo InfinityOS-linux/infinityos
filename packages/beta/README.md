@@ -35,3 +35,11 @@ Promotion to `stable` in a later run supersedes the older beta releases, replace
 the regular Settings packages and leaves a signed beta index available.
 The publisher rejects missing architectures, mixed runs, incorrectly marked
 HDR packages and beta releases in the normal input.
+
+## Component updates on the beta branch
+
+The main publisher checks out a reviewed commit from beta in isolated jobs. It runs the source and GNOME checks, builds both architectures and signs only the expected package set after validating release numbers, vendor and channel. Updating beta alone does not publish. Move the publisher pin after testing the new commit against the current stable desktop. Keep the two branches aligned when stable receives unrelated desktop changes.
+
+The shell package retains the native rounded blur pipeline and display defaults. It also provides the beta Oh My Zsh and Powerlevel10k tree. Activation recognizes the unmodified 2.1 system loader by checksum and restores it when the beta package leaves. It never writes to home directories.
+
+Setup and the Droidloom presenter share a release. The generator recognizes verified runtime binaries from releases 66 and 75, leaving unknown versions alone. Sushi uses the Fedora spec with 51.3 sources. Disabling beta returns Sushi to Fedora and the remaining packages to InfinityOS. Gamescope remains x86_64 only.

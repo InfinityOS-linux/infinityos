@@ -10,7 +10,7 @@ BuildRequires:  python3-gobject, librsvg2, bsdtar
 Provides:       infinityos-phone-panel = 3
 Requires:       gnome-shell >= 51
 Requires:       gnome-shell < 52
-Requires:       gpaste-ui >= 51.0
+Requires:       gpaste-ui >= 51.3
 Requires:       glib2
 Requires:       dconf
 Requires:       python3-gobject
@@ -24,7 +24,7 @@ Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
 Requires:       gnome-rounded-blur
-Requires:       infinityos-fluxcast >= 0.3.2
+Requires:       infinityos-fluxcast >= 0.3.3
 Requires:       libnice-gstreamer1
 Requires:       libsoup3
 Requires:       libadwaita
@@ -33,12 +33,12 @@ Requires:       infinityos-fluxcast-desktop = 1
 
 # Adopt the six Fedora extension directories so that only an Infinity OS RPM
 # may update their code. The GPaste service remains Fedora-managed.
-Provides:       gnome-shell-extension-gpaste = 51.0-1.fc45
+Provides:       gnome-shell-extension-gpaste = 51.3-1.fc45
 Provides:       gnome-shell-extension-appindicator = 66-1.fc45
-Provides:       gnome-shell-extension-blur-my-shell = 75-1.fc45
+Provides:       gnome-shell-extension-blur-my-shell = 81-1.infinityos.fc45
 Provides:       gnome-shell-extension-caffeine = 61-1.infinityos.fc45
 Provides:       gnome-shell-extension-user-theme = 51.0-1.fc45
-Provides:       gnome-shell-extension-vertical-workspaces = 51.0-1.fc45
+Provides:       gnome-shell-extension-vertical-workspaces = 51.5-1.infinityos.fc45
 Obsoletes:      gnome-shell-extension-gpaste < 9999
 Obsoletes:      gnome-shell-extension-appindicator < 9999
 Obsoletes:      gnome-shell-extension-blur-my-shell < 9999
@@ -61,7 +61,17 @@ python3 infinity_icons.py usr usr/share/icons/InfinityIcons
 rm usr/share/infinityos/kora-v2.0.6.tar.gz
 cp -a usr etc %{buildroot}/
 
+%if 0%{?beta_run}
+%preun
+# During a beta upgrade the next posttrans reactivates the new loader.
+# Returning to stable needs the image loader before the beta files go away.
+/usr/share/infinityos/beta-zsh/channel restore || exit 1
+%endif
+
 %posttrans
+%if 0%{?beta_run}
+/usr/share/infinityos/beta-zsh/channel enable || exit 1
+%endif
 /usr/libexec/infinityos-bin-label || :
 glib-compile-schemas /usr/share/glib-2.0/schemas || :
 for uuid in \
@@ -88,6 +98,9 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+%if 0%{?beta_run}
+/usr/share/infinityos/beta-zsh/
+%endif
 /usr/share/gnome-shell/extensions/launcher@infinityos.eu/
 /usr/libexec/infinityos-game-overlay/
 /usr/libexec/infinityos-share.py

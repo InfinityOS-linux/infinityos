@@ -4,6 +4,7 @@
 import * as BarLevel from 'resource:///org/gnome/shell/ui/barLevel.js';
 import * as CheckBox from 'resource:///org/gnome/shell/ui/checkBox.js';
 import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as ShellEntry from 'resource:///org/gnome/shell/ui/shellEntry.js';
 
@@ -25,15 +26,61 @@ import GPasteDaemon from 'gi://GPasteDaemon?version=1';
 // dialogs only collect a passphrase, or a backend and two toggles, and hand
 // them to the request.
 
-// A wrong passphrase is reported by re-asking with an error message, so the
-// dialog never has to know whether the one it collected was any good.
-const PassphraseDialog = GObject.registerClass(
-class GPastePassphraseDialog extends ModalDialog.ModalDialog {
+// What the Adwaita prompt says under a row, said under the St widget it
+// explains, in a class the shell's theme styles.
+function explanation(text) {
+    const label = new St.Label({style_class: 'message-dialog-description', text});
+
+    label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    label.clutter_text.line_wrap = true;
+
+    return label;
+}
+
+// A dialog asking @request: whichever way it goes away, the request gets
+// exactly one answer. Replying marks it, so 'closed' and 'destroy' only bite on
+// a real dismissal. Both are connected because a dialog can be destroyed
+// without being closed, and 'closed' alone would then strand the request — and
+// with it the daemon waiting on the storage to settle. A close is followed by
+// 'destroy' too, ModalDialog destroying a dialog it closes, so no case tells
+// the 'closed' connection missing (test-prompt.cjs pins 'destroy').
+const RequestDialog = GObject.registerClass(
+class GPasteRequestDialog extends ModalDialog.ModalDialog {
     constructor(request) {
         super({styleClass: 'prompt-dialog'});
 
         this._request = request;
         this._answered = false;
+
+        this.connect('closed', () => this._dismiss());
+        this.connect('destroy', () => this._dismiss());
+    }
+
+    _dismiss() {
+        this._answer(() => this._request.dismiss());
+    }
+
+    _answer(reply) {
+        if (this._answered)
+            return;
+
+        this._answered = true;
+        reply();
+    }
+
+    _reply(reply) {
+        this._answer(reply);
+        this.close();
+    }
+});
+
+// A wrong passphrase is reported by re-asking with an error message, so the
+// dialog never has to know whether the one it collected was any good.
+const PassphraseDialog = GObject.registerClass(
+class GPastePassphraseDialog extends RequestDialog {
+    constructor(request) {
+        super(request);
+
         this._strengthRatingId = 0;
 
         const confirm = request.get_confirm();
@@ -41,11 +88,7 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
 
         const content = new Dialog.MessageDialogContent({
             title: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_TITLE),
-            description: confirm
-                // Translators: shown when choosing a new passphrase for the encrypted history
-                ? GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_CONFIRM_DESCRIPTION)
-                // Translators: shown when unlocking the encrypted history at startup
-                : GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_DESCRIPTION),
+            description: request.get_shown_description(),
         });
 
         this._entry = this._addEntry(content, GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE));
@@ -54,11 +97,11 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
         if (confirm)
             this._addStrengthMeter(content);
 
-        // Only offer to remember it when the build can: without libsecret there
-        // is no keyring to remember it in, and the C side reports that by never
-        // being built with it — mirrored here by the switch simply not existing.
+        // Only offer to remember it when the request says to: a build without
+        // libsecret has no keyring to remember it in, and a passphrase asked
+        // for other histories than the one in use is never remembered.
         this._remember = null;
-        if (GPasteDaemon.Prompt.keyring_available()) {
+        if (request.offers_remember()) {
             // Where the switch starts, and whether leaving it off means
             // anything, are two different questions with one subtle rule
             // between them — answered C-side so the two backends cannot drift,
@@ -71,6 +114,7 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
             this._remember = new CheckBox.CheckBox(GPasteDaemon.prompt_text(GPasteDaemon.PromptText.REMEMBER));
             this._remember.checked = startsOn;
             content.add_child(this._remember);
+            content.add_child(explanation(GPasteDaemon.prompt_text(GPasteDaemon.PromptText.REMEMBER_SUBTITLE)));
         }
 
         this._errorLabel = new St.Label({style_class: 'prompt-dialog-error-label'});
@@ -84,7 +128,7 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
         this.contentLayout.add_child(content);
 
         this._okButton = this.addButton({
-            label: confirm ? GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_CONFIRM_ACCEPT) : GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_ACCEPT),
+            label: request.get_accept_label(),
             action: () => this._onOk(),
             default: true,
         });
@@ -96,14 +140,6 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
 
         this.setInitialKeyFocus(this._entry);
         this._updateOk();
-
-        // Whichever way the dialog goes away, the request gets exactly one
-        // answer: replying already marked it, so these only bite on a real
-        // dismissal. Both are connected because a dialog can be destroyed
-        // without being closed, and 'closed' alone would then strand the
-        // request — and with it the daemon waiting on the storage to settle.
-        this.connect('closed', () => this._dismiss());
-        this.connect('destroy', () => this._dismiss());
     }
 
     _dismiss() {
@@ -114,7 +150,7 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
             this._strengthRatingId = 0;
         }
 
-        this._answer(null, GPasteDaemon.StorageRemember.UNCHANGED);
+        this._answer(() => this._request.reply_passphrase(null, GPasteDaemon.StorageRemember.UNCHANGED));
     }
 
     _addEntry(content, hintText) {
@@ -142,17 +178,30 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
         // instead, as the libadwaita backend does.
         if (!GPasteDaemon.Prompt.pwquality_available()) {
             content.add_child(new St.Label({
-                style_class: 'prompt-dialog-description',
+                style_class: 'message-dialog-description',
                 text: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_STRENGTH_UNAVAILABLE),
             }));
             return;
         }
 
-        const box = new St.BoxLayout({style_class: 'gpaste-passphrase-strength'});
+        // The extension ships no stylesheet, so everything here wears a class
+        // the shell's theme styles, or an inline style: a BarLevel's own
+        // 'barlevel' class gets no height and no colours, the theme styling a
+        // bar only as a 'slider' or an OSD's 'level'.
+        const box = new St.BoxLayout({style: 'spacing: 12px;'});
+
+        box.add_child(new St.Label({
+            text: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.PASSPHRASE_STRENGTH),
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
 
         // BarLevel is normalized to 0..1, so the 0-4 rating is scaled into it.
-        this._strengthLevel = new BarLevel.BarLevel({x_expand: true});
-        this._strengthHint = new St.Label({style_class: 'prompt-dialog-description'});
+        this._strengthLevel = new BarLevel.BarLevel({
+            style_class: 'slider',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._strengthHint = new St.Label({style_class: 'message-dialog-description'});
 
         box.add_child(this._strengthLevel);
         box.add_child(this._strengthHint);
@@ -213,61 +262,51 @@ class GPastePassphraseDialog extends ModalDialog.ModalDialog {
     }
 
     _onOk() {
-        let remember = GPasteDaemon.StorageRemember.UNCHANGED;
+        // What the switch answers is asked C-side too, as where it starts is.
+        const remember = GPasteDaemon.Prompt.remember_answer(!!this._remember?.checked, !!this._remembered);
 
-        // Only report the choice: the keyring is written by whoever established
-        // that this passphrase is the right one, which cannot be known here.
-        // Turning the switch off is a request to forget; finding it off and
-        // leaving it there is not.
-        if (this._remember?.checked)
-            remember = GPasteDaemon.StorageRemember.YES;
-        else if (this._remembered)
-            remember = GPasteDaemon.StorageRemember.NO;
-
-        this._answer(this._entry.get_text(), remember);
-        this.close();
-    }
-
-    _answer(passphrase, remember) {
-        if (this._answered)
-            return;
-
-        this._answered = true;
-        this._request.reply_passphrase(passphrase, remember);
+        this._reply(() => this._request.reply_passphrase(this._entry.get_text(), remember));
     }
 });
 
 const MigrationDialog = GObject.registerClass(
-class GPasteMigrationDialog extends ModalDialog.ModalDialog {
+class GPasteMigrationDialog extends RequestDialog {
     constructor(request) {
-        super({styleClass: 'prompt-dialog'});
-
-        this._request = request;
-        this._answered = false;
+        super(request);
 
         this._current = request.get_current();
         this._offered = request.get_offered();
-        // null until the user picks one, whenever the backend in use is not on
-        // the list: a history stored by a flavour this build cannot construct
-        // (an .xmls or a .db without encryption or sqlite). Preselecting one for
-        // them would have the dialog claim a backend they never chose.
-        this._chosen = this._offered.includes(this._current) ? this._current : null;
+        // null until the user picks one, whenever the backend in use cannot be
+        // kept (see g_paste_prompt_request_can_keep ()): preselecting another
+        // would have the dialog claim a backend they never chose.
+        this._chosen = request.can_keep() ? this._current : null;
 
         const content = new Dialog.MessageDialogContent({
             title: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.MIGRATION_TITLE),
-            description: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.MIGRATION_DESCRIPTION),
+            // Naming no "Keep as is" where none is offered (see below).
+            description: GPasteDaemon.prompt_text(this._chosen === null
+                ? GPasteDaemon.PromptText.MIGRATION_DESCRIPTION_UNKEPT
+                : GPasteDaemon.PromptText.MIGRATION_DESCRIPTION),
         });
 
         this._backendButtons = new Map();
 
+        // An inline style, as the strength meter's (_addStrengthMeter ()).
         const backends = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'gpaste-storage-backends',
+            style: 'spacing: 6px;',
         });
 
         // St has no radio button, so a set of toggles kept mutually exclusive by
         // hand is the closest thing; the labels and the offered set both come
         // from the C side, which knows what this build can construct.
+        // Headed as the Adwaita dialog's group of radios is, in bold for want
+        // of a heading class the theme styles.
+        backends.add_child(new St.Label({
+            text: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.STORAGE_BACKEND),
+            style: 'font-weight: bold;',
+        }));
+
         for (const backend of this._offered) {
             const button = new CheckBox.CheckBox(GPasteDaemon.Prompt.storage_label(backend));
 
@@ -284,7 +323,9 @@ class GPasteMigrationDialog extends ModalDialog.ModalDialog {
         this._import.connect('clicked', () => this._updateState());
         this._cleanup.connect('clicked', () => this._updateState());
         content.add_child(this._import);
+        content.add_child(explanation(GPasteDaemon.prompt_text(GPasteDaemon.PromptText.IMPORT_SUBTITLE)));
         content.add_child(this._cleanup);
+        content.add_child(explanation(GPasteDaemon.prompt_text(GPasteDaemon.PromptText.CLEANUP_SUBTITLE)));
 
         this._warning = new St.Label({
             style_class: 'prompt-dialog-error-label',
@@ -318,20 +359,6 @@ class GPasteMigrationDialog extends ModalDialog.ModalDialog {
         });
 
         this._updateState();
-
-        // See the passphrase dialog: exactly one answer, whichever way we go.
-        this.connect('closed', () => this._dismiss());
-        this.connect('destroy', () => this._dismiss());
-    }
-
-    // Dismissing is an answer of its own: the storage layer takes it as "no
-    // choice made", leaves the revision alone and asks again on the next start.
-    _dismiss() {
-        if (this._answered)
-            return;
-
-        this._answered = true;
-        this._request.dismiss();
     }
 
     _selectBackend(backend) {
@@ -359,8 +386,7 @@ class GPasteMigrationDialog extends ModalDialog.ModalDialog {
         this._setSensitive(this._import, canImport);
         this._setSensitive(this._cleanup, backendChanges);
 
-        // Deleting the old data without importing it first throws it away.
-        this._warning.visible = this._cleanup.checked && !this._import.checked;
+        this._warning.visible = GPasteDaemon.Prompt.cleanup_warns(this._import.checked, this._cleanup.checked);
     }
 
     _setSensitive(check, sensitive) {
@@ -376,31 +402,49 @@ class GPasteMigrationDialog extends ModalDialog.ModalDialog {
     }
 
     _onApply() {
-        // Nothing to apply, and Enter reaches this even with the button greyed
-        // out: it is the dialog's default action, which is a key binding rather
-        // than the button's own reactivity.
+        // Nothing to apply. The dialog's Enter binding skips a default button
+        // that is not reactive, but a greyed-out Apply is still the key focus
+        // the dialog opens with, and whether St clicks a focused button that is
+        // not reactive on a key press is St's business: with nothing picked,
+        // the answer is refused here, whatever asked for it (test-prompt.cjs).
         if (this._chosen === null)
             return;
 
-        if (!this._answered) {
-            this._answered = true;
-            this._request.reply_migration(this._chosen, this._import.checked, this._cleanup.checked);
-        }
-
-        this.close();
+        this._reply(() => this._request.reply_migration(this._chosen, this._import.checked, this._cleanup.checked));
     }
 
     // "Nothing changes, and stop asking", which Cancel next to it does not do:
-    // dismissing leaves the revision alone and the dialog comes back on the next
-    // start. Answers with the current backend rather than what is ticked, so it
-    // undoes the fiddling too.
+    // dismissing, the storage layer's "no choice made", leaves the revision
+    // alone and the dialog comes back on the next start. Answers with the
+    // current backend rather than what is ticked, so it undoes the fiddling
+    // too.
     _onKeep() {
-        if (!this._answered) {
-            this._answered = true;
-            this._request.reply_migration(this._current, false, false);
-        }
+        this._reply(() => this._request.reply_migration(this._current, false, false));
+    }
+});
 
-        this.close();
+// Whether to go through with what cannot be undone, worded by the request:
+// Cancel is the default, the destructive answer never one a stray Enter gives.
+const ConfirmDialog = GObject.registerClass(
+class GPasteConfirmDialog extends RequestDialog {
+    constructor(request) {
+        super(request);
+
+        this.contentLayout.add_child(new Dialog.MessageDialogContent({
+            title: request.get_title(),
+            description: request.get_description(),
+        }));
+
+        this.addButton({
+            label: GPasteDaemon.prompt_text(GPasteDaemon.PromptText.CANCEL),
+            action: () => this.close(),
+            key: Clutter.KEY_Escape,
+            default: true,
+        });
+        this.addButton({
+            label: request.get_accept_label(),
+            action: () => this._reply(() => request.reply_confirm()),
+        });
     }
 });
 
@@ -425,22 +469,6 @@ class GPasteReportDialog extends ModalDialog.ModalDialog {
     }
 });
 
-// ModalDialog.open() fails when it cannot take the modal grab (another system
-// modal already holds one). A dialog that never opened also never closes, so
-// nothing would ever answer the request — and the storage never settles, which
-// leaves _onNameAcquired() waiting forever with the bus name owned and no
-// daemon behind it. Treat it as a dismissal instead: the migration is simply
-// offered again next start, and an encrypted history stays locked rather than
-// being loaded empty.
-function present(dialog, request) {
-    if (dialog.open())
-        return;
-
-    console.error('GPaste: could not open the storage dialog, no modal grab available');
-    dialog.destroy();
-    request.dismiss();
-}
-
 export const GPasteShellPrompt = GObject.registerClass({
     Implements: [GPasteDaemon.Prompt],
 }, class GPasteShellPrompt extends GObject.Object {
@@ -448,16 +476,63 @@ export const GPasteShellPrompt = GObject.registerClass({
         super();
 
         this._open = new Set();
+        // What was asked while the session was locked, to be shown once it is
+        // not: see _show ().
+        this._deferred = [];
         this._shutDown = false;
+
+        Main.sessionMode.connectObject('updated', () => this._onSessionUpdated(), this);
     }
 
-    _show(dialog, request) {
+    // The extension stays enabled on the lock screen, where the in-shell daemon
+    // goes on running, and a modal dialog goes above the shield: a storage
+    // question there could be answered by anyone at the machine -- every
+    // history deleted, or re-encrypted under a passphrase of theirs. So, as
+    // GNOME Shell's own polkit dialog does, one asked while locked waits for the
+    // unlock, and one up already is hidden until then, its grab under the
+    // shield's.
+    //
+    // @create builds the dialog once it can be shown; @abandon answers for one
+    // that never is, asked once the extension is going or still held back by
+    // the lock then (shutdown ()).
+    _show(create, abandon) {
+        if (this._shutDown) {
+            abandon();
+            return;
+        }
+
+        if (Main.sessionMode.isLocked) {
+            this._deferred.push({create, abandon});
+            return;
+        }
+
+        const dialog = create();
+
         // Track it so shutdown() can take it away again. Closing is what
         // answers the request, so the entry is dropped from there.
         this._open.add(dialog);
         dialog.connect('destroy', () => this._open.delete(dialog));
 
-        present(dialog, request);
+        // It cannot fail on GNOME Shell 51, the only one metadata.json declares:
+        // open() answers false only when pushModal() does, and Shell 51's
+        // pushModal() answers true whatever else holds a grab -- a dialog
+        // opened over another modal stacks on it, and no check of the seat's
+        // grab state is there to refuse it -- so no answer is owed for an open
+        // that failed.
+        dialog.open();
+    }
+
+    _onSessionUpdated() {
+        const locked = Main.sessionMode.isLocked;
+
+        for (const dialog of this._open)
+            dialog.visible = !locked;
+
+        if (locked)
+            return;
+
+        for (const {create, abandon} of this._deferred.splice(0))
+            this._show(create, abandon);
     }
 
     // The extension is going away, so nothing is left to act on an answer: the
@@ -473,43 +548,30 @@ export const GPasteShellPrompt = GObject.registerClass({
         // window on screen for an extension that is already gone, still able
         // to rewrite the history on disk.
         this._shutDown = true;
+        Main.sessionMode.disconnectObject(this);
+
+        for (const {abandon} of this._deferred.splice(0))
+            abandon();
 
         for (const dialog of [...this._open])
             dialog.close();
     }
 
     vfunc_passphrase(request) {
-        if (this._shutDown)
-            request.dismiss();
-        else
-            this._show(new PassphraseDialog(request), request);
+        this._show(() => new PassphraseDialog(request), () => request.dismiss());
     }
 
     vfunc_migration(request) {
-        if (this._shutDown)
-            request.dismiss();
-        else
-            this._show(new MigrationDialog(request), request);
+        this._show(() => new MigrationDialog(request), () => request.dismiss());
     }
 
-    // There is nothing to dismiss here, so every way of not showing the dialog
-    // ends in the log rather than in an unanswered request: the report still
-    // has to reach someone.
+    vfunc_confirm(request) {
+        this._show(() => new ConfirmDialog(request), () => request.dismiss());
+    }
+
+    // There is nothing to dismiss here, so a report never shown ends in the
+    // log rather than nowhere: it still has to reach someone.
     vfunc_report(title, message) {
-        if (this._shutDown) {
-            console.error(`GPaste: ${title}: ${message}`);
-            return;
-        }
-
-        const dialog = new ReportDialog(title, message);
-
-        this._open.add(dialog);
-        dialog.connect('destroy', () => this._open.delete(dialog));
-
-        if (dialog.open())
-            return;
-
-        console.error(`GPaste: ${title}: ${message}`);
-        dialog.destroy();
+        this._show(() => new ReportDialog(title, message), () => console.error(`GPaste: ${title}: ${message}`));
     }
 });

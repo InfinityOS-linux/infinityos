@@ -1,6 +1,7 @@
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-export default class WindowIsReadyRemover {
+export default class WindowIsReadyRemover extends Extension {
     enable() {
         const handler = Main.windowAttentionHandler;
         if (!handler || this._handler)

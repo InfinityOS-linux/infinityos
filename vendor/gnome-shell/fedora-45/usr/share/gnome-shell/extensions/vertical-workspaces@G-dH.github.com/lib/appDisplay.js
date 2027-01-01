@@ -213,6 +213,8 @@ export const AppDisplayModule = class {
             if (!this._appGridLayoutConId)
                 this._appGridLayoutConId = global.settings.connect('changed::app-picker-layout', this._updateLayout.bind(this));
 
+            // Prevent indicators visibility if there's only one page
+            _appDisplay._pageIndicators.opacity = 0;
             this._repopulateAppDisplay();
 
             _appDisplay.setGridPageNulling(!opt.APP_GRID_REMEMBER_PAGE);
@@ -614,6 +616,11 @@ const BaseAppViewCommon = {
         this._swipeTracker._scrollGesture.orientation = orientation;
         this._swipeTracker._reset();
 
+        if (this._scrollConId) {
+            this._adjustment.disconnect(this._scrollConId);
+            this._scrollConId = 0;
+        }
+
         if (this._scrollView.get_vadjustment) {
             this._adjustment = vertical
                 ? this._scrollView.get_vadjustment()
@@ -674,10 +681,6 @@ const BaseAppViewCommon = {
             this._prevPageIndicator.translationX = 0;
         } else {
             this._scrollView.set_policy(St.PolicyType.EXTERNAL, St.PolicyType.NEVER);
-            if (this._scrollConId) {
-                this._adjustment.disconnect(this._scrollConId);
-                this._scrollConId = 0;
-            }
             pageIndicators.remove_style_class_name('page-indicators-vertical');
             pageIndicators.add_style_class_name('page-indicators-horizontal');
             this._prevPageIndicator.remove_style_class_name('prev-page-indicator');
@@ -1161,7 +1164,7 @@ const AppGridCommon = {
 
 const FolderIcon = {
     after__init() {
-        this.button_mask = St.ButtonMask.ONE | St.ButtonMask.TWO | St.ButtonMask.THREE;
+        this.button_mask = 1 | 2 | 3; // St.ButtonMask.ONE/PRIMARY | TWO/MIDDLE | THREE/SECONDARY
     },
 
     // Add support for dropping folder on workspace preview and workspace thumbnails
@@ -1512,7 +1515,7 @@ const AppFolderDialog = {
         if (opt.APP_FOLDER_REMOVE_BUTTON) {
             this._removeButton = new St.Button({
                 style_class: 'icon-button edit-folder-button',
-                button_mask: St.ButtonMask.ONE,
+                button_mask: 1, // St.ButtonMask.ONE/PRIMARY
                 toggle_mode: false,
                 reactive: true,
                 can_focus: true,
@@ -1536,7 +1539,7 @@ const AppFolderDialog = {
         if (opt.APP_FOLDER_CLOSE_BUTTON) {
             this._closeButton = new St.Button({
                 style_class: 'icon-button edit-folder-button',
-                button_mask: St.ButtonMask.ONE,
+                button_mask: 1, // St.ButtonMask.ONE/PRIMARY
                 toggle_mode: false,
                 reactive: true,
                 can_focus: true,
@@ -1558,7 +1561,7 @@ const AppFolderDialog = {
 
     _onRemoveFolder() {
         const clickInterval = Date.now() - this._removeButton._lastClick;
-        const doubleClick = clickInterval < Clutter.Settings.get_default().double_click_time;
+        const doubleClick = clickInterval < 400; // default double-click time
         const shouldRemoveFolder =
             opt.APP_FOLDER_REMOVE_BUTTON === 1 ||
             (opt.APP_FOLDER_REMOVE_BUTTON === 2 && doubleClick);
@@ -2060,12 +2063,6 @@ const AppFolderDialog = {
             duration: FOLDER_DIALOG_ANIMATION_TIME,
             mode: Clutter.AnimationMode.EASE_OUT_SINE || Clutter.AnimationMode.EASE_OUT_QUAD,
         });
-    },
-
-    vfunc_key_press_event(event) {
-        if (global.focus_manager.navigate_from_event(event))
-            return Clutter.EVENT_STOP;
-        return Clutter.EVENT_PROPAGATE;
     },
 
     _showFolderLabel() {

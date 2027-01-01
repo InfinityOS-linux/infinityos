@@ -54,6 +54,10 @@ export const NativeDynamicBlurEffect = utils.IS_IN_PREFERENCES ?
             utils.setup_params(this, normalized_params);
         }
 
+        // Mutter owns the native blur targets. The JS pipeline releases only
+        // its own textures when a background goes off screen.
+        releaseTargets() {}
+
         static get default_params() {
             return DEFAULT_PARAMS;
         }

@@ -25,6 +25,19 @@ else
 fi
 unset CASE_SENSITIVE HYPHEN_INSENSITIVE
 
+# Some completion functions add matches but return an error, so zsh tries the next
+# matcher and lists the same matches again. Finding matches is a success (see #13310)
+_omz_complete() {
+  local -i nm=$compstate[nmatches]
+  _complete || (( compstate[nmatches] > nm ))
+}
+# Keep `complete` as the completer name, since other styles may depend on it
+() {
+  local -a completers
+  zstyle -g completers ':completion:*' completer \
+    || zstyle ':completion:*' completer _omz_complete:complete _ignored
+}
+
 # Complete . and .. special directories
 zstyle ':completion:*' special-dirs true
 
@@ -62,8 +75,8 @@ if [[ ${COMPLETION_WAITING_DOTS:-false} != false ]]; then
   expand-or-complete-with-dots() {
     # use $COMPLETION_WAITING_DOTS either as toggle or as the sequence to show
     [[ $COMPLETION_WAITING_DOTS = true ]] && COMPLETION_WAITING_DOTS="%F{red}…%f"
-    # turn off line wrapping and print prompt-expanded "dot" sequence
-    printf '\e[?7l%s\e[?7h' "${(%)COMPLETION_WAITING_DOTS}"
+    # Print the dots without wrapping or moving the cursor that ZLE expects.
+    printf '\e[?7l\e7%s\e8\e[?7h' "${(%)COMPLETION_WAITING_DOTS}"
     zle expand-or-complete
     zle redisplay
   }

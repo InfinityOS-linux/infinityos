@@ -40,7 +40,8 @@ export const PanelModule = class {
     update(reset) {
         this.moduleEnabled = opt.get('panelModule');
         const conflict = Me.Util.getEnabledExtensions('dash-to-panel').length ||
-                         Me.Util.getEnabledExtensions('hidetopbar').length;
+                         Me.Util.getEnabledExtensions('hidetopbar').length ||
+                         Me.Util.getEnabledExtensions('simple-taskbar').length;
 
         if (conflict && !reset)
             console.warn(`[${Me.metadata.name}] Warning: "Panel" module disabled due to potential conflict with another extension`);
@@ -227,10 +228,13 @@ export const PanelModule = class {
             if (button === Clutter.BUTTON_SECONDARY && !Main.overview.dash.showAppsButton.checked) {
                 Main.overview.show(2);
                 Main.overview.dash.showAppsButton.checked = true;
-            } else if (button === Clutter.BUTTON_MIDDLE && Main.overview._shown && opt.OVERVIEW_MODE2 && !opt.WORKSPACE_MODE) {
-                Me.Util.exposeWindowsWithOverviewTransition();
-            } else {
-                Main.overview.toggle();
+            } else if (button === Clutter.BUTTON_PRIMARY) {
+                if (Main.overview.visible && Main.overview._overview.controls._stateAdjustment.value < 1 && !opt.WORKSPACE_MODE)
+                    opt.WORKSPACE_MODE = 1;
+                else if (Main.overview._shown && opt.OVERVIEW_MODE2 && !opt.WORKSPACE_MODE)
+                    Me.Util.exposeWindowsWithOverviewTransition();
+                else
+                    Main.overview.toggle();
             }
         }
     }

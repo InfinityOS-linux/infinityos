@@ -253,9 +253,7 @@ export var DesktopManager = class {
 
 
         // Check if Nautilus is available
-        try {
-            DesktopIconsUtil.trySpawn(null, ['nautilus', '--version']);
-        } catch {
+        if (!GLib.find_program_in_path('nautilus')) {
             this._errorWindow = new ShowErrorPopup.ShowErrorPopup(_('Nautilus File Manager not found'),
                 _('The Nautilus File Manager is mandatory to work with Desktop Icons NG.'),
                 true);
@@ -367,6 +365,10 @@ export var DesktopManager = class {
         });
     }
 
+    getPrimaryMonitor() {
+        return this._desktopMain;
+    }
+
     _createGridWindows() {
         this._desktopMenu.hideDesktopMenu();
         this._removeAllFilesFromGrids();
@@ -374,6 +376,11 @@ export var DesktopManager = class {
             desktop.destroy();
 
         this._desktops = [];
+        this._desktopMain = null;
+        if (this._desktopList.length !== 0) {
+            const primaryMonitor = this._desktopList[0].primaryMonitor;
+            this._desktopMain = this._desktopList[primaryMonitor];
+        }
         for (const desktopIndex in this._desktopList) {
             console.log(`Creating desktop index ${desktopIndex}`);
             const desktop = this._desktopList[desktopIndex];
@@ -417,6 +424,11 @@ export var DesktopManager = class {
         );
     }
 
+    _clearCoordinatesAttribute(info) {
+        info.set_attribute_string('metadata::nautilus-icon-position', '');
+        info.set_attribute_string('metadata::nautilus-icon-position2', '');
+    }
+
     clearFileCoordinates(fileList, dropCoordinates) {
         for (const element of fileList) {
             const file = Gio.File.new_for_uri(element);
@@ -427,7 +439,7 @@ export var DesktopManager = class {
                 continue;
             }
             const info = new Gio.FileInfo();
-            info.set_attribute_string('metadata::nautilus-icon-position', '');
+            this._clearCoordinatesAttribute(info);
             info.set_attribute_string(MonitorLayouts.ATTRIBUTE, '');
             info.set_attribute_string(MonitorLayouts.LEGACY_POSITION_ATTRIBUTE, '');
             if (dropCoordinates !== null)
@@ -666,9 +678,10 @@ export var DesktopManager = class {
         this._clickY = Math.floor(y);
     }
 
-    onPressRightButton(controller, x, y, grid) {
-        this._pressedMouseButton(x, y);
-        this._desktopMenu.showDesktopMenu(x, y, grid);
+    onPressRightButton(controller, x, y, container, grid) {
+        const [x2, y2] = grid.coordinatesLocalToGlobal(x, y);
+        this._pressedMouseButton(x2, y2);
+        this._desktopMenu.showDesktopMenu(x, y, container);
     }
 
     onPressMiddleButton() {
@@ -1512,8 +1525,8 @@ export var DesktopManager = class {
             let x, y;
             if (fileItem.dropCoordinates === null) {
                 if (this._primaryScreen !== null) {
-                    x = this._primaryScreen.x;
-                    y = this._primaryScreen.y;
+                    x = this._primaryScreen.x + (this._primaryScreen.marginLeft ?? 0);
+                    y = this._primaryScreen.y + (this._primaryScreen.marginTop ?? 0);
                 } else {
                     x = 0;
                     y = 0;
@@ -1582,7 +1595,7 @@ export var DesktopManager = class {
                      */
             try {
                 const info = new Gio.FileInfo();
-                info.set_attribute_string('metadata::nautilus-icon-position', '');
+                this._clearCoordinatesAttribute(info);
                 file.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
             } catch { } // can happen if a file is created and deleted very fast
             break;
@@ -1745,7 +1758,7 @@ export var DesktopManager = class {
                 dir.make_directory(null);
                 const info = new Gio.FileInfo();
                 info.set_attribute_string('metadata::nautilus-drop-position', `${position.join(',')}`);
-                info.set_attribute_string('metadata::nautilus-icon-position', '');
+                this._clearCoordinatesAttribute(info);
                 dir.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
             } catch (e) {
                 console.error(e, 'Failed to create folder');

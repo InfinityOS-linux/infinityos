@@ -998,6 +998,7 @@ const ControlsManagerCommon = {
 const ControlsManagerLayoutCommon = {
     after__updateWorkAreaBox() {
         const workArea = this._workAreaBox.copy();
+        this._workAreaAspectRatio = workArea.get_width() / workArea.get_height();
 
         // opt.PANEL_OVERVIEW_ONLY removes affectsStruts panel property
         if (opt.get('panelModule') && opt.PANEL_OVERVIEW_ONLY) {
@@ -1053,9 +1054,10 @@ const ControlsManagerLayoutCommon = {
 
     _computeWorkspacesBoxForState(state, box, leftBoxOffset, rightBoxOffset, topBoxOffset, bottomBoxOffset, centeredBoxOffset, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop) {
         let workspaceBox = box.copy();
-        let [width, height] = this._workAreaBoxForVShellConfig.get_size();
-        const startX = this._workAreaBoxForVShellConfig.x1;
-        const startY = this._workAreaBoxForVShellConfig.y1;
+        const [width, height] = box.get_size();
+        const startX = box.x1;
+        const startY = box.y1;
+        const aspectRatio = this._workAreaAspectRatio;
 
         let wsBoxWidth, wsBoxHeight, wsBoxY, wsBoxX;
 
@@ -1068,22 +1070,22 @@ const ControlsManagerLayoutCommon = {
         case ControlsState.APP_GRID:
             if (this._workspacesThumbnails.visible && this._shouldAnimateWorkspace(state) && state === ControlsState.APP_GRID) {
                 if (opt.ORIENTATION)
-                    workspaceBox = this._getThumbnailsBoxForState(state, dashWidth, dashHeight);
+                    workspaceBox = this._getThumbnailsBoxForState(state, box, dashWidth, dashHeight);
                 else
-                    workspaceBox = this._getThumbnailsBoxForState(state, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop);
+                    workspaceBox = this._getThumbnailsBoxForState(state, box, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop);
             } else if (opt.OVERVIEW_MODE2 && !opt.WORKSPACE_MODE) {
                 workspaceBox.set_origin(...this._workAreaBox.get_origin());
                 workspaceBox.set_size(...this._workAreaBox.get_size());
             } else {
                 if (opt.ORIENTATION) {
-                    const wsTmbBox = this._getThumbnailsBoxForState(-1, dashWidth, dashHeight);
+                    const wsTmbBox = this._getThumbnailsBoxForState(-1, box, dashWidth, dashHeight);
                     const tmbBoxWidth = wsTmbBox.get_width();
                     if (!this._workspacesThumbnails.visible) {
                         leftBoxOffset += opt.WS_TMB_LEFT ? tmbBoxWidth : 0;
                         rightBoxOffset += opt.WS_TMB_RIGHT ? tmbBoxWidth : 0;
                     }
                 } else {
-                    const wsTmbBox = this._getThumbnailsBoxForState(-1, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop);
+                    const wsTmbBox = this._getThumbnailsBoxForState(-1, box, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop);
                     const tmbBoxHeight = wsTmbBox.get_height();
                     topBoxOffset += opt.WS_TMB_TOP ? tmbBoxHeight : 0;
                     bottomBoxOffset += opt.WS_TMB_BOTTOM ? tmbBoxHeight : 0;
@@ -1091,16 +1093,15 @@ const ControlsManagerLayoutCommon = {
                 wsBoxWidth = width - leftBoxOffset - rightBoxOffset;
                 wsBoxHeight = height - topBoxOffset - bottomBoxOffset;
 
-                const ratio = width / height;
                 let wRatio = wsBoxWidth / wsBoxHeight;
-                let scale = ratio / wRatio;
+                let scale = aspectRatio / wRatio;
 
                 if (scale > 1) {
                     wsBoxHeight /= scale;
-                    wsBoxWidth = wsBoxHeight * ratio;
+                    wsBoxWidth = wsBoxHeight * aspectRatio;
                 } else {
                     wsBoxWidth *= scale;
-                    wsBoxHeight = wsBoxWidth / ratio;
+                    wsBoxHeight = wsBoxWidth / aspectRatio;
                 }
 
                 // height decides the actual size, ratio is given by the workArea
@@ -1138,9 +1139,9 @@ const ControlsManagerLayoutCommon = {
 
     _getAppDisplayBoxForState(state, box, leftBoxOffset, rightBoxOffset, topBoxOffset, bottomBoxOffset) {
         const appDisplayBox = new Clutter.ActorBox();
-        const startX = this._workAreaBoxForVShellConfig.x1;
-        const startY = this._workAreaBoxForVShellConfig.y1;
-        let [width, height] = this._workAreaBoxForVShellConfig.get_size();
+        const startX = box.x1;
+        const startY = box.y1;
+        const [width, height] = box.get_size();
         const centeredBoxOffset = Math.max(leftBoxOffset, rightBoxOffset);
 
         const adWidth = opt.CENTER_APP_GRID
@@ -1214,11 +1215,11 @@ const ControlsManagerLayoutCommon = {
 };
 
 const ControlsManagerLayoutVertical = {
-    _getThumbnailsBoxForState(state, dashWidth, dashHeight) {
+    _getThumbnailsBoxForState(state, box, dashWidth, dashHeight) {
         const wsTmbBox = new Clutter.ActorBox();
-        const [width, height] = this._workAreaBoxForVShellConfig.get_size();
-        const startX = this._workAreaBoxForVShellConfig.x1;
-        const startY = this._workAreaBoxForVShellConfig.y1;
+        const [width, height] = box.get_size();
+        const startX = box.x1;
+        const startY = box.y1;
         const spacing = opt.SPACING;
         let { searchActive } = this._searchController;
 
@@ -1274,10 +1275,14 @@ const ControlsManagerLayoutVertical = {
     },
 
     vfunc_allocate(container, box) {
+        const fullBox = box.copy();
         const childBox = new Clutter.ActorBox();
         const startX = this._workAreaBoxForVShellConfig.x1;
         const startY = this._workAreaBoxForVShellConfig.y1;
-        let [width, height] = this._workAreaBoxForVShellConfig.get_size();
+        const width = box.get_width() - startX - (this._workAreaBox.x2 - this._workAreaBoxForVShellConfig.x2);
+        const height = box.get_height() - startY - (this._workAreaBox.y2 - this._workAreaBoxForVShellConfig.y2);
+        box.set_origin(startX, startY);
+        box.set_size(width, height);
 
         const spacing = opt.SPACING;
         const halfSpacing = opt.HALF_SPACING;
@@ -1306,7 +1311,7 @@ const ControlsManagerLayoutVertical = {
             // Animate panel if needed
             if (Me.run.enableOverviewTransitionAnimations) {
                 this._adjustChildBoxPositionForState(
-                    box, childBox,
+                    fullBox, childBox,
                     opt.PANEL_POSITION_TOP ? 0 : 2,
                     transitionParams,
                     6 // offset
@@ -1370,7 +1375,7 @@ const ControlsManagerLayoutVertical = {
             const initialState = getState(transitionParams.initialState);
             const finalState = getState(transitionParams.finalState);
 
-            const params = [dashWidth, dashHeight];
+            const params = [box, dashWidth, dashHeight];
             const initialBox = this._getThumbnailsBoxForState(initialState, ...params);
             let wsTmbBox;
             if (opt.MAX_THUMBNAIL_SCALE_STABLE) {
@@ -1565,11 +1570,11 @@ const ControlsManagerLayoutVertical = {
 };
 
 const ControlsManagerLayoutHorizontal = {
-    _getThumbnailsBoxForState(state, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop) {
+    _getThumbnailsBoxForState(state, box, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop) {
         const wsTmbBox = new Clutter.ActorBox();
-        const [width, height] = this._workAreaBoxForVShellConfig.get_size();
-        const startX = this._workAreaBoxForVShellConfig.x1;
-        const startY = this._workAreaBoxForVShellConfig.y1;
+        const [width, height] = box.get_size();
+        const startX = box.x1;
+        const startY = box.y1;
         const spacing = opt.SPACING;
         let { searchActive } = this._searchController;
 
@@ -1633,10 +1638,14 @@ const ControlsManagerLayoutHorizontal = {
     },
 
     vfunc_allocate(container, box) {
+        const fullBox = box.copy();
         const childBox = new Clutter.ActorBox();
         const startX = this._workAreaBoxForVShellConfig.x1;
         const startY = this._workAreaBoxForVShellConfig.y1;
-        let [width, height] = this._workAreaBoxForVShellConfig.get_size();
+        const width = box.get_width() - startX - (this._workAreaBox.x2 - this._workAreaBoxForVShellConfig.x2);
+        const height = box.get_height() - startY - (this._workAreaBox.y2 - this._workAreaBoxForVShellConfig.y2);
+        box.set_origin(startX, startY);
+        box.set_size(width, height);
 
         const spacing = opt.SPACING;
         const halfSpacing = opt.HALF_SPACING;
@@ -1670,7 +1679,7 @@ const ControlsManagerLayoutHorizontal = {
             // Animate panel if needed
             if (Me.run.enableOverviewTransitionAnimations) {
                 this._adjustChildBoxPositionForState(
-                    box, childBox,
+                    fullBox, childBox,
                     opt.PANEL_POSITION_TOP ? 0 : 2,
                     transitionParams,
                     6 // offset
@@ -1738,7 +1747,7 @@ const ControlsManagerLayoutHorizontal = {
             const initialState = getState(transitionParams.initialState);
             const finalState = getState(transitionParams.finalState);
 
-            const params = [dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop];
+            const params = [box, dashWidth, dashHeight, searchEntryHeight, searchEntryPositionTop];
             const initialBox = this._getThumbnailsBoxForState(initialState, ...params);
             let wsTmbBox;
             if (opt.MAX_THUMBNAIL_SCALE_STABLE) {

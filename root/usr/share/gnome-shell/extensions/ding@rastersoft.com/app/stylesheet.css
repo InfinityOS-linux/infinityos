@@ -42,6 +42,10 @@
     opacity: 0.72;
 }
 
+.nodropborder:drop(active) {
+    box-shadow: none;
+}
+
 .file-item-hover {
    background-color: transparent;
 }

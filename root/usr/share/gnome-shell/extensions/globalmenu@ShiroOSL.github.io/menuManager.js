@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -39,7 +40,7 @@ const WINDOW_ACTIONS = {
 
 // evdev key codes
 const KEY = {
-    A: 30, C: 46, H: 35, P: 25, T: 20, V: 47, X: 45, Y: 21, Z: 44,
+    A: 30, C: 46, H: 35, N: 49, P: 25, T: 20, V: 47, X: 45, Z: 44,
     CTRL: 29, SHIFT: 42, ALT: 56,
     ENTER: 28, DELETE: 111, LEFT: 105, RIGHT: 106, F10: 68, F11: 87,
 };
@@ -49,7 +50,7 @@ const SHORTCUTS = {
     'paste': [KEY.CTRL, KEY.V],
     'cut': [KEY.CTRL, KEY.X],
     'undo': [KEY.CTRL, KEY.Z],
-    'redo': [KEY.CTRL, KEY.Y],
+    'redo': [KEY.CTRL, KEY.SHIFT, KEY.Z],
     'select-all': [KEY.CTRL, KEY.A],
     'new-tab': [KEY.CTRL, KEY.T],
     'print': [KEY.CTRL, KEY.P],
@@ -61,12 +62,40 @@ const SHORTCUTS = {
     'properties': [KEY.ALT, KEY.ENTER],
 };
 
-const MODIFIER_KEYVALS = [
-    [Clutter.ModifierType.CONTROL_MASK, Clutter.KEY_Control_L],
-    [Clutter.ModifierType.SHIFT_MASK, Clutter.KEY_Shift_L],
-    [Clutter.ModifierType.MOD1_MASK, Clutter.KEY_Alt_L],
-    [Clutter.ModifierType.SUPER_MASK, Clutter.KEY_Super_L],
-];
+const MODIFIER_KEYVALS = {
+    control: Clutter.KEY_Control_L,
+    ctrl: Clutter.KEY_Control_L,
+    primary: Clutter.KEY_Control_L,
+    shift: Clutter.KEY_Shift_L,
+    alt: Clutter.KEY_Alt_L,
+    mod1: Clutter.KEY_Alt_L,
+    super: Clutter.KEY_Super_L,
+    mod4: Clutter.KEY_Super_L,
+};
+
+function parseAccelerator(accelerator) {
+    const match = /^((?:<\w+>)*)(\w+)$/.exec(accelerator.trim());
+    if (!match)
+        return null;
+
+    const held = [...match[1].matchAll(/<(\w+)>/g)].map(([, name]) => MODIFIER_KEYVALS[name.toLowerCase()]);
+    const keyval = Clutter[`KEY_${match[2]}`];
+    return held.includes(undefined) || keyval === undefined ? null : {held, keyval};
+}
+
+export function addToPanel(role, button, position, box) {
+    try {
+        Main.panel.addToStatusArea(role, button, position, box);
+    } catch (e) {
+        if (Main.panel.statusArea[role] !== button) {
+            button.destroy();
+            throw e;
+        }
+        debug(`panel hook failed after adding ${role}: ${e}`);
+    }
+}
+
+const FILE_MANAGERS = ['nautilus', 'nemo', 'caja', 'thunar'];
 
 const IGNORED_APPS = [
     'gjs', 'org.gnome.gjs', 'gnome-shell', 'mutter',
@@ -91,6 +120,14 @@ function focusedApp(window) {
     return {app: null, name: titleCase(wmClass), desktopId: `${wmClass.toLowerCase()}.desktop`};
 }
 
+function inNautilus(window) {
+    if (!window || window.get_window_type() !== Meta.WindowType.NORMAL)
+        return false;
+
+    const app = Shell.WindowTracker.get_default().get_window_app(window);
+    return `${app?.get_id() ?? ''} ${window.get_wm_class() ?? ''}`.toLowerCase().includes('nautilus');
+}
+
 function createDesktopFolder() {
     const desktop = specialDir(UserDir.DIRECTORY_DESKTOP, 'Desktop');
     const fileFor = name => Gio.File.new_for_path(GLib.build_filenamev([desktop, name]));
@@ -108,9 +145,10 @@ function createDesktopFolder() {
 
 const TopLevelMenuButton = GObject.registerClass(
 class TopLevelMenuButton extends PanelMenu.Button {
-    _init(label, children, app = null) {
+    _init(label, children, app = null, showIcons = true) {
         super._init(0.5, label);
         this._app = app;
+        this._showIcons = showIcons;
         this._keyboard = null;
         this._timeouts = new Set();
 
@@ -120,6 +158,7 @@ class TopLevelMenuButton extends PanelMenu.Button {
             style_class: 'panel-button-label',
         }));
 
+        this.menu.box.add_style_class_name('globalmenu-menu');
         this._fill(children, this.menu);
     }
 
@@ -133,8 +172,9 @@ class TopLevelMenuButton extends PanelMenu.Button {
                 heading.label.add_style_class_name('popup-subtitle-menu-item');
                 menu.addMenuItem(heading);
             } else if (item.type === 'submenu') {
-                const sub = new PopupMenu.PopupSubMenuMenuItem(item.label, !!item.icon);
-                if (item.icon)
+                const withIcon = this._showIcons && !!item.icon;
+                const sub = new PopupMenu.PopupSubMenuMenuItem(item.label, withIcon);
+                if (withIcon)
                     sub.icon.icon_name = item.icon;
                 this._fill(item.children, sub.menu);
                 menu.addMenuItem(sub);
@@ -145,9 +185,10 @@ class TopLevelMenuButton extends PanelMenu.Button {
     }
 
     _actionItem({label, icon, action, enabled}) {
-        const entry = icon
+        const entry = icon && this._showIcons
             ? new PopupMenu.PopupImageMenuItem(label, icon)
             : new PopupMenu.PopupMenuItem(label);
+        entry.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
         if (enabled === false)
             entry.setSensitive(false);
@@ -179,7 +220,7 @@ class TopLevelMenuButton extends PanelMenu.Button {
                 spawn(['gnome-software', `--details=${arg}`]);
             return;
         case 'new-folder':
-            createDesktopFolder();
+            this._newFolder();
             return;
         case 'native-open-with':
             this._openWith();
@@ -204,9 +245,23 @@ class TopLevelMenuButton extends PanelMenu.Button {
     }
 
     _virtualKeyboard() {
-        this._keyboard ??= Clutter.get_default_backend().get_default_seat()
+        const backend = global.stage.context?.get_backend?.() ?? Clutter.get_default_backend();
+        this._keyboard ??= backend.get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         return this._keyboard;
+    }
+
+    _newFolder() {
+        const window = global.display.get_focus_window();
+        const app = window && Shell.WindowTracker.get_default().get_window_app(window);
+        const id = [app?.get_id(), window?.get_wm_class()].join(' ').toLowerCase();
+        const inFileManager = window?.get_window_type() === Meta.WindowType.NORMAL &&
+            FILE_MANAGERS.some(name => id.includes(name));
+
+        if (inFileManager)
+            this._tap([KEY.CTRL, KEY.SHIFT, KEY.N]);
+        else
+            createDesktopFolder();
     }
 
     _tap(keys) {
@@ -223,19 +278,19 @@ class TopLevelMenuButton extends PanelMenu.Button {
     }
 
     _sendAccelerator(accelerator) {
-        const [ok, keyval, mods] = Clutter.accelerator_parse(accelerator);
-        if (!ok) {
+        const parsed = parseAccelerator(accelerator);
+        if (!parsed) {
             debug(`could not parse shortcut '${accelerator}'`);
             return;
         }
 
-        const held = MODIFIER_KEYVALS.filter(([mask]) => mods & mask).map(([, key]) => key);
+        const {held, keyval} = parsed;
         try {
             const keyboard = this._virtualKeyboard();
             let time = GLib.get_monotonic_time();
             for (const key of [...held, keyval])
                 keyboard.notify_keyval(time += 5, key, Clutter.KeyState.PRESSED);
-            for (const key of [keyval, ...held.reverse()])
+            for (const key of [keyval, ...[...held].reverse()])
                 keyboard.notify_keyval(time += 5, key, Clutter.KeyState.RELEASED);
         } catch (e) {
             debug(`could not send shortcut '${accelerator}': ${e}`);
@@ -269,21 +324,30 @@ export class MenuManager {
         this.uuid = uuid;
         this._settings = settings;
         this._buttons = [];
+        this._rebuildPending = false;
+        this._rebuildId = 0;
     }
 
     updateMenuForWindow(window) {
+        if (this._buttons.some(button => button.menu.isOpen)) {
+            this._rebuildWhenClosed();
+            return;
+        }
+
         const focus = focusedApp(window);
+        const inFiles = inNautilus(window);
         const desktopName = this._settings.get_string('desktop-app-name') || 'Nautilus';
         const enabled = key => this._settings.get_boolean(key);
+        const showIcons = enabled('show-menu-icons');
 
         const menus = [];
         if (enabled('menu-app-enabled')) {
             menus.push({
                 label: focus?.name ?? 'Desktop',
-                children: appMenuItems(focus, desktopName),
+                children: appMenuItems(focus, desktopName, inFiles),
             });
         }
-        for (const [key, menu] of builtinMenus(desktopName)) {
+        for (const [key, menu] of builtinMenus(desktopName, inFiles)) {
             if (enabled(key))
                 menus.push(menu);
         }
@@ -298,8 +362,8 @@ export class MenuManager {
             ? Main.panel._leftBox.get_children().indexOf(wackAnchor) + 1
             : (enabled('hide-overview-button') ? 0 : 1) + (enabled('show-logo-menu') ? 1 : 0);
         menus.forEach((menu, i) => {
-            const button = new TopLevelMenuButton(menu.label, menu.children, focus?.app ?? null);
-            Main.panel.addToStatusArea(`${this.uuid}-${i}`, button, firstSlot + i, 'left');
+            const button = new TopLevelMenuButton(menu.label, menu.children, focus?.app ?? null, showIcons);
+            addToPanel(`${this.uuid}-${i}`, button, firstSlot + i, 'left');
             this._buttons.push(button);
         });
     }
@@ -329,7 +393,30 @@ export class MenuManager {
             });
     }
 
+    _rebuildWhenClosed() {
+        if (this._rebuildPending)
+            return;
+        this._rebuildPending = true;
+
+        const {menu} = this._buttons.find(button => button.menu.isOpen);
+        const id = menu.connect('open-state-changed', (_menu, isOpen) => {
+            if (isOpen || !this._rebuildPending)
+                return;
+            menu.disconnect(id);
+            this._rebuildId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._rebuildId = 0;
+                this._rebuildPending = false;
+                this.updateMenuForWindow(global.display.get_focus_window());
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+    }
+
     clear() {
+        if (this._rebuildId)
+            GLib.source_remove(this._rebuildId);
+        this._rebuildId = 0;
+        this._rebuildPending = false;
         this._buttons.forEach(button => button.destroy());
         this._buttons = [];
     }
