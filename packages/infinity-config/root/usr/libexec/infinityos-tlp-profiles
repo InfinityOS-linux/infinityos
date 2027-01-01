@@ -1,0 +1,121 @@
+#!/usr/bin/python3 -I
+"""Remember explicit desktop selections in TLP's native AC and battery defaults."""
+
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+import inspect
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+
+DAEMON = "/usr/bin/tlp-pd"
+SAVED = Path("/var/lib/infinityos-power-profiles/profiles.conf")
+DROP_IN = Path("/etc/tlp.d/00-infinityos-profiles.conf")
+LAST = Path("/run/tlp/last_pwr")
+PROFILES = {"performance": ("0", "PRF"), "balanced": ("1", "BAL"), "power-saver": ("2", "SAV")}
+SOURCES = {"0": "AC", "1": "BAT"}
+
+
+def current():
+    # TLP writes both fields before calling SyncProfile, including for USB-C.
+    try:
+        index, supply = LAST.read_text().split()
+        return index, SOURCES.get(supply)
+    except (OSError, ValueError):
+        return None, None
+
+
+def remember(source, profile):
+    if not DROP_IN.is_symlink() or DROP_IN.readlink() != SAVED:
+        return
+    # Leave explicit assignments to the administrator, including snippets
+    # which sort before ours. Never write into /etc or edit another snippet.
+    paths = [*DROP_IN.parent.glob("*.conf"), DROP_IN.parent.parent / "tlp.conf"]
+    for path in paths:
+        if path == DROP_IN or not path.is_file():
+            continue
+        if re.search(r"^TLP_(?:PROFILE_" + source + r"|PERSISTENT_DEFAULT)\+?=",
+                     path.read_text(), re.M):
+            return
+
+    previous = SAVED.read_text() if SAVED.exists() else ""
+    values = dict(re.findall(r"^TLP_PROFILE_(AC|BAT)=(PRF|BAL|SAV)$", previous, re.M))
+    values[source] = PROFILES[profile][1]
+    content = "".join(f"TLP_PROFILE_{key}={values[key]}\n" for key in ("AC", "BAT") if key in values)
+    if previous == content:
+        return
+    with tempfile.NamedTemporaryFile(dir=SAVED.parent, mode="w", delete=False) as out:
+        temporary = Path(out.name)
+        try:
+            out.write(content)
+            out.flush()
+            os.fchmod(out.fileno(), 0o644)
+            os.fsync(out.fileno())
+            temporary.replace(SAVED)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def with_preferences(base):
+    class ProfilesDaemon(base):
+        pending = None
+
+        def _set_property(self, connection, sender, object_path, interface_name, property_name, value):
+            # TLP performs authorization and validation, then launches tlp
+            # asynchronously. Holds and automatic changes bypass this setter.
+            accepted = super()._set_property(connection, sender, object_path, interface_name, property_name, value)
+            if accepted and property_name == "ActiveProfile":
+                self.pending = (value.get_string(), current()[1], time.monotonic())
+            return accepted
+
+        def _method_sync_profile(self, profile, autosw, sender):
+            super()._method_sync_profile(profile, autosw, sender)
+            if self._holds or profile not in PROFILES:
+                self.pending = None
+                return
+            # On charger changes a later hold must return to the new source's
+            # profile, even if the last manual selection was on the other one.
+            if not self.pending:
+                self._selected_profile = profile
+                return
+            requested, source, started = self.pending
+            if time.monotonic() - started > 15:
+                self.pending = None
+                return
+            if requested != profile:
+                return  # an earlier selection is still being applied
+            self.pending = None
+            if autosw and source and current() == (PROFILES[profile][0], source):
+                try:
+                    remember(source, profile)
+                except (OSError, ValueError) as error:
+                    self._logger.warning("Could not save power profile: %s", error)
+
+    return ProfilesDaemon
+
+
+def load_daemon():
+    # Use Fedora's daemon and policy checks without installing a fork. If a
+    # future TLP changes this interface, run the packaged executable unchanged.
+    spec = spec_from_loader("tlp_pd", SourceFileLoader("tlp_pd", DAEMON))
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    base = module.ProfilesDaemon
+    inspect.signature(base._set_property).bind(*([None] * 7))
+    inspect.signature(base._method_sync_profile).bind(*([None] * 4))
+    if module.TLP_LAST_PROFILE != str(LAST) or not callable(module.main):
+        raise ValueError("unrecognized TLP profile API")
+    module.ProfilesDaemon = with_preferences(base)
+    return module
+
+
+if __name__ == "__main__":
+    try:
+        daemon = load_daemon()
+    except Exception as error:
+        print(f"Using stock tlp-pd without profile persistence: {error}", file=sys.stderr)
+        os.execv(DAEMON, [DAEMON, *sys.argv[1:]])
+    daemon.main()
