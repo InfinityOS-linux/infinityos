@@ -218,17 +218,50 @@ export class GameOverlay {
     _retire() {
         if (this._timer) GLib.Source.remove(this._timer);
         this._timer = 0;
-        this._worker?.stopSensor();
-        this._worker = null;
+        this._stopSensors();
+        this._retryAt = this._retryDelay = 0;
         this._actor?.disconnectObject(this);
         this._actor = this._window = null;
         this._history = new WindowHistory();
+    }
+
+    _stopSensors() {
+        const worker = this._worker;
+        this._worker = null;
+        worker?.stopSensor();
         this._sensors = {};
     }
 
+    _ensureSensors(time) {
+        // The helper normally reports every second. A driver can stall without
+        // closing stdout. Use the existing sample timer for recovery and backoff.
+        if (this._worker && time - this._lastReport > 8000)
+            this._stopSensors();
+        if (this._worker || time < this._retryAt) return;
+        this._retryDelay = Math.min(30000, (this._retryDelay || 500) * 2);
+        this._retryAt = time + this._retryDelay;
+        this._lastReport = time;
+        try {
+            const worker = new Worker(this._directory, ['sensors'], data => {
+                if (this._worker !== worker) return;
+                this._sensors = data;
+                this._lastReport = now();
+                this._retryDelay = this._retryAt = 0;
+            }, () => {
+                if (this._worker !== worker) return;
+                this._worker = null;
+                this._sensors = {};
+            });
+            this._worker = worker;
+        } catch { /* Timing and recording still work without the sensors. */ }
+    }
+
     _track(win) {
+        // Frame timing belongs to the focused window. CPU/GPU measurements
+        // belong to the machine and stay live while the minibar is pinned.
         if (this._timer && win === this._window) return;
-        this._retire();
+        this._actor?.disconnectObject(this);
+        this._history = new WindowHistory();
         this._window = win;
         this._actor = win?.get_compositor_private();
         this._actor?.connectObject('damaged', () => this._history.frame(now()), 'destroy', () => {
@@ -238,16 +271,12 @@ export class GameOverlay {
             if (this._recorder && this._prefs.source === 'window') this._recorder.send('stop');
         }, this);
         this._session = now();
-        try {
-            const worker = new Worker(this._directory, ['sensors'], data => {
-                if (this._worker === worker) this._sensors = data;
-            }, () => {
-                if (this._worker === worker) this._sensors = {};
-            });
-            this._worker = worker;
-        } catch { /* Timing and recording still work without the sensors. */ }
+        if (this._timer) return;
+        this._ensureSensors(this._session);
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-            this._history.sample(now(), this._sensors);
+            const time = now();
+            this._ensureSensors(time);
+            this._history.sample(time, this._sensors);
             this._refresh();
             return GLib.SOURCE_CONTINUE;
         });
@@ -1160,7 +1189,7 @@ export class GameOverlay {
         this._draw = () => {
             for (const [key, col, label] of labels) {
                 col.visible = this._prefs[key];
-                reading(label, this._history.samples.at(-1) ?? {}, key);
+                reading(label, this._history.samples.at(-1) ?? this._sensors, key);
             }
         };
         if (this._prefs.pad)
@@ -1239,7 +1268,7 @@ export class GameOverlay {
     }
 
     _paintHud() {
-        const sample = this._history.samples.at(-1) ?? {};
+        const sample = this._history.samples.at(-1) ?? this._sensors;
         for (const [key, label] of this._readings) {
             if (key === 'record' && this._state === 'selecting') {
                 label.text = this._prefs.source === 'window' ? 'Pick window' : 'Pick display';

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import vm from 'node:vm';
+import {WindowHistory, value} from '../root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/history.mjs';
 
 const dir = '../root/usr/share/gnome-shell/extensions/wack-shell@rinzler69-wastaken.github.com/gameOverlay/';
 const source = readFileSync(new URL(dir + 'overlay.js', import.meta.url), 'utf8')
@@ -134,4 +135,93 @@ test('resolution changes reflow both pins on the game monitor without taking a n
     overlay._pinned = true;
     overlay._monitorsChanged();
     assert.deepEqual(calls, [[1920, 0], [1280, 720], 'panel', 'mini']);
+});
+
+function pinnedSession() {
+    const workers = [], timers = new Map();
+    let time = 0, serial = 0;
+    class Worker {
+        constructor(_dir, args, data, exit) {
+            assert.equal(args[0], 'sensors');
+            Object.assign(this, {data, exit});
+            workers.push(this);
+        }
+        stopSensor() { this.stopped = true; }
+    }
+    const GLib = {
+        get_monotonic_time: () => time * 1000,
+        timeout_add(_priority, _delay, fn) { timers.set(++serial, fn); return serial; },
+        Source: {remove: id => timers.delete(id)},
+    };
+    const Overlay = vm.runInNewContext(source + '\nGameOverlay', {
+        unbound: {}, Worker, GLib, WindowHistory, value,
+    });
+    const cpu = {}, gpu = {};
+    const overlay = Object.assign(Object.create(Overlay.prototype), {
+        _hud: {}, _pinned: true, _sensors: {}, _readings: [['cpu', cpu], ['gpu', gpu]],
+    });
+    overlay._track(null);
+    const tick = (ms = 1000) => {
+        time += ms;
+        for (const fn of timers.values()) fn();
+    };
+    return {overlay, workers, timers, tick, cpu, gpu};
+}
+
+test('reopening on another target keeps pinned CPU/GPU data and resets only window timing', () => {
+    const {overlay, workers, timers, tick, cpu, gpu} = pinnedSession();
+    workers[0].data({cpu: 20, gpu: 62});
+    tick();
+    const history = overlay._history;
+    const win = {get_compositor_private: () => null};
+    overlay._track(win);
+    overlay._paintHud();
+    assert.notEqual(overlay._history, history);
+    assert.equal(overlay._history.samples.length, 0);
+    assert.match(cpu.text, /^20%/);
+    assert.match(gpu.text, /^62%/);
+    overlay._track(win);
+    assert.equal(workers.length, 1);
+    assert.equal(timers.size, 1);
+    workers[0].data({cpu: 35, gpu: 70});
+    tick();
+    assert.match(cpu.text, /^35%/);
+    assert.match(gpu.text, /^70%/);
+});
+
+test('pinned sensors recover after exit or stall, ignore late events and stop when retired', () => {
+    const {overlay, workers, timers, tick, cpu, gpu} = pinnedSession();
+    workers[0].data({cpu: 10, gpu: 20});
+    workers[0].exit();
+    overlay._track(null);
+    tick();
+    workers[1].data({cpu: 30, gpu: 40});
+    workers[0].data({cpu: 2});
+    workers[0].exit();
+    tick();
+    assert.match(cpu.text, /^30%/);
+    assert.match(gpu.text, /^40%/);
+    tick(9000);
+    assert.ok(workers[1].stopped);
+    assert.equal(workers.length, 3);
+    workers[2].data({cpu: 51, gpu: 73});
+    tick();
+    assert.match(cpu.text, /^51%/);
+    overlay._retire();
+    workers[2].exit();
+    tick(40000);
+    assert.ok(workers[2].stopped);
+    assert.equal(timers.size, 0);
+    assert.equal(workers.length, 3);
+});
+
+test('unavailable sensors back off rather than spawning on every tick', () => {
+    const {workers, tick} = pinnedSession();
+    workers[0].exit();
+    tick();
+    workers[1].exit();
+    tick();
+    assert.equal(workers.length, 2);
+    tick();
+    assert.equal(workers.length, 3);
 });
