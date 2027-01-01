@@ -1,5 +1,34 @@
 [
   {
+    "id": "2027-01-02-power-and-gamehub",
+    "date": "2027-01-02",
+    "title": "Saved power modes and live GameHub readings",
+    "summary": "Choose separate power modes for battery and AC power. The pinned GameHub minibar keeps CPU and GPU readings when you reopen the panel or switch windows.",
+    "buildSha": "706f543fede999d616045c0e15835999353f737f",
+    "changes": [
+      {
+        "title": "Choose a power mode for each power source",
+        "text": "After updating, choose a power mode in Quick Settings while plugged in. Unplug and choose a mode for battery use. With TLP automatic switching enabled, these choices apply across restarts for the whole laptop. Performance on AC and Balanced on battery remain the starting defaults. Custom TLP profile settings take priority."
+      },
+      {
+        "title": "Keep the minibar pinned",
+        "text": "Press Ctrl+Shift+G to reopen GameHub and return to your game. CPU and GPU readings stay live when you change windows. If the sensor helper stops responding, GameHub restarts it automatically."
+      },
+      {
+        "title": "Sleep and wake on Lenovo LOQ",
+        "text": "If your Lenovo LOQ 15ARP9 (83JC) freezes or shows a black screen after waking, open InfinityConfig → Tweaks → Hardware and enable NVIDIA sleep fix for Lenovo LOQ. Restart and choose Launch system. The fix is optional and may increase battery use. You can turn it off and restart to undo it."
+      },
+      {
+        "title": "Check your NVIDIA driver",
+        "text": "InfinityOS driver setup now includes the matching nvidia-smi utility for supported RPM Fusion NVIDIA drivers. Run nvidia-smi in a terminal to see your GPU and driver version."
+      },
+      {
+        "title": "Get the update",
+        "text": "Already using InfinityOS 2.1? Choose System packages in InfinityUpdater and restart. You can keep your current installation."
+      }
+    ]
+  },
+  {
     "id": "2027-01-01-infinity-menu",
     "date": "2027-01-01",
     "title": "A new menu under the ∞ icon",
