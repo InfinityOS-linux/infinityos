@@ -1,5 +1,46 @@
 [
   {
+    "id": "2027-01-01-infinity-menu",
+    "date": "2027-01-01",
+    "title": "A new menu under the ∞ icon",
+    "summary": "Click ∞ to open your InfinityOS tools, check your build or find recent items. Push the pointer into the top-right corner to reveal the desktop, then push again to bring your windows back.",
+    "buildSha": "c012af8bfcaf6cdbe2259e4145da825d678fa618",
+    "changes": [
+      {
+        "title": "Your desktop tools in one place",
+        "text": "Click the top-left ∞ icon to open the glass menu. Choose Recent Items, Show All Windows or Show Desktop. Force Quit asks for confirmation. InfinityConfig, InfinityApps and System Settings are at the bottom, followed by InfinityLauncher for x64."
+      },
+      {
+        "title": "Which build am I running?",
+        "text": "Open About InfinityOS and select the build number to see your desktop revision, GNOME Shell version, Fedora base, kernel and original image. The desktop can be newer than the image you installed. You’ll also find links to our website, GitHub and Discord, plus a thank-you to community contributors."
+      },
+      {
+        "title": "Two corners, two shortcuts",
+        "text": "The top-left corner still shows all windows. Push into the top-right corner of your main display to clear the current workspace. Push again to restore the windows and keyboard focus. Windows you minimized yourself stay minimized."
+      },
+      {
+        "title": "Glass dialogs and a familiar Bin",
+        "text": "Light and dark dialogs now share the Chroma glass style. A countdown ring shows how much time is left before logout, restart or shutdown. Files uses the InfinityOS Bin icon and matching English labels, including the empty view and confirmation."
+      },
+      {
+        "title": "Desktop and terminal updates",
+        "text": "Desktop Icons NG 107 remembers icon positions relative to your primary display. We updated Blur My Shell, V-Shell, Global Menu, GPaste and the window-ready notification extension. Space previews use Sushi 51.3. The updated Oh My Zsh and Powerlevel10k 1.21.0 keep the InfinityOS prompt and leave custom loaders alone."
+      },
+      {
+        "title": "Games, touchpads and casting",
+        "text": "Gamescope 3.17.4 on x64 keeps our HDR and NVIDIA fixes. Droidloom selects the matching presenter for supported runtimes 66 and 75. This update also includes the latest tested MacCurves touchpad patch, FluxCast 0.3.3 and upnpclient 2.0.3 for receiver discovery."
+      },
+      {
+        "title": "One Chroma installer for x64 and ARM64",
+        "text": "Look for Chroma in the ISO filename. Those images use the same offline setup wizard on both architectures. ARM64 adds native rEFInd boot and support for ARM platform and VirtIO storage. The x64 image keeps its signed boot path."
+      },
+      {
+        "title": "Already running InfinityOS 2.1?",
+        "text": "When the update appears, choose System packages in InfinityUpdater and restart. You can keep Beta Updates enabled. The regular update replaces these preview packages with their stable versions, and you don’t need to reinstall."
+      }
+    ]
+  },
+  {
     "id": "2026-12-30-overclocking-gamehub",
     "date": "2026-12-30",
     "title": "GPU tuning in InfinityConfig and two ways to pin GameHub",
