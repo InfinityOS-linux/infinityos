@@ -1,25 +1,34 @@
 @media (prefers-contrast: no-preference) {
     :root {
         --infinity-glass-tint: rgba(226, 222, 233, 0.82);
+        --infinity-dialog-tint: rgba(248, 246, 255, 0.86);
+        --infinity-dialog-rim: rgba(255, 253, 255, 0.88);
+        --infinity-dialog-action: #6941ab;
+        --infinity-dialog-ink: #ffffff;
+        --infinity-dialog-danger: #b82746;
+        --infinity-dialog-danger-ink: #ffffff;
     }
 
-    /* Libadwaita presents the same alert as a window without a parent
-     * (e.g. Empty Trash from the dock) or as a sheet inside the app. */
-    window.dialog-window.alert.csd:not(.solid-csd),
-    dialog-host > dialog.alert sheet,
-    window.messagedialog.csd:not(.solid-csd),
-    window.dialog.message.csd:not(.solid-csd),
     popover.menu > contents {
         background: var(--infinity-glass-tint);
         backdrop-filter: blur(28px);
         border-radius: 18px;
     }
 
-    window.dialog-window.alert.csd:not(.solid-csd),
-    dialog-host > dialog.alert sheet,
+    popover.menu > arrow {
+        background: var(--infinity-glass-tint);
+    }
+
+    /* Libadwaita presents dialogs as windows or as sheets inside the
+     * parent. Keep edge-to-edge sheets and tiled windows flush. */
+    window.dialog-window.csd:not(.solid-csd):not(.maximized):not(.fullscreen):not(.tiled),
+    dialog-host > dialog.floating floating-sheet > sheet,
     window.messagedialog.csd:not(.solid-csd),
-    window.dialog.message.csd:not(.solid-csd) {
-        outline: 1px solid alpha(currentColor, 0.14);
+    window.dialog.csd:not(.solid-csd):not(.maximized):not(.fullscreen):not(.tiled) {
+        background: var(--infinity-dialog-tint);
+        backdrop-filter: blur(34px);
+        border-radius: 26px;
+        outline: 1px solid var(--infinity-dialog-rim);
         outline-offset: -1px;
     }
 
@@ -28,12 +37,61 @@
         box-shadow: none;
     }
 
-    popover.menu > arrow {
-        background: var(--infinity-glass-tint);
+    dialog.alert .response-area > button,
+    window.messagedialog .response-area > button,
+    window.dialog.message .dialog-action-box > button {
+        border-radius: 14px;
+        min-height: 34px;
+        padding: 5px 12px;
+        font-weight: 600;
+    }
+
+    dialog.alert .response-area > button:not(:disabled) {
+        background: alpha(currentColor, 0.09);
+        box-shadow: inset 0 0 0 1px alpha(currentColor, 0.10);
+    }
+
+    dialog.alert .response-area > button.suggested-action:not(:disabled) {
+        background: var(--infinity-dialog-action);
+        color: var(--infinity-dialog-ink);
+    }
+
+    dialog.alert .response-area > button.destructive-action:not(:disabled) {
+        background: var(--infinity-dialog-danger);
+        color: var(--infinity-dialog-danger-ink);
+    }
+
+    dialog.alert .response-area > button:not(:disabled):hover {
+        box-shadow: inset 0 0 0 100px alpha(currentColor, 0.08);
+    }
+
+    dialog.alert .response-area > button:not(:disabled):active {
+        box-shadow: inset 0 0 0 100px alpha(currentColor, 0.16);
+    }
+
+    dialog.infinity-empty-bin .heading-bin {
+        padding-top: 82px;
+        background-image: -gtk-icontheme("infinity-bin-empty-symbolic"),
+            radial-gradient(circle closest-side, alpha(var(--infinity-dialog-danger), 0.10) 97%, transparent 100%);
+        background-size: 32px 32px, 68px 68px;
+        background-position: center 18px, center top;
+        background-repeat: no-repeat;
+        color: var(--infinity-dialog-danger);
+    }
+
+    dialog.infinity-empty-bin .heading-bin label {
+        color: @window_fg_color;
     }
 }
+
 @media (prefers-color-scheme: dark) {
     :root {
         --infinity-glass-tint: rgba(7, 6, 12, 0.70);
+        --infinity-dialog-tint: rgba(31, 26, 45, 0.82);
+        --infinity-dialog-rim: rgba(216, 198, 255, 0.31);
+        --infinity-dialog-action: #c5a5ff;
+        --infinity-dialog-ink: #28173d;
+        --infinity-dialog-danger: #ff969e;
+        --infinity-dialog-danger-ink: #460c19;
     }
 }

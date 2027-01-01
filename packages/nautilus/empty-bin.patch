@@ -1,0 +1,128 @@
+--- a/src/nautilus-files-view.c
++++ b/src/nautilus-files-view.c
+@@ -3914,6 +3914,14 @@
+         else if (nautilus_is_root_for_scheme (self->location, SCHEME_TRASH))
+         {
+-            adw_status_page_set_icon_name (status_page, "user-trash-symbolic");
+-            adw_status_page_set_title (status_page, _("Trash is Empty"));
++            /* Keep the upstream message ID for existing translations. */
++            const char *title = _("Trash is Empty");
++
++            if (g_str_equal (title, "Trash is Empty") || g_str_equal (title, "Wastebasket is Empty"))
++            {
++                title = "Bin is Empty";
++            }
++
++            adw_status_page_set_icon_name (status_page, "infinity-bin-empty-symbolic");
++            adw_status_page_set_title (status_page, title);
+             adw_status_page_set_description (status_page, NULL);
+         }
+--- a/src/resources/nautilus.gresource.xml.in
++++ b/src/resources/nautilus.gresource.xml.in
+@@ -65,4 +65,5 @@
+     <file preprocess="xml-stripblanks">icons/scalable/actions/image-print-symbolic.svg</file>
+     <file preprocess="xml-stripblanks">icons/scalable/actions/info-outline-symbolic.svg</file>
++    <file preprocess="xml-stripblanks">icons/scalable/actions/infinity-bin-empty-symbolic.svg</file>
+     <file preprocess="xml-stripblanks">icons/scalable/actions/nautilus-file-chooser-options-symbolic.svg</file>
+     <file preprocess="xml-stripblanks">icons/scalable/actions/nautilus-folder-search-symbolic.svg</file>
+--- /dev/null
++++ b/src/resources/icons/scalable/actions/infinity-bin-empty-symbolic.svg
+@@ -0,0 +1,11 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="12 10 96 96">
++  <!-- Closed desktop Bin, with the three ribs cut out for symbolic recolouring. -->
++  <g fill="#2e3436" fill-rule="evenodd">
++    <path d="M45 29V25Q45 17 53 17H67Q75 17 75 25V29H69V25Q69 23 67 23H53Q51 23 51 25V29Z"/>
++    <rect x="23" y="28" width="74" height="12" rx="5"/>
++    <path opacity=".8" d="M30 44H90L85.7 89Q85 99 75 99H45Q35 99 34.3 89Z
++      M43 54a3 3 0 0 1 6 0l2 31a3 3 0 0 1-6 0Z
++      M57 54a3 3 0 0 1 6 0v31a3 3 0 0 1-6 0Z
++      M71 54a3 3 0 0 1 6 0l-2 31a3 3 0 0 1-6 0Z"/>
++  </g>
++</svg>
+--- a/src/nautilus-dialog-utilities.c
++++ b/src/nautilus-dialog-utilities.c
+@@ -109,5 +109,12 @@
+     if (response & RESPONSE_EMPTY_TRASH)
+     {
+-        adw_alert_dialog_add_response (dialog, EMPTY_TRASH, _("Empty _Trash"));
++        const char *label = _("Empty _Trash");
++
++        if (g_str_equal (label, "Empty _Trash") || g_str_equal (label, "Empty Was_tebasket"))
++        {
++            label = "Empty _Bin";
++        }
++        gtk_widget_add_css_class (GTK_WIDGET (dialog), "infinity-empty-bin");
++        adw_alert_dialog_add_response (dialog, EMPTY_TRASH, label);
+         adw_alert_dialog_set_response_appearance (dialog, EMPTY_TRASH, ADW_RESPONSE_DESTRUCTIVE);
+         adw_alert_dialog_set_default_response (dialog, EMPTY_TRASH);
+--- a/src/nautilus-file-operations.c
++++ b/src/nautilus-file-operations.c
+@@ -990,7 +990,20 @@
+ confirm_empty_trash (CommonJob *job)
+ {
++    const char *heading = _("Empty Trash?");
++    const char *body = _("All items in the Trash will be permanently deleted");
++
++    if (g_str_equal (heading, "Empty Trash?") || g_str_equal (heading, "Empty Wastebasket?"))
++    {
++        heading = "Empty Bin?";
++    }
++    if (g_str_equal (body, "All items in the Trash will be permanently deleted") ||
++        g_str_equal (body, "All items in the Wastebasket will be permanently deleted"))
++    {
++        body = "All items in the Bin will be permanently deleted.";
++    }
++
+     int response = run_dialog (job,
+-                               _("Empty Trash?"),
+-                               _("All items in the Trash will be permanently deleted"),
++                               heading,
++                               body,
+                                NULL,
+                                RESPONSE_EMPTY_TRASH);
+--- a/src/nautilus-trash-monitor.c
++++ b/src/nautilus-trash-monitor.c
+@@ -244,5 +244,5 @@
+     if (empty)
+     {
+-        return g_themed_icon_new ("user-trash-symbolic");
++        return g_themed_icon_new ("infinity-bin-empty-symbolic");
+     }
+     else
+--- a/src/nautilus-sidebar.c
++++ b/src/nautilus-sidebar.c
+@@ -750,10 +750,19 @@
+     if (sidebar->show_trash)
+     {
++        const char *label = _("Trash");
++        const char *tooltip = _("Open Trash");
++
++        if (g_str_equal (label, "Trash") || g_str_equal (label, "Wastebasket"))
++        {
++            label = "Bin";
++            tooltip = "Open Bin";
++        }
++
+         start_icon = nautilus_trash_monitor_get_symbolic_icon ();
+         sidebar->trash_row = add_place (sidebar, NAUTILUS_SIDEBAR_ROW_BUILT_IN,
+                                         NAUTILUS_SIDEBAR_SECTION_DEFAULT_LOCATIONS,
+-                                        _("Trash"), start_icon, NULL, SCHEME_TRASH ":///",
++                                        label, start_icon, NULL, SCHEME_TRASH ":///",
+                                         NULL, NULL, NULL, NULL, 0,
+-                                        _("Open Trash"));
++                                        tooltip);
+         g_object_add_weak_pointer (G_OBJECT (sidebar->trash_row),
+                                    (gpointer *) &sidebar->trash_row);
+--- a/src/nautilus-pathbar.c
++++ b/src/nautilus-pathbar.c
+@@ -421,4 +421,10 @@
+         }
+
++        case TRASH_BUTTON:
++        {
++            const char *label = _("Trash");
++            return g_str_equal (label, "Trash") || g_str_equal (label, "Wastebasket") ? "Bin" : label;
++        }
++
+         default:
+         {

@@ -47,6 +47,7 @@ import BlurMyShell from '../blur-my-shell@aunetx/extension.js';
 import PanelIndicators from '../wack-shell@rinzler69-wastaken.github.com/panelIndicators.js';
 import {WackWorkspaceButton} from '../wack-shell@rinzler69-wastaken.github.com/panelComponents.js';
 import RamdriveRestart from '../wack-shell@rinzler69-wastaken.github.com/ramdriveRestart.js';
+import {SessionBadge} from '../wack-shell@rinzler69-wastaken.github.com/sessionBadge.js';
 import {UnlockDialog} from 'resource:///org/gnome/shell/ui/unlockDialog.js';
 import {LockScreenPlayer} from '../media-controller@infinityos.org/lockScreenPlayer.js';
 import SecurityIndicator from '../infinity-security@infinityos.org/extension.js';
@@ -727,6 +728,44 @@ export default class Smoke extends Extension {
                         bin.destroy();
                     }
                     check(!popups.surfaces.has(banner), 'dismissal left a notification backdrop');
+                    // Exercise the real session dialog in an isolated Shell. Never
+                    // let its timeout contact the session manager or updater.
+                    const session = Main.endSessionDialog;
+                    const saved = [session._confirm, session._getUpdateState, session._loadSessions];
+                    session._confirm = async () => { throw new Error('unexpected session confirmation'); };
+                    session._getUpdateState = async () => variant === 'Light' ? 'prepared' : 'none';
+                    session._loadSessions = async () => {};
+                    const badge = new SessionBadge(session);
+                    try {
+                        const light = variant === 'Light';
+                        await session.OpenAsync([light ? 2 : 1, 0, 60, []], {
+                            return_value() {}, return_error_literal(_domain, _code, message) {throw new Error(message);},
+                        });
+                        await wait(400);
+                        const card = session.dialogLayout._dialog;
+                        const surface = popups.surfaces.get(card);
+                        const color = card.get_theme_node().get_background_color();
+                        const buttons = session.buttonLayout.get_children();
+                        check(surface?.blur_actor?.mapped && surface.get_corner_radius() === 26 &&
+                            color.red === (light ? 248 : 31) && color.alpha < 255 &&
+                            session.contentLayout.get_theme_node().get_background_color().alpha === 0,
+                            variant + ' session backdrop missing: ' + color.to_string());
+                        check(buttons[1].get_theme_node().get_background_color().red === (light ? 105 : 197) &&
+                            buttons[0].get_theme_node().get_background_color().alpha < 60 &&
+                            buttons[0].height >= 42 && Math.abs(buttons[0].width - buttons[1].width) <= 1,
+                            variant + ' session actions have incorrect style or geometry');
+                        check(badge.backdrop.enabled && badge.icon.mapped && badge.ring.mapped && badge.ring.width >= 60 &&
+                            badge.icon.icon_name === (light ? 'system-reboot-symbolic' : 'system-shutdown-symbolic'),
+                            variant + ' session countdown missing');
+                        check(session._checkBox.visible === light, 'pending updates choice changed');
+                        await wait(1900);
+                        check(badge.fraction > 0 && badge.fraction < 1, 'countdown did not follow Shell');
+                    } finally {
+                        session.cancel();
+                        await wait();
+                        badge.destroy();
+                        [session._confirm, session._getUpdateState, session._loadSessions] = saved;
+                    }
                     // Use Shell's modal input grab and the same widget hierarchy as polkit.
                     const prompt = new ModalDialog.ModalDialog({styleClass: 'prompt-dialog'});
                     const passwordBox = new St.BoxLayout({style_class: 'prompt-dialog-password-layout',
@@ -748,7 +787,7 @@ export default class Smoke extends Extension {
                         const color = card.get_theme_node().get_background_color();
                         check(surface?.blur_actor?.mapped && surface.pipeline.effect.get_actor() === surface.blur_actor,
                             'authentication card has no mapped blur');
-                        check(color.red === tint && color.alpha < 255 &&
+                        check(color.red === (variant === 'Light' ? 248 : 31) && color.alpha < 255 &&
                             prompt.contentLayout.get_theme_node().get_background_color().alpha === 0,
                             'authentication card obscures its backdrop');
                         const bottom = actor => actor.get_transformed_position()[1] + actor.get_transformed_size()[1];
@@ -902,6 +941,7 @@ export default class Smoke extends Extension {
             if (failSave) throw new Error('fixture save failure');
             occupiedRamdrive = false;
         });
+        const ramdriveBadge = new SessionBadge(endDialog);
         const ramdriveStylesheet = variant => Gio.File.new_for_path(
             `${GLib.getenv('INFINITY_SMOKE_THEMES')}/Orchis-Purple-${variant}-Compact/gnome-shell/gnome-shell.css`);
         const checkRamdrivePresentation = light => {
@@ -913,6 +953,7 @@ export default class Smoke extends Extension {
                 Math.abs(y + height / 2 - monitor.y - monitor.height / 2) <= 1,
                 `RAMDrive prompt is off center at ${x},${y} (${width}×${height})`);
             const message = endDialog._messageDialogContent;
+            check(ramdriveBadge.icon.mapped && !ramdriveBadge.ring.visible, 'unexpected RAMDrive countdown');
             check([endDialog.contentLayout, message, message._title, message._description].every(actor =>
                 actor.get_theme_node().get_background_color().alpha === 0), 'RAMDrive text has a separate background');
             check(card.get_theme_node().get_background_color().red === (light ? 255 : 25),
@@ -962,6 +1003,7 @@ export default class Smoke extends Extension {
             check(ramdriveConfirmations.join() === 'ConfirmedReboot,ConfirmedShutdown',
                 'clearing RAMDrive did not resume the requested power off');
         } finally {
+            ramdriveBadge.destroy();
             restartPrompt.destroy();
             theme.unload_stylesheet(ramdriveTheme);
             // The confirmation stub does not perform GNOME's normal dialog

@@ -17,6 +17,7 @@ static-blur=false
 sigma=28
 brightness=0.64
 menu-corner-radius=18
+dialog-corner-radius=26
 quick-settings-corner-radius=18
 notification-corner-radius=24
 override-background=true

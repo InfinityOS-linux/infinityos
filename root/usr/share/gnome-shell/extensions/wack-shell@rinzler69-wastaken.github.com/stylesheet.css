@@ -142,12 +142,6 @@
     spacing: 10px;
 }
 
-.modal-dialog.infinity-ramdrive-dialog {
-    border-radius: 22px;
-    border: 1px solid rgba(151, 123, 204, 0.36);
-    padding: 18px;
-}
-
 .modal-dialog.infinity-ramdrive-dialog .modal-dialog-content-box {
     margin: 8px 14px 18px;
     spacing: 14px;
@@ -175,7 +169,7 @@
     font-size: 11pt;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button {
     border-radius: 12px;
     border: 1px solid transparent;
     min-height: 42px;
@@ -183,32 +177,32 @@
     font-weight: 600;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-remove {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-remove {
     border-color: rgba(165, 104, 120, 0.45);
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-remove:hover {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-remove:hover {
     background-color: rgba(165, 104, 120, 0.16);
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-save {
     color: #ffffff;
     background-color: #6946a6;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:hover {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-save:hover {
     background-color: #7753b5;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:active {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-save:active {
     background-color: #59388e;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button:focus {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button:focus {
     border-color: #ab8fe1;
 }
 
-.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button.ramdrive-save:insensitive {
+.modal-dialog.infinity-ramdrive-dialog .modal-dialog-button-box .modal-dialog-button.ramdrive-save:insensitive {
     background-color: #574b6a;
 }
 

@@ -28,6 +28,7 @@ import {GameOverlay} from './gameOverlay/overlay.js';
 import {KeyboardOsd} from './keyboardOsd.js';
 import {ClockMenu} from './clockMenu.js';
 import RamdriveRestart from './ramdriveRestart.js';
+import {SessionBadge} from './sessionBadge.js';
 import { createWarpButton } from './warpButton.js';
 import { APP_GRID_WORKSPACE_RATIO, APP_GRID_WORKSPACE_FADE_RANGE, APP_GRID_WORKSPACE_FADE_SNAP } from './constants.js';
 
@@ -91,6 +92,7 @@ this._settings.connectObject(
         this._keyboardOsd = new KeyboardOsd();
         this._steamInput = new SteamInput();
         this._ramdriveRestart = new RamdriveRestart();
+        this._sessionBadge = new SessionBadge();
         this._banners = new BannerEntrance();
         this._clockMenu = new ClockMenu();
         this._captureShortcuts = new CaptureShortcuts(this._settings);
@@ -142,6 +144,8 @@ this._settings.connectObject(
         this._banners = null;
         this._steamInput?.destroy();
         this._steamInput = null;
+        this._sessionBadge?.destroy();
+        this._sessionBadge = null;
         this._ramdriveRestart?.destroy();
         this._ramdriveRestart = null;
         this._panelIndicators?.destroy();

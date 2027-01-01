@@ -42,7 +42,7 @@ export const RADIUS_LENIENT = 300;
 // WackBlurEffect — thin GObject subclass of Shell/Blur.BlurEffect.
 // Tracks the display scale factor and keeps `radius` proportional.
 // ---------------------------------------------------------------------------
-const WackBlurEffect = GObject.registerClass(
+export const WackBlurEffect = GObject.registerClass(
     { GTypeName: 'WackShellPanelBlurEffect' },
     class WackBlurEffect extends _BlurEffect {
         constructor({ unscaled_radius, brightness }) {

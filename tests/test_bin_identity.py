@@ -8,6 +8,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BinIdentityTests(unittest.TestCase):
+    def test_files_empty_state_uses_a_bundled_symbolic_and_keeps_translations(self):
+        builder = (ROOT / 'packages/build-nautilus-rpm.sh').read_text()
+        self.assertIn('Source905: empty-bin.patch', builder)
+        self.assertIn('patch --fuzz=0 -p1 < %{SOURCE905}', builder)
+        patch = (ROOT / 'packages/nautilus/empty-bin.patch').read_text()
+        additions = '\n'.join(line[1:] for line in patch.splitlines()
+                              if line.startswith('+') and not line.startswith('+++'))
+        self.assertIn('title = _("Trash is Empty")', additions)
+        self.assertIn('title = "Bin is Empty"', additions)
+        self.assertIn('adw_status_page_set_title (status_page, title)', additions)
+        self.assertIn('adw_status_page_set_icon_name (status_page, "infinity-bin-empty-symbolic")', additions)
+        self.assertIn('icons/scalable/actions/infinity-bin-empty-symbolic.svg</file>', additions)
+        self.assertIn('heading = "Empty Bin?"', additions)
+        self.assertIn('"infinity-empty-bin"', additions)
+        icon = ET.fromstring(additions[additions.index('<svg'):additions.index('</svg>') + 6])
+        self.assertEqual(icon.find('{*}g').get('fill-rule'), 'evenodd')
+
     def test_names_cover_desktop_languages_and_packaged_launcher(self):
         source = ROOT / 'root/usr/share/infinityos/bin.desktop'
         config = configparser.ConfigParser(interpolation=None)

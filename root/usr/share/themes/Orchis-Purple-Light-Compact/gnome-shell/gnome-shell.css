@@ -79,58 +79,63 @@ stage {
   border-radius: 9999px;
 }
 
-.modal-dialog .modal-dialog-button {
-  border: none;
+.modal-dialog .modal-dialog-button-box .modal-dialog-button,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:focus {
   margin: 0;
-  border-radius: 9999px;
-  color: rgba(0, 0, 0, 0.6);
-  background-color: rgba(0, 0, 0, 0.04);
-  border-color: transparent;
+  border: 1px solid rgba(68,34,108,0.13);
+  border-radius: 14px;
+  min-height: 42px;
+  padding: 0 12px;
+  color: #252132;
+  background-color: rgba(68,34,108,0.075);
+  font-size: 10.5pt;
+  font-weight: 600;
   box-shadow: none;
   text-shadow: none;
-  icon-shadow: none;
-  font-size: 9.75pt;
-  font-weight: 500;
 }
 
-.modal-dialog .modal-dialog-button:hover {
-  color: rgba(0, 0, 0, 0.87);
-  background-color: rgba(0, 0, 0, 0.12);
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:focus:hover,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:hover {
+  background-color: rgba(68,34,108,0.13);
+}
+
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:active {
+  background-color: rgba(68,34,108,0.2);
+}
+
+/* The optional Alt boot action follows Restart in the same button box. */
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default,
+.modal-dialog.access-dialog .modal-dialog-button-box .modal-dialog-button:last-child,
+.modal-dialog.prompt-dialog .modal-dialog-button-box .modal-dialog-button:last-child,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button.infinity-session-action {
+  color: #ffffff;
+  background-color: #6941ab;
   border-color: transparent;
-  box-shadow: none;
-  text-shadow: none;
-  icon-shadow: none;
 }
 
-.modal-dialog .modal-dialog-button:active {
-  color: rgba(0, 0, 0, 0.87);
-  background-color: rgba(0, 0, 0, 0.24);
-  border-color: transparent;
-  box-shadow: none;
-  text-shadow: none;
-  icon-shadow: none;
-  color: rgba(0, 0, 0, 0.87) !important;
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default:hover,
+.modal-dialog.access-dialog .modal-dialog-button-box .modal-dialog-button:last-child:hover,
+.modal-dialog.prompt-dialog .modal-dialog-button-box .modal-dialog-button:last-child:hover,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button.infinity-session-action:hover {
+  background-color: #7750b8;
 }
 
-.modal-dialog .modal-dialog-button:insensitive {
-  color: rgba(0, 0, 0, 0.26);
-  background-color: rgba(0, 0, 0, 0.04);
-  border-color: transparent;
-  box-shadow: none;
-  text-shadow: none;
-  icon-shadow: none;
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default:active,
+.modal-dialog.access-dialog .modal-dialog-button-box .modal-dialog-button:last-child:active,
+.modal-dialog.prompt-dialog .modal-dialog-button-box .modal-dialog-button:last-child:active,
+.modal-dialog .modal-dialog-button-box .modal-dialog-button.infinity-session-action:active {
+  background-color: #593493;
 }
 
-.modal-dialog .modal-dialog-button:focus {
-  color: #40368D;
-  text-shadow: none;
-  icon-shadow: none;
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:focus {
   box-shadow: none !important;
-  outline: none !important;
+  border-color: rgba(115,70,180,0.65);
 }
 
-.modal-dialog .modal-dialog-button:focus:active {
-  color: white;
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:insensitive {
+  color: rgba(37,33,50,0.52);
+  background-color: rgba(68,34,108,0.075);
+  box-shadow: none;
 }
 
 .screenshot-ui-show-pointer-button, .screenshot-ui-type-button {
@@ -2260,77 +2265,108 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .modal-dialog {
-  border-radius: 24px;
-  color: rgba(0, 0, 0, 0.87);
-  background-color: #FFFFFF;
-  border: 0 none rgba(0, 0, 0, 0.15);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-  padding: 8px;
+  border-radius: 26px;
+  spacing: 0;
+  color: #252132;
+  background-color: #ffffff;
+  border: 1px solid rgba(255,253,255,0.88);
+  box-shadow: 0 12px 36px rgba(38,19,55,0.23);
+  padding: 18px;
+}
+
+/* Keep an opaque surface when popup blur is switched off. */
+.bms-popup-surface-light .modal-dialog {
+  background-color: rgba(248,246,255,0.82);
 }
 
 .modal-dialog .modal-dialog-content-box {
-  margin: 8px 40px 16px;
-  spacing: 32px;
+  padding-top: 0;
+  margin: 8px 12px 18px;
+  spacing: 16px;
   max-width: 28em;
-  background-color: #FFFFFF;
+  background-color: transparent;
 }
 
 .modal-dialog .modal-dialog-button-box {
   padding-top: 4px;
 }
 
-.modal-dialog .modal-dialog-button {
-  min-height: 40px;
-  padding: 0 16px;
-  spacing: 0;
-}
-
-/* End Session Dialog */
 .end-session-dialog {
-  width: 30em;
-}
-
-.end-session-dialog .modal-dialog-button:last-child {
-  color: white !important;
-  background-color: #E53935;
-}
-
-.end-session-dialog .modal-dialog-button:last-child:hover {
-  color: white !important;
-  background-color: #ea615e;
-}
-
-.end-session-dialog .modal-dialog-button:last-child:active {
-  color: white !important;
-  background-color: #e2231e;
+  width: 340px;
 }
 
 .end-session-dialog .end-session-dialog-battery-warning,
 .end-session-dialog .dialog-list-title {
-  color: #FFD600;
+  color: #8b5300;
 }
 
-/* Message Dialog */
+.infinity-session-badge {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 5px;
+  border-radius: 34px;
+  color: #7346b4;
+  background-color: rgba(148,95,223,0.1);
+  box-shadow: inset 0 0 0 1px rgba(68,34,108,0.13);
+}
+
+.infinity-session-icon {
+  icon-size: 28px;
+  color: #6435a4;
+}
+
+.end-session-dialog .check-box {
+  background-color: rgba(68,34,108,0.075);
+  border-radius: 11px;
+  padding: 9px 10px;
+  margin-top: 8px;
+}
+
+.modal-dialog .check-box StBin,
+.modal-dialog .check-box:focus StBin,
+.modal-dialog .check-box:checked StBin,
+.modal-dialog .check-box:focus:checked StBin {
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border-radius: 5px;
+  border: 1px solid #6941ab;
+  background-image: none;
+}
+
+.modal-dialog .check-box:checked StBin {
+  background-color: #6941ab;
+}
+
+.modal-dialog .check-box:checked StIcon {
+  icon-size: 16px;
+  color: #ffffff;
+}
+
+.modal-dialog .check-box:focus {
+  box-shadow: inset 0 0 0 2px #6941ab;
+}
+
 .message-dialog-content {
-  spacing: 18px;
+  spacing: 10px;
 }
 
 .message-dialog-content .message-dialog-title {
   text-align: center;
-  font-size: 18pt;
-  font-weight: 800;
+  font-size: 17pt;
+  font-weight: 700;
 }
 
 .message-dialog-content .message-dialog-title.lightweight {
-  font-size: 13pt;
-  font-weight: 800;
+  font-size: 14pt;
 }
 
 .message-dialog-content .message-dialog-description {
   text-align: center;
+  color: #4e465f;
+  font-size: 11pt;
 }
 
-/* Dialog List */
 .dialog-list {
   spacing: 18px;
 }
@@ -2385,39 +2421,9 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   spacing: 2px;
 }
 
-.prompt-dialog .modal-dialog-button:first-child {
-  color: #E53935;
-}
-
-.prompt-dialog .modal-dialog-button:first-child:active {
-  color: white !important;
-  background-color: #E53935;
-}
-
-.prompt-dialog .modal-dialog-button:last-child {
-  color: white !important;
-  background-color: #40368D;
-}
-
-.prompt-dialog .modal-dialog-button:last-child:hover {
-  color: white !important;
-  background-color: #5043BD;
-}
-
-.prompt-dialog .modal-dialog-button:last-child:active {
-  color: white !important;
-  background-color: #393089;
-}
-
-.prompt-dialog .modal-dialog-button:last-child:insensitive {
-  color: rgba(64, 54, 141, 0.5) !important;
-  background-color: rgba(64, 54, 141, 0.15);
-}
-
 .prompt-dialog .modal-dialog-content-box {
   margin-bottom: 6px;
   padding-bottom: 0;
-  background-color: transparent;
 }
 
 .prompt-dialog-password-grid {
@@ -5344,7 +5350,6 @@ StWidget.focused .app-grid-running-dot {
 }
 
 /* Translucent only while Blur My Shell supplies the menu backdrop. */
-.bms-popup-surface-light .modal-dialog.prompt-dialog,
 .bms-popup-surface-light .candidate-popup-content,
 .bms-popup-surface-light .switcher-list,
 .bms-popup-surface-light .quick-toggle-menu,
