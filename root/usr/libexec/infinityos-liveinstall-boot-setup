@@ -32,6 +32,8 @@ fi
 command -v efibootmgr >/dev/null
 
 source_entry=
+kernel_names=(-name vmlinuz)
+if [[ $(uname -m) == aarch64 ]]; then kernel_names+=(-o -name vmlinuz-dtbloader.efi); fi
 if [[ -d /boot/loader/entries ]]; then
     source_entry=$(find /boot/loader/entries -maxdepth 1 -type f -name '*.conf' ! -name '*rescue*' | sort -V | tail -n 1)
 fi
@@ -39,13 +41,16 @@ source_kernel=
 if [[ -n $source_entry ]]; then
     version=$(awk '$1 == "version" { print $2; exit }' "$source_entry")
 else
-    source_kernel=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -type f -name vmlinuz | sort -V | tail -n 1)
+    source_kernel=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -type f \( "${kernel_names[@]}" \) | sort -V | tail -n 1)
     [[ -n $source_kernel ]] || { echo 'No installed kernel' >&2; exit 1; }
-    version=${source_kernel%/vmlinuz}
+    version=${source_kernel%/*}
     version=${version##*/}
 fi
 [[ $version =~ ^[A-Za-z0-9._+-]+$ ]] || { echo 'Invalid kernel version' >&2; exit 1; }
 source_kernel="/usr/lib/modules/$version/vmlinuz"
+if [[ $(uname -m) == aarch64 && -s $source_kernel-dtbloader.efi ]]; then
+    source_kernel=$source_kernel-dtbloader.efi
+fi
 kernel="/boot/vmlinuz-$version"
 initrd="/boot/initramfs-$version.img"
 if [[ ! -s $kernel ]]; then

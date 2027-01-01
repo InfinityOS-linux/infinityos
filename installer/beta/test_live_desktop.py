@@ -106,6 +106,51 @@ class LiveDesktop(unittest.TestCase):
         self.assertIn('LiveOS/squashfs.img', builder)
         self.assertNotIn('legacy-installer', (BASE/'pc/stage').read_text())
 
+    def test_live_kernel_matches_only_the_right_architecture_and_version(self):
+        builder = (BASE/'pc/from-release').read_text()
+        verify = builder[builder.index('loader=live/boot/'):builder.index('app=updates/')]
+        for arch, name in [('x86_64', 'vmlinuz'), ('aarch64', 'vmlinuz-dtbloader.efi'),
+                           ('aarch64', 'vmlinuz')]:
+            with self.subTest(arch=arch, name=name), tempfile.TemporaryDirectory() as work:
+                root = Path(work)/'root'
+                release = f'7.3.11-300.fc45.{arch}'
+                loader = Path(work)/'live/boot'/arch/'loader/linux'
+                module = root/'usr/lib/modules'/release/name
+                boot = root/'boot'/f'vmlinuz-{release}'
+                for path in (loader, module, boot):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b'kernel')
+                def check():
+                    return sp.run(['bash', '-euc', verify], cwd=work, env=dict(self.env, arch=arch),
+                                  capture_output=True).returncode
+                self.assertEqual(check(), 0)
+                loader.write_bytes(b'wrong image')
+                self.assertNotEqual(check(), 0)
+                loader.write_bytes(b'kernel')
+                if arch == 'aarch64':
+                    boot.write_bytes(b'wrong installed kernel')
+                    self.assertNotEqual(check(), 0)
+                    boot.write_bytes(b'kernel')
+                module.unlink()
+                self.assertNotEqual(check(), 0)
+
+    def test_arm_install_source_accepts_only_the_live_release(self):
+        root = self.app/'source'
+        live = os.uname_result(('Linux', 'test', '7.3.11-300.fc45.aarch64', '', 'aarch64'))
+        def mount(args, **kwargs):
+            if args[0] == 'mount':
+                module = root/'usr/lib/modules'/live.release/'vmlinuz-dtbloader.efi'
+                module.parent.mkdir(parents=True)
+                module.write_bytes(b'kernel')
+            else:
+                shutil.rmtree(root/'usr')
+        with patch.object(engine, 'PC', True), patch.object(engine.os, 'uname', return_value=live), \
+                patch.object(engine.tempfile, 'mkdtemp', return_value=str(root)), \
+                patch.object(engine.sp, 'run', side_effect=mount):
+            with engine.install_source() as source:
+                self.assertEqual(source, str(root))
+        self.assertFalse(root.exists())
+
     def test_wrong_live_kernel_unmounts_before_disk_changes(self):
         root = self.app/'source'
         root.mkdir()

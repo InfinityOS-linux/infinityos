@@ -177,7 +177,10 @@ def install_source():
         sp.run(['mount', '-t', 'erofs', '-o', 'loop,ro,nodev,nosuid,noexec',
                 str(SOURCE), str(root)], check=True)
         try:
-            if not (root/'usr/lib/modules'/os.uname().release/'vmlinuz').is_file():
+            live = os.uname()
+            modules = root/'usr/lib/modules'/live.release
+            names = ('vmlinuz', 'vmlinuz-dtbloader.efi') if live.machine == 'aarch64' else ('vmlinuz',)
+            if not any((modules/name).is_file() and (modules/name).stat().st_size for name in names):
                 raise ValueError('The installation image does not match the live kernel.')
             yield str(root)
         finally:

@@ -195,7 +195,12 @@ sed -i 's/^skip=.*/skip=software;privacy;language;keyboard;timezone/' /etc/gnome
 # initramfs for a regular disk, without live command-line arguments.
 rm -f /boot/{initramfs-*.img,vmlinuz-0-rescue-*} /boot/loader/entries/*.conf
 version=$(uname -r)
-test -s "/usr/lib/modules/$version/vmlinuz"
+kernel="/usr/lib/modules/$version/vmlinuz"
+if [[ $(uname -m) == aarch64 && -s $kernel-dtbloader.efi ]]; then
+    kernel=$kernel-dtbloader.efi
+fi
+test -s "$kernel"
+if [[ -s /boot/vmlinuz-$version ]]; then cmp "$kernel" "/boot/vmlinuz-$version"; fi
 dracut --force --no-hostonly --no-hostonly-cmdline --kver "$version" "/boot/initramfs-$version.img"
 if [[ $CHROMA_ENCRYPTION == luks2 ]]; then
     modules=$(lsinitrd -m "/boot/initramfs-$version.img")

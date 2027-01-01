@@ -31,7 +31,18 @@ name="InfinityOS-$version-Fedora45-GNOME51-Chroma-$arch-${GITHUB_SHA:0:7}-$date_
 label=$(blkid -p -s LABEL -o value -u filesystem "$base")
 [[ $label == InfinityOS-InfGN-Live-45 ]]
 loader=live/boot/$arch/loader
-cmp "$loader/linux" "$(find root/usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -type f | sort -V | tail -1)"
+# Fedora ARM64 live images can carry a kernel with the device-tree loader
+# embedded. Verify the actual EFI payload, including the version in /boot.
+names=(-name vmlinuz)
+if [[ $arch == aarch64 ]]; then names+=(-o -name vmlinuz-dtbloader.efi); fi
+kernel=$(find root/usr/lib/modules -mindepth 2 -maxdepth 2 -type f \
+    \( "${names[@]}" \) | sort -V | tail -1)
+[[ -s $kernel ]] || { echo "No $arch kernel in the live module tree" >&2; exit 1; }
+cmp "$loader/linux" "$kernel"
+if [[ $arch == aarch64 ]]; then
+    modules=${kernel%/*}
+    cmp "$kernel" "root/boot/vmlinuz-${modules##*/}"
+fi
 app=updates/usr/libexec/infinityos-chroma
 # The read-only EROFS image is both the live root and the install source.
 (cd live; sha256sum LiveOS/squashfs.img) >"$app/system.sha256"
