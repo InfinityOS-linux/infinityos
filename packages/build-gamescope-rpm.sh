@@ -16,7 +16,12 @@ docker run --rm --platform linux/amd64 -e INFINITY_BETA_RUN \
     version=$(sed -n "s/^Version:[[:blank:]]*//p" /source/gamescope.spec)
     cp /source/*.patch /source/stb.pc /build/rpmbuild/SOURCES/
     while read -r checksum filename url; do
-      curl -fsSL --retry 3 "$url" -o "/build/rpmbuild/SOURCES/$filename"
+      # The upstream libdisplay-info archive URL can return a different release.
+      if [[ $filename == libdisplay-info-c67a3e9.tar.gz ]]; then
+        cp "/source/$filename" "/build/rpmbuild/SOURCES/$filename"
+      else
+        curl -fsSL --retry 3 "$url" -o "/build/rpmbuild/SOURCES/$filename"
+      fi
       printf "%s  %s\n" "$checksum" "/build/rpmbuild/SOURCES/$filename" | sha512sum -c -
     done < /source/sources
     dnf -y builddep /source/gamescope.spec
