@@ -18,7 +18,7 @@ concurrency:
 
 env:
   # Only reviewed beta source enters the separate, unsigned component jobs.
-  BETA_COMPONENT_REVISION: 8df7107d206e03fdbcf4a48af4e93cb6f3e86548
+  BETA_COMPONENT_REVISION: 6d5affdd5917f9cca9d3276537290893dc06121d
 
 jobs:
   check-upstream:
