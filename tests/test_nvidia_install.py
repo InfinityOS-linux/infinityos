@@ -49,12 +49,17 @@ class NvidiaInstallerTests(unittest.TestCase):
             dnf.assert_not_called()
             firmware.return_value = b'attr\x00'
             installer.prepare_droidloom()
-            dnf.assert_called_once_with(Path('/'), 'install', *installer.CURRENT)
+            dnf.assert_called_once_with(Path('/'), 'install', *installer.CURRENT,
+                                        'xorg-x11-drv-nvidia-cuda')
             boot.assert_called_once_with(Path('/'))
+            cards.return_value = [('1B80', True)]
+            installer.prepare_droidloom()
+            dnf.assert_called_with(Path('/'), 'install', 'akmod-nvidia-580xx',
+                                   'xorg-x11-drv-nvidia-580xx', 'xorg-x11-drv-nvidia-580xx-cuda')
             cards.return_value = [('0FC6', False)]
             with self.assertRaisesRegex(RuntimeError, '555'):
                 installer.prepare_droidloom()
-            self.assertEqual(dnf.call_count, 1)
+            self.assertEqual(dnf.call_count, 2)
 
     def test_boot_gpu_is_selected_when_more_than_one_nvidia_card_exists(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -63,19 +68,49 @@ class NvidiaInstallerTests(unittest.TestCase):
             card(sysfs, "0000:02:00.0", "1E84", boot=True)
             self.assertEqual(installer.detected_cards(sysfs)[0], ("1E84", True))
 
-    def test_legacy_install_replaces_preloaded_current_driver(self):
+    def test_driver_install_and_setup_update_select_matching_smi(self):
+        spec = (ROOT / 'packages/infinity-setup/infinity-setup.spec').read_text()
+        recommends = {line.split(':', 1)[1].strip() for line in spec.splitlines()
+                      if line.startswith('Recommends:') and 'nvidia' in line}
+        expected = set()
+        for device, branch in (('1E84', 'current'), ('1B80', '580'), ('0FC6', '470'), ('06C0', '390')):
+            with self.subTest(branch=branch), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                sysfs = root / 'sys'
+                sysfs.mkdir()
+                card(sysfs, '0000:01:00.0', device, boot=True)
+                suffix = '' if branch == 'current' else f'-{branch}xx'
+                driver = 'xorg-x11-drv-nvidia' + suffix
+                expected.add(f'({driver}-cuda if {driver})')
+                with patch.object(installer, 'installed', return_value=False), \
+                     patch.object(installer, 'dnf', return_value=True) as dnf, \
+                     patch.object(installer, 'prepare_boot', return_value=True):
+                    self.assertTrue(installer.configure(root, sysfs, CATALOG))
+                dnf.assert_called_once_with(root, 'install', '--allowerasing',
+                                            'akmod-nvidia' + suffix, driver, driver + '-cuda')
+                self.assertEqual((root / installer.MARKER).read_text(), branch + '\n')
+        self.assertEqual(recommends, expected)
+
+    def test_existing_driver_only_adds_missing_smi_and_retries_safely(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sysfs = root / "sys"
             sysfs.mkdir()
             card(sysfs, "0000:01:00.0", "1B80", boot=True)
-            with patch.object(installer, "installed", return_value=False), \
-                 patch.object(installer, "dnf", return_value=True) as dnf, \
-                 patch.object(installer, "prepare_boot", return_value=True):
+            tools = "xorg-x11-drv-nvidia-580xx-cuda"
+            with patch.object(installer, "installed", side_effect=lambda _, name: name != tools) as installed, \
+                 patch.object(installer, "dnf", side_effect=[False, True]) as dnf, \
+                 patch.object(installer, "prepare_boot", return_value=True) as boot:
+                self.assertFalse(installer.configure(root, sysfs, CATALOG))
+                dnf.assert_called_once_with(root, "install", tools)
+                boot.assert_not_called()
+                self.assertFalse((root / installer.MARKER).exists())
                 self.assertTrue(installer.configure(root, sysfs, CATALOG))
-            self.assertEqual(dnf.call_args.args[1:],
-                             ("install", "--allowerasing", "akmod-nvidia-580xx",
-                              "xorg-x11-drv-nvidia-580xx"))
+                dnf.assert_called_with(root, "install", tools)
+                installed.side_effect = None
+                installed.return_value = True
+                self.assertTrue(installer.configure(root, sysfs, CATALOG))
+                self.assertEqual(dnf.call_count, 2)
             self.assertEqual((root / installer.MARKER).read_text(), "580\n")
 
     def test_failed_legacy_download_removes_incompatible_driver_for_nouveau(self):

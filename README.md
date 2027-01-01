@@ -46,7 +46,7 @@ Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start t
 | Applications | Firefox, GNOME Software, Flatpak with Flathub, mpv, Proview, InfinityApps, InfinityConfig, InfinityUpdater, and InfinityTerminal |
 | Development | Zsh with Oh My Zsh and a compact purple Powerlevel10k prompt, Iosevka Term in InfinityTerminal |
 | Gaming | [Infinity GameHub](#infinity-gamehub) (**Ctrl+Shift+G**), GameMode, MangoHud, Gamescope and gamepad support. Steam and Lutris are available through InfinityApps. |
-| Hardware | Fedora Intel and AMD graphics support; NVIDIA driver branch selected from the GPU's PCI ID during `x86_64` live installation |
+| Hardware | Fedora Intel and AMD graphics support. NVIDIA setup selects the matching RPM Fusion driver and `nvidia-smi` from the GPU's PCI ID. |
 
 ## Screenshots and screen recording
 
@@ -125,6 +125,8 @@ Double-click a shell, Python, or other supported script in Files or on the deskt
 At the Zsh prompt, **Shift+Arrow** selects command text, **Ctrl+Shift+Left/Right** selects whole words, and typing, pasting, or Backspace replaces the selection. **Alt+C** copies it to the system clipboard; **Alt+Up/Down** searches command history by the prefix already typed. Ghostty also provides **Ctrl+Shift+F** for scrollback search, **Ctrl+Shift+P** for its command palette, and **Ctrl+Shift+Page Up/Down** to jump between prompts. In terminal output, select text with the pointer first, then Shift+Arrow extends that selection.
 
 Chroma works offline on x64 and ARM64. It uses the graphics drivers bundled with the live system. Install any required proprietary NVIDIA driver separately after setup. Test graphics on the live desktop first.
+
+InfinityOS driver setup includes `nvidia-smi` for current, 580xx, 470xx and 390xx RPM Fusion drivers. On existing installations, normal system updates also request the matching utility when RPM Fusion is enabled and DNF installs recommended packages. Run `nvidia-smi` in a terminal to see the GPU and driver version.
 
 GNOME starts with desktop icons, AppIndicator support, dynamic Blur My Shell, and the Window Is Ready notification remover. Locking the session uses the native GNOME lock screen. WACK Shell puts the Infinity logo on the panel's overview button. The signed `gnome-rounded-blur` helper fixes dynamic blur corners; its COPR repository is restricted to that package. Titlebars show minimize and maximize buttons. **Alt+Tab** switches to the last window you used. Release **Alt** and press **Alt+Tab** again to switch back. Hold **Alt** and tap **Tab** to cycle through more windows, or add **Shift** to go backwards. Firefox keeps **Ctrl+T** for a new tab. Location Services start enabled, and automatic problem reporting starts disabled.
 

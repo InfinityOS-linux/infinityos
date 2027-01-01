@@ -13,6 +13,13 @@ CURRENT = ("akmod-nvidia", "xorg-x11-drv-nvidia")
 MARKER = Path("var/lib/infinityos/nvidia-driver-ready")
 
 
+def driver_packages(branch):
+    """RPM Fusion ships nvidia-smi in the driver branch's -cuda package."""
+    suffix = "" if branch == "current" else f"-{branch}xx"
+    akmod, driver = (name + suffix for name in CURRENT)
+    return akmod, driver, driver + "-cuda"
+
+
 def detected_cards(sysfs=Path("/sys/bus/pci/devices")):
     cards = []
     for slot in sysfs.iterdir():
@@ -109,10 +116,13 @@ def configure(sysroot, sysfs=Path("/sys/bus/pci/devices"), catalog_path=CATALOG)
         if branch == "unsupported":
             print("No compatible proprietary RPM Fusion driver for this NVIDIA PCI ID; Nouveau remains available.", flush=True)
     else:
-        packages = CURRENT if branch == "current" else (
-            f"akmod-nvidia-{branch}xx", f"xorg-x11-drv-nvidia-{branch}xx")
-        if not all(installed(sysroot, package) for package in packages):
-            if not dnf(sysroot, "install", "--allowerasing", *packages):
+        akmod, driver, tools = driver_packages(branch)
+        if installed(sysroot, akmod) and installed(sysroot, driver):
+            # Adding the utility to a working driver must never erase packages.
+            if not installed(sysroot, tools) and not dnf(sysroot, "install", tools):
+                return False
+        else:
+            if not dnf(sysroot, "install", "--allowerasing", akmod, driver, tools):
                 # The preloaded current driver blacklists Nouveau on legacy
                 # hardware. Remove it until the correct branch can be fetched.
                 if branch != "current":
@@ -140,13 +150,10 @@ def prepare_droidloom():
     cards = detected_cards()
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     branches = {driver_branch([card], catalog) for card in cards}
-    if branches == {"current"}:
-        packages = CURRENT
-    elif branches == {"580"}:
-        packages = ("akmod-nvidia-580xx", "xorg-x11-drv-nvidia-580xx")
-    else:
+    if branches not in ({"current"}, {"580"}):
         raise RuntimeError("These GPUs need a compatible NVIDIA driver version 555 or newer. "
                            "Automatic driver setup is unavailable for this configuration.")
+    packages = driver_packages(branches.pop())
     root = Path("/")
     if not dnf(root, "install", *packages):
         raise RuntimeError("NVIDIA driver installation failed. Check your connection and RPM Fusion packages.")

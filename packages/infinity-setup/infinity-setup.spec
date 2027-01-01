@@ -38,6 +38,12 @@ Requires:       snapper
 Requires:       dracut
 Requires:       dconf
 Requires:       /usr/bin/curl
+# Backfill nvidia-smi for existing RPM Fusion drivers on normal system updates.
+# Keep offline upgrades possible when the matching driver repository is disabled.
+Recommends:     (xorg-x11-drv-nvidia-cuda if xorg-x11-drv-nvidia)
+Recommends:     (xorg-x11-drv-nvidia-580xx-cuda if xorg-x11-drv-nvidia-580xx)
+Recommends:     (xorg-x11-drv-nvidia-470xx-cuda if xorg-x11-drv-nvidia-470xx)
+Recommends:     (xorg-x11-drv-nvidia-390xx-cuda if xorg-x11-drv-nvidia-390xx)
 
 %description
 InfinityOS Welcome configures accounts, application runtimes and TV modes at first login.
