@@ -9,7 +9,7 @@ from config_design_widgets import copy, icon, section
 
 
 class TweaksControls:
-    ACTION_LABELS = {"displaylink": "Install", "mirrors": "Optimize", "boot": "Scan and add"}
+    ACTION_LABELS = {"displaylink": "Install", "mirrors": "Optimize", "boot": "Scan and add", "nvidia-reset": "Remove"}
 
     def __init__(self, owner, page):
         self.owner = owner
@@ -21,7 +21,8 @@ class TweaksControls:
         page.append(section(tr("Hardware")))
         for action, symbol, title, description in (
             ("displaylink", "video-joined-displays-symbolic", "DisplayLink driver", "Use DisplayLink USB docks and monitors. Secure Boot may require enrolling a signing key."),
-            ("nvidia", "weather-clear-night-symbolic", "NVIDIA sleep fix", "Try this if your laptop freezes or shows a black screen after waking. Restart after enabling or disabling it."),
+            ("nvidia", "weather-clear-night-symbolic", "NVIDIA sleep fix for Lenovo LOQ", "Try this if your LOQ 15ARP9 freezes or shows a black screen after waking on battery or AC power. May increase battery use. Restart after changing this setting."),
+            ("nvidia-reset", "edit-undo-symbolic", "Previous NVIDIA sleep setting", "Remove the older S0ix setting added by Infinity Config. This is optional and requires a restart."),
             ("cec", "video-display-symbolic", "HDMI-CEC synchronization", "Put a compatible TV to sleep and wake it with the computer. Requires HDMI-CEC hardware or a USB adapter."),
             ("surround", "audio-headphones-symbolic", "Virtual headphone surround", "Create a virtual 7.1 output for stereo headphones. Applies after signing out. Do not combine with EasyEffects or JamesDSP."),
             ("boot", "drive-harddisk-symbolic", "Missing boot entries", "Find Windows and other EFI loaders on internal drives and add them to the InfinityOS boot menu. Leaves other systems and the firmware boot order unchanged."),
@@ -35,7 +36,7 @@ class TweaksControls:
                 page.append(section(tr("Performance")))
             row = Gtk.Box(spacing=14)
             row.add_css_class("infinity-row")
-            if action == "nvidia":
+            if action in ("nvidia", "nvidia-reset"):
                 row.set_visible(False)
             row.append(icon(symbol))
             details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
@@ -70,7 +71,7 @@ class TweaksControls:
         self.enabled = state
         self.busy = False
         for action, button in self.buttons.items():
-            if action == "nvidia":
+            if action in ("nvidia", "nvidia-reset"):
                 button.get_parent().set_visible(action in state)
             if action in self.states:
                 self.states[action].set_visible(action in state)
@@ -89,6 +90,8 @@ class TweaksControls:
             button.set_sensitive(False)
         message = "Checking RPM mirrors…" if action == "mirrors" else "Applying tweak. Please wait…"
         if action == "nvidia":
+            message = "Updating the boot menu…"
+        if action == "nvidia-reset":
             message = "Updating boot images. This may take a few minutes…"
         if action == "boot":
             message = "Looking for EFI loaders…"

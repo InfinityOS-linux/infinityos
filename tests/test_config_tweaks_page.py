@@ -68,6 +68,19 @@ class TweaksPageTests(unittest.TestCase):
         self.controls._finished({}, None)
         self.assertFalse(row.get_visible())
 
+    def test_legacy_sleep_setting_only_offers_removal(self):
+        button = self.controls.buttons["nvidia-reset"]
+        self.assertFalse(button.get_parent().get_visible())
+        self.controls._finished({"nvidia-reset": True}, None)
+        self.assertFalse(self.controls.buttons["nvidia"].get_parent().get_visible())
+        self.assertTrue(button.get_parent().get_visible())
+        self.assertEqual(button.get_label(), self.ui.tr("Remove"))
+        with patch.object(self.ui.threading, "Thread") as thread:
+            button.emit("clicked")
+            self.assertEqual(thread.call_args.kwargs["args"], ("nvidia-reset", False))
+        self.controls._finished({"nvidia": False}, None)
+        self.assertFalse(button.get_parent().get_visible())
+
     def test_in_progress_tweak_blocks_window_close(self):
         from config import InfinityConfig
         self.owner.tweaks = self.controls

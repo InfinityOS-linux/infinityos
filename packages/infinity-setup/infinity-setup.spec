@@ -7,6 +7,7 @@ URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-setup-%{version}.tar.gz
 BuildArch:      noarch
 Provides:       infinityos-launcher-surface = 1
+Provides:       infinityos-loq-sleep-menu
 Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
 Provides:       infinityos-droidloom-update

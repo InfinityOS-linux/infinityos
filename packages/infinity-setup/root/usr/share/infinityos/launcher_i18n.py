@@ -31,9 +31,15 @@ POLISH = {
     "Downloading · {done} of {total} · {left} left": "Pobieranie · {done} z {total} · pozostało {left}",
     "Incomplete download.": "Pobieranie nie zostało ukończone.",
     "Model download ended before completion.": "Przerwano pobieranie modelu.",
-    "NVIDIA sleep fix": "Naprawa uśpienia NVIDIA",
-    "Try this if your laptop freezes or shows a black screen after waking. Restart after enabling or disabling it.":
-        "Wypróbuj, jeśli po wybudzeniu laptop się zawiesza lub ekran pozostaje czarny. Po włączeniu lub wyłączeniu uruchom komputer ponownie.",
+    "NVIDIA sleep fix for Lenovo LOQ": "Naprawa uśpienia NVIDIA w laptopach Lenovo LOQ",
+    "Try this if your LOQ 15ARP9 freezes or shows a black screen after waking on battery or AC power. May increase battery use. Restart after changing this setting.":
+        "Wypróbuj, jeśli po wybudzeniu z zasilaniem bateryjnym lub sieciowym laptop LOQ 15ARP9 się zawiesza lub ekran pozostaje czarny. Może zwiększyć zużycie energii. Po zmianie uruchom komputer ponownie.",
+    "Previous NVIDIA sleep setting": "Poprzednie ustawienie uśpienia NVIDIA",
+    "Remove the older S0ix setting added by Infinity Config. This is optional and requires a restart.":
+        "Usuń starsze ustawienie S0ix dodane przez Infinity Config. Ta czynność jest opcjonalna i wymaga ponownego uruchomienia komputera.",
+    "Restart to finish the pending update before changing sleep settings.":
+        "Przed zmianą ustawień uśpienia uruchom komputer ponownie, aby dokończyć aktualizację.",
+    "Updating the boot menu…": "Aktualizowanie menu rozruchowego…",
     "Updating boot images. This may take a few minutes…": "Aktualizowanie obrazów rozruchowych. Może to potrwać kilka minut…",
     "Restart to apply the NVIDIA sleep fix.": "Uruchom komputer ponownie, aby zastosować poprawkę uśpienia NVIDIA.",
     "Restart to finish removing the NVIDIA sleep fix.": "Uruchom komputer ponownie, aby dokończyć usuwanie poprawki uśpienia NVIDIA.",
@@ -44,10 +50,10 @@ POLISH = {
         "Ustawienia uśpienia NVIDIA uległy zmianie. Otwórz ponownie Narzędzia i spróbuj jeszcze raz.",
     "Check that InfinityOS is up to date and the boot partitions are mounted.":
         "Sprawdź, czy system InfinityOS jest aktualny, a partycje rozruchowe są zamontowane.",
-    "Could not update the boot images. The previous settings were restored.":
-        "Nie udało się zaktualizować obrazów rozruchowych. Przywrócono poprzednie ustawienia.",
-    "Boot image recovery failed. Check free space on the boot partitions and repair the boot images before restarting.":
-        "Nie udało się przywrócić obrazów rozruchowych. Sprawdź wolne miejsce na partycjach rozruchowych i napraw obrazy przed ponownym uruchomieniem.",
+    "Could not update the boot files. The previous settings were restored.":
+        "Nie udało się zaktualizować plików rozruchowych. Przywrócono poprzednie ustawienia.",
+    "Could not restore the boot files. Check free space on the boot partitions and repair the boot files before restarting.":
+        "Nie udało się przywrócić plików rozruchowych. Sprawdź wolne miejsce na partycjach rozruchowych i napraw pliki przed ponownym uruchomieniem.",
     "NVIDIA graphics": "Grafika NVIDIA",
     "Install driver": "Zainstaluj sterownik",
     "Install the NVIDIA driver first?": "Najpierw zainstalować sterownik NVIDIA?",

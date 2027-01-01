@@ -16,6 +16,7 @@ Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
 Requires:       gnome-control-center-maccurves >= 1
 Requires:       infinityos-launcher-surface >= 1
+Requires:       infinityos-loq-sleep-menu
 Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions

@@ -90,6 +90,8 @@ def status():
     sleep = nvidia.status()
     if sleep is not None:
         state["nvidia"] = sleep
+    if not sleep and nvidia.legacy_enabled():
+        state["nvidia-reset"] = True
     return state
 
 
@@ -110,8 +112,10 @@ def repair_boot_menu():
 
 
 def apply(action, enabled=True):
-    if action == "nvidia":
-        operation = "nvidia-enable" if enabled else "nvidia-disable"
+    if action in ("nvidia", "nvidia-reset"):
+        operation = "loq-enable" if enabled else "loq-disable"
+        if action == "nvidia-reset":
+            operation = "nvidia-reset"
         result = subprocess.run(["pkexec", "/usr/bin/python3", "-Es", HELPER, operation],
                                 text=True, capture_output=True)
         if result.returncode in (126, 127):
@@ -220,9 +224,9 @@ def system_action(action):
         install_displaylink()
     elif action == "mirrors":
         optimize_mirrors()
-    elif action in ("nvidia-enable", "nvidia-disable"):
+    elif action in ("loq-enable", "loq-disable", "nvidia-reset"):
         import config_tweaks_nvidia as nvidia
-        nvidia.change(action == "nvidia-enable", atomic_write)
+        nvidia.change(action == "loq-enable", atomic_write, legacy=action == "nvidia-reset")
     elif action == "cec-enable":
         run(["dnf", "-y", "install", "libcec", "v4l-utils"])
         cec_device()

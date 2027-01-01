@@ -6,6 +6,7 @@ cmdline_file=${2:-/etc/kernel/cmdline}
 ready_marker=${3:-/var/lib/infinityos/backups-ready}
 tv_modes=${4:-/etc/infinityos/tv-modes}
 next_mode=${5:-/etc/infinityos/tv-next-mode}
+loq_sleep=${6:-/etc/infinityos/loq-sleep}
 config="$esp/EFI/refind/refind.conf"
 fallback_config="$esp/EFI/BOOT/refind.conf"
 [[ -d $esp/EFI/refind && -s $cmdline_file ]] || exit 1
@@ -23,6 +24,18 @@ if [[ -e $ready_marker ]]; then
 		[[ $arg == rootflags=subvol=root ]] || filtered+=("$arg")
 	done
 	options=${filtered[*]}
+fi
+
+# Only normal boots use the opt-in LOQ workaround. Keep diagnostics available
+# with the original options and never interpret the marker as a command line.
+base_options=$options
+if [[ -f $loq_sleep && ! -L $loq_sleep && $(<"$loq_sleep") == loq-15arp9-v1 ]]; then
+	read -r -a args <<< "$options"
+	for option in pcie_aspm=off nvme_core.default_ps_max_latency_us=0 \
+			nvidia.NVreg_EnableS0ixPowerManagement=1 \
+			nvidia.NVreg_S0ixPowerManagementVideoMemoryThreshold=8192; do
+		[[ " ${args[*]} " == *" ${option%%=*}="* ]] || options+=" $option"
+	done
 fi
 
 shopt -s nullglob
@@ -93,7 +106,7 @@ trap 'rm -f "$tmp" "$fallback_tmp"' EXIT
 		printf '}\n\n'
 	done
 	backup_options=()
-	read -r -a args <<< "$options"
+	read -r -a args <<< "$base_options"
 	for arg in "${args[@]}"; do
 		case $arg in
 			rhgb|quiet|loglevel=*|rd.udev.log_level=*|rd.systemd.show_status=*|systemd.show_status=*|vt.global_cursor_default=*|systemd.unit=*|plymouth.enable=*) ;;
