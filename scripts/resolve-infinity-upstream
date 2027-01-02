@@ -47,33 +47,33 @@ def resolve(repo, names):
 
 
 def stage_firefox_addon(root):
-    addon = json.loads(fetch('https://addons.mozilla.org/api/v5/addons/addon/adblocker-ultimate/'))
-    guid = 'adblockultimate@adblockultimate.net'
+    addon = json.loads(fetch('https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/'))
+    guid = 'uBlock0@raymondhill.net'
     version = addon['current_version']
     asset = version['file']
     digest = asset['hash']
     if (addon['guid'] != guid or asset['status'] != 'public' or
             not re.fullmatch(r'sha256:[0-9a-f]{64}', digest) or
             not re.fullmatch(r'https://addons\.mozilla\.org/firefox/downloads/file/\d+/[^/]+\.xpi', asset['url'])):
-        raise ValueError('Unexpected AdBlocker Ultimate metadata')
+        raise ValueError('Unexpected uBlock Origin metadata')
     data = fetch(asset['url'], limit=32 * 1024 * 1024)
     if hashlib.sha256(data).hexdigest() != digest[7:]:
-        raise ValueError('AdBlocker Ultimate SHA-256 mismatch')
+        raise ValueError('uBlock Origin SHA-256 mismatch')
     with ZipFile(io.BytesIO(data)) as archive:
         if archive.getinfo('manifest.json').file_size > 128 * 1024:
             raise ValueError('Oversized addon manifest')
         manifest = json.loads(archive.read('manifest.json'))
     settings = manifest.get('browser_specific_settings', manifest.get('applications', {}))
     if settings.get('gecko', {}).get('id') != guid or manifest['version'] != version['version']:
-        raise ValueError('AdBlocker Ultimate identity mismatch')
-    destination = root / 'root/usr/share/infinityos/firefox/adblocker-ultimate.xpi'
+        raise ValueError('uBlock Origin identity mismatch')
+    destination = root / 'root/usr/share/infinityos/firefox/ublock-origin.xpi'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(data)
     destination.chmod(0o644)
     return {'id': guid, 'version': version['version'], 'url': asset['url'], 'sha256': digest[7:]}
 
 
-def stage(root, proview, iosevka, adblocker):
+def stage(root, proview, iosevka, ublock):
     libexec = root / 'root/usr/libexec'
     path = libexec / 'infinityos-install-proview'
     text = path.read_text()
@@ -100,7 +100,7 @@ def stage(root, proview, iosevka, adblocker):
     path.write_text(text)
     manifest = root / 'root/usr/share/infinityos/upstream-versions.json'
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text(json.dumps({'proview': proview, 'iosevka': iosevka, 'adblocker_ultimate': adblocker}, indent=2) + '\n')
+    manifest.write_text(json.dumps({'proview': proview, 'iosevka': iosevka, 'ublock_origin': ublock}, indent=2) + '\n')
 
 
 def main():
@@ -113,8 +113,8 @@ def main():
             raise ValueError(f'Empty upstream license: {component}')
         destination = root / f'root/usr/share/licenses/infinityos-{component}' / ('LICENSE.txt' if component == 'proview' else 'LICENSE.md')
         destination.write_bytes(license_text)
-    adblocker = stage_firefox_addon(root)
-    stage(root, proview, iosevka, adblocker)
+    ublock = stage_firefox_addon(root)
+    stage(root, proview, iosevka, ublock)
     print(f'Latest stable upstream releases: Proview {proview["tag"]}, Iosevka {iosevka["tag"]}')
 
 

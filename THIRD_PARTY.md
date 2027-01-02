@@ -2,6 +2,7 @@
 
 | Component | Source | Version | License |
 | --- | --- | --- | --- |
+| uBlock Origin for Firefox | [Mozilla Add-ons](https://addons.mozilla.org/firefox/addon/ublock-origin/) and [source](https://github.com/gorhill/uBlock) | Stable version recorded under `ublock_origin` in `/usr/share/infinityos/upstream-versions.json` | GPL-3.0-only, included as `LICENSE.txt` inside the XPI |
 | Rosé Pine rEFInd theme | https://github.com/blackma9ick/refind | `c0bf9f7af28b258bde543eaaf39b0efea693a369`; main background, selection art and icons adapted for Infinity OS | MIT, included at `root/usr/share/infinityos/refind-theme/LICENSE` |
 | Oh My Zsh | https://github.com/ohmyzsh/ohmyzsh | `632ed7fc4db05c69070e0aae261a16c0401ce89a`; runtime core and the three configured plugins | MIT, included at `root/usr/share/oh-my-zsh/LICENSE.txt` |
 | Powerlevel10k and gitstatus | https://github.com/romkatv/powerlevel10k | `v1.21.0`; the architecture-specific gitstatus daemon is fetched and checksum-checked during the image build | MIT, included at `root/usr/share/oh-my-zsh/custom/themes/powerlevel10k/LICENSE` |

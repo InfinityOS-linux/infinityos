@@ -54,13 +54,16 @@ with (root / 'opt/proview/Proview.AppImage').open('rb') as stream:
     assert hashlib.file_digest(stream, 'sha256').hexdigest() == asset['sha256']
 font = next(iter(upstream['iosevka']['assets'].values()))
 assert (root / 'usr/share/fonts/Iosevka-Term/.source-sha256').read_text().strip() == font['sha256']
-addon = root / 'usr/share/infinityos/firefox/adblocker-ultimate.xpi'
+addon = root / 'usr/share/infinityos/firefox/ublock-origin.xpi'
+assert upstream['ublock_origin']['id'] == 'uBlock0@raymondhill.net'
+assert not addon.with_name('adblocker-ultimate.xpi').exists()
 with addon.open('rb') as stream:
-    assert hashlib.file_digest(stream, 'sha256').hexdigest() == upstream['adblocker_ultimate']['sha256']
+    assert hashlib.file_digest(stream, 'sha256').hexdigest() == upstream['ublock_origin']['sha256']
 policies = json.loads((root / 'etc/firefox/policies/policies.json').read_text())
-assert 'Extensions' not in policies['policies'], 'Live Firefox must not install add-ons'
+assert not {'Extensions', 'ExtensionSettings'} & policies['policies'].keys(), 'Live Firefox must not install add-ons'
+assert policies['policies']['OverridePostUpdatePage'] == ''
 installed_policies = json.loads((root / 'usr/share/infinityos/firefox/installed-policies.json').read_text())
-assert '/' + str(addon.relative_to(root)) in installed_policies['policies']['Extensions']['Install']
+assert installed_policies['policies']['Extensions']['Install'] == ['/' + str(addon.relative_to(root))]
 assert policies['policies']['Preferences']['browser.uidensity'] == {'Value': 1, 'Status': 'default'}
 assert policies['policies']['Preferences']['browser.compactmode.show'] == {'Value': True, 'Status': 'default'}
 assert (root / 'usr/bin/infinityos-firefox-theme').stat().st_mode & 0o111

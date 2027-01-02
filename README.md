@@ -164,6 +164,8 @@ The desktop defaults RPM installs the styles on new systems and upgrades. At gra
 
 Run `infinityos-firefox-theme --disable` to remove the managed links and opt out of future setup, or `infinityos-firefox-theme --enable` to opt in again. Restart Firefox after either change. These styles depend on Firefox's internal UI and may need adjustments with new Firefox releases.
 
+On new installations, Firefox installs [uBlock Origin](https://addons.mozilla.org/firefox/addon/ublock-origin/) from a local copy on first launch. The live session and Chroma installer leave the extension inactive. Existing installations keep their Firefox settings and extensions.
+
 Firefox enables Encrypted Media Extensions through an unlocked system policy and obtains supported Widevine modules from Mozilla/Google on compatible platforms. Firefox remains the default browser. Chrome is available as an optional InfinityApps selection and is not installed automatically. Infinity OS does not redistribute CDM binaries. PlayReady and FairPlay are not provided as general-purpose Linux desktop browser modules. Streaming services can impose their own browser, resolution, or hardware requirements.
 
 The image build requires the Infinity OS RPM repository to be published and reachable. GitHub Actions publishes it after a successful build on `main`. Third-party GitHub applications are not republished in the Infinity OS RPM repository. InfinityUpdater separately checks supported GitHub RPM and AppImage applications installed through InfinityApps, alongside RPM, Flatpak, and firmware updates.

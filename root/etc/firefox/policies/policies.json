@@ -17,7 +17,7 @@
       "browser.compactmode.show": {"Value": true, "Status": "default"}
     },
     "Extensions": {
-      "Install": ["/usr/share/infinityos/firefox/adblocker-ultimate.xpi"]
+      "Install": ["/usr/share/infinityos/firefox/ublock-origin.xpi"]
     }
   }
 }

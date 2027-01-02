@@ -44,7 +44,7 @@ class UpstreamTests(unittest.TestCase):
             dest.mkdir(parents=True)
             for name in ('proview', 'iosevka'):
                 shutil.copy(ROOT / f'root/usr/libexec/infinityos-install-{name}', dest)
-            upstream.stage(root, p, f, {'version': '4.4.5'})
+            upstream.stage(root, p, f, {'version': '1.78.2'})
             for name in ('proview', 'iosevka'):
                 text = (dest / f'infinityos-install-{name}').read_text()
                 self.assertIn('/v9.1/', text)
@@ -53,6 +53,7 @@ class UpstreamTests(unittest.TestCase):
             manifest = json.loads((root / 'root/usr/share/infinityos/upstream-versions.json').read_text())
             self.assertEqual(len(manifest['proview']['assets']), 2)
             self.assertEqual(manifest['iosevka']['tag'], 'v9.1')
+            self.assertEqual(manifest['ublock_origin'], {'version': '1.78.2'})
 
     def test_live_policy_excludes_addon_until_target_installation(self):
         config = (ROOT / 'config.sh').read_text()
@@ -70,6 +71,7 @@ class UpstreamTests(unittest.TestCase):
                 subprocess.run([sys.executable, '-', str(live)], input=program, text=True, check=True)
             policy = json.loads(live.read_text())['policies']
             self.assertNotIn('Extensions', policy)
+            self.assertNotIn('ExtensionSettings', policy)
             expected = json.loads(original.read_text())['policies']
             expected_live = {k: v for k, v in expected.items() if k != 'Extensions'}
             self.assertEqual(expected['Homepage'], {'URL': 'https://infinityos.eu/news',
@@ -82,36 +84,40 @@ class UpstreamTests(unittest.TestCase):
             self.assertEqual(policy, expected_live)
             subprocess.run(['install', '-m', '0644', str(saved), str(live)], check=True)
             self.assertEqual(live.read_bytes(), original.read_bytes())
+            self.assertEqual(json.loads(live.read_text())['policies']['Extensions']['Install'],
+                             ['/usr/share/infinityos/firefox/ublock-origin.xpi'])
 
     def test_firefox_addon_is_bundled_and_identity_is_checked(self):
         import hashlib
         import io
         from zipfile import ZipFile
-        guid = 'adblockultimate@adblockultimate.net'
+        guid = 'uBlock0@raymondhill.net'
         stream = io.BytesIO()
         with ZipFile(stream, 'w') as archive:
-            archive.writestr('manifest.json', json.dumps({'version': '4.4.5',
+            archive.writestr('manifest.json', json.dumps({'version': '1.78.2',
                 'browser_specific_settings': {'gecko': {'id': guid}}}))
         data = stream.getvalue()
         asset = {'status': 'public', 'hash': 'sha256:' + hashlib.sha256(data).hexdigest(),
                  'url': 'https://addons.mozilla.org/firefox/downloads/file/123/addon.xpi'}
-        good = {'guid': guid, 'current_version': {'version': '4.4.5', 'file': asset}}
+        good = {'guid': guid, 'current_version': {'version': '1.78.2', 'file': asset}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(upstream, 'fetch', side_effect=[json.dumps(good).encode(), data]):
+            with patch.object(upstream, 'fetch', side_effect=[json.dumps(good).encode(), data]) as fetch:
                 result = upstream.stage_firefox_addon(root)
-            destination = root / 'root/usr/share/infinityos/firefox/adblocker-ultimate.xpi'
+            self.assertEqual(fetch.call_args_list[0].args, ('https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/',))
+            self.assertEqual(result['id'], guid)
+            destination = root / 'root/usr/share/infinityos/firefox/ublock-origin.xpi'
             self.assertEqual(destination.read_bytes(), data)
             self.assertEqual(result['sha256'], asset['hash'][7:])
             policy = json.loads((ROOT / 'root/etc/firefox/policies/policies.json').read_text())
             self.assertEqual(policy['policies']['EncryptedMediaExtensions'], {'Enabled': True, 'Locked': False})
             self.assertEqual(policy['policies']['Extensions'],
-                {'Install': ['/usr/share/infinityos/firefox/adblocker-ultimate.xpi']})
+                {'Install': ['/usr/share/infinityos/firefox/ublock-origin.xpi']})
             for bad in [dict(good, guid='other'),
                         dict(good, current_version={'version': '9', 'file': asset}),
-                        dict(good, current_version={'version': '4.4.5', 'file': dict(asset, status='disabled')}),
-                        dict(good, current_version={'version': '4.4.5', 'file': dict(asset, hash='sha256:' + '0' * 64)}),
-                        dict(good, current_version={'version': '4.4.5', 'file': dict(asset, url='https://example.com/addon.xpi')})]:
+                        dict(good, current_version={'version': '1.78.2', 'file': dict(asset, status='disabled')}),
+                        dict(good, current_version={'version': '1.78.2', 'file': dict(asset, hash='sha256:' + '0' * 64)}),
+                        dict(good, current_version={'version': '1.78.2', 'file': dict(asset, url='https://example.com/addon.xpi')})]:
                 with self.subTest(bad=bad), patch.object(upstream, 'fetch', side_effect=[json.dumps(bad).encode(), data]):
                     with self.assertRaises(ValueError):
                         upstream.stage_firefox_addon(root)
