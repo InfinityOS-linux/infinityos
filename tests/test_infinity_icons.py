@@ -37,7 +37,8 @@ class InfinityIconsTests(unittest.TestCase):
                 asset = directory / (name + '.svg')
                 self.assertEqual(asset.read_bytes(), (ICONS['APP_ICONS'] / asset.name).read_bytes())
                 tree = ET.parse(asset)
-                self.assertEqual(tree.getroot().get('viewBox'), '0 0 128 128')
+                size = 64 if name == 'infinity-installer' else 128
+                self.assertEqual(tree.getroot().get('viewBox'), f'0 0 {size} {size}')
                 ids = {node.get('id') for node in tree.iter() if node.get('id')}
                 for node in tree.iter():
                     for attr, value in node.attrib.items():
@@ -51,8 +52,9 @@ class InfinityIconsTests(unittest.TestCase):
             for name in ('infinity-config', 'org.infinityos.Config'):
                 self.assertEqual((directory / (name + '.svg')).read_bytes(), config)
             self.assertNotEqual((directory / 'infinityapps-preferences-system.svg').read_bytes(), config)
-            self.assertEqual((directory / 'infinity-installer.svg').read_bytes(),
-                             (ROOT / 'installer/beta/install-os.svg').read_bytes())
+            # The live installer and the desktop theme have distinct original icons.
+            self.assertNotEqual((directory / 'infinity-installer.svg').read_bytes(),
+                                (ROOT / 'installer/beta/install-os.svg').read_bytes())
             # The legacy infinity-launcher alias means InfinityApps. The game
             # launcher must keep using its own icon from the hicolor theme.
             self.assertFalse((directory / 'eu.infinityos.InfinityLauncher.svg').exists())

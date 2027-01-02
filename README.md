@@ -162,8 +162,7 @@ Fedora and Fedora Updates provide the base system. RPM Fusion provides multimedi
 
 The [app artwork](packages/infinityos-shell-extensions/app-icons) pairs the
 graphite and lavender folder finish with full-color symbols. InfinityLauncher
-keeps its own gamepad artwork. To regenerate the raster sizes
-and live installer icon from the same artwork, run
+and the live installer keep their original artwork. To regenerate the app PNGs, run
 `python3 packages/infinityos-shell-extensions/infinity_icons.py root/usr`.
 
 ### mpv Chroma controls

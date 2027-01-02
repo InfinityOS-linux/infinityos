@@ -223,9 +223,6 @@ def export_package_icons(repo):
     render('org.infinityos.Welcome', setup / 'infinityos/welcome/assets', 256)
     fallback = repo / 'root/usr/share/icons/hicolor'
     render('proview', fallback / '256x256/apps', 256)
-    for size in (32, 48, 64, 128, 256, 512):
-        render('infinity-installer', fallback / f'{size}x{size}/apps', size)
-    shutil.copyfile(APP_ICONS / 'infinity-installer.svg', repo / 'installer/beta/install-os.svg')
 
 
 def write(path, content):

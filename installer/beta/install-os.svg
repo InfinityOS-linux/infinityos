@@ -1,49 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="front" x2="0.68" y2="0.94">
-      <stop offset="0" stop-color="#a09fb7"/>
-      <stop offset="0.3333" stop-color="#7e7e94"/>
-      <stop offset="0.6667" stop-color="#6e6887"/>
-      <stop offset="1" stop-color="#776b98"/>
-    </linearGradient>
-    <linearGradient id="rim" x2="0.18" y2="1">
-      <stop offset="0" stop-color="#d1cfe5"/>
-      <stop offset="0.5" stop-color="#9090a8"/>
-      <stop offset="1" stop-color="#777091"/>
-    </linearGradient>
-    <radialGradient id="glow" cx=".94" cy="1.16" r=".83">
-      <stop stop-color="#a79aca" stop-opacity=".5"/>
-      <stop offset="1" stop-color="#b7a0ec" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="1.7" stdDeviation="1.5" flood-color="#1a1235" flood-opacity=".46"/>
-    </filter>
-    <linearGradient id="ic-sky">
-      <stop stop-color="#71caff"/>
-      <stop offset=".45" stop-color="#b0aeff"/>
-      <stop offset="1" stop-color="#f3a5ff"/>
-    </linearGradient>
-    <linearGradient id="ic-pearl" x1="0" y1="0" x2=".32" y2="1">
-      <stop stop-color="#ffffff"/>
-      <stop offset=".4" stop-color="#f8f6ff"/>
-      <stop offset="1" stop-color="#c1b6ff"/>
-    </linearGradient>
-    <linearGradient id="ic-mint" x1=".2" y1=".1" x2=".83" y2="1">
-      <stop stop-color="#88f9ff"/>
-      <stop offset=".53" stop-color="#82ffd9"/>
-      <stop offset="1" stop-color="#e2ff99"/>
-    </linearGradient>
+    <linearGradient id="tray" x2=".28" y2="1"><stop stop-color="#dbcaff"/><stop offset="1" stop-color="#7853df"/></linearGradient>
+    <linearGradient id="body" x2="0" y2="1"><stop stop-color="#593bb8"/><stop offset="1" stop-color="#282047"/></linearGradient>
+    <linearGradient id="arrow" x2=".65" y2="1"><stop stop-color="#f6efff"/><stop offset="1" stop-color="#bfadff"/></linearGradient>
   </defs>
-  <rect x="10" y="12.8" width="108" height="108" rx="28" fill="#47455b"/>
-  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#front)" stroke="url(#rim)" stroke-width="1.5"/>
-  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#glow)"/>
-  <g filter="url(#lift)">
-    <g id="ic-install">
-      <path d="M30 81L40 61Q41 58 47 58H81Q87 58 88 61L98 81" fill="#382276" stroke="url(#ic-sky)" stroke-width="5.7" stroke-linecap="round"/>
-      <rect x="26" y="76" width="76" height="23" rx="9" fill="url(#ic-pearl)"/>
-      <circle cx="89" cy="87.5" r="4.3" fill="#352666"/>
-      <path d="M64 28V62M50 49L64 63L78 49" fill="none" stroke="#281444" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M64 28V62M50 49L64 63L78 49" fill="none" stroke="url(#ic-mint)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-  </g>
+  <rect x="7" y="76" rx="14" width="114" height="42" fill="url(#body)" stroke="#ae96ff" stroke-width="3"/>
+  <path d="M8 83L20 43Q22 35 33 35H95Q106 35 108 43L120 83Q117 77 107 77H21Q11 77 8 83" fill="url(#tray)" stroke="#cebfff" stroke-width="3"/>
+  <path d="M53 9H75V42H93L64 71 35 42H53Z" stroke="#432387" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M53 9H75V42H93L64 71 35 42H53Z" fill="url(#arrow)" stroke="#faf7ff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M22 97C22 86 43 108 43 97S22 108 22 97" fill="none" stroke="#ede5ff" stroke-width="4"/>
+  <circle cx="102" cy="97" r="5" fill="#98ffff"/>
 </svg>
