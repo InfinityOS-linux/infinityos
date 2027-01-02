@@ -25,7 +25,7 @@ for (let i = 0; i < limit && i < items.length; i++) {
   }
 }
 
-const [, etag] = fn.replace_contents(
+fn.replace_contents(
   content,
   null,
   false,

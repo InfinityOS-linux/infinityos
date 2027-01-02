@@ -86,6 +86,7 @@ implantisomd5 --force "$name"
 checkisomd5 "$name"
 mount -t iso9660 -o loop,ro,nodev,nosuid,noexec "$name" live
 diff -r updates live/updates
+[[ ! -e live/LiveOS/icons.erofs ]]
 [[ $(<"live/$app/pc-image") == "$arch" ]]
 if [[ $arch == x86_64 ]]; then
     cmp grub.cfg live/EFI/BOOT/grub.cfg

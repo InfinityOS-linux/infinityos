@@ -8,7 +8,7 @@ import subprocess
 import time
 import uuid
 
-from launcher_backend import active_local_model, selected_ai, ollama, downloaded_local_models, valid_model, selection_file
+from launcher_backend import active_local_model, selected_ai, ollama, valid_model, selection_file
 
 
 def provider_command(provider, action):
@@ -94,16 +94,6 @@ def provider_status(provider):
         raise ValueError("Invalid provider status")
     return {"account": {"email": status.get("email"), "type": status.get("authMethod"),
                         "planType": status.get("subscriptionType")} if status["loggedIn"] else None}
-
-
-def local_status(home=None):
-    home = Path(home or Path.home())
-    active = active_local_model(home)
-    models = downloaded_local_models()
-    model = active or next(iter(models), None)
-    if model is None:
-        raise RuntimeError("No downloaded local models")
-    return {'model': model, 'models': models, 'active': active, **model_parameters(model)}
 
 
 def model_parameters(model):

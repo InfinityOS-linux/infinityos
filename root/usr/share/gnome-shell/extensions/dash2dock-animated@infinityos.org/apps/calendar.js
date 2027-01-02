@@ -1,5 +1,4 @@
 import GObject from 'gi://GObject';
-import Clutter from 'gi://Clutter';
 import Cairo from 'gi://cairo';
 import St from 'gi://St';
 
@@ -52,11 +51,8 @@ const CalendarCanvas = GObject.registerClass(
 
     vfunc_repaint() {
       let ctx = this.get_context();
-      let [width, height] = this.get_surface_size();
+      const [size] = this.get_surface_size();
 
-      let size = width;
-
-      const hd_color = '#ff0000';
       const bg_color = '#dddddd';
       const day_color = '#000000';
       const date_color = '#ff0000';

@@ -86,7 +86,7 @@ export function clamp(value, min, max) {
  */
 export function spawnCommandLine(commandLine, environ = null) {
     try {
-        const [unused, argv] = GLib.shell_parse_argv(commandLine);
+        const [, argv] = GLib.shell_parse_argv(commandLine);
         trySpawn(null, argv, environ);
     } catch (err) {
         print(`${commandLine} failed with ${err}`);
@@ -144,7 +144,7 @@ export function trySpawn(workdir, argv, environ = null) {
 
     var pid;
     try {
-        var [unused, ipid] = GLib.spawn_async(workdir, argv, environ,
+        const [, ipid] = GLib.spawn_async(workdir, argv, environ,
             GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD,
             null);
         pid = ipid;

@@ -22,10 +22,6 @@ import Gio from 'gi://Gio';
 
 import * as Prefs from './preferences.js';
 
-const Gettext = imports.gettext.domain('ding');
-
-const _ = Gettext.gettext;
-
 export var MenuHelper = class {
     constructor(desktopManager, mainApp) {
         this._mainApp = mainApp;

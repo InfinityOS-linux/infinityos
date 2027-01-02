@@ -238,9 +238,7 @@ export function createBlurredPanelStrip(
     if (!working)
         return null;
 
-    const pixels = working.get_pixels();
     const channels = working.get_n_channels();
-    const stride = working.get_rowstride();
 
     // Downsample for large radii. The box blur itself is O(pixels), so the
     // radius does not turn into a per-frame cost (and this runs only on regen).

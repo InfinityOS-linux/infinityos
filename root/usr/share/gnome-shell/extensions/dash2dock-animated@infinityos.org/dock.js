@@ -18,15 +18,12 @@ import { Dash } from 'resource:///org/gnome/shell/ui/dash.js';
 import { TintEffect } from './effects/tint_effect.js';
 import { MonochromeEffect } from './effects/monochrome_effect.js';
 
-import { DockIcon, DockItemContainer, DockBackground } from './dockItems.js';
+import { DockItemContainer, DockBackground } from './dockItems.js';
 import { DockItemList } from './dockItemMenu.js';
 import { AutoHide } from './autohide.js';
 import { Animator } from './animator.js';
 import {
-  get_distance_sqr,
-  get_distance,
   isInRect,
-  isOverlapRect,
   tempPath,
 } from './utils.js';
 
@@ -824,8 +821,6 @@ export let Dock = GObject.registerClass(
         }
       }
 
-      let noAnimation = !this.extension.animate_icons_unmute;
-
       let pv = new Point();
       pv.x = 0.5;
       pv.y = 0.5;
@@ -851,7 +846,6 @@ export let Dock = GObject.registerClass(
           c.toggle_mode = false;
         }
         if (c._grid) {
-          // c._grid.style = noAnimation ? '' : 'background: none !important;';
           c._grid.style = 'background: none !important;';
         }
         if (c._appwell && !c._appwell._activate) {
@@ -1103,41 +1097,7 @@ export let Dock = GObject.registerClass(
 
       this._icons = this._findIcons();
 
-      //! add explanation
-      let flags = {
-        top: {
-          edgeX: 0,
-          edgeY: 0,
-          offsetX: 0,
-          offsetY: 0,
-        },
-        bottom: {
-          edgeX: 0,
-          edgeY: 1,
-          offsetX: 0,
-          offsetY: -1,
-        },
-        left: {
-          edgeX: 0,
-          edgeY: 0,
-          offsetX: 0,
-          offsetY: 0,
-        },
-        right: {
-          edgeX: 1,
-          edgeY: 0,
-          offsetX: -1,
-          offsetY: 0,
-        },
-      };
-      let f = flags[this._position];
-
-      let width = 1200;
-      let height = 140;
-      //! use dock size limit - add preferences
-      let dock_size_limit = 1;
       let animation_spread = this.extension.animation_spread;
-      // let animation_magnify = this.extension.animation_magnify;
 
       let iconMargins = 0;
       let iconStyle = '';
@@ -1162,7 +1122,7 @@ export let Dock = GObject.registerClass(
       projectedWidth += iconMargins;
 
       let scaleDown = 1.0;
-      let limit = vertical ? 0.96 : 0.98; // use dock_size_limit
+      let limit = vertical ? 0.96 : 0.98;
       let maxWidth = (vertical ? m.height : m.width) * limit;
       if (projectedWidth * scaleFactor > maxWidth * 0.98) {
         scaleDown = (maxWidth - iconSize / 2) / (projectedWidth * scaleFactor);

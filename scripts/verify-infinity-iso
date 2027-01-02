@@ -28,7 +28,7 @@ mount -o loop,ro "$iso" "$mountpoint"
     exit 1
 }
 fsck.erofs --extract "$mountpoint/LiveOS/squashfs.img"
-fsck.erofs --extract "$mountpoint/LiveOS/icons.erofs"
+[[ ! -e "$mountpoint/LiveOS/icons.erofs" ]]
 mount -t erofs -o loop,ro "$mountpoint/LiveOS/squashfs.img" "$rootpoint"
 "$script_dir/verify-selinux-labels" "$rootpoint"
 "$script_dir/../root/usr/libexec/infinityos-verify-build-root" "$rootpoint" "$revision"
@@ -81,12 +81,9 @@ print('Verified preinstalled Warp application')
 assert (root / 'usr/share/applications/com.github.tchx84.Flatseal.desktop').is_file()
 assert (root / 'usr/share/dbus-1/services/com.github.tchx84.Flatseal.service').is_file()
 assert (root / 'usr/bin/com.github.tchx84.Flatseal').stat().st_mode & 0o111
-# The live welcome and early boot use different Horizon sequences.
+# Chroma renders its welcome in the live overlay. Only boot frames belong here.
 from struct import unpack
-for frame in range(90):
-    data = (root / f'usr/share/plymouth/themes/infinityos/horizon-{frame}.png').read_bytes()
-    assert data[:8] == b'\x89PNG\r\n\x1a\n'
-    assert unpack('>II', data[16:24]) == (480, 270)
+assert not any((root / 'usr/share/plymouth/themes/infinityos').glob('horizon-*.png'))
 for frame in range(180):
     path = root / f'usr/share/plymouth/themes/infinityos/boot-{frame}.png'
     data = path.read_bytes()
@@ -259,13 +256,13 @@ for icon in live check safe recovery; do
     grep -Fq "icon /EFI/BOOT/infinity-theme/icons/os_infinityos_${icon}.png" "$efi_mount/EFI/BOOT/refind.conf"
 done
 grep -Fq 'rd.live.check' "$efi_mount/EFI/BOOT/refind.conf"
-grep -Fqx 'max_tags 5' "$efi_mount/EFI/BOOT/refind.conf"
+grep -Fqx 'max_tags 4' "$efi_mount/EFI/BOOT/refind.conf"
 [[ -s $efi_mount/EFI/BOOT/infinity-theme/icons/os_infinityos.png ]]
-[[ $(grep -c 'rd.infinityos.recovery=' "$efi_mount/EFI/BOOT/refind.conf") == 1 ]]
-root_hash=$(sha256sum "$mountpoint/LiveOS/squashfs.img" | cut -d' ' -f1)
-icons_hash=$(sha256sum "$mountpoint/LiveOS/icons.erofs" | cut -d' ' -f1)
-grep -A5 -F 'menuentry "Advanced Recovery Install"' "$efi_mount/EFI/BOOT/refind.conf" |
-    grep -Fq "rd.live.image rd.infinityos.recovery=$root_hash:$icons_hash"
+[[ $(grep -c '^menuentry ' "$efi_mount/EFI/BOOT/refind.conf") == 4 ]]
+if grep -Fq 'rd.infinityos.recovery=' "$efi_mount/EFI/BOOT/refind.conf"; then
+    echo 'Unexpected legacy recovery entry on live ISO' >&2
+    exit 1
+fi
 grep -Fq 'nomodeset' "$efi_mount/EFI/BOOT/refind.conf"
 grep -Fq 'menuentry "Recovery"' "$efi_mount/EFI/BOOT/refind.conf"
 grep -Fq 'plymouth.enable=0 rd.debug' "$efi_mount/EFI/BOOT/refind.conf"

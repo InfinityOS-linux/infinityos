@@ -7,8 +7,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Adw from 'gi://Adw';
 
-const GETTEXT_DOMAIN = 'dash2dock-light';
-
 import { schemaId, SettingsKeys } from './preferences/keys.js';
 import { MonitorsConfig } from './monitors.js';
 
@@ -254,7 +252,7 @@ export default class Preferences extends ExtensionPreferences {
     while (f) {
       let fn = Gio.File.new_for_path(`${themes_path}/${f.get_name()}`);
       if (fn.query_exists(null)) {
-        const [success, contents] = fn.load_contents(null);
+        const [, contents] = fn.load_contents(null);
         const decoder = new TextDecoder();
         let contentsString = decoder.decode(contents);
         let json = JSON.parse(contentsString);
@@ -311,7 +309,7 @@ export default class Preferences extends ExtensionPreferences {
 
       let fn = Gio.File.new_for_path(tempPath('theme.json'));
       let content = JSON.stringify(json, null, 4);
-      const [, etag] = fn.replace_contents(
+      fn.replace_contents(
         content,
         null,
         false,

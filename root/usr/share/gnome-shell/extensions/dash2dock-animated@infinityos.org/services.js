@@ -2,12 +2,10 @@
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { tempPath, trySpawnCommandLine } from './utils.js';
-// import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
-import Graphene from 'gi://Graphene';
 
 import { Clock } from './apps/clock.js';
 import { Calendar } from './apps/calendar.js';
@@ -221,7 +219,7 @@ export const Services = class {
     const trash_action = `/usr/bin/sh "${extension_path}/apps/empty-trash.sh"`;
     const binName = GioUnix.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? 'Bin';
     let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${binName}\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-dash2dock-lite\nActions=trash;\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\n`;
-    const [, etag] = fn.replace_contents(
+    fn.replace_contents(
       content,
       null,
       false,
@@ -233,7 +231,6 @@ export const Services = class {
   setupFolderIcon(name, title, icon, path) {
     // expand
     let full_path = Gio.file_new_for_path(path).get_path();
-    let extension_path = this.extension.path;
     let appname = `${name}-dash2dock-lite.desktop`;
     let app_id = tempPath(appname);
     let fn = Gio.File.new_for_path(app_id);
@@ -241,7 +238,7 @@ export const Services = class {
     let open_app = 'nautilus --select';
 
     let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${title}\nExec=${open_app} ${full_path}\nIcon=${icon}\nStartupWMClass=${name}-dash2dock-lite\n`;
-    const [, etag] = fn.replace_contents(
+    fn.replace_contents(
       content,
       null,
       false,
@@ -527,7 +524,7 @@ export const Services = class {
     let fn = Gio.File.new_for_path(recentsPath);
     if (fn.query_exists(null)) {
       try {
-        const [success, contents] = await fn.load_contents_async(null);
+        const [, contents] = await fn.load_contents_async(null);
         const decoder = new TextDecoder();
         let contentsString = decoder.decode(contents);
         let idx = 0;
@@ -660,7 +657,7 @@ export const Services = class {
       return;
     }
 
-    let { scaleFactor, iconSize, dock } = settings;
+    const { dock } = settings;
 
     // todo move dots and badges here?
 

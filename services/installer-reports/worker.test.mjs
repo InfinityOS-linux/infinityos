@@ -6,7 +6,7 @@ import { Miniflare, Response } from 'miniflare';
 
 const endpoint = 'https://installer-reports.infinityos.workers.dev/v1/installer';
 const sample = JSON.parse(execFileSync('python3', ['-I', new URL(
-    '../../root/usr/libexec/infinityos-installer-report', import.meta.url).pathname], {
+    './installer-report.py', import.meta.url).pathname], {
     input: JSON.stringify({ backendException: {
         message: 'rsync could not read some files from the installation media (exit code 23). /home/PRIVATE',
     } }),

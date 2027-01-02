@@ -204,7 +204,7 @@ Use a Fedora 45 host with the target CPU architecture and Btrfs ACL support. Ins
 sudo dnf install kiwi kiwi-systemdeps distribution-gpg-keys erofs-utils dosfstools xorriso isomd5sum bsdtar
 ```
 
-Commit all image and application changes first. Publish all eight Infinity OS RPMs
+Commit all image and application changes first. Publish all [required Infinity OS RPMs](packages/source-stamped-rpms.txt)
 from that same commit before starting an image build. The wrapper records the
 commit in the image, uses a fresh archive of that commit as its KIWI description,
 and stops if any installed Infinity OS RPM comes from another commit. It also
@@ -233,7 +233,7 @@ sudo env GITHUB_SHA="$(scripts/infinityos-source-revision)" installer/beta/pc/fr
 ```
 
 The wrapper checks the media checksum, embedded EROFS filesystem, source
-revision, eight RPM revisions, and essential desktop files before accepting an
+revision, required RPM revisions, and essential desktop files before accepting an
 Infinity OS ISO. Run `sudo scripts/verify-infinity-iso IMAGE.iso` on the intermediate image. Verify the final ISO against its generated SHA-256 file after copying it. An ISO from an old prepared root fails
 this check. On Fedora 45 the wrapper also prepares a fresh bootstrap root with
 Fedora DNF before KIWI installs the rest of the live image, so RPM `sysusers`

@@ -29,11 +29,6 @@ import * as DesktopIconsUtil from './desktopIconsUtil.js';
 import * as SignalManager from './signalManager.js';
 import * as dndClipboardUtils from './dndClipboardUtils.js';
 
-const Gettext = imports.gettext.domain('ding');
-
-const _ = Gettext.gettext;
-
-
 var elementSpacing = 2;
 
 export var DesktopGrid = class extends SignalManager.SignalManager {
@@ -397,12 +392,12 @@ export var DesktopGrid = class extends SignalManager.SignalManager {
     coordinatesGlobalToLocal(X, Y) {
         X -= this._x;
         Y -= this._y;
-        const [unused, x, y] = this._window.translate_coordinates(this._container, X, Y);
+        const [, x, y] = this._window.translate_coordinates(this._container, X, Y);
         return [Math.floor(x), Math.floor(y)];
     }
 
     coordinatesLocalToGlobal(x, y) {
-        const [unused, X, Y] = this._container.translate_coordinates(this._window, x, y);
+        const [, X, Y] = this._container.translate_coordinates(this._window, x, y);
         return [Math.floor(X + this._x), Math.floor(Y + this._y)];
     }
 

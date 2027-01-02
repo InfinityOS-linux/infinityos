@@ -5,12 +5,9 @@ import gi
 from gi.repository import GLib
 
 TRACK = Path(__file__).with_name('infinityos-installer-music.mp3')
-if not TRACK.exists():  # Earlier VM-only fixtures
-    TRACK = Path('/usr/share/cockpit/anaconda-webui') / TRACK.name
 
 
 def level(seconds, duration):
-    # Match the fades and default level of InfinityOS's Anaconda web UI.
     return .45 * max(0., min(1., seconds / 6, (duration - seconds) / 14 if duration else 1.))
 
 

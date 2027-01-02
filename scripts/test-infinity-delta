@@ -9,6 +9,7 @@ case ${1:-source} in
     source)
         [[ $# -le 1 ]] || { echo 'Usage: test-infinity-delta [source|iso IMAGE.iso [REVISION]]' >&2; exit 2; }
         python3 -m unittest discover -s tests -p 'test_*.py' -q
+        python3 -m unittest discover -s installer/beta -q
         node --test tests/*.test.mjs
         scripts/verify-gnome-extension-contracts
         ;;

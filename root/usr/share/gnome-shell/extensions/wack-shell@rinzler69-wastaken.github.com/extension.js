@@ -17,7 +17,6 @@ import {
 } from './panelComponents.js';
 import {DesktopCorner} from './desktopCorner.js';
 import VibrancyManager from './vibrancyManager.js';
-import InstallerDim from './installerDim.js';
 import {SteamInput} from './steamInput.js';
 import AppDashboard from './appDashboard.js';
 import UserTray from './userTray.js';
@@ -81,12 +80,6 @@ this._settings.connectObject(
         // Initialize and enable VibrancyManager
         this._vibrancyManager = new VibrancyManager(this, this._settings);
         this._vibrancyManager.enable();
-        try {
-            this._installerDim = new InstallerDim();
-        } catch (error) {
-            console.warn(`[WACK Shell] installer dim unavailable: ${error}`);
-        }
-
         // Initialize QuickSettings power controls manager
         this._qsPowerManager = new QuickSettingsPowerManager(this);
         this._castMenu = new CastMenu(this);
@@ -157,8 +150,6 @@ this._settings.connectObject(
         this._userTray = null;
         this._castMenu?.destroy();
         this._castMenu = null;
-        this._installerDim?.destroy();
-        this._installerDim = null;
         if (this._entranceStartupId) {
             Main.layoutManager.disconnect(this._entranceStartupId);
             this._entranceStartupId = 0;

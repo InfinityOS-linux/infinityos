@@ -2,7 +2,6 @@
 // adapted from https://github.com/micheleg/dash-to-dock
 
 import GObject from 'gi://GObject';
-import Clutter from 'gi://Clutter';
 import Cairo from 'gi://cairo';
 import St from 'gi://St';
 
@@ -72,11 +71,7 @@ const DotCanvas = GObject.registerClass(
       let ctx = this.get_context();
       let [width, height] = this.get_surface_size();
 
-      let size = width;
-
       if (!this.state || !this.state.color || !this.state.count) return;
-
-      const dot_color = this.state.color;
 
       ctx.setOperator(Cairo.Operator.CLEAR);
       ctx.paint();
@@ -119,10 +114,8 @@ const DotCanvas = GObject.registerClass(
       let width = size - this._padding * 2;
       ctx.translate(this._padding, size - height * 2.5);
 
-      let sz = width / 20;
       let spacing = Math.ceil(width / 18); // separation between the dots
       let dashLength = Math.ceil((width - (count - 1) * spacing) / count);
-      let lineLength = width - sz * (count - 1) - spacing * (count - 1);
 
       for (let i = 0; i < count; i++) {
         ctx.newSubPath();

@@ -2,7 +2,8 @@
 
 The [official x64 and ARM64 installer](pc/README.md) is built by the main release workflow. The instructions below cover the older VM-only development harness.
 
-This experiment remasters a verified InfinityOS 2.1 live ISO. No stable build job, KIWI input, stable release object or existing Anaconda hook changes. The default live welcome on **this beta ISO only** opens the GTK wizard. With Secure Boot off, close the wizard and open the grayscale **Legacy Installer** shortcut below **Install OS** to use Anaconda. Do not run both installers together.
+This harness targets earlier live media with the Fedora welcome hook.
+Use the release workflow linked above for current images.
 
 ## Installation messages
 

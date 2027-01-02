@@ -17,9 +17,7 @@ source_esp="$work/images/gpt_part2_efi.img"
 mcopy -i "$source_esp" "::/EFI/BOOT/$fallback" "$work/$loader"
 mcopy -s -i "$source_esp" ::/EFI/BOOT/infinity-theme "::/EFI/BOOT/$drivers" ::/EFI/Xbox360 "$work/"
 mcopy -i "$source_esp" ::/EFI/BOOT/refind.conf "$work/original.conf"
-# The Anaconda recovery copy hook is not part of Chroma.
-sed -e '/^menuentry "Advanced Recovery Install" {$/,/^}$/d' \
-    -e 's/rd.live.image/rd.live.image rd.infinityos.pc=1/g' "$work/original.conf" > "$work/refind.conf"
+sed 's/rd.live.image/rd.live.image rd.infinityos.pc=1/g' "$work/original.conf" > "$work/refind.conf"
 grep -Fxq 'default_selection "Launch system"' "$work/refind.conf"
 grep -Fxq 'scanfor manual' "$work/refind.conf"
 if grep -Fq 'rd.infinityos.recovery=' "$work/refind.conf"; then exit 1; fi

@@ -56,10 +56,10 @@ export const MonitorsConfig = GObject.registerClass(
           return;
         }
 
-        const [serial_, monitors, logicalMonitors] = resources;
+        const [, monitors, logicalMonitors] = resources;
         let index = 0;
         for (const monitor of monitors) {
-          const [monitorSpecs, modes_, props] = monitor;
+          const [monitorSpecs, , props] = monitor;
           const [connector, vendor, product, serial] = monitorSpecs;
           this._monitors.push({
             index: index++,
@@ -73,8 +73,8 @@ export const MonitorsConfig = GObject.registerClass(
         }
 
         for (const logicalMonitor of logicalMonitors) {
-          const [x_, y_, scale_, transform_, isPrimary, monitorsSpecs] =
-            logicalMonitor;
+          // Mutter returns x, y, scale and transform before these fields.
+          const [, , , , isPrimary, monitorsSpecs] = logicalMonitor;
 
           // We only care about the first one really
           for (const monitorSpecs of monitorsSpecs) {

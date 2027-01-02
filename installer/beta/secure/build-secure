@@ -46,6 +46,8 @@ xorriso -indev "$base" -outdev "$name" -compliance iso_9660_level=3 \
     -map "$src/../storage.py" "$app/storage.py" -map "$src/../disk_view.py" "$app/disk_view.py" \
     -map "$src/../ui.py" "$app/ui.py" -map "$src/../slides.py" "$app/slides.py" -map "$src/../globe.py" "$app/globe.py" \
     -map "$src/../welcome.py" "$app/welcome.py" -map "$src/../music.py" "$app/music.py" \
+    -map "$src/../infinityos-installer-intro-logo.png" "$app/infinityos-installer-intro-logo.png" \
+    -map "$src/../infinityos-installer-music.mp3" "$app/infinityos-installer-music.mp3" \
     -map "$src/../style.css" "$app/style.css" -map "$src/../pad.py" "$app/pad.py" \
     -map "$src/../land.json" "$app/land.json" \
     -map "$src/../language.svg" "$app/language.svg" \

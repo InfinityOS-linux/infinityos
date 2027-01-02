@@ -84,17 +84,14 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertNotIn("com.infinityos.GhosTTY.desktop", favorites)
         self.assertIn("dash2dock-animated@infinityos.org", defaults)
 
-    def test_horizon_welcome_frames_are_small_and_animate(self):
-        theme = REPO / "root/usr/share/plymouth/themes/infinityos"
-        frames = sorted(theme.glob("horizon-*.png"))
-        self.assertEqual({p.name for p in frames}, {f"horizon-{i}.png" for i in range(90)})
-        self.assertLess(sum(p.stat().st_size for p in frames), 6 * 1024 * 1024)
-        for path in frames:
-            data = path.read_bytes()
-            self.assertEqual(unpack(">II", data[16:24]), (480, 270))
-            self.assertEqual(data[25], 6)
-        self.assertNotEqual((theme / "horizon-0.png").read_bytes(),
-                            (theme / "horizon-89.png").read_bytes())
+    def test_installer_assets_stay_out_of_the_shared_system_overlay(self):
+        overlay = REPO / "root"
+        self.assertFalse(any((overlay / "usr/share/plymouth/themes/infinityos").glob("horizon-*.png")))
+        self.assertFalse(any((overlay / "usr/share/cockpit/anaconda-webui").glob("infinityos-*")))
+        for path in ("etc/anaconda/profile.d/infinityos.conf",
+                     "etc/xdg/autostart/infinityos-live-terminal-restore.desktop",
+                     "usr/libexec/infinityos-liveinst", "usr/libexec/infinityos-install-recovery.py"):
+            self.assertFalse((overlay / path).exists(), path)
 
     def test_boot_animation_fits_initramfs_and_ships_with_updates(self):
         theme = REPO / "root/usr/share/plymouth/themes/infinityos"
@@ -117,10 +114,12 @@ class LiveBootContractTests(unittest.TestCase):
         finalizer = (REPO / "scripts/finalize-infinity-iso").read_text()
         self.assertIn("rd.systemd.show_status=false", finalizer)
         self.assertIn('menuentry "Recovery"', finalizer)
-        self.assertEqual(finalizer.count('rd.infinityos.recovery='), 1)
-        recovery = finalizer.split('menuentry "Advanced Recovery Install" {')[1].split('}')[0]
-        self.assertIn('rd.live.image rd.infinityos.recovery=$root_hash:$icons_hash', recovery)
-        self.assertIn('-map "$work/icons.erofs" /LiveOS/icons.erofs', finalizer)
+        self.assertEqual(finalizer.count('menuentry "'), 4)
+        self.assertNotIn('rd.infinityos.recovery=', finalizer)
+        self.assertNotIn('icons.erofs', finalizer)
+        self.assertIn('cd "$root_mount$icons" && sha256sum --quiet -c -', finalizer)
+        self.assertIn('[[ ! -e live/LiveOS/icons.erofs ]]',
+                      (REPO / "installer/beta/pc/from-release").read_text())
         self.assertIn("plymouth.enable=0 rd.debug", finalizer)
         self.assertIn("rd.systemd.show_status=false",
                       (REPO / "scripts/finalize-infinity-disk").read_text())
@@ -130,15 +129,9 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertIn("infinityos-installer-{intro-logo.png,music.mp3}", stage)
         self.assertIn("install-os.svg", stage)
         welcome_icon = REPO / "root/usr/share/icons/hicolor/256x256/apps/infinityos-welcome.png"
-        self.assertEqual(welcome_icon.read_bytes(), (
-            REPO / "root/usr/share/cockpit/anaconda-webui/infinityos-installer-mascot.png"
-        ).read_bytes())
         self.assertNotEqual(welcome_icon.read_bytes(), (
             REPO / "root/usr/share/icons/hicolor/256x256/apps/infinity-installer.png"
         ).read_bytes())
-        generator = (REPO / "scripts/generate-mascot-assets.py").read_text()
-        self.assertNotIn('f"{size}x{size}/apps/infinity-installer.png"', generator)
-        self.assertNotIn("refind-theme", generator)
         refind_generator = (REPO / "scripts/generate-refind-icons.sh").read_text()
         generated_names = refind_generator.split("for name in ", 1)[1].split("; do", 1)[0].split()
         for name in ("infinityos", "infinityos-live"):

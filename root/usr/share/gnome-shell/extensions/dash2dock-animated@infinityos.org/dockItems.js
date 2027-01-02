@@ -2,15 +2,11 @@
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import { trySpawnCommandLine } from './utils.js';
-
-// import { trySpawnCommandLine } from 'resource:///org/gnome/shell/misc/util.js';
 
 import { AppIcon } from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
 import Shell from 'gi://Shell';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
@@ -126,7 +122,7 @@ export const DockItemBadgeOverlay = GObject.registerClass(
   class DockItemBadgeOverlay extends DockItemOverlay {
     update(icon, data) {
       let renderer = this.renderer;
-      let { noticesCount, position, vertical, extension, scale } = data;
+      const { noticesCount, extension } = data;
 
       renderer.width = icon._icon.width;
       renderer.height = icon._icon.height;
@@ -426,7 +422,6 @@ export const DockBackground = GObject.registerClass(
         iconSize,
         scaleFactor,
         vertical,
-        position,
         panel_mode,
         dock,
       } = params;

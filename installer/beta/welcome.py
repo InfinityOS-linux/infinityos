@@ -9,8 +9,6 @@ from gi.repository import Graphene, Gtk
 from globe import smooth
 
 LOGO = Path(__file__).with_name('infinityos-installer-intro-logo.png')
-if not LOGO.exists():  # Earlier VM-only fixtures
-    LOGO = Path('/usr/share/cockpit/anaconda-webui') / LOGO.name
 
 
 def glow(cr, x, y, rx, ry, rgb, strength):

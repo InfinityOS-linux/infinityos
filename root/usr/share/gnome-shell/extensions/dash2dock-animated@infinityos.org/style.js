@@ -1,7 +1,6 @@
 'use strict';
 
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 import { tempPath } from './utils.js';
 
@@ -49,7 +48,7 @@ export const Style = class {
     }
 
     this.style_contents[name] = content;
-    const [, etag] = fn.replace_contents(
+    fn.replace_contents(
       content,
       null,
       false,

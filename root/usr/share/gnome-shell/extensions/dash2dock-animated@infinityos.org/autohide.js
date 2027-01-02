@@ -6,8 +6,6 @@ import GLib from 'gi://GLib';
 
 import { DockPosition } from './dock.js';
 import {
-  get_distance_sqr,
-  get_distance,
   isInRect,
   isOverlapRect,
 } from './utils.js';

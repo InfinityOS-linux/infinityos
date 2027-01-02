@@ -1,12 +1,9 @@
 'use strict';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import {opticalMetrics} from './optical-icons.mjs';
-import Graphene from 'gi://Graphene';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-const Point = Graphene.Point;
 
 import { Dot } from './apps/dot.js';
 import { DockPosition } from './dock.js';
@@ -19,12 +16,7 @@ import {
   CubicEaseOut,
   QuadraticEaseOut,
 } from './effects/easing.js';
-import {
-  get_distance_sqr,
-  get_distance,
-  isInRect,
-  isOverlapRect,
-} from './utils.js';
+import { get_distance_sqr } from './utils.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -261,7 +253,6 @@ export let Animator = class {
     let iconSize = dock._iconSizeScaledDown;
     let scaleFactor = dock._scaleFactor;
 
-    let nearestIdx = -1;
     let nearestIcon = null;
     let nearestDistance = -1;
 
@@ -291,7 +282,6 @@ export let Animator = class {
       ) {
         nearestDistance = dst;
         nearestIcon = icon;
-        nearestIdx = idx;
         icon._distance = dst;
       }
 
@@ -373,11 +363,8 @@ export let Animator = class {
     let did_scale_count = 0;
 
     // animate
-    let firstIcon = null;
-    let lastIcon = null;
     let iconTable = [];
 
-    let scaleAtMin = 1;
     let scaleAtMax = 1;
     if (magnify != 0) {
       scaleAtMax = 1 + magnify;
@@ -403,10 +390,6 @@ export let Animator = class {
       icon._translateRise = 0;
 
       iconTable.push(icon);
-      if (firstIcon == null) {
-        firstIcon = icon;
-      }
-      lastIcon = null;
 
       let scale = 1;
       let dx = original_pos[0] - px;
@@ -956,13 +939,9 @@ export let Animator = class {
         if (appNotices) {
           noticesCount = appNotices.count;
         }
-        // noticesCount = 1;
-        let target = dock.renderArea;
         if (badge && noticesCount > 0) {
           badge.update(icon, {
             noticesCount,
-            position: dock._position,
-            vertical,
             extension: dock.extension,
           });
           // badge.x = icon._renderer.x + 3 * icon._scale;
@@ -1306,7 +1285,7 @@ export let Animator = class {
       {
         _duration: 10,
         _func: (f, s) => {
-          let [container, appwell] = getTarget(app_id);
+          let [, appwell] = getTarget(app_id);
           if (!appwell) return;
           try {
             appwell._bounce = false;

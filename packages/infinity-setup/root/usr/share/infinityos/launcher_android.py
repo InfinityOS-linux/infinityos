@@ -65,7 +65,6 @@ HOST_DEPENDENCY_GROUPS = (
     ("zstd",),
     ("bsdtar",),
 )
-HOST_DEPENDENCIES = tuple(group[0] for group in HOST_DEPENDENCY_GROUPS)
 SKIPPED_MEMBER_PREFIXES = (".BUILDINFO", ".MTREE", ".PKGINFO", ".INSTALL", "usr/share/libalpm")
 ALLOWED_MEMBER_PREFIXES = ("usr/bin/", "usr/lib/", "usr/share/")
 MENU_FILE = PurePosixPath("etc/xdg/menus/applications-merged/droidloom.menu")
@@ -936,66 +935,6 @@ def _user_droidloomctl(uid, username, args, timeout=20):
         "droidloomctl", *args,
     ]
     return subprocess.run(env_cmd, capture_output=True, text=True, timeout=timeout, check=False)
-
-
-def _collect_boot_diagnostics(uid, username):
-    lines = []
-    crashes = _user_droidloomctl(uid, username, ["crashes"], timeout=10)
-    if crashes.stdout and crashes.stdout.strip():
-        lines.extend(crashes.stdout.strip().splitlines()[-8:])
-    dlogs = _user_droidloomctl(uid, username, ["logs", "-n", "30"], timeout=10)
-    if dlogs.stdout and dlogs.stdout.strip():
-        lines.extend(dlogs.stdout.strip().splitlines()[-12:])
-    jres = subprocess.run(
-        ["journalctl", "-b", "-u", "droidloomd.service", "-n", "25", "--no-pager"],
-        capture_output=True, text=True, timeout=10, check=False,
-    )
-    if jres.stdout and jres.stdout.strip():
-        lines.extend(jres.stdout.strip().splitlines()[-10:])
-    return "\n".join(lines[-25:])
-
-
-def verify_first_boot(uid, username, timeout=90, poll_interval=3.0, crash_limit=3):
-    """Start Droidloom, wait for Android readiness up to timeout, and stop crash loops on failure."""
-    subprocess.run(["systemctl", "start", "droidloomd.service"], check=False, capture_output=True, text=True)
-    start_res = _user_droidloomctl(uid, username, ["start", "--no-wait"], timeout=20)
-    if start_res.returncode != 0:
-        diag = _collect_boot_diagnostics(uid, username)
-        subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
-        detail = start_res.stderr.strip() or start_res.stdout.strip() or "droidloomctl start failed"
-        raise RuntimeError(f"Droidloom failed to start cell ({detail}).\n{diag}".strip())
-
-    deadline = time.monotonic() + timeout
-    restarting_streak = 0
-    last_stage = "starting cell"
-    while time.monotonic() < deadline:
-        status_res = _user_droidloomctl(uid, username, ["status"], timeout=10)
-        status_text = (status_res.stdout or "") + "\n" + (status_res.stderr or "")
-        lowered = status_text.lower()
-        if "android is ready" in lowered or ("sys.boot_completed" in lowered and "1" in lowered):
-            return
-        if "android runtime: restarting" in lowered:
-            restarting_streak += 1
-            last_stage = "Android runtime restarting (boot animation running)" if "boot animation: running" in lowered else "Android runtime restarting"
-            if restarting_streak >= crash_limit:
-                diag = _collect_boot_diagnostics(uid, username)
-                subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
-                raise RuntimeError(
-                    f"Droidloom entered a crash loop during {last_stage} (stopped after {crash_limit} restarts).\n{diag}".strip()
-                )
-        else:
-            restarting_streak = 0
-            for line in status_text.splitlines():
-                if line.strip():
-                    last_stage = line.strip()
-                    break
-        time.sleep(poll_interval)
-
-    diag = _collect_boot_diagnostics(uid, username)
-    subprocess.run(["systemctl", "stop", "droidloomd.service"], check=False, capture_output=True)
-    raise RuntimeError(
-        f"Droidloom timed out after {timeout}s at stage: {last_stage}.\n{diag}".strip()
-    )
 
 
 def _configure_user(uid, home):

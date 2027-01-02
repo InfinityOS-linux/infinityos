@@ -1,7 +1,6 @@
 // adapted from gnome-shell-cairo clock extension
 
 import GObject from 'gi://GObject';
-import Clutter from 'gi://Clutter';
 import Cairo from 'gi://cairo';
 import St from 'gi://St';
 
@@ -86,7 +85,7 @@ function _drawMarks(ctx, size, settings) {
 }
 
 function _drawHands(ctx, size, date, settings) {
-  const { hour, minute, second } = settings.hands;
+  const { hour, minute } = settings.hands;
   const d0 = date;
   let h0 = d0.getHours();
   const m0 = d0.getMinutes();
@@ -168,11 +167,9 @@ const ClockCanvas = GObject.registerClass(
 
     vfunc_repaint() {
       let ctx = this.get_context();
-      let [width, height] = this.get_surface_size();
+      const [size] = this.get_surface_size();
       ctx.setOperator(Cairo.Operator.CLEAR);
       ctx.paint();
-
-      let size = width;
 
       ctx.translate(size / 2, size / 2);
       ctx.setLineWidth(1);
@@ -185,11 +182,8 @@ const ClockCanvas = GObject.registerClass(
         accent_color,
         dark_foreground,
         light_foreground,
-        secondary_color,
         clock_style,
       } = this.settings;
-
-      let hideIcon = false;
 
       // do not change ... affects styles 0, 1
       let style = {

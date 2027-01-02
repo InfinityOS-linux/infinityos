@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = runpy.run_path(str(ROOT / "root/usr/libexec/infinityos-installer-report"))
+MODULE = runpy.run_path(str(ROOT / "services/installer-reports/installer-report.py"))
 collect = MODULE["collect"]
 classify = MODULE["classify"]
 

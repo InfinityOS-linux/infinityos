@@ -18,13 +18,6 @@ from github_update import install_github_update
 import managed_tools
 
 
-EXTENSION_RPMS = {'infinityos-shell-extensions', 'infinity-terminal', 'infinity-updater'}
-
-
-def includes_extension_update(updates):
-    return any(item['kind'] == 'RPM' and item['name'] in EXTENSION_RPMS for item in updates)
-
-
 def pending_rpm_names(before, after):
     requested = {item['name'] for item in before if item['kind'] == 'RPM'}
     return sorted(requested & {item['name'] for item in after if item['kind'] == 'RPM' and not item.get('deferred')})

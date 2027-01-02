@@ -35,10 +35,6 @@ import * as Enums from './enums.js';
 import * as SignalManager from './signalManager.js';
 
 const Signals = imports.signals;
-const Gettext = imports.gettext.domain('ding');
-
-const _ = Gettext.gettext;
-
 export var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager {
     constructor(desktopManager, fileExtra) {
         super();

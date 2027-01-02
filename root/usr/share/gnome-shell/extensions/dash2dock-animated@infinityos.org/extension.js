@@ -27,11 +27,9 @@ import St from 'gi://St';
 import Shell from 'gi://Shell';
 import Mtk from 'gi://Mtk';
 import { windowTarget } from './window-target.mjs';
-import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
-import { tempPath, trySpawnCommandLine } from './utils.js';
 import { loadFile } from './utils.js';
 
 import { Timer } from './timer.js';

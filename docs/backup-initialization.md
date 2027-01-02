@@ -9,7 +9,7 @@ before installing RPMs.
 ## Installation and presets
 
 `00-infinityos-backups.preset` enables initialization and recovery-entry services
-for both disk images and the payload copied by Anaconda from Live ISO media.
+for both disk images and the payload deployed by Chroma from Live ISO media.
 The initialization units exclude a running Live session through the kernel
 command line and Live-mount marker, and their ExecCondition requires a Btrfs
 root. The disk profile's cleanup timer policy remains unchanged.
@@ -110,5 +110,5 @@ verification, the production Snapper and full-backup initialization scripts,
 failure of recovery-menu refresh, refusal of updates after that failure,
 successful retry and repeated initialization. It then continues the existing
 real offline RPM update and snapshot restoration checks. No running service
-manager, physical firmware or actual Anaconda installation is simulated by
+manager, physical firmware or actual Chroma installation is simulated by
 those container tests.

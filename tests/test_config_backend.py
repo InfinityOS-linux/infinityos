@@ -13,12 +13,6 @@ spec.loader.exec_module(config)
 
 
 class ConfigBackendTests(unittest.TestCase):
-    def test_slider_endpoints_and_center(self):
-        self.assertEqual([config.slider_to_percent(x) for x in (0, 50, 100)],
-                         [20, 100, 200])
-        self.assertEqual([config.percent_to_slider(x) for x in (20, 100, 200)],
-                         [0, 50, 100])
-
     def test_defaults_are_100_percent(self):
         self.assertEqual(config.dock_percent(config.DOCK_DEFAULT), 100)
         self.assertEqual(config.cursor_percent(config.CURSOR_DEFAULT), 100)

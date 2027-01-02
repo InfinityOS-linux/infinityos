@@ -22,21 +22,9 @@ the next kernel by trimming older verified duplicates. The newest kernel and
 one fallback stay on EFI, including the running kernel. All installed kernels
 and their images stay in `/boot`.
 
-## GTK Live welcome
+## Live welcome
 
-User-provided Horizon animation, supplied 2026-11-08 as
-`infinityos-boot-horizon-frames.zip` (1280×720, 180 frames at 30 fps).
-The GTK Live welcome page uses separate 480×270 RGBA frames.
-Playback is 15 fps, once, holding frame 89.
-
-Conversion from the supplied PNG sequence:
-
-```sh
-ffmpeg -framerate 30 -i input/frame-%03d.png -vf "$(cat horizon-filter.txt)" output/frame-%03d.png
-```
-
-Use separate input/output directories, then rename output frames 001–090 to
-`horizon-0.png`–`horizon-89.png`. Alpha is the maximum RGB channel; RGB is unpremultiplied by that alpha.
-This preserves the glow on black without dark fringes on light backgrounds.
-The black background becomes transparent so
-that the logo blends with the welcome page.
+Chroma draws its own light trails and logo in `installer/beta/welcome.py`.
+The retired GTK welcome used frames derived from the user-supplied
+`infinityos-boot-horizon-frames.zip` (2026-11-08). The conversion recipe
+and filter are preserved with that implementation in Git history.

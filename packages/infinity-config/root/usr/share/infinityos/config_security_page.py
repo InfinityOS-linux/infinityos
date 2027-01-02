@@ -33,7 +33,6 @@ class SecurityPage:
         self.updating_clamav = False
         self.updating_yara = False
         self.local_runner: sec.ScanRunner | None = None
-        self.focused_engine: str | None = None
         self._pending_quick_scan = False
         self._gsettings = self._load_gsettings()
 
@@ -261,7 +260,6 @@ class SecurityPage:
     def focus_engine(self, engine: str | None, quick_scan: bool = False) -> None:
         self.tab.set_active(True)
         self._review_if_visible()
-        self.focused_engine = engine
         if engine == 'clamav':
             self.engine_dropdown.set_selected(1)
         elif engine == 'yara':

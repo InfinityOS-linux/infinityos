@@ -195,11 +195,6 @@ EOF
 			mapfile -t legacy_packages <<< "$legacy"
 			rpm -e "${legacy_packages[@]}"
 		fi
-		# Chroma carries its live-only artwork and audio in /updates.
-		rm -f /usr/share/cockpit/anaconda-webui/infinityos-* \
-			/etc/xdg/autostart/infinityos-live-terminal-restore.desktop \
-			/usr/libexec/infinityos-{liveinst,brand-installer,installer-report,patch-welcome,install-recovery.py} \
-			/etc/anaconda/profile.d/infinityos.conf
 		test ! -e /usr/share/applications/liveinst.desktop
 		test ! -e /usr/bin/liveinst
 		for tool in tar mount mkfs.vfat mkfs.ext4 mkfs.btrfs sfdisk efibootmgr flock; do

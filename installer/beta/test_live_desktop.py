@@ -83,7 +83,8 @@ class LiveDesktop(unittest.TestCase):
                              (BASE/'chroma.desktop').read_bytes())
             self.assertTrue(os.access(app/'launch', os.X_OK))
             self.assertTrue(os.access(app/'live-start', os.X_OK))
-            for path in ('ui.py', 'engine.py', 'hardware.py', 'deploy', 'install-os.desktop'):
+            for path in ('ui.py', 'engine.py', 'hardware.py', 'deploy', 'install-os.desktop',
+                         'infinityos-installer-intro-logo.png', 'infinityos-installer-music.mp3'):
                 self.assertEqual((app/path).read_bytes(), (BASE/path).read_bytes())
             self.assertEqual((app/'secure').exists(), arch == 'x86_64')
             self.assertEqual((build/'grub.cfg').exists(), arch == 'x86_64')

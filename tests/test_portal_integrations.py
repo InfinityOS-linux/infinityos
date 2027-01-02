@@ -440,37 +440,6 @@ class PortalTests(unittest.TestCase):
                     android.repair_selinux_policy()
                 install.assert_not_called()
 
-    def test_verify_first_boot_stops_crash_loop_and_preserves_user_data(self):
-        with tempfile.TemporaryDirectory() as directory:
-            data_dir = Path(directory) / "1000/data/system"
-            data_dir.mkdir(parents=True)
-            marker = data_dir / "keep-me"
-            marker.write_text("user-data\n", encoding="utf-8")
-
-            calls = []
-            def fake_ctl(_uid, _user, args, timeout=20):
-                calls.append(args)
-                if args == ["start", "--no-wait"]:
-                    return subprocess.CompletedProcess(args, 0, "", "")
-                if args == ["status"]:
-                    return subprocess.CompletedProcess(
-                        args, 0,
-                        "waiting for Android to complete boot (Android runtime: restarting; boot animation: running)",
-                        "",
-                    )
-                if args == ["crashes"]:
-                    return subprocess.CompletedProcess(args, 0, "system_server aborted: Kernel configs could not be fetched", "")
-                return subprocess.CompletedProcess(args, 0, "", "")
-
-            with patch.object(android, "_user_droidloomctl", side_effect=fake_ctl), \
-                 patch.object(android.subprocess, "run") as sys_run, \
-                 patch.object(android.time, "sleep"):
-                with self.assertRaisesRegex(RuntimeError, "crash loop during Android runtime restarting"):
-                    android.verify_first_boot(1000, "jack", timeout=30, poll_interval=0.0, crash_limit=2)
-            stop_calls = [c.args[0] for c in sys_run.call_args_list if c.args and c.args[0][:2] == ["systemctl", "stop"]]
-            self.assertTrue(stop_calls)
-            self.assertEqual(marker.read_text(encoding="utf-8"), "user-data\n")
-
     def test_droidloom_gapps_refuses_booted_non_gapps_storage_before_downloading(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

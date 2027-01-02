@@ -117,7 +117,6 @@ export let PrefKeys = class {
 
     this._settings = settings;
     let builder = this._builder;
-    let self = this;
     let keys = this._keys;
 
     Object.keys(keys).forEach((name) => {
