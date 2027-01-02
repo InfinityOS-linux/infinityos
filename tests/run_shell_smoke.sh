@@ -3,7 +3,9 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 sandbox=$(mktemp -d)
 cleanup() {
-    if mountpoint -q "$sandbox/run/doc"; then umount -l "$sandbox/run/doc" 2>/dev/null || true; fi
+    for docs in "$sandbox/run/doc" "$sandbox/client-run/doc"; do
+        if mountpoint -q "$docs"; then umount -l "$docs" 2>/dev/null || true; fi
+    done
     # D-Bus activated services can finish writing after the bus exits.
     # Retry briefly instead of letting this teardown race fail a passing test.
     for attempt in $(seq 1 10); do
@@ -66,6 +68,49 @@ export INFINITY_GAME_HELPERS="$repo/packages/game-overlay"
 export INFINITY_SMOKE_BACKDROP_REPORT="$sandbox/updater-backdrop.json"
 export INFINITY_SMOKE_CURSOR_REPORT="$sandbox/cursor-client.json"
 export INFINITY_SMOKE_GTK_THEME="$repo/root/usr/share/themes/Orchis-Purple-Dark-Compact/gtk-4.0/gtk.css"
+# Keep GTK Wayland clients independent of the Shell suite's simulated
+# unlock dialogs and modal grabs. Reusing the same compositor made GNOME
+# 51 crash in update_hint_relation when the next client received focus.
+mkdir -m 700 "$sandbox/client-run" "$sandbox/client-config" "$sandbox/client-cache"
+XDG_RUNTIME_DIR="$sandbox/client-run" XDG_CONFIG_HOME="$sandbox/client-config" \
+    XDG_CACHE_HOME="$sandbox/client-cache" SMOKE_LOG="$sandbox/client.log" \
+    dbus-run-session -- bash -euo pipefail -c '
+    gsettings set org.gnome.shell allow-extension-installation false
+    gsettings set org.gnome.shell enabled-extensions "[]"
+    gnome-shell --no-x11 --headless --virtual-monitor 1280x800 >"$SMOKE_LOG" 2>&1 &
+    shell_pid=$!
+    trap '\''kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" 2>/dev/null || true'\'' EXIT
+    for attempt in $(seq 1 60); do
+        if [[ -S "$XDG_RUNTIME_DIR/wayland-0" ]]; then break; fi
+        if ! kill -0 "$shell_pid" 2>/dev/null; then cat "$SMOKE_LOG"; exit 1; fi
+        sleep 0.5
+    done
+    [[ -S "$XDG_RUNTIME_DIR/wayland-0" ]] || { cat "$SMOKE_LOG"; exit 1; }
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
+        G_RESOURCE_OVERLAYS="/org/gnome/Shell/Extensions/GSConnect=$INFINITY_PHONE_OVERLAY" \
+        gjs -m "$INFINITY_PHONE_REPLY_TEST"
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_DOCK_SOURCE_TEST"
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_FOLDER_TEST"
+    check_blur() {
+        local surface=$1 mode=$2
+        shift 2
+        local log="$XDG_RUNTIME_DIR/$surface-$mode.log"
+        WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$@" 2>"$log" || { tail -80 "$log"; exit 1; }
+        if ! grep -Eq "set_blur_region\(wl_region[#@]" "$log"; then
+            grep -E "background_effect|xdg_popup|Gjs-" "$log" | tail -60 || true
+            echo "$surface did not request compositor blur in $mode mode"; exit 1
+        fi
+    }
+    for mode in DARK LIGHT; do
+        check_blur desktop-menu "$mode" "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode"
+        for presentation in window sheet; do
+            check_blur "alert-$presentation" "$mode" "$INFINITY_ALERT_TEST" "$INFINITY_ALERT_CSS" "$mode" "$presentation"
+        done
+    done
+    if grep -q "JS ERROR" "$SMOKE_LOG" || ! kill -0 "$shell_pid" 2>/dev/null; then
+        cat "$SMOKE_LOG"; exit 1
+    fi
+'
 dbus-run-session -- bash -euo pipefail -c '
     dconf load / < "$INFINITY_SMOKE_BLUR_DEFAULTS"
     # Test vendored code, never replace it with extensions.gnome.org downloads.
@@ -80,28 +125,7 @@ dbus-run-session -- bash -euo pipefail -c '
     # Allow fullscreen game transitions, two lock-screen cycles and desktop and phone playback.
     for attempt in $(seq 1 360); do
         if grep -q INFINITY_SMOKE_PASS "$SMOKE_LOG"; then
-            if grep -q "JS ERROR" "$SMOKE_LOG"; then cat "$SMOKE_LOG"; exit 1; fi
-            WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GSETTINGS_BACKEND=memory \
-                G_RESOURCE_OVERLAYS="/org/gnome/Shell/Extensions/GSConnect=$INFINITY_PHONE_OVERLAY" \
-                gjs -m "$INFINITY_PHONE_REPLY_TEST"
-            WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_DOCK_SOURCE_TEST"
-            WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$INFINITY_FOLDER_TEST"
-            check_blur() {
-                local surface=$1 mode=$2
-                shift 2
-                local log="$XDG_RUNTIME_DIR/$surface-$mode.log"
-                WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WAYLAND_DEBUG=client gjs -m "$@" 2>"$log" || { tail -80 "$log"; exit 1; }
-                if ! grep -Eq "set_blur_region\(wl_region[#@]" "$log"; then
-                    grep -E "background_effect|xdg_popup|Gjs-" "$log" | tail -60 || true
-                    echo "$surface did not request compositor blur in $mode mode"; exit 1
-                fi
-            }
-            for mode in DARK LIGHT; do
-                check_blur desktop-menu "$mode" "$INFINITY_DING_TEST" "$INFINITY_DING_CSS" "$mode"
-                for presentation in window sheet; do
-                    check_blur "alert-$presentation" "$mode" "$INFINITY_ALERT_TEST" "$INFINITY_ALERT_CSS" "$mode" "$presentation"
-                done
-            done
+            if grep -q "JS ERROR" "$SMOKE_LOG" || ! kill -0 "$shell_pid" 2>/dev/null; then cat "$SMOKE_LOG"; exit 1; fi
             exit 0
         fi
         if grep -Eq "INFINITY_SMOKE_FAIL|Extension infinity-smoke@test:" "$SMOKE_LOG" || ! kill -0 "$shell_pid" 2>/dev/null; then cat "$SMOKE_LOG"; exit 1; fi
