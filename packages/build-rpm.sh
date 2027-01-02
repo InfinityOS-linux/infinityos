@@ -127,7 +127,8 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   cp -a "$repo/root/usr/share/infinityos/folder-icons" \
     "$source_root/usr/share/infinityos/"
   install -m 0644 "$repo/root/usr/share/infinityos/kora-v2.0.6.tar.gz" "$source_root/usr/share/infinityos/"
-  install -m 0644 "$repo/packages/$package/infinity_icons.py" "$source_root/"
+  install -m 0644 "$repo/packages/$package/infinity_icons.py" \
+    "$repo/packages/$package/infinity-config.svg" "$source_root/"
   install -m 0755 "$repo/root/usr/bin/infinityos-shell-recover" \
     "$source_root/usr/bin/infinityos-shell-recover"
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="aurora-face" x2=".28" y2="1">
+      <stop stop-color="#116975"/><stop offset=".49" stop-color="#073e4b"/><stop offset="1" stop-color="#071c36"/>
+    </linearGradient>
+    <linearGradient id="aurora-rim" x2=".36" y2="1">
+      <stop stop-color="#b7ffea"/><stop offset=".52" stop-color="#48dbc6"/><stop offset="1" stop-color="#247786"/>
+    </linearGradient>
+    <radialGradient id="aurora-light" cx=".1" cy=".9" r=".64">
+      <stop stop-color="#177aff" stop-opacity=".65"/><stop offset="1" stop-color="#177aff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aurora-rose" cx=".96" cy=".12" r=".66">
+      <stop stop-color="#a2f636" stop-opacity=".77"/><stop offset="1" stop-color="#a2f636" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="aurora-pearl" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".4" stop-color="#fcfcff"/><stop offset="1" stop-color="#b1ffe5"/>
+    </linearGradient>
+    <linearGradient id="aurora-top">
+      <stop stop-color="#90edff"/><stop offset=".50" stop-color="#55fadc"/><stop offset="1" stop-color="#68fcb5"/>
+    </linearGradient>
+    <linearGradient id="aurora-low">
+      <stop stop-color="#5af7bb"/><stop offset=".50" stop-color="#b1f775"/><stop offset="1" stop-color="#fff36b"/>
+    </linearGradient>
+    <g id="aurora-dial">
+      <circle cy="2.4" r="14" fill="#080526" opacity=".65"/>
+      <circle r="13" fill="url(#aurora-pearl)" stroke="#ffffff" stroke-width="1.2"/>
+      <circle cy=".6" r="6.6" fill="#247786"/>
+      <circle cy="-.5" r="6.5" fill="#0b353f"/>
+    </g>
+  </defs>
+  <rect x="10" y="13" width="108" height="108" rx="28" fill="#071c36"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#aurora-face)"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#aurora-light)"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#aurora-rose)" stroke="url(#aurora-rim)" stroke-width="1.5"/>
+  <path d="M30 46H98 M30 82H98" fill="none" stroke="#10082d" stroke-linecap="round" stroke-width="12" transform="translate(0 2)"/>
+  <rect x="26" y="41" width="76" height="9.5" rx="4.75" fill="url(#aurora-top)"/>
+  <rect x="26" y="77" width="76" height="9.5" rx="4.75" fill="url(#aurora-low)"/>
+  <path d="M31 42.6H97M31 78.6H97" stroke="#fff" stroke-linecap="round" stroke-width="1.2" opacity=".42"/>
+  <use xlink:href="#aurora-dial" x="48" y="45.5"/>
+  <use xlink:href="#aurora-dial" x="80" y="81.5"/>
+</svg>

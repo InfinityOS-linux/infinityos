@@ -176,6 +176,8 @@ NAV_MARKS = {
 
 
 def launcher(name, mark, compact=False):
+    if name == 'infinity-config' and not compact:
+        return Path(__file__).with_name('infinity-config.svg').read_text()
     motif = ('<rect x="2.5" y="-12" width="10" height="10" rx="2.3" transform="rotate(18 7.5 -7)" '
              'fill="#ddd0ff" stroke="none"/>') if name == 'infinity-setup' else ''
     x, w, radius = (2, 60, 16) if compact else (5, 54, 14)

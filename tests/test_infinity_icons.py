@@ -37,6 +37,10 @@ class InfinityIconsTests(unittest.TestCase):
                 ET.parse(directory / (name + '.svg'))
             self.assertEqual((directory / 'infinity-setup.svg').read_bytes(),
                              (directory / 'org.infinityos.Setup.svg').read_bytes())
+            config = (ROOT / 'packages/infinityos-shell-extensions/infinity-config.svg').read_bytes()
+            for name in ('infinity-config', 'org.infinityos.Config'):
+                self.assertEqual((directory / (name + '.svg')).read_bytes(), config)
+            self.assertNotEqual((directory / 'infinityapps-preferences-system.svg').read_bytes(), config)
 
     @unittest.skipUnless(importlib.util.find_spec('gi') and shutil.which('bsdtar'), 'requires librsvg and bsdtar')
     def test_full_build(self):
