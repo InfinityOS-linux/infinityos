@@ -64,9 +64,8 @@ export class LockScreenPlayer {
 
         this._devices = new St.BoxLayout({style_class: 'mc-lock-devices', x_align: CENTER});
         this.actor.add_child(this._devices);
-        const polish = GLib.get_language_names()[0].startsWith('pl');
-        this._pc = this._deviceButton('pc', polish ? 'Ten komputer' : _('This PC'), 'computer-symbolic');
-        this._phone = this._deviceButton('phone', polish ? 'Telefon' : _('Phone'), 'phone-symbolic');
+        this._pc = this._deviceButton('pc', _('This PC'), 'computer-symbolic');
+        this._phone = this._deviceButton('phone', _('Phone'), 'phone-symbolic');
 
         this._clock.insert_child_below(this.actor, this._clock._hint);
         this.actor.connect('destroy', () => {

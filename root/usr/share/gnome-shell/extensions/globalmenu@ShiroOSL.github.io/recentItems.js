@@ -12,6 +12,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {debug} from './utils.js';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 const MAX_APPS = 6;
 const CLOSE_NOW = Number.parseInt(PACKAGE_VERSION) >= 51 ? {animate: false} : false;
 const MAX_DOCUMENTS = 8;
@@ -186,7 +188,7 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
             }));
         }
         this.add_child(new St.Label({
-            text: 'Recent Items',
+            text: tr('Recent Items'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
@@ -243,14 +245,14 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
             return;
 
         if (apps.length === 0 && documents.length === 0) {
-            flyout.showMessage('No recent items');
+            flyout.showMessage(tr('No recent items'));
             return;
         }
 
         flyout.removeAll();
 
         if (apps.length > 0) {
-            flyout.addHeading('Applications');
+            flyout.addHeading(tr('Applications'));
             for (const app of apps) {
                 flyout.addEntry({
                     label: app.label,
@@ -258,13 +260,13 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
                     fallbackIcon: 'application-x-executable-symbolic',
                     onActivate: () => this._runAndClose(
                         () => app.info.launch([], launchContext()),
-                        'Could not launch application.'),
+                        tr('Could not launch application.')),
                 });
             }
         }
 
         if (documents.length > 0) {
-            flyout.addHeading('Documents');
+            flyout.addHeading(tr('Documents'));
             for (const document of documents) {
                 flyout.addEntry({
                     label: document.label,
@@ -272,13 +274,13 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
                     fallbackIcon: document.isFolder ? 'folder-symbolic' : 'text-x-generic-symbolic',
                     onActivate: () => this._runAndClose(
                         () => Gio.AppInfo.launch_default_for_uri(document.uri, launchContext()),
-                        'Could not open item.'),
+                        tr('Could not open item.')),
                 });
             }
         }
 
         flyout.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const clear = new PopupMenu.PopupMenuItem('Clear Menu');
+        const clear = new PopupMenu.PopupMenuItem(tr('Clear Menu'));
         clear.connect('activate', () => this._clearHistory());
         flyout.addMenuItem(clear);
     }
@@ -287,7 +289,7 @@ class RecentItemsRow extends PopupMenu.PopupBaseMenuItem {
         try {
             task();
         } catch (e) {
-            Main.notify('Recent Items', failureMessage);
+            Main.notify(tr('Recent Items'), failureMessage);
             debug(`${failureMessage} ${e}`);
         }
         this._parentMenu.close(true);

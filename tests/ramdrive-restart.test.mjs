@@ -35,7 +35,7 @@ function fixture(type = 2, occupied = true, run = async () => {}) {
         clear() {for (const [object, name, method] of this.changes.reverse()) object[name] = method;}
     }
     const Class = vm.runInNewContext(`${source}\nRamdriveRestart`, {
-        InjectionManager, GLib: {get_language_names: () => ['en_US']},
+        InjectionManager, GLib: {dgettext: (_, text) => text},
         Clutter: {KEY_Escape: 27, EVENT_PROPAGATE: 0, EVENT_STOP: 1,
             KeyController: class {connect() {return 1;} disconnect() {} }},
     });

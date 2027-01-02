@@ -9,7 +9,7 @@ export function flatpakId(info) {
 }
 
 const labels = {
-    en: 'Set permissions', pl: 'Ustaw uprawnienia', de: 'Berechtigungen festlegen',
+    en: 'Set Permissions', pl: 'Ustaw uprawnienia', de: 'Berechtigungen festlegen',
     fr: 'Définir les permissions', es: 'Establecer permisos', it: 'Imposta autorizzazioni',
     pt: 'Definir permissões', nl: 'Rechten instellen', cs: 'Nastavit oprávnění',
     sk: 'Nastaviť oprávnenia', uk: 'Налаштувати дозволи', ru: 'Настроить разрешения',

@@ -81,9 +81,11 @@ class LiveDesktop(unittest.TestCase):
             self.assertEqual((app/'pc-image').read_text().strip(), arch)
             self.assertEqual((overlay/'etc/xdg/autostart/org.fedoraproject.welcome-screen.desktop').read_bytes(),
                              (BASE/'chroma.desktop').read_bytes())
+            for path in (BASE/'locales').glob('*.json'):
+                self.assertEqual((app/'locales'/path.name).read_bytes(), path.read_bytes())
             self.assertTrue(os.access(app/'launch', os.X_OK))
             self.assertTrue(os.access(app/'live-start', os.X_OK))
-            for path in ('ui.py', 'engine.py', 'hardware.py', 'deploy', 'install-os.desktop',
+            for path in ('ui.py', 'widgets.py', 'engine.py', 'hardware.py', 'deploy', 'install-os.desktop',
                          'infinityos-installer-intro-logo.png', 'infinityos-installer-music.mp3'):
                 self.assertEqual((app/path).read_bytes(), (BASE/path).read_bytes())
             self.assertEqual((app/'secure').exists(), arch == 'x86_64')

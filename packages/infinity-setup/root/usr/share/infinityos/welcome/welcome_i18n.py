@@ -1,5 +1,10 @@
-"""Polish interface strings for the first-login wizard."""
+"""First-login wizard messages, bundled with InfinityApps."""
+import sys
+from pathlib import Path
 from gi.repository import GLib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import launcher_i18n
 
 POLISH = {
     "WinBoat needs Docker Engine and Compose. Setup starts Docker now and at boot, "
@@ -196,13 +201,7 @@ POLISH = {
 
 
 def messages(languages):
-    for language in languages:
-        base = language.split(".")[0].split("@")[0].split("_")[0].lower()
-        if base == "pl":
-            return POLISH
-        if base in {"en", "c", "posix"}:
-            break
-    return {}
+    return launcher_i18n.messages(launcher_i18n.CATALOGS, POLISH, languages)
 
 
 _catalog = messages(GLib.get_language_names())

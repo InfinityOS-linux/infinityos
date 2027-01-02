@@ -1,4 +1,6 @@
 import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/infinity-setup/root/usr/share/infinityos"))
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -121,7 +123,7 @@ class GpuPageTests(unittest.TestCase):
 
     def test_polish(self):
         import config_overclocking_i18n as language
-        with patch.object(language.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.assertEqual(language.tr('Overclocking'), 'Podkręcanie')
 
 

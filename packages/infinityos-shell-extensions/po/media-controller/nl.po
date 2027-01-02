@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 bestand"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "Een knop naast de instellingenknop toont de tekst van het huidige nummer. Getimede teksten volgen regel voor regel, en door op een regel te klikken, wordt vanaf daar gespeeld. Wordt alleen weergegeven voor muziekspelers — niet voor browsers, noch voor films in videospelers."
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "Een knop naast de volumebalk geeft de speler op het scherm een naam en een lijst van alle lopende spelers, met wat elk speelt, om te kiezen welke de kaart en het paneel volgen."
+
+msgid "Album art"
+msgstr "Album art -"
+
+msgid "Album art cache"
+msgstr "Album art cache"
+
+msgid "Album art size"
+msgstr "Album art grootte"
+
+msgid "Appearance"
+msgstr "Uiterlijk"
+
+msgid "Artist"
+msgstr "Artiest"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "Artwork gedownload van spelers die het via het web publiceren, wordt op de schijf opgeslagen, zodat het niet opnieuw wordt opgehaald. Het verwijderen ervan is veilig; alles wat nog nodig is wordt nogmaals gedownload."
+
+msgid "Built-in"
+msgstr "Ingebouwd"
+
+msgid "Cached artwork"
+msgstr "Kunstwerk in cache"
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Card"
+msgstr "Kaart"
+
+msgid "Card width"
+msgstr "Breedte van kaart"
+
+msgid "Center"
+msgstr "Midden"
+
+msgid "Clear"
+msgstr "Wissen"
+
+msgid "Clear Cache…"
+msgstr "Cache wissen…"
+
+msgid "Clear the album art cache?"
+msgstr "De cache van de albumillustraties wissen?"
+
+msgid "Clearing…"
+msgstr "Clearing…"
+
+msgid "Colors from album art"
+msgstr "Kleuren van albumillustraties"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "Cyclussen tussen uit, de hele wachtrij en één track. Vereist een speler die looping ondersteunt."
+
+msgid "Direction"
+msgstr "Richting"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "Elke gedownloade cover wordt van de schijf verwijderd. De illustraties voor de nummers die u vervolgens afspeelt, worden opnieuw gedownload."
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "Elke optie keert terug naar de standaardinstelling. Dit kan niet ongedaan worden gemaakt."
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "Keert terug naar het spelerpictogram wanneer de track geen illustraties heeft."
+
+msgid "Far left"
+msgstr "Uiterst links"
+
+msgid "Far right"
+msgstr "Uiterst rechts"
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "Vul de kaart met een donkere glazen achtergrond die vervaagd is van de albumillustratie, in zowel de lichte als donkere stijl. Als deze functie is uitgeschakeld, of voor tracks zonder illustraties, behoudt de kaart zijn eenvoudige achtergrond."
+
+msgid "Hide GNOME media controls"
+msgstr "GNOME-mediabesturingselementen verbergen"
+
+msgid "Hide when playback stops"
+msgstr "Verbergen wanneer het afspelen stopt"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "Hoe ver de skip knoppen springen, in seconden. Gedeeld met de knoppen voor overslaan van het paneel."
+
+msgid "Instrumental"
+msgstr "Instrumentaal"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "Gepauzeerde media in het deelvenster bewaren. Verberg de indicator wanneer het afspelen stopt of de speler wordt gesloten."
+
+msgid "Large"
+msgstr "Groot"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Left to right"
+msgstr "Van links naar rechts"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "Lange titels scrollen heen en weer. Als deze optie is uitgeschakeld, wordt tekst die niet past ingekort met een ellips."
+
+msgid "Look up lyrics online"
+msgstr "Zoek lyrics online"
+
+msgid "Loop"
+msgstr "Lus"
+
+msgid "Loop button"
+msgstr "De knop van de lus"
+
+msgid "Lyrics"
+msgstr "Teksten"
+
+msgid "Lyrics button"
+msgstr "De knop Songtekst"
+
+msgid "Lyrics height"
+msgstr "Hoogte songtekst"
+
+msgid "Maintenance"
+msgstr "Onderhoud"
+
+msgid "Measured in pixels."
+msgstr "Gemeten in pixels."
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "Gemeten in pixels. Korter gemaakt op schermen die daar te klein voor zijn, zodat de kaart altijd past."
+
+msgid "Measuring…"
+msgstr "Het meten van…"
+
+msgid "Medium"
+msgstr "Medium"
+
+msgid "Multiple players"
+msgstr "Meerdere spelers"
+
+msgid "Next"
+msgstr "Volgende"
+
+msgid "Next track"
+msgstr "Volgende nummer"
+
+msgid "No lyrics found for this track"
+msgstr "Geen songteksten gevonden voor deze track"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "Geen songteksten gevonden. Online opzoeken is uitgeschakeld in de instellingen."
+
+msgid "Nothing cached."
+msgstr "Niets in de cache."
+
+msgid "Nothing playing"
+msgstr "Niets aan het afspelen"
+
+msgid "Notification list"
+msgstr "Lijst met meldingen"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "Optionele controles de kaart biedt naast afspelen, pauzeren en track switching."
+
+msgid "Panel"
+msgstr "Paneel"
+
+msgid "Pause"
+msgstr "Pauzeren"
+
+msgid "Phone"
+msgstr "Telefoon"
+
+msgid "Pixels per second."
+msgstr "Pixels per seconde."
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "Plaats de afspeelknoppen links van het pictogram en de tekst van de speler."
+
+msgid "Placement"
+msgstr "Plaatsing"
+
+msgid "Play"
+msgstr "Afspelen"
+
+msgid "Play and pause"
+msgstr "Afspelen en pauzeren"
+
+msgid "Play one player at a time"
+msgstr "Speel één speler tegelijk"
+
+msgid "Playback"
+msgstr "Afspelen"
+
+msgid "Playback controls"
+msgstr "Afspeelregelaars"
+
+msgid "Player icon"
+msgstr "Spelerspictogram"
+
+msgid "Player switcher"
+msgstr "Spelerswisselaar"
+
+msgid "Players"
+msgstr "Spelers"
+
+msgid "Position"
+msgstr "Positie"
+
+msgid "Previous"
+msgstr "Vorige"
+
+msgid "Previous track"
+msgstr "Vorige nummer"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "Verwijder de speler GNOME toont in de meldingenlijst onder de klok, die deze indicator en zijn kaart herhaalt. Het komt terug wanneer dit is uitgeschakeld of de extensie is uitgeschakeld."
+
+msgid "Requires a player that reports the track length."
+msgstr "Vereist een speler die de tracklengte rapporteert."
+
+msgid "Requires a player that supports seeking."
+msgstr "Vereist een speler die zoeken ondersteunt."
+
+msgid "Requires a player that supports shuffle."
+msgstr "Vereist een speler die shuffle ondersteunt."
+
+msgid "Reset"
+msgstr "Herstellen"
+
+msgid "Reset All Settings…"
+msgstr "Reset alle instellingen…"
+
+msgid "Reset all settings?"
+msgstr "Alle instellingen resetten?"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "Zet elke instelling op de paneel- en kaartpagina's terug naar de waarde waarmee deze is geleverd."
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "Right to left"
+msgstr "Van rechts naar links"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "Schuif over de indicator om de speler omhoog of omlaag te zetten. Hiermee stelt u het volume van de speler zelf in, niet van het hele systeem."
+
+msgid "Scroll the text"
+msgstr "De tekst scrollen"
+
+msgid "Scroll to change volume"
+msgstr "Scrollen om volume te wijzigen"
+
+msgid "Scrolling text"
+msgstr "Tekst scrollen"
+
+msgid "Seek bar"
+msgstr "Zoekbalk"
+
+msgid "Show controls before track information"
+msgstr "Regelaars tonen vóór trackinformatie"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "Wordt rechtsonder op de kaart weergegeven als er meer dan één uitgang beschikbaar is, zoals luidsprekers en hoofdtelefoons. Schakelt de uitvoer van het hele systeem, zoals het geluidsmenu doet, zodat elke app ernaar gaat."
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "Getoond aan de linkerkant van de besturingselementen. Vereist een speler die shuffle ondersteunt."
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "Getoond aan de rechterkant van de besturingselementen. Cyclussen tussen uit, de hele wachtrij en één track."
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "Getoond onder de besturingselementen. Hiermee stelt u het volume van de speler zelf in, niet van het hele systeem. Voor browsers werkt het terwijl ze spelen, en wordt gedimd wanneer ze niet zijn."
+
+msgid "Shuffle"
+msgstr "Shuffle"
+
+msgid "Shuffle button"
+msgstr "Shuffle knop"
+
+msgid "Skip amount"
+msgstr "Bedrag overslaan"
+
+msgid "Skip backward"
+msgstr "Ga terug naar boven"
+
+msgid "Skip buttons"
+msgstr "Knoppen voor overslaan"
+
+msgid "Skip forward"
+msgstr "Vooruit springen"
+
+msgid "Small"
+msgstr "Klein"
+
+msgid "Sound Output"
+msgstr "Geluidsuitvoer"
+
+msgid "Sound output"
+msgstr "Geluidsuitvoer"
+
+msgid "Sound output button"
+msgstr "Geluidsuitvoerknop"
+
+msgid "Sound output: %s"
+msgstr "Geluidsuitvoer: %s"
+
+msgid "Speed"
+msgstr "Snelheid"
+
+msgid "Switch player"
+msgstr "Andere speler"
+
+msgid "Text width"
+msgstr "Tekstbreedte"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "De kaart wordt weergegeven wanneer u op de paneelindicator klikt."
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "De kaart blijft gemakkelijk te lezen met de lichte menu's van de Openbar-extensie."
+
+msgid "The lyrics could not be loaded"
+msgstr "De tekst kon niet worden geladen"
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "De volumebalk kan worden verborgen onder Kaart in de voorkeuren."
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "De volumebalk op de kaart werkt nu ook voor browsers als Chrome en Firefox. Het dimt wanneer de browser niet wordt afgespeeld."
+
+msgid "This PC"
+msgstr "Deze pc"
+
+msgid "Track information"
+msgstr "Track informatie bekijken"
+
+msgid "Track title"
+msgstr "Titel van track"
+
+msgid "Unknown title"
+msgstr "Onbekend nummer"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Volume bar"
+msgstr "Volumebalk"
+
+msgid "What happens when more than one media player is running."
+msgstr "Wat gebeurt er als er meer dan één mediaspeler actief is?"
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "Wat gebeurt er als de tracktekst breder is dan de gereserveerde breedte."
+
+msgid "What the indicator shows about the current track."
+msgstr "Wat de indicator over het huidige nummer laat zien."
+
+msgid "What’s new in %s"
+msgstr "Wat is nieuw in %s"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "Wanneer een speler begint te spelen, pauzeert u de andere speler die aan het spelen was. Spelers die al actief zijn wanneer de uitbreiding begint, worden met rust gelaten."
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "Als de speler dit niet heeft en er geen .lrc bestand naast de track staat, zoek dan naar LRCLIB (lrclib.net). De titel, artiest, album en lengte van het nummer worden verzonden, en alleen terwijl de teksten zijn geopend."
+
+msgid "Where the indicator appears in the top panel."
+msgstr "Waar de indicator in het bovenste paneel verschijnt."
+
+msgid "Which buttons appear in the panel."
+msgstr "Welke knoppen in het deelvenster worden weergegeven."
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "Breedte gereserveerd voor de tracktekst, in pixels. De indicator houdt deze breedte ongeacht wat er wordt afgespeeld."
+
+msgid "files"
+msgstr "Bestanden"

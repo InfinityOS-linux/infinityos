@@ -1,0 +1,40 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Flat"
+msgstr "Sabit"
+
+msgid "For Apple touchpads with pressure and contact-size sensors"
+msgstr "Basınç ve temas büyüklüğü sensörleri olan Apple dokunmatik ekranları için"
+
+msgid "Minimum finger pressure"
+msgstr "En az parmak basıncı"
+
+msgid "Minimum front-edge pressure"
+msgstr "Asgari ön kenar basıncı"
+
+msgid "Momentum scrolling"
+msgstr "Ataletli kaydırma"
+
+msgid "Palm contact size threshold"
+msgstr "Palm kontak boyutu eğrisi"
+
+msgid "Palm rejection"
+msgstr "Avuç içi algılama"
+
+msgid "Pointer acceleration"
+msgstr "İşaretçi ivmesi"
+
+msgid "Scroll distance multiplier"
+msgstr "Geri dönme uzaklık çarpıcısı"
+
+msgid "Sign out and back in to apply MacCurves changes."
+msgstr "MacCurves değişikliklerini uygulamak için çıkıp tekrar giriniz."
+
+msgid "Standard"
+msgstr "Standart"

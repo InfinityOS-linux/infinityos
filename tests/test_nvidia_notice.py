@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 UPDATER = Path(__file__).resolve().parents[1] / 'packages/infinity-updater/root/usr/share/infinityos/updater'
+sys.path.insert(0, str(UPDATER.parents[5] / 'infinity-setup/root/usr/share/infinityos'))
 sys.path.insert(0, str(UPDATER))
 import nvidia_notice as notice
 

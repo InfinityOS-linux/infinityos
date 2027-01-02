@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%A, %-d %b"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "O InfinityOS"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Dodaj dynamiczną ikonę kosza, która zmienia się wraz z jego stanem i ma dostęp do akcji Empty Trash."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Dodaj rozmycie tła z bieżącej tapety. Wymaga zainstalowanego imagemagick."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Dodaj rozmycie tła z bieżącej tapety. Wymaga rozszerzenia [blur-my-shell@aunetx]. Ostrzeżenie! Ta funkcja jest niestabilna."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Dodaj animację odbicia na ikonach dash podczas otwierania nowych aplikacji."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Włącz efekt magicznej lampy przy minimalizowaniu okien. Wymaga rozszerzenia [compiz-alike-magic-lamp-effect@hermes83.github.com]. Ostrzeżenie! Ta funkcja jest niestabilna. Zmiana tego ustawienia może wymagać ponownego uruchomienia rozszerzenia."
+
+msgid "Add icon shadow effect."
+msgstr "Dodaj efekt cienia ikony."
+
+msgid "Add icons that change according to system state."
+msgstr "Dodaj ikony, które zmieniają się w zależności od stanu systemu."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Dostosuj odległość dokowania od krawędzi ekranu."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "Dostosuj rozmiary ikon z niestandardowej skali. Ustaw na zero dla domyślnej skali."
+
+msgid "Adjust icons spacing."
+msgstr "Dostosuj ikony odstępów."
+
+msgid "Always"
+msgstr "Zawsze"
+
+msgid "Animate Icons"
+msgstr "Animate Icons"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "Animuj ikony kreskowe, gdy wskaźnik wchodzi i przesuwa się nad dokowaniem."
+
+msgid "Animation"
+msgstr "Animacja"
+
+msgid "App Indicators"
+msgstr "Wskaźniki aplikacji"
+
+msgid "Applications"
+msgstr "Programy"
+
+msgid "Apps Icon"
+msgstr "Ikona aplikacji"
+
+msgid "Apps Icon at Front"
+msgstr "Ikona aplikacji na przedniej stronie"
+
+msgid "Autohide"
+msgstr "Automatyczne ukrywanie"
+
+msgid "Autohide Icons"
+msgstr "Autohide Icons"
+
+msgid "Autohide Speed"
+msgstr "Autohide Speed"
+
+msgid "Automatic scans off"
+msgstr "Skanowanie\nwyłączone"
+
+msgid "Background Blur"
+msgstr "Rozmycie tła"
+
+msgid "Background Color"
+msgstr "kolor tła"
+
+msgid "Badge Color"
+msgstr "Kolor odznaki"
+
+msgid "Behavior"
+msgstr "Zachowanie"
+
+msgid "Binary"
+msgstr "Dwójkowy"
+
+msgid "Blur Background"
+msgstr "Rozmycie tła"
+
+msgid "Blur Quality"
+msgstr "Jakość rozmycia"
+
+msgid "Border Color"
+msgstr "Kolor obramowania"
+
+msgid "Border Radius"
+msgstr "Border Radius"
+
+msgid "Border Thickness"
+msgstr "Grubość granicy"
+
+msgid "Bottom"
+msgstr "Na dole"
+
+msgid "Bounce"
+msgstr "Bounce"
+
+msgid "Bounce Frequency"
+msgstr "Częstotliwość odrzuceń"
+
+msgid "Bounce Height"
+msgstr "Wysokość odbicia"
+
+msgid "Build details"
+msgstr "Szczegóły kompilacji"
+
+msgid "Build {number}"
+msgstr "Kompilacja {number}"
+
+msgid "Buy me a coffee"
+msgstr "Kup mi kawę"
+
+msgid "Calendar"
+msgstr "Kalendarz"
+
+msgid "Calendar Style"
+msgstr "Styl kalendarza"
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Cannot open link"
+msgstr "Nie można otworzyć odnośnika"
+
+msgid "Clear Menu"
+msgstr "Wyczyść menu"
+
+msgid "Clear all"
+msgstr "Wyczyść wszystkie"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Kliknij na ikonę, aby zminimalizować okna. Naciśnij klawisz SHIFT i kliknij, aby zmaksymalizować."
+
+msgid "Clock"
+msgstr "Zegar"
+
+msgid "Clock Style"
+msgstr "Styl zegara"
+
+msgid "Close"
+msgstr "Zamknij"
+
+msgid "Connected"
+msgstr "Połączono"
+
+msgid "Could not launch application."
+msgstr "Nie można uruchomić aplikacji."
+
+msgid "Could not open item."
+msgstr "Nie można otworzyć elementu."
+
+msgid "Cubic Ease Out"
+msgstr "Cubic Ease Out"
+
+msgid "Custom Drawn Icons"
+msgstr "Custom Drawn ikony"
+
+msgid "Customize"
+msgstr "Dostosuj"
+
+msgid "Customize the notification badge style."
+msgstr "Dostosuj styl plakietki powiadomienia."
+
+msgid "Customize the running app indicator style."
+msgstr "Dostosuj styl wskaźnika uruchomionej aplikacji."
+
+msgid "Cycle Windows"
+msgstr "Cycle Windows"
+
+msgid "Dash"
+msgstr "Ulubione"
+
+msgid "Dashes"
+msgstr "Dashes"
+
+msgid "Debug"
+msgstr "Debugowanie"
+
+msgid "Default"
+msgstr "Domyślny"
+
+msgid "Desktop build"
+msgstr "Kompilacja pulpitu"
+
+msgid "Desktop revision"
+msgstr "Rewizja pulpitu"
+
+msgid "Diamond"
+msgstr "Diamond"
+
+msgid "Diamonds"
+msgstr "Diamenty"
+
+msgid "Disable at Overview"
+msgstr "Wyłącz w przeglądzie"
+
+msgid "Disable bluring at overview"
+msgstr "Wyłącz rozmycie na przeglądzie"
+
+msgid "Do Not Disturb"
+msgstr "Nie przeszkadzać"
+
+msgid "Do not show dock icon labels."
+msgstr "Nie pokazuj etykiet ikon dokowania."
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Dock padding"
+msgstr "Dock padding"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Dock dash na panelu o pełnej szerokości."
+
+msgid "Documents"
+msgstr "Dokumenty"
+
+msgid "Dodge Only"
+msgstr "Dodge Only"
+
+msgid "Dot"
+msgstr "Dot"
+
+msgid "Dots"
+msgstr "Dots"
+
+msgid "Downloads"
+msgstr "Pobrane"
+
+msgid "Dynamic Icons"
+msgstr "Dynamiczne ikony"
+
+msgid "Edge Distance"
+msgstr "Odległość krawędzi"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "Edytuj swój wyeksportowany styl w /tmp/theme.json i skopiuj go do {HOME}/.config/d2da/themes/."
+
+msgid "Empty Trash"
+msgstr "Opróżnij kosz"
+
+msgid "Enable label customization."
+msgstr "Włącz dostosowywanie etykiet."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Włącz ustawienia dla funkcji eksperymentalnych. Te funkcje mogą prawdopodobnie nadal zawierać błędy."
+
+msgid "Enable topbar customization."
+msgstr "Włącz topbar dostosowywania."
+
+msgid "Enter Steam mode"
+msgstr "Przejdź do trybu Steam"
+
+msgid "Enter emulation mode"
+msgstr "Przejdź do trybu emulacji"
+
+msgid "Expand notifications"
+msgstr "Rozwiń powiadomienia"
+
+msgid "Experimental Features"
+msgstr "Funkcje eksperymentalne"
+
+msgid "Favorite Apps Only"
+msgstr "Tylko ulubione aplikacje"
+
+msgid "Files in RAMDrive"
+msgstr "Pliki na RAMDrive"
+
+msgid "Filter actions to current monitor."
+msgstr "Filtrowanie działań do bieżącego monitora."
+
+msgid "Focused Icon Background"
+msgstr "Skoncentrowane ikony tła"
+
+msgid "Force Quit"
+msgstr "Wymuś zakończenie"
+
+msgid "Force Quit…"
+msgstr "Wymuś zakończenie…"
+
+msgid "Force quit this application?"
+msgstr "Wymusić zakończenie tej aplikacji?"
+
+msgid "Force quit {name}?"
+msgstr "Wymusić zamknięcie {name}?"
+
+msgid "Foreground Color"
+msgstr "Kolor pierwszego planu"
+
+msgid "Framerate"
+msgstr "Framerate"
+
+msgid "General"
+msgstr "Ogólne"
+
+msgid "Hide Labels"
+msgstr "Ukryj etykiety"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Ukryj dok tylko wtedy, gdy pokrywa się z oknami lub w trybie pełnoekranowym."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Ukryj dok, gdy zachodzi na siebie z oknami lub w trybie pełnoekranowym."
+
+msgid "High"
+msgstr "Wysoki"
+
+msgid "Hold"
+msgstr "Przytrzymaj"
+
+msgid "Hold 1 s"
+msgstr "Przytrzymaj 1 s"
+
+msgid "Hold any button to close"
+msgstr "Przytrzymaj dowolny przycisk, aby zamknąć"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Przytrzymaj przez 1s dla trybu myszy"
+
+msgid "Icon Effect"
+msgstr "Efekt ikony"
+
+msgid "Icon Effect Color"
+msgstr "Kolor efektu ikony"
+
+msgid "Icon Quality"
+msgstr "Jakość ikony"
+
+msgid "Icon Shadow"
+msgstr "Cień ikony"
+
+msgid "Icon Size"
+msgstr "Rozmiar ikon"
+
+msgid "Icon Visiblity and Location"
+msgstr "Widoczność i lokalizacja ikony"
+
+msgid "Icons"
+msgstr "Ikony"
+
+msgid "Icons Spacing"
+msgstr "Odstępy między ikonami"
+
+msgid "Indicator Color"
+msgstr "Kolor wskaźnika"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Infinity Launcher jest już dostępny!…"
+
+msgid "Items Angle"
+msgstr "Kąt pozycji"
+
+msgid "Keyboard"
+msgstr "Klawiatura"
+
+msgid "Label"
+msgstr "Etykieta"
+
+msgid "Lamp Animation"
+msgstr "Animacja lampy"
+
+msgid "Launch new instance"
+msgstr "Uruchom nową instancję"
+
+msgid "Left"
+msgstr "Po lewej"
+
+msgid "License"
+msgstr "Licencja"
+
+msgid "Linux kernel"
+msgstr "Jądro Linuksa"
+
+msgid "Low"
+msgstr "Niski"
+
+msgid "Magnification"
+msgstr "Powiększenie"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Maksymalizuj/minimalizuj okna"
+
+msgid "Maximum Recent Items"
+msgstr "Ostatnie elementy"
+
+msgid "Medium"
+msgstr "Średni"
+
+msgid "Monitor Filter"
+msgstr "Filtr monitora"
+
+msgid "Monochrome"
+msgstr "Monochromatyczny"
+
+msgid "Mounted Devices"
+msgstr "Zamontowane urządzenia"
+
+msgid "Mouse mode"
+msgstr "Tryb myszy"
+
+msgid "Mouse mode off"
+msgstr "Tryb myszy wyłączony"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Przesuń wskaźnik w dół, aby wymusić widoczność kreski."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Przenieś pliki do folderu Saved Files na pulpicie lub usuń je przed wyłączeniem komputera. Naciśnij Esc, aby anulować."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Przenieś pliki do folderu Saved Files na pulpicie lub usuń je przed ponownym uruchomieniem komputera. Naciśnij Esc, aby anulować."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Strategia wielomonitorowa"
+
+msgid "No filter"
+msgstr "Brak filtra"
+
+msgid "No recent items"
+msgstr "Brak ostatnich elementów"
+
+msgid "None"
+msgstr "Brak"
+
+msgid "Notice"
+msgstr "Powiadomienie"
+
+msgid "Notification Badge Size"
+msgstr "Rozmiar odznaki powiadomienia"
+
+msgid "Notification Badge Style"
+msgstr "Styl plakietki powiadomień"
+
+msgid "Notifications"
+msgstr "Powiadomienia"
+
+msgid "Open"
+msgstr "Otwórz"
+
+msgid "Open Downloads"
+msgstr "Otwórz Pobrane"
+
+msgid "Open launcher"
+msgstr "Otwórz menu"
+
+msgid "Opening Animation"
+msgstr "Animacja otwarcia"
+
+msgid "Original image"
+msgstr "Obraz instalacyjny"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "Zastąp wygląd ikony niestandardowym rysunkiem i animacją."
+
+msgid "Panel Mode"
+msgstr "Tryb panelu"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Częściowo pokazuj ikony, gdy kreska nie jest nawiewana lub ukryta."
+
+msgid "Paused"
+msgstr "Wstrzymano"
+
+msgid "Peek Icons"
+msgstr "Peek Icons"
+
+msgid "Performance"
+msgstr "Wydajność"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Umieść ikonę aplikacji Overview Apps z przodu."
+
+msgid "Power off stopped. "
+msgstr "Wyłączanie zatrzymane. "
+
+msgid "Preferred Dock Location"
+msgstr "Preferowana lokalizacja Dock"
+
+msgid "Preferred Monitor"
+msgstr "Preferred Monitor"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Naciśnij CTRL i kliknij ikonę, aby uruchomić nową instancję aplikacji."
+
+msgid "Press both to toggle keyboard"
+msgstr "Naciśnij oba, aby przełączyć klawiaturę"
+
+msgid "Pressure Sense"
+msgstr "Pressure Sense"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Pressure Sense"
+
+msgid "Project page"
+msgstr "Strona projektu"
+
+msgid "Quadratic Ease Out"
+msgstr "Quadratic Ease Out"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive zawiera pliki. Zapisz je lub usuń przed wyłączeniem lub ponownym uruchomieniem komputera. Anuluj, aby wrócić do pulpitu."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive nadal zawiera pliki. Sprawdź je i spróbuj ponownie."
+
+msgid "Recent Files"
+msgstr "Ostatnio używane pliki"
+
+msgid "Recent Items"
+msgstr "Ostatnie elementy"
+
+msgid "Remove & Power Off"
+msgstr "Usuń i wyłącz"
+
+msgid "Remove & Restart"
+msgstr "Usuń i uruchom ponownie"
+
+msgid "Remove background on overview."
+msgstr "Usuń tło na przeglądzie."
+
+msgid "Removing files…"
+msgstr "Usuwanie plików…"
+
+msgid "Report a Bug"
+msgstr "Zgłoś błąd"
+
+msgid "Reset"
+msgstr "Przywróć"
+
+msgid "Reset Settings"
+msgstr "Resetowanie ustawień"
+
+msgid "Restart stopped. "
+msgstr "Restart zatrzymany. "
+
+msgid "Right"
+msgstr "Po prawej"
+
+msgid "Rise"
+msgstr "Rise"
+
+msgid "Rise Curve"
+msgstr "Krzywa wzrostu"
+
+msgid "Rise curve function."
+msgstr "Funkcja krzywej wzrostu."
+
+msgid "Rotate labels"
+msgstr "Obracanie etykiet"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Obracaj etykiety z pobranymi ikonami plików."
+
+msgid "Run"
+msgstr "Uruchom"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Uruchom autotest. Wiadomości będą rejestrowane w terminalu uruchomionym z journalctl -f. OSTRZEŻENIE: Zakończenie tego procesu może zająć kilka minut."
+
+msgid "Running Indicator Size"
+msgstr "Rozmiar wskaźnika pracy"
+
+msgid "Running Indicator Style"
+msgstr "Styl wskaźnika uruchomienia"
+
+msgid "Save files"
+msgstr "Zapisz pliki"
+
+msgid "Saving files…"
+msgstr "Zapisywanie plików…"
+
+msgid "Scan incomplete"
+msgstr "Skan nieukończony"
+
+msgid "Scan pending"
+msgstr "Skan oczekuje"
+
+msgid "Scanning"
+msgstr "Skanowanie"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Przewiń ikony doku. Naciśnij klawisz CTRL, aby wpływać tylko na okna w bieżącym obszarze roboczym."
+
+msgid "Secured"
+msgstr "Zabezpieczono"
+
+msgid "Security alert"
+msgstr "Alert bezpieczeństwa"
+
+msgid "Segmented"
+msgstr "Segmentowane"
+
+msgid "Select a theme or Export current settings."
+msgstr "Wybierz motyw lub Eksportuj bieżące ustawienia."
+
+msgid "Select an application window first."
+msgstr "Najpierw wybierz okno aplikacji."
+
+msgid "Select border color."
+msgstr "Wybierz kolor obramowania."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Wybierz folder pobrań do monitorowania. (opcjonalnie)"
+
+msgid "Select icon effect color."
+msgstr "Wybierz kolor efektu ikony."
+
+msgid "Select indicator color."
+msgstr "Wybierz kolor wskaźnika."
+
+msgid "Select separator color."
+msgstr "Wybierz kolor separatora."
+
+msgid "Sensitivity"
+msgstr "Czułość"
+
+msgid "Separator Color"
+msgstr "Kolor separatora"
+
+msgid "Separator Thickness"
+msgstr "Grubość separatora"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Ustaw animacji framerate. Wysokie ustawienie pokazuje płynne animacje kosztem wysokiego zasobu procesora."
+
+msgid "Set autohide animation speed."
+msgstr "Ustaw autohide prędkość animacji."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Ustaw jakość rozdzielczości rozmycia (wpływa na czas uruchamiania)."
+
+msgid "Set border thickness."
+msgstr "Ustaw grubość obramowania."
+
+msgid "Set calendar style."
+msgstr "Ustaw styl kalendarza."
+
+msgid "Set clock style."
+msgstr "Ustaw styl zegara."
+
+msgid "Set dash background border radius."
+msgstr "Ustaw promień granicy tła kreski."
+
+msgid "Set dash padding size."
+msgstr "Ustaw rozmiar wypełnienia kreski."
+
+msgid "Set dock background color."
+msgstr "Ustaw kolor tła dokowania."
+
+msgid "Set dock position on the screen."
+msgstr "Ustaw pozycję dokowania na ekranie."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Ustaw pozycje dokowania w trybie wielu monitorów."
+
+msgid "Set folder items pullout angle."
+msgstr "Ustaw kąt wyciągania elementów folderu."
+
+msgid "Set icon background color for focused app."
+msgstr "Ustaw kolor tła ikony dla skoncentrowanej aplikacji."
+
+msgid "Set icon border radius."
+msgstr "Ustaw promień obramowania ikony."
+
+msgid "Set icon rendering effect."
+msgstr "Ustaw efekt renderowania ikony."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Ustaw rozdzielczość ikony, aby poprawić jakość renderowania."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Ustaw częstotliwość odbijania ikon po kliknięciu i animacji."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Ustaw wysokość odbicia ikon po kliknięciu i animacji."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Ustaw ikony wzrostu wysokości po powiększeniu i animacji."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Ustaw ikony rozprzestrzeniające promień po powiększeniu i animacji."
+
+msgid "Set label border radius."
+msgstr "Ustaw promień obramowania etykiety."
+
+msgid "Set label panel background color."
+msgstr "Ustaw kolor tła panelu etykiet."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Ustaw kolor pierwszego planu panelu etykiet. Ustaw krycie na zero, aby dostosować się do tła."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Ustaw maksymalny rozmiar ikony podczas powiększania i animacji."
+
+msgid "Set maximum recent items to show."
+msgstr "Ustaw maksymalną liczbę ostatnich elementów do pokazania."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Ustaw czułość nacisku."
+
+msgid "Set running app indicator size."
+msgstr "Ustaw rozmiar wskaźnika uruchomionej aplikacji."
+
+msgid "Set scroll sensitivity."
+msgstr "Ustaw czułość przewijania."
+
+msgid "Set separator thickness."
+msgstr "Ustaw grubość separatora."
+
+msgid "Set the notification badge size."
+msgstr "Ustaw rozmiar znaczka powiadomienia."
+
+msgid "Set topbar panel background color."
+msgstr "Ustaw kolor tła panelu topbar."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Ustaw kolor pierwszego planu panelu topbar. Ustaw krycie na zero, aby dostosować się do tła."
+
+msgid "Show All Windows"
+msgstr "Pokaż wszystkie okna"
+
+msgid "Show Desktop"
+msgstr "Pokaż pulpit"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Pokaż widget zegara analogowego. Wymaga aplikacji Zegary (gnome-zegary) przypięte do deski rozdzielczej."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Pokaż widget kalendarza. Wymaga aplikacji Kalendarz (gnome-kalendarz) przypięte do dachu."
+
+msgid "Show dock on selected monitor."
+msgstr "Pokaż dok na wybranym monitorze."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Pokaż folder pobrań, aby uzyskać dostęp do ostatniego pobrania."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Pokaż zamontowane ikony urządzeń, aby szybko otworzyć lub odmontować woluminy."
+
+msgid "Show on all monitors"
+msgstr "Pokaż na wszystkich monitorach"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Pokaż tylko ikony ulubionych aplikacji. Ukryj ikony innych uruchomionych aplikacji."
+
+msgid "Show only one dock"
+msgstr "Pokaż tylko jeden dok"
+
+msgid "Show or hide certain icons."
+msgstr "Pokaż lub ukryj niektóre ikony."
+
+msgid "Show recently accessed files."
+msgstr "Pokaż ostatnio używane pliki."
+
+msgid "Show the Overview Apps icon."
+msgstr "Pokaż ikonę Aplikacje przeglądowe."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Pokaż wskaźniki wizualne, gdy animacje są uruchomione."
+
+msgid "Shrink Icons"
+msgstr "Zmniejsz ikony"
+
+msgid "Shrink the dash icons size."
+msgstr "Zmniejsz rozmiar ikon kreski."
+
+msgid "Solid"
+msgstr "Solid"
+
+msgid "Special thanks to:"
+msgstr "Szczególne podziękowania dla:"
+
+msgid "Spread"
+msgstr "Spread"
+
+msgid "Square"
+msgstr "Kwadratowe"
+
+msgid "Squares"
+msgstr "Kwadraty"
+
+msgid "Stable"
+msgstr "Stabilne"
+
+msgid "Style"
+msgstr "Styl"
+
+msgid "System Settings"
+msgstr "Ustawienia systemu"
+
+msgid "System base"
+msgstr "Baza systemowa"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Theme"
+msgstr "Motyw"
+
+msgid "This application is not installed."
+msgstr "Ta aplikacja nie jest zainstalowana."
+
+msgid "Threat found"
+msgstr "Wykryto zagrożenie"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Wykryto zagrożenia podczas skanowania na ekranie blokady. Otwórz InfinityConfig → Bezpieczeństwo."
+
+msgid "Tint"
+msgstr "Odcień"
+
+msgid "Today"
+msgstr "Dzisiaj"
+
+msgid "Top"
+msgstr "Na górze"
+
+msgid "Topbar"
+msgstr "Topbar"
+
+msgid "Transparent Background on Overview"
+msgstr "Przezroczyste tło na tle"
+
+msgid "Trash"
+msgstr "Kosz"
+
+msgid "Triangle"
+msgstr "Trójkąt"
+
+msgid "Triangles"
+msgstr "Trójkąty"
+
+msgid "Tweak"
+msgstr "Tweak"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Tweak ustawienia animacji dla wydajności lub jakości."
+
+msgid "Tweak autohide settings."
+msgstr "Tweak ustawienia autohide."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "Tweak zachowanie ikony po kliknięciu lub przewinięciu."
+
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+msgid "Unmount"
+msgstr "Odmontuj"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Niezapisane zmiany w tej aplikacji zostaną utracone."
+
+msgid "Visual Indicators"
+msgstr "Wskaźniki wizualne"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "OSTRZEŻENIE: Spowoduje to przywrócenie wszystkich ustawień użytkownika do wartości domyślnych."
+
+msgid "Waiting for power"
+msgstr "Czeka na zasilanie"
+
+msgid "Website"
+msgstr "Strona WWW"
+
+msgid "Whenever applicable"
+msgstr "W stosownych przypadkach"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

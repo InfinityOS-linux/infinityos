@@ -209,6 +209,9 @@ export const PopupBlur = class PopupBlur {
         if (this.surfaces.has(target))
             return;
 
+        if (!this.settings.popup.BLUR_NOTIFICATIONS && this.has_style_class(target, 'notification-banner'))
+            return;
+
         this.destroy_blurred_ancestors(target);
 
         const { parent, sibling } = this.get_overlay_parent(root_actor, target);

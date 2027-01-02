@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=Infinity OS RAMDrive shutdown guard
+Name[de]=Infinity OS RAMDrive – Schutz beim Herunterfahren
+Name[fr]=Infinity OS RAMDrive protection d'arrêt
+Name[es]=Infinity OS RAMDrive protección de apagado
+Name[it]=Infinity OS RAMDrive protezione di arresto
+Name[pt]=Infinity OS RAMDrive proteção de desligamento
+Name[nl]=Infinity OS RAMDrive uitschakelbeveiliging
+Name[cs]=Infinity OS RAMDrive ochrana proti vypnutí
+Name[uk]=Infinity OS RAMDrive захист від вимкнення
+Name[sv]=Infinity OS RAMDrive avstängningsskydd
+Name[tr]=Infinity OS RAMDrive kapama koruması
+Name[ja]=RAMDriveのシャットダウンガード
+Name[pl]=Infinity OS RAMDrive - ochrona przed wyłączeniem
+Name[pt_BR]=Infinity OS RAMDrive proteção de desligamento
 Exec=/usr/libexec/infinityos-ramdrive-guard
 Terminal=false
 NoDisplay=true

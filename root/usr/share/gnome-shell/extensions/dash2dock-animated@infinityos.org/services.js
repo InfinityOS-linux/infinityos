@@ -218,7 +218,7 @@ export const Services = class {
 
     const trash_action = `/usr/bin/sh "${extension_path}/apps/empty-trash.sh"`;
     const binName = GioUnix.DesktopAppInfo.new_from_filename('/usr/share/infinityos/bin.desktop')?.get_name() ?? 'Bin';
-    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${binName}\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-dash2dock-lite\nActions=trash;\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\n`;
+    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${binName}\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-dash2dock-lite\nActions=trash;\n\n[Desktop Action trash]\nName=${GLib.dgettext('infinityos-shell', 'Empty Trash')}\nExec=${trash_action}\n`;
     fn.replace_contents(
       content,
       null,
@@ -251,13 +251,12 @@ export const Services = class {
     this.setupTrashIcon();
     const appId = tempPath('downloads-dash2dock-lite.desktop');
     const desktopFile = Gio.File.new_for_path(appId);
-    desktopFile.replace_contents(
-      '[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=Downloads\nExec=/usr/libexec/infinityos-open-downloads\nIcon=folder-download\nStartupWMClass=downloads-dash2dock-lite\n',
-      null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null
-    );
+    const bundled = Gio.File.new_for_path(`${this.extension.path}/apps/downloads-dash2dock-lite.desktop`);
+    const [, content] = bundled.load_contents(null);
+    desktopFile.replace_contents(content, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
     this.setupFolderIcon(
       'documents',
-      'Documents',
+      GLib.dgettext('infinityos-shell', 'Documents'),
       'folder-documents',
       'Documents'
     );
@@ -282,7 +281,7 @@ export const Services = class {
     const icon = 'drive-harddisk';
     let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${label}\nExec=gio open ${target}\nIcon=${icon}\n`;
     if (mount.can_unmount())
-      content += `Actions=unmount;\n\n[Desktop Action unmount]\nName=Unmount\nExec=gio mount -u ${target}\n`;
+      content += `Actions=unmount;\n\n[Desktop Action unmount]\nName=${GLib.dgettext('infinityos-shell', 'Unmount')}\nExec=gio mount -u ${target}\n`;
     Gio.File.new_for_path(mount_id).replace_contents(
       content, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
     this._mounts[mount_id] = mount;

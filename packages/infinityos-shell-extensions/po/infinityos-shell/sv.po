@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%A %-d %b"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "Om InfinityOS"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Lägg till en dynamisk papperskorg ikon som ändras med sitt tillstånd och som har tillgång till Töm papperskorgen åtgärd."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Lägg till bakgrunds oskärpa med nuvarande tapeter. Kräver imagemagick installerat."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Lägg till bakgrunds oskärpa med nuvarande tapeter. Kräver tillägget [blur-my-shell@aunetx]. VARNING! Den här funktionen är instabil."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Lägg till studsa animation på dash ikoner när du öppnar nya appar."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Lägg genie på en lampa animering på minimering fönster. Kräver [compiz-alike-magic-lamp-effect@hermes83.github.com] förlängning. VARNING! Den här funktionen är instabil. Om du ändrar den här inställningen kan tillägget behöva startas om."
+
+msgid "Add icon shadow effect."
+msgstr "Lägg till ikon skugga effekt."
+
+msgid "Add icons that change according to system state."
+msgstr "Lägg till ikoner som ändras beroende på systemtillstånd."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Justera dockningsavstånd från kanten av skärmen."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "Justera ikonstorlekar med anpassad skala. Ange till noll för standardskala."
+
+msgid "Adjust icons spacing."
+msgstr "Justera ikonavstånd."
+
+msgid "Always"
+msgstr "Alltid"
+
+msgid "Animate Icons"
+msgstr "Animera ikoner"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "Animera streckikoner när pekaren kommer in och flyttas över dockan."
+
+msgid "Animation"
+msgstr "Animering"
+
+msgid "App Indicators"
+msgstr "Indikatorer för appar"
+
+msgid "Applications"
+msgstr "Program"
+
+msgid "Apps Icon"
+msgstr "Ikon för appar"
+
+msgid "Apps Icon at Front"
+msgstr "Apps ikon på framsidan"
+
+msgid "Autohide"
+msgstr "Dölj automatiskt"
+
+msgid "Autohide Icons"
+msgstr "Dölj ikoner automatiskt"
+
+msgid "Autohide Speed"
+msgstr "Dölj hastighet automatiskt"
+
+msgid "Automatic scans off"
+msgstr "Autosökning av"
+
+msgid "Background Blur"
+msgstr "Bakgrundsoskärpa"
+
+msgid "Background Color"
+msgstr "Bakgrundsfärg"
+
+msgid "Badge Color"
+msgstr "Färg på märke"
+
+msgid "Behavior"
+msgstr "Beteende"
+
+msgid "Binary"
+msgstr "Binär"
+
+msgid "Blur Background"
+msgstr "Oskärpa bakgrunden"
+
+msgid "Blur Quality"
+msgstr "Oskärpekvalitet"
+
+msgid "Border Color"
+msgstr "Ramfärg"
+
+msgid "Border Radius"
+msgstr "Gränsradie"
+
+msgid "Border Thickness"
+msgstr "Tjocklek på kantlinje"
+
+msgid "Bottom"
+msgstr "Nedre"
+
+msgid "Bounce"
+msgstr "Studsa"
+
+msgid "Bounce Frequency"
+msgstr "Studsfrekvens"
+
+msgid "Bounce Height"
+msgstr "Studshöjd"
+
+msgid "Build details"
+msgstr "Bygginformation"
+
+msgid "Build {number}"
+msgstr "Bygge {number}"
+
+msgid "Buy me a coffee"
+msgstr "Köp mig en kaffe"
+
+msgid "Calendar"
+msgstr "Kalender"
+
+msgid "Calendar Style"
+msgstr "Kalenderstil"
+
+msgid "Cancel"
+msgstr "Avbryt"
+
+msgid "Cannot open link"
+msgstr "Kan inte öppna länken"
+
+msgid "Clear Menu"
+msgstr "Rensa menyn"
+
+msgid "Clear all"
+msgstr "Töm allt"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Klicka på ikonen för att minimera fönster. Tryck på SKIFT och klicka för att maximera."
+
+msgid "Clock"
+msgstr "Klocka"
+
+msgid "Clock Style"
+msgstr "Klockstil"
+
+msgid "Close"
+msgstr "Stäng"
+
+msgid "Connected"
+msgstr "Ansluten"
+
+msgid "Could not launch application."
+msgstr "Det gick inte att starta programmet."
+
+msgid "Could not open item."
+msgstr "Kunde inte öppna objektet."
+
+msgid "Cubic Ease Out"
+msgstr "Cubic Ease Out"
+
+msgid "Custom Drawn Icons"
+msgstr "Anpassade dragna ikoner"
+
+msgid "Customize"
+msgstr "Anpassa"
+
+msgid "Customize the notification badge style."
+msgstr "Anpassa stilen på meddelandeikonen."
+
+msgid "Customize the running app indicator style."
+msgstr "Anpassa stilen för indikatorn för körande app."
+
+msgid "Cycle Windows"
+msgstr "Cykelfönster"
+
+msgid "Dash"
+msgstr "Streck"
+
+msgid "Dashes"
+msgstr "Bindningar"
+
+msgid "Debug"
+msgstr "Felsökning"
+
+msgid "Default"
+msgstr "Standard"
+
+msgid "Desktop build"
+msgstr "Skrivbordsbygge"
+
+msgid "Desktop revision"
+msgstr "Skrivbordsrevision"
+
+msgid "Diamond"
+msgstr "Diamant"
+
+msgid "Diamonds"
+msgstr "Diamanter"
+
+msgid "Disable at Overview"
+msgstr "Inaktivera vid översikt"
+
+msgid "Disable bluring at overview"
+msgstr "Inaktivera oskärpa vid översikt"
+
+msgid "Do Not Disturb"
+msgstr "Stör ej"
+
+msgid "Do not show dock icon labels."
+msgstr "Visa inte dockikonetiketter."
+
+msgid "Dock"
+msgstr "Docka"
+
+msgid "Dock padding"
+msgstr "Dock stoppning"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Docka instrumentpanelen på en panel med full bredd."
+
+msgid "Documents"
+msgstr "Dokument"
+
+msgid "Dodge Only"
+msgstr "Endast för Dodge"
+
+msgid "Dot"
+msgstr "Punkt"
+
+msgid "Dots"
+msgstr "Punkter"
+
+msgid "Downloads"
+msgstr "Hämtningar"
+
+msgid "Dynamic Icons"
+msgstr "Dynamiska ikoner"
+
+msgid "Edge Distance"
+msgstr "Kantavstånd"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "Redigera din exporterade stil i /tmp/theme.json och kopiera dem till {HOME}/.config/d2da/themes/."
+
+msgid "Empty Trash"
+msgstr "Töm papperskorgen"
+
+msgid "Enable label customization."
+msgstr "Aktivera etikettanpassning."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Aktivera inställningar för experimentella funktioner. Dessa funktioner kan sannolikt fortfarande innehålla buggar."
+
+msgid "Enable topbar customization."
+msgstr "Aktivera toppbar anpassning."
+
+msgid "Enter Steam mode"
+msgstr "Gå in i Steam-läget"
+
+msgid "Enter emulation mode"
+msgstr "Gå in i emuleringsläge"
+
+msgid "Expand notifications"
+msgstr "Expandera aviseringar"
+
+msgid "Experimental Features"
+msgstr "Experimentella funktioner"
+
+msgid "Favorite Apps Only"
+msgstr "Endast favoritappar"
+
+msgid "Files in RAMDrive"
+msgstr "Filer i RAMDrive"
+
+msgid "Filter actions to current monitor."
+msgstr "Filtrera åtgärder till aktuell bildskärm."
+
+msgid "Focused Icon Background"
+msgstr "Fokuserad ikon bakgrund"
+
+msgid "Force Quit"
+msgstr "Tvinga avslut"
+
+msgid "Force Quit…"
+msgstr "Tvinga avslut…"
+
+msgid "Force quit this application?"
+msgstr "Tvångsavsluta programmet?"
+
+msgid "Force quit {name}?"
+msgstr "Tvinga avsluta {name}?"
+
+msgid "Foreground Color"
+msgstr "Förgrundsfärg"
+
+msgid "Framerate"
+msgstr "Bildfrekvens"
+
+msgid "General"
+msgstr "Allmänt"
+
+msgid "Hide Labels"
+msgstr "Dölj etiketter"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Dölj dockan endast när den överlappar med fönster eller när den är i helskärmsläge."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Dölj dockan när den överlappar med fönster eller när du är i helskärmsläge."
+
+msgid "High"
+msgstr "Hög"
+
+msgid "Hold"
+msgstr "Håll"
+
+msgid "Hold 1 s"
+msgstr "Håll i 1 s"
+
+msgid "Hold any button to close"
+msgstr "Håll ned valfri knapp för att stänga"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Håll ned i 1s för musläge"
+
+msgid "Icon Effect"
+msgstr "Ikoneffekt"
+
+msgid "Icon Effect Color"
+msgstr "Ikoneffektfärg"
+
+msgid "Icon Quality"
+msgstr "Ikonkvalitet"
+
+msgid "Icon Shadow"
+msgstr "Ikonskugga"
+
+msgid "Icon Size"
+msgstr "Ikonstorlek"
+
+msgid "Icon Visiblity and Location"
+msgstr "Ikonens synlighet och plats"
+
+msgid "Icons"
+msgstr "Ikoner"
+
+msgid "Icons Spacing"
+msgstr "Ikoner"
+
+msgid "Indicator Color"
+msgstr "Indikatorns färg"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Infinity Launcher startar…"
+
+msgid "Items Angle"
+msgstr "Objekt Vinkel"
+
+msgid "Keyboard"
+msgstr "Tangentbord"
+
+msgid "Label"
+msgstr "Etikett"
+
+msgid "Lamp Animation"
+msgstr "Lampanimation"
+
+msgid "Launch new instance"
+msgstr "Starta ny instans"
+
+msgid "Left"
+msgstr "Vänster"
+
+msgid "License"
+msgstr "Licens"
+
+msgid "Linux kernel"
+msgstr "Linuxkärna"
+
+msgid "Low"
+msgstr "Låg"
+
+msgid "Magnification"
+msgstr "Förstoring"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Maximera/minimera Windows"
+
+msgid "Maximum Recent Items"
+msgstr "Senaste objekt"
+
+msgid "Medium"
+msgstr "Medel"
+
+msgid "Monitor Filter"
+msgstr "Monitorfilter"
+
+msgid "Monochrome"
+msgstr "Monokrom"
+
+msgid "Mounted Devices"
+msgstr "Monterade enheter"
+
+msgid "Mouse mode"
+msgstr "Musläge"
+
+msgid "Mouse mode off"
+msgstr "Musläge av"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Flytta pekaren nedåt för att tvinga dash synlighet."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Flytta dina filer till mappen “Saved Files” på skrivbordet eller ta bort dem innan du stänger av datorn. Tryck på Esc för att avbryta."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Flytta dina filer till mappen “Saved Files” på skrivbordet eller ta bort dem innan du startar om. Tryck på Esc för att avbryta."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Strategi för flera bildskärmar"
+
+msgid "No filter"
+msgstr "Inget filter"
+
+msgid "No recent items"
+msgstr "Inga senaste objekt"
+
+msgid "None"
+msgstr "Ingen"
+
+msgid "Notice"
+msgstr "Meddelande"
+
+msgid "Notification Badge Size"
+msgstr "Storlek på meddelandemärke"
+
+msgid "Notification Badge Style"
+msgstr "Anmälan Badge stil"
+
+msgid "Notifications"
+msgstr "Aviseringar"
+
+msgid "Open"
+msgstr "Öppna"
+
+msgid "Open Downloads"
+msgstr "Öppna nedladdningar"
+
+msgid "Open launcher"
+msgstr "Öppna startaren"
+
+msgid "Opening Animation"
+msgstr "Öppningsanimering"
+
+msgid "Original image"
+msgstr "Installationsavbild"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "Åsidosätt ikon utseende med anpassad ritning och animering."
+
+msgid "Panel Mode"
+msgstr "Panelläge"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Delvis visa ikoner när strecket inte är svävande eller dolda."
+
+msgid "Paused"
+msgstr "Pausad"
+
+msgid "Peek Icons"
+msgstr "Peek ikoner"
+
+msgid "Performance"
+msgstr "Prestanda"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Placera ikonen för Översiktsprogram längst fram."
+
+msgid "Power off stopped. "
+msgstr "Avstängning stoppad. "
+
+msgid "Preferred Dock Location"
+msgstr "Föredragen dockningsplats"
+
+msgid "Preferred Monitor"
+msgstr "Föredragen bildskärm"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Tryck CTRL och klicka på ikonen för att starta en ny app instans."
+
+msgid "Press both to toggle keyboard"
+msgstr "Tryck på båda för att växla tangentbord"
+
+msgid "Pressure Sense"
+msgstr "Trycksensor för säkerhet"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Tryckkänsla"
+
+msgid "Project page"
+msgstr "Projektsida"
+
+msgid "Quadratic Ease Out"
+msgstr "Quadratic Ease Out"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive innehåller filer. Spara eller ta bort dem innan du stänger av eller startar om. Avbryt för att återgå till skrivbordet."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive innehåller fortfarande filer. Kontrollera dem och försök igen."
+
+msgid "Recent Files"
+msgstr "Senast använda filer"
+
+msgid "Recent Items"
+msgstr "Senaste objekten"
+
+msgid "Remove & Power Off"
+msgstr "Ta bort och stäng av"
+
+msgid "Remove & Restart"
+msgstr "Ta bort och starta om"
+
+msgid "Remove background on overview."
+msgstr "Ta bort bakgrund på översikt."
+
+msgid "Removing files…"
+msgstr "Tar bort filer…"
+
+msgid "Report a Bug"
+msgstr "Rapportera en bugg"
+
+msgid "Reset"
+msgstr "Återställ"
+
+msgid "Reset Settings"
+msgstr "Återställ inställningar"
+
+msgid "Restart stopped. "
+msgstr "Omstart stoppad. "
+
+msgid "Right"
+msgstr "Höger"
+
+msgid "Rise"
+msgstr "Upp"
+
+msgid "Rise Curve"
+msgstr "Stigningskurva"
+
+msgid "Rise curve function."
+msgstr "Rise kurva funktion."
+
+msgid "Rotate labels"
+msgstr "Rotera etiketter"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Rotera etiketter med hämtade filikoner."
+
+msgid "Run"
+msgstr "Kör"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Kör självtest. Meddelanden kommer att loggas i terminalen som kör journalctl -f. VARNING: Det här tar några minuter att slutföra."
+
+msgid "Running Indicator Size"
+msgstr "Running indikator storlek"
+
+msgid "Running Indicator Style"
+msgstr "Stil för löpartindikator"
+
+msgid "Save files"
+msgstr "Spara filer"
+
+msgid "Saving files…"
+msgstr "Sparar filer…"
+
+msgid "Scan incomplete"
+msgstr "Skanning ofullständig"
+
+msgid "Scan pending"
+msgstr "Sökning väntar"
+
+msgid "Scanning"
+msgstr "Söker"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Bläddra över docknings ikoner. Tryck på CTRL om du bara vill påverka fönster i den aktuella arbetsytan."
+
+msgid "Secured"
+msgstr "Säker"
+
+msgid "Security alert"
+msgstr "Säkerhetsvarning"
+
+msgid "Segmented"
+msgstr "Segmenterad"
+
+msgid "Select a theme or Export current settings."
+msgstr "Välj ett tema eller Exportera aktuella inställningar."
+
+msgid "Select an application window first."
+msgstr "Välj ett programfönster först."
+
+msgid "Select border color."
+msgstr "Välj kantfärg."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Välj nedladdningar mapp att övervaka. (valfritt)"
+
+msgid "Select icon effect color."
+msgstr "Välj ikoneffektfärg."
+
+msgid "Select indicator color."
+msgstr "Välj indikatorfärg."
+
+msgid "Select separator color."
+msgstr "Välj avgränsare färg."
+
+msgid "Sensitivity"
+msgstr "Känslighet"
+
+msgid "Separator Color"
+msgstr "Separatorfärg"
+
+msgid "Separator Thickness"
+msgstr "Separator tjocklek"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Ställ in animering framerate. Hög inställning visar smidiga animationer på bekostnad av hög CPU-resurs."
+
+msgid "Set autohide animation speed."
+msgstr "Ställ in autohide animation hastighet."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Ställ in oskärpeupplösningskvalitet (påverkar starttid)."
+
+msgid "Set border thickness."
+msgstr "Ange kanttjocklek."
+
+msgid "Set calendar style."
+msgstr "Ange kalenderstil."
+
+msgid "Set clock style."
+msgstr "Ställ in klockstil."
+
+msgid "Set dash background border radius."
+msgstr "Ställ in streck bakgrundsgräns radie."
+
+msgid "Set dash padding size."
+msgstr "Ange storlek på streckfyllning."
+
+msgid "Set dock background color."
+msgstr "Ställ docka bakgrundsfärg."
+
+msgid "Set dock position on the screen."
+msgstr "Ställ docka position på skärmen."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Ställ dockningspositioner på flera bildskärmar."
+
+msgid "Set folder items pullout angle."
+msgstr "Ställ in mappobjekt pullout vinkel."
+
+msgid "Set icon background color for focused app."
+msgstr "Ställ ikon bakgrundsfärg för fokuserad app."
+
+msgid "Set icon border radius."
+msgstr "Ställ ikonens kantradie."
+
+msgid "Set icon rendering effect."
+msgstr "Ställ in ikon rendering effekt."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Ställ in ikonupplösning för att förbättra rendering kvalitet."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Ställ ikoner studsa frekvens när du klickar och animeras."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Ställ ikoner studsa höjd när du klickar och animeras."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Ställ in ikoner stiger höjd när zoomad och animerad."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Ställ ikoner sprida radie när zoomad och animerad."
+
+msgid "Set label border radius."
+msgstr "Ange etikett kant radie."
+
+msgid "Set label panel background color."
+msgstr "Ange etikettpanelens bakgrundsfärg."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Ange etikettpanelens förgrundsfärg. Ställ in opaciteten på noll för att anpassa till bakgrunden."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Ställ in maximal ikonstorlek när zoomad och animerad."
+
+msgid "Set maximum recent items to show."
+msgstr "Ange maximalt antal senaste objekt som ska visas."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Ställ in tryckkänslighet."
+
+msgid "Set running app indicator size."
+msgstr "Ställ in kör app indikator storlek."
+
+msgid "Set scroll sensitivity."
+msgstr "Ställ in rullningskänslighet."
+
+msgid "Set separator thickness."
+msgstr "Ställ in separatortjocklek."
+
+msgid "Set the notification badge size."
+msgstr "Ange storleken på meddelandeikonen."
+
+msgid "Set topbar panel background color."
+msgstr "Ställ in topppanelens bakgrundsfärg."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Ange förgrundsfärg för topppanelpanelen. Ställ in opaciteten på noll för att anpassa till bakgrunden."
+
+msgid "Show All Windows"
+msgstr "Visa alla fönster"
+
+msgid "Show Desktop"
+msgstr "Visa skrivbordet"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Visa en analog klocka widget. Kräver Klockor app (gnome-klockor) fäst på instrumentbrädan."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Visa en kalenderwidget. Kräver Kalender app (gnome-kalender) fäst på dash."
+
+msgid "Show dock on selected monitor."
+msgstr "Visa dockan på vald bildskärm."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Visa nedladdningar mapp för att komma åt senaste nedladdningen."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Visa monterade enhetsikoner för att snabbt öppna eller avmontera volymer."
+
+msgid "Show on all monitors"
+msgstr "Visa på alla skärmar"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Visa bara ikoner för favoritprogram. Dölj ikoner för andra program som körs."
+
+msgid "Show only one dock"
+msgstr "Visa endast en docka"
+
+msgid "Show or hide certain icons."
+msgstr "Visa eller dölja vissa ikoner."
+
+msgid "Show recently accessed files."
+msgstr "Visa nyligen öppnade filer."
+
+msgid "Show the Overview Apps icon."
+msgstr "Visa ikonen Översiktsprogram."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Visa visuella indikatorer när animeringar körs."
+
+msgid "Shrink Icons"
+msgstr "Krymp ikoner"
+
+msgid "Shrink the dash icons size."
+msgstr "Minska storleken på streck ikoner."
+
+msgid "Solid"
+msgstr "Fast"
+
+msgid "Special thanks to:"
+msgstr "Särskilt tack till:"
+
+msgid "Spread"
+msgstr "Spridning"
+
+msgid "Square"
+msgstr "Kvadrat"
+
+msgid "Squares"
+msgstr "Kvadrater"
+
+msgid "Stable"
+msgstr "Stabil"
+
+msgid "Style"
+msgstr "Stil"
+
+msgid "System Settings"
+msgstr "Systeminställningar"
+
+msgid "System base"
+msgstr "Systembas"
+
+msgid "Test"
+msgstr "Testa"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "This application is not installed."
+msgstr "Denna applikation är inte installerad."
+
+msgid "Threat found"
+msgstr "Hot hittades inte"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Hot upptäcktes under genomsökning av låsskärmen. Öppna InfinityConfig → Säkerhet för att granska."
+
+msgid "Tint"
+msgstr "Toning"
+
+msgid "Today"
+msgstr "I dag"
+
+msgid "Top"
+msgstr "Övre"
+
+msgid "Topbar"
+msgstr "Toppfält"
+
+msgid "Transparent Background on Overview"
+msgstr "Transparent bakgrund på översikt"
+
+msgid "Trash"
+msgstr "Papperskorg"
+
+msgid "Triangle"
+msgstr "Triangel"
+
+msgid "Triangles"
+msgstr "Trianglar"
+
+msgid "Tweak"
+msgstr "Justera"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Justera animeringsinställningar för prestanda eller kvalitet."
+
+msgid "Tweak autohide settings."
+msgstr "Tweak autohide inställningar."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "Tweak ikon beteende när du klickar eller bläddrar över."
+
+msgid "Unavailable"
+msgstr "Inte tillgängligt"
+
+msgid "Unmount"
+msgstr "Avmontera"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Osparade ändringar i programmet kommer att gå förlorade."
+
+msgid "Visual Indicators"
+msgstr "Visuella indikatorer"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "VARNING: Detta kommer att återställa alla användarinställningar till standardvärden."
+
+msgid "Waiting for power"
+msgstr "Väntar på nätström"
+
+msgid "Website"
+msgstr "Webbplats"
+
+msgid "Whenever applicable"
+msgstr "När så är tillämpligt"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

@@ -12,13 +12,15 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {RecentItemsRow} from './recentItems.js';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 const ABOUT = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('systemInfoPanel.js');
 
 function openApp(label, id) {
     // org.infinityos.Launcher and infinity-launcher are legacy InfinityApps aliases.
     const app = GioUnix.DesktopAppInfo.new(id);
     if (!app) {
-        Main.notify(label, 'This application is not installed.');
+        Main.notify(label, tr('This application is not installed.'));
         return;
     }
     try {
@@ -31,19 +33,19 @@ function openApp(label, id) {
 function confirmQuit(window) {
     if (!window || window.is_skip_taskbar() || !window.can_close() ||
         window.get_window_type() === Meta.WindowType.DESKTOP) {
-        Main.notify('Force Quit', 'Select an application window first.');
+        Main.notify(tr('Force Quit'), tr('Select an application window first.'));
         return;
     }
     const name = Shell.WindowTracker.get_default().get_window_app(window)?.get_name();
     const dialog = new ModalDialog.ModalDialog();
     dialog.contentLayout.add_child(new Dialog.MessageDialogContent({
-        title: name ? `Force quit ${name}?` : 'Force quit this application?',
-        description: 'Unsaved changes in this application will be lost.',
+        title: name ? tr('Force quit {name}?').replace('{name}', () => name) : tr('Force quit this application?'),
+        description: tr('Unsaved changes in this application will be lost.'),
     }));
     window.connectObject('unmanaged', () => dialog.close(), dialog);
     dialog.setButtons([
-        {label: 'Cancel', key: Clutter.KEY_Escape, default: true, action: () => dialog.close()},
-        {label: 'Force Quit', styleClass: 'destructive-action', action: () => {
+        {label: tr('Cancel'), key: Clutter.KEY_Escape, default: true, action: () => dialog.close()},
+        {label: tr('Force Quit'), styleClass: 'destructive-action', action: () => {
             dialog.close();
             if (global.display.list_all_windows().includes(window))
                 window.kill();
@@ -58,7 +60,7 @@ export function populateInfinityMenu(button, desktop) {
     const {menu} = button;
     menu.box.add_style_class_name('infinity-system-menu');
     const add = (label, icon, action) => {
-        const item = new PopupMenu.PopupImageMenuItem(label, icon);
+        const item = new PopupMenu.PopupImageMenuItem(tr(label), icon);
         item.connect('activate', () => {
             menu.close({animate: false});
             action();
@@ -66,7 +68,7 @@ export function populateInfinityMenu(button, desktop) {
         menu.addMenuItem(item);
     };
     const separator = () => menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-    const app = (label, icon, id) => add(label, icon, () => openApp(label, id));
+    const app = (label, icon, id) => add(label, icon, () => openApp(tr(label), id));
     let target = null;
     menu.connect('open-state-changed', (_menu, open) => {
         if (open)

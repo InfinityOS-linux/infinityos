@@ -27,11 +27,6 @@ from launcher_i18n import tr
 from launcher_surface import CONTENT_INSET, Surface, STYLE, banner_style, caption
 from launcher_tv import enabled as tv_enabled, set_enabled as set_tv_enabled
 
-try:
-    from panel_backdrop import PanelBackdrop
-except ImportError:
-    PanelBackdrop = None
-
 
 ICON_DIR = Path("/usr/share/infinityos/launcher-icons")
 SECTIONS = (
@@ -60,9 +55,7 @@ window.infinity-window label.transfer-details { font-size: 12px; font-variant-nu
 window.infinity-window box.catalog-results label.infinity-muted { font-size: 13px; }
 window.infinity-window button.infinity-link { min-width: 22px; min-height: 22px; padding: 2px; }
 
-window.infinity-window { background: transparent; }
-box.infinity-shade { background: rgba(5, 7, 11, 0.50); }
-box.infinity-card { background: rgba(10, 9, 14, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58); color: #f2f4f8; }
+box.infinity-card { color: #f2f4f8; }
 box.infinity-nav { background: rgba(8, 10, 14, 0.72); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 3px; }
 button.infinity-tab { background: transparent; border: 1px solid transparent; border-radius: 9px; color: #adb3c2; min-height: 30px; padding: 0 7px; font-size: 12.5px; font-weight: 600; box-shadow: none; }
 button.infinity-tab label, button.infinity-tab image { color: #adb3c2; }
@@ -71,9 +64,6 @@ button.infinity-tab:hover label, button.infinity-tab:hover image { color: #f6f7f
 button.infinity-tab:checked { background: rgba(64, 54, 141, 0.85); border-color: rgba(153, 145, 227, 0.55); color: #ffffff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); }
 button.infinity-tab:checked label, button.infinity-tab:checked image { color: #ffffff; }
 button.infinity-tab:focus-visible { outline: 2px solid #c3a2ef; outline-offset: -2px; }
-window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(5, 7, 11, 0.34); }
-window.infinity-window.shell-backdrop box.infinity-card { background: rgba(9, 8, 13, 0.66); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48); }
-window.infinity-window.shell-backdrop box.infinity-nav { background: rgba(7, 9, 13, 0.52); border-color: rgba(255, 255, 255, 0.10); }
 separator.infinity-top-divider { background: rgba(255, 255, 255, 0.10); min-height: 1px; }
 window.infinity-window.light-mode separator.infinity-top-divider { background: #e0d6ea; }
 label.infinity-page-title { color: #f5f7fb; font-size: 19px; font-weight: 700; }
@@ -109,8 +99,7 @@ progressbar.infinity-install-progress trough { min-height: 6px; background: rgba
 progressbar.infinity-install-progress progress { min-height: 6px; background: #9991E3; border-radius: 3px; }
 button.infinity-link { color: #C2BEF6; }
 button.infinity-link label { color: #C2BEF6; }
-window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
-window.infinity-window.light-mode box.infinity-card { background: #ffffff; border-color: #d5c6e6; color: #291f36; box-shadow: 0 24px 72px rgba(30, 19, 44, 0.22); }
+window.infinity-window.light-mode box.infinity-card { color: #291f36; }
 window.infinity-window.light-mode label.infinity-page-title,
 window.infinity-window.light-mode label.infinity-app-name { color: #291f36; }
 window.infinity-window.light-mode label.infinity-muted { color: #5c5269; }
@@ -147,7 +136,7 @@ window.infinity-window.light-mode progressbar.infinity-install-progress trough {
 window.infinity-window.light-mode progressbar.infinity-install-progress progress { background: #40368D; }
 window.infinity-window.light-mode button.infinity-link,
 window.infinity-window.light-mode button.infinity-link label { color: #58347d; }
-box.infinity-modal-scrim { background: rgba(4, 6, 10, 0.54); }
+box.infinity-modal-scrim { border-radius: 20px; background: rgba(4, 6, 10, 0.54); }
 box.infinity-modal-scrim.light-mode { background: rgba(28, 20, 40, 0.28); }
 box.infinity-review { background: rgba(16, 18, 26, 0.94); color: #f2f4f8; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58); }
 box.infinity-review label { color: #f2f4f8; }
@@ -201,7 +190,7 @@ def label(text, style=None):
 
 
 class _ModalOverlay:
-    """In-window modal sheet inside InfinityApps's Gtk.Overlay so Shell blur stays intact."""
+    """In-window modal sheet inside InfinityApps's Gtk.Overlay."""
 
     def __init__(self, app, title, default_width=550):
         self.app = app
@@ -404,40 +393,21 @@ class InfinityApps(Gtk.Application):
             self.window.present()
             return
 
-        self.window = Gtk.ApplicationWindow(application=self, title="InfinityApps")
-        self.window.set_decorated(False)
-        self.window.add_css_class("infinity-window")
-        if PanelBackdrop:
-            PanelBackdrop(self.window, "SetupReady")
+        from launcher_window import ChromaWindow, WINDOW_STYLE
+        self.window = ChromaWindow(application=self, title="InfinityApps", width=1020, compact_width=950)
         self.color_settings = Gio.Settings.new("org.gnome.desktop.interface")
         self.color_settings.connect("changed::color-scheme", self._sync_color_scheme)
         self._sync_color_scheme()
         self.window.connect("close-request", self._close_requested)
-        self.window.maximize()
 
         css = Gtk.CssProvider()
-        css.load_from_data((PanelBackdrop.CSS if PanelBackdrop else b"") + CSS + STYLE
+        css.load_from_data(WINDOW_STYLE + CSS + STYLE
                            + banner_style(__file__, "apps", "#211f32", "#483e63", width=348))
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
-        overlay = Gtk.Overlay()
-        self.overlay = overlay
-        self.shade = Gtk.Box()
-        self.shade.add_css_class("infinity-shade")
-        overlay.set_child(self.shade)
-        backdrop = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        backdrop.set_halign(Gtk.Align.CENTER)
-        backdrop.set_valign(Gtk.Align.CENTER)
-        monitor = self.window.get_display().get_monitors().get_item(0)
-        geometry = monitor.get_geometry()
-        backdrop.set_size_request(min(1020, geometry.width - 48), min(704, geometry.height - 48))
-        backdrop.add_css_class("infinity-card")
-        overlay.add_overlay(backdrop)
-        self.window.set_child(overlay)
-        self.card = backdrop
-        if geometry.width < 950:
-            self.window.add_css_class("compact")
+        self.overlay = self.window.overlay
+        self.card = self.window.card
         self._build_toolbar()
         backdrop = self.surface.body
 
@@ -465,7 +435,6 @@ class InfinityApps(Gtk.Application):
         self.retry_catalog.set_visible(False)
         self.retry_catalog.connect("clicked", lambda _button: self._load_catalog())
         backdrop.append(self.retry_catalog)
-        self.shade.set_opacity(0)
         self.card.set_opacity(0)
         self.window.present()
         self._animate(opening=True)
@@ -1160,6 +1129,10 @@ class InfinityApps(Gtk.Application):
     def _selection_changed(self, *_args):
         if self.busy or not hasattr(self, "save_button"):
             return
+        if self.last_errors and not _args:
+            # A catalog notification after Apply must not clear the retry state.
+            self._update_apply_button(retry=True)
+            return
         count = self._update_apply_button()
         self.status.set_text(tr("Changes: {count}").format(count=count) if count
                              else tr("Your changes take effect when you click Apply."))
@@ -1395,7 +1368,10 @@ class InfinityApps(Gtk.Application):
             switch.set_sensitive(False)
         for button, _app in self.installer_buttons:
             button.set_sensitive(False)
-        threading.Thread(target=self._install, args=(changes, tv_changes), daemon=True).start()
+        try:
+            threading.Thread(target=self._install, args=(changes, tv_changes), daemon=True).start()
+        except RuntimeError as error:
+            self._finished([str(error)])
 
     def _pulse_progress(self):
         if not self.progress_known:
@@ -1538,11 +1514,11 @@ class InfinityApps(Gtk.Application):
 
     def _finished(self, errors, steam_tv_installed=False):
         self.busy = False
-        shared.notify_changed()
         if self.progress_source:
             GLib.source_remove(self.progress_source)
             self.progress_source = 0
         if self.close_when_idle and not self.opening_installers:
+            shared.notify_changed()
             self._begin_close()
             return False
         if hasattr(self, "stop_button"):
@@ -1562,6 +1538,7 @@ class InfinityApps(Gtk.Application):
         for button, app in self.installer_buttons:
             button.set_sensitive(available(app))
         self._update_apply_button(retry=bool(errors))
+        shared.notify_changed()
         if hasattr(self, "installed_tab") and self.installed_tab.get_active():
             self._filter_catalog()
         self.last_errors = list(errors)
@@ -1607,14 +1584,12 @@ class InfinityApps(Gtk.Application):
             self.window.remove_tick_callback(self.animation_tick)
             self.animation_tick = 0
         if not Gtk.Settings.get_default().get_property("gtk-enable-animations"):
-            self.shade.set_opacity(1 if opening else 0)
             self.card.set_opacity(1 if opening else 0)
             if not opening:
                 self._finish_close()
             return
 
         started = None
-        shade_start = self.shade.get_opacity()
         card_start = self.card.get_opacity()
 
         def frame(_widget, clock):
@@ -1623,18 +1598,10 @@ class InfinityApps(Gtk.Application):
             if started is None:
                 started = now
             elapsed = (now - started) / 1_000_000
-            if opening:
-                shade_progress = min(elapsed / 0.25, 1)
-                card_progress = min(max((elapsed - 0.25) / 0.32, 0), 1)
-                self.shade.set_opacity(1 - (1 - shade_progress) ** 3)
-                self.card.set_opacity(1 - (1 - card_progress) ** 3)
-                complete = card_progress == 1
-            else:
-                progress = min(elapsed / 0.14, 1)
-                self.shade.set_opacity(shade_start * (1 - progress) ** 3)
-                self.card.set_opacity(card_start * (1 - progress) ** 3)
-                complete = progress == 1
-            if not complete:
+            progress = min(elapsed / (0.22 if opening else 0.14), 1)
+            target = 1 if opening else 0
+            self.card.set_opacity(target + (card_start - target) * (1 - progress) ** 3)
+            if progress < 1:
                 return True
             self.animation_tick = 0
             if not opening:

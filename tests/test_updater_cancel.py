@@ -19,6 +19,7 @@ class CancelledInstallTests(unittest.TestCase):
         check = Mock(return_value={'updates': [], 'errors': [], 'rpm_check_ok': True})
         save = Mock()
         namespace = {
+            'save_grid_folders': Mock(), 'Gio': Mock(),
             'update_rows': lambda updates, offline: updates,
             'offline_status': lambda: {},
             'install_commands': lambda updates: [('System packages' if system else f'Command {i}', ['pkexec', 'test']) for i in range(len(codes))],
@@ -33,6 +34,7 @@ class CancelledInstallTests(unittest.TestCase):
         }
         exec(compile(ast.Module(body=[METHOD], type_ignores=[]), str(SOURCE), 'exec'), namespace)
         namespace['on_apply'](app, None)
+        self.assertEqual(namespace['save_grid_folders'].call_count, int(system))
         app.history = namespace['record_operation']
         return app, check, save
 

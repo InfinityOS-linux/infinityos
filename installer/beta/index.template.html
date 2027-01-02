@@ -18,9 +18,9 @@ code{font-size:14px;overflow-wrap:anywhere}p{color:#e0d7ef}
 <p>For a disposable QEMU virtual machine only. Use free space or erase the entire virtual drive. Create your administrator account before installation. Keep this experimental image away from physical disks.</p>
 <a class="primary" href="{{url}}">Download beta ISO</a>
 <a href="{{launcher}}" download>Get the QEMU launcher</a>
-<p>On Fedora with QEMU, KVM and edk2-ovmf, save both downloads together. Check the ISO checksum and run <code>bash run-vm install</code>. After shutdown, use <code>bash run-vm boot</code>.</p>
+<p>On Fedora with QEMU, KVM and edk2-ovmf, save both downloads together. Check the ISO checksum and run <code>bash run-vm install</code>. Choose <strong>Restart</strong> when installation finishes. To start the VM again later, use <code>bash run-vm boot</code>.</p>
 <details><summary>Test the partition editor</summary>
-<p>Run <code>bash run-vm layout partition-test</code> for a fresh VM with two sample partitions and two free regions. Format drive deletes both sample partitions. Automatic uses the larger free region. Custom lets you choose a region, reserve space, or split off a home partition. After shutdown, run <code>bash run-vm boot partition-test</code>.</p>
+<p>Run <code>bash run-vm layout partition-test</code> for a fresh VM with two sample partitions and two free regions. Format drive deletes both sample partitions. Automatic uses the larger free region. Custom lets you choose a region, reserve space, or split off a home partition. Choose <strong>Restart</strong> when installation finishes. To start the VM again later, run <code>bash run-vm boot partition-test</code>.</p>
 </details>
 <details><summary>Optional controller support</summary>
 <p>Save the <a href="{{controller}}" download>controller launcher</a> beside the regular launcher. Run <code>bash run-vm-controller</code> to list devices. Run <code>bash run-vm-controller /dev/input/eventN</code> with your gamepad’s number for a new VM. QEMU takes exclusive control of that device until the VM closes. Use the D-pad to move, A to select and B to go back.</p>

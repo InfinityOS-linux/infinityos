@@ -139,7 +139,7 @@ Original files stay in place. A failed switch restores the previous service
 override. This action requires the standard system service running as `ollama`.
 The selected folder is shared with the Ollama service group.
 
-All new controls have English and Polish text selected by the system locale.
+The controls follow the [desktop language](translations.md).
 
 ## Verification
 

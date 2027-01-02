@@ -4,11 +4,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const LAYERS = new Set(['wackPanelBackdrop', 'wackPanelBackdropOverlay', 'wackPanelProximityOverlay']);
-const READY_PROPERTIES = ['Ready', 'SetupReady', 'ConfigReady'];
 const BACKDROP_INTERFACE = `<node><interface name="org.infinityos.UpdaterBackdrop">
     <property name="Ready" type="b" access="read"/>
-    <property name="SetupReady" type="b" access="read"/>
-    <property name="ConfigReady" type="b" access="read"/>
 </interface></node>`;
 
 function backgroundStyle(actor) {
@@ -23,7 +20,7 @@ function backgroundStyle(actor) {
 export class PanelBackdrop {
     constructor({exportReadiness = true} = {}) {
         this._entries = new Map();
-        this._ready = new Set();
+        this._ready = false;
         if (exportReadiness) {
             this._bus = Gio.DBusExportedObject.wrapJSObject(BACKDROP_INTERFACE, this);
             this._bus.export(Gio.DBus.session, '/org/infinityos/UpdaterBackdrop');
@@ -33,21 +30,15 @@ export class PanelBackdrop {
         this._extensionId = Main.extensionManager.connect('extension-state-changed', () => this.syncAll());
     }
 
-    get Ready() { return this._ready.has('Ready'); }
-    get SetupReady() { return this._ready.has('SetupReady'); }
-    get ConfigReady() { return this._ready.has('ConfigReady'); }
+    get Ready() { return this._ready; }
 
     syncReady() {
         if (!this._bus) return;
-        const ready = new Set([...this._entries.values()]
-            .filter(entry => entry.backdrop && !entry.backdrop.destroyed)
-            .map(entry => entry.readyProperty));
-        const previous = this._ready;
+        const ready = [...this._entries.values()].some(entry =>
+            entry.readyProperty === 'Ready' && entry.backdrop && !entry.backdrop.destroyed);
+        if (ready === this._ready) return;
         this._ready = ready;
-        for (const property of READY_PROPERTIES) {
-            if (ready.has(property) !== previous.has(property))
-                this._bus.emit_property_changed(property, new GLib.Variant('b', ready.has(property)));
-        }
+        this._bus.emit_property_changed('Ready', new GLib.Variant('b', ready));
     }
 
     attach(window, readyProperty = 'Ready', strip = null) {

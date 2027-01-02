@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=Run in InfinityTerminal
+Name[de]=In InfinityTerminal ausführen
+Name[fr]=Exécuter dans InfinityTerminal
+Name[es]=Ejecutar en InfinityTerminal
+Name[it]=Eseguire in InfinityTerminal
+Name[pt]=Executar no InfinityTerminal
+Name[nl]=Uitvoeren in InfinityTerminal
+Name[cs]=Spuštění v InfinityTerminal
+Name[uk]=Запустити у InfinityTerminal
+Name[sv]=Kör i InfinityTerminal
+Name[tr]=InfinityTerminal’de çalıştır
+Name[ja]=InfinityTerminal で実行
+Name[pl]=Uruchom w InfinityTerminal
+Name[pt_BR]=Executar no InfinityTerminal
 Exec=/usr/libexec/infinityos/terminal-tab --open-script %f
 Icon=/usr/share/icons/hicolor/512x512/apps/com.infinityos.GhosTTY.png
 Terminal=false

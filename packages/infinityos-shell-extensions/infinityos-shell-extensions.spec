@@ -4,6 +4,7 @@ Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Versioned Infinity OS GNOME Shell extensions and desktop defaults
 License:        GPL-3.0-only AND GPL-3.0-or-later AND GPL-2.0-only AND GPL-2.0-or-later AND BSD-2-Clause AND Apache-2.0 AND CC0-1.0
 URL:            https://github.com/InfinityOS-linux/infinityos
+BuildRequires:  gettext
 Source0:        infinityos-shell-extensions-%{version}.tar.gz
 BuildArch:      noarch
 BuildRequires:  python3-gobject, librsvg2, bsdtar
@@ -20,8 +21,9 @@ Requires:       pulseaudio-utils
 Requires:       SDL3
 # Install alongside GameHelper on the first desktop upgrade. Keep it removable.
 Recommends:     infinity-game-launcher-beta(x86-64)
-# Offer Flatseal on desktop upgrades without making it mandatory for the Shell.
-Recommends:     flatseal
+# Desktop web launchers and the app menu depend on these native packages.
+Requires:       chromium
+Requires:       flatseal
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
@@ -62,6 +64,15 @@ the matching Infinity OS package release.
 python3 infinity_icons.py usr usr/share/icons/InfinityIcons
 rm usr/share/infinityos/kora-v2.0.6.tar.gz
 cp -a usr etc %{buildroot}/
+for catalog in po/*/*.po; do
+    domain=$(basename "$(dirname "$catalog")")
+    lang=$(basename "$catalog" .po)
+    dir="%{buildroot}%{_datadir}/locale/$lang/LC_MESSAGES"
+    mkdir -p "$dir"
+    msgfmt --check-format "$catalog" -o "$dir/$domain.mo"
+done
+%find_lang infinityos-shell
+%find_lang media-controller
 
 %preun
 # Restore the image loader only on removal. Upgrades keep a valid symlink.
@@ -96,7 +107,8 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 %transfiletriggerin -- /usr/share/locale/en_GB/LC_MESSAGES
 /usr/libexec/infinityos-bin-label || :
 
-%files
+%files -f infinityos-shell.lang -f media-controller.lang
+%config(noreplace) /etc/dnf/protected.d/infinityos-desktop.conf
 %config(noreplace) /etc/mpv/scripts/infinity-chroma.lua
 /usr/share/infinityos/zsh-runtime/
 /usr/share/gnome-shell/extensions/launcher@infinityos.eu/

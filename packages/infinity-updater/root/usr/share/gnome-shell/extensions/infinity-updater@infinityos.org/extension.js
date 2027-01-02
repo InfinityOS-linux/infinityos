@@ -13,6 +13,8 @@ import * as NotificationDaemon from 'resource:///org/gnome/shell/ui/notification
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {PanelBackdrop} from './panel-backdrop.js';
 
+const tr = text => GLib.dgettext('infinity-updater', text);
+
 export default class InfinityUpdater extends Extension {
     enable() {
         this._configureUpdateNotifications();
@@ -22,12 +24,9 @@ export default class InfinityUpdater extends Extension {
         this._drawerBackdrop = new PanelBackdrop();
         for (const actor of global.get_window_actors()) {
             const window = actor.meta_window;
-            if (window && !window.minimized) {
-                if (this._isUpdater(window)) {
-                    this._placeDrawer(window);
-                    this._drawerBackdrop.attach(window);
-                } else
-                    this._attachAppBackdrop(window);
+            if (this._isUpdater(window) && !window.minimized) {
+                this._placeDrawer(window);
+                this._drawerBackdrop.attach(window);
             }
         }
         this._destroyId = global.window_manager.connect('destroy', (_wm, actor) => {
@@ -42,14 +41,10 @@ export default class InfinityUpdater extends Extension {
         this._mapId = global.window_manager.connect('map', (_wm, actor) => {
             if (this._isUpdater(actor.meta_window))
                 this._showDrawer(actor.meta_window);
-            else
-                this._attachAppBackdrop(actor.meta_window);
         });
         this._unminimizeId = global.window_manager.connect('unminimize', (_wm, actor) => {
             if (this._isUpdater(actor.meta_window))
                 this._showDrawer(actor.meta_window);
-            else
-                this._attachAppBackdrop(actor.meta_window);
         });
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
             for (const [window, anchor] of this._anchors) {
@@ -140,9 +135,8 @@ export default class InfinityUpdater extends Extension {
              data['default-action-target']?.unpack() === 'updated');
         if (!completed)
             return false;
-        const polish = GLib.get_language_names()[0].split(/[_.@-]/)[0] === 'pl';
         notification.set({
-            title: polish ? 'Aktualizacje zostały zainstalowane.' : 'Updates installed.',
+            title: tr('Updates installed.'),
             body: '',
         });
         notification.clearActions();
@@ -253,16 +247,6 @@ export default class InfinityUpdater extends Extension {
         return window && !window.get_transient_for() &&
             (window.get_gtk_application_id() === 'org.infinityos.Updater' ||
              window.get_wm_class() === 'org.infinityos.Updater');
-    }
-
-    _attachAppBackdrop(window) {
-        if (!window || window.get_transient_for())
-            return;
-        const app = window.get_gtk_application_id() || window.get_wm_class();
-        if (app === 'org.infinityos.Setup')
-            this._drawerBackdrop.attach(window, 'SetupReady');
-        else if (app === 'org.infinityos.Config')
-            this._drawerBackdrop.attach(window, 'ConfigReady');
     }
 
     _watchDrawer(window) {
@@ -494,13 +478,13 @@ export default class InfinityUpdater extends Extension {
         this._badge.visible = total > 0;
         this._indicator.visible = total > 0;
         this._indicator.accessible_name = release
-            ? `Infinity OS ${release} is available`
-            : count > 0 ? `${count} Infinity OS updates available`
-                : 'InfinityUpdater, no updates available';
+            ? tr('Infinity OS {version} is available').replace('{version}', () => release)
+            : count > 0 ? tr('Infinity OS updates: {count}').replace('{count}', count)
+                : tr('InfinityUpdater, no updates available');
         if (release && this._notifiedVersion !== release) {
             this._notifiedVersion = release;
-            Main.notify(`Infinity OS ${release} is available`,
-                'Open InfinityUpdater to install current packages, then upgrade the release.');
+            Main.notify(tr('Infinity OS {version} is available').replace('{version}', () => release),
+                tr('Open InfinityUpdater to install current packages, then upgrade the release.'));
         }
     }
 

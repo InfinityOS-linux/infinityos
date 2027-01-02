@@ -24,10 +24,10 @@ PLACES = {
 
 
 COUNTRIES = {
-    'US':'United States', 'PL':'Poland', 'GB':'United Kingdom', 'DE':'Germany',
-    'FR':'France', 'ES':'Spain', 'IT':'Italy', 'BR':'Brazil', 'PT':'Portugal',
-    'NL':'Netherlands', 'CZ':'Czechia', 'UA':'Ukraine', 'SE':'Sweden',
-    'TR':'Türkiye', 'JP':'Japan',
+    'US':'United States', 'PL':'Polska', 'GB':'United Kingdom', 'DE':'Deutschland',
+    'FR':'France', 'ES':'España', 'IT':'Italia', 'BR':'Brasil', 'PT':'Portugal',
+    'NL':'Nederland', 'CZ':'Česko', 'UA':'Україна', 'SE':'Sverige',
+    'TR':'Türkiye', 'JP':'日本',
 }
 POLAND = 'pl_PL'
 

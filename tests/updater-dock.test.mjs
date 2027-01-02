@@ -136,6 +136,15 @@ test('idle dock refreshes on late metadata and restores a real application witho
     watcher._onAppsChanged = () => { visible = !excludeFromDock(app); };
     const flush = () => { const callback = idle; idle = undefined; callback(); };
     watcher._watchDockWindow(window);
+    const targets = [];
+    watcher._updateWindowTarget = w => targets.push(w);
+    for (const minimized of [true, false]) {
+        window.minimized = minimized;
+        signals.get('notify::minimized')();
+    }
+    assert.deepEqual(targets, [window, window]);
+    assert.equal(hideChecks, 2);
+    hideChecks = 0;
     title = 'Editor';
     signals.get('notify::title')();
     signals.get('notify::skip-taskbar')();

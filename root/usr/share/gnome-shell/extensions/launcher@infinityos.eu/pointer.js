@@ -8,6 +8,8 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Keyboard, KEYBOARD_ANIMATION_TIME} from 'resource:///org/gnome/shell/ui/keyboard.js';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 const store = /^(steam(webhelper)?|epicgameslauncher|galaxyclient|gog galaxy|ubisoft connect|upc|uplay|ea(desktop|launcher)|battle\.net|rockstar games launcher|redlauncher)(\.exe)?$/i;
 const game = /^(steam_app_\d+|gamescope|gamescope-session|unityplayer)$/i;
 const prompt = /\b(sign[ -]?in|log[ -]?in|authentication|verify|verification|account linking|link account|cloud (sync|conflict)|installer|setup|eula|license agreement|zaloguj|logowanie|uwierzytelnianie|instalator)\b/i;
@@ -176,7 +178,7 @@ export class PadPointer {
             const key = {ps4: '□', ps5: '□', switch: 'Y'}[this._model] ?? 'X';
             Main.osdWindowManager.showOne(this._monitor(),
                 new Gio.ThemedIcon({name: 'input-mouse-symbolic'}),
-                action === 'on' ? `Mouse mode  ·  ${key}  Keyboard` : 'Mouse mode off', null, null);
+                action === 'on' ? `${tr('Mouse mode')}  ·  ${key}  ${tr('Keyboard')}` : tr('Mouse mode off'), null, null);
             return;
         }
         if (action === 'keyboard') {

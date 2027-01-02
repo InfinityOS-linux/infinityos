@@ -394,6 +394,69 @@ class LauncherBackendTests(unittest.TestCase):
             selected, asset = backend.latest_appimage_asset(app, "x86_64")
         self.assertEqual((selected["tag_name"], asset["name"]), ("v2.4.0", name))
 
+    def test_protected_desktop_apps_are_never_removable(self):
+        chromium = next(app for app in backend.APPS if app.source == "org.chromium.Chromium")
+        with patch.object(backend, "_run") as run:
+            for source in ("org.chromium.Chromium", "com.github.tchx84.Flatseal", "chromium", "flatseal"):
+                app = chromium._replace(source=source, kind="flatpak" if "." in source else "dnf")
+                self.assertFalse(backend.removable(app, known_installed=True))
+                with self.assertRaises(ValueError):
+                    backend.uninstall(app)
+            run.assert_not_called()
+
+    def test_only_offer_matching_unenrolled_controller_certificate(self):
+        for state, key, result, expected in [
+            ("enabled", "00:AB:CD", "is not enrolled", True),
+            ("enabled", "AB:CD", "is already enrolled", False),
+            ("enabled", "DE:AD", "is not enrolled", False),
+            ("disabled", "AB:CD", "is not enrolled", False),
+        ]:
+            def query(args, **kwargs):
+                text = {"--sb-state": "SecureBoot " + state, "-F": key, "x509": "serial=ABCD",
+                        "--test-key": backend.DKMS_CERT + " " + result}[args[1]]
+                return SimpleNamespace(stdout=text, stderr="", returncode=0)
+            with self.subTest(state=state, key=key, result=result), patch.object(Path, "is_file", return_value=True), \
+                    patch.object(backend.subprocess, "run", side_effect=query):
+                self.assertEqual(backend._needs_controller_key("xone_dongle"), expected)
+
+    def test_controller_rejection_and_retry_reuse_built_modules(self):
+        for driver, module in (("xone", "xone_dongle"), ("xpadneo", "hid_xpadneo")):
+            app = next(a for a in backend.APPS if a.source == driver)
+            def run(args):
+                if args == ["modprobe", module]:
+                    raise RuntimeError("Key was rejected by service")
+            with self.subTest(driver=driver), patch.object(backend.os, "geteuid", return_value=0), \
+                    patch.object(backend, "_driver_module_installed", return_value=True), \
+                    patch.object(backend, "_xone_firmware_valid", return_value=True), \
+                    patch.object(backend, "_needs_controller_key", return_value=True) as blocked, \
+                    patch.object(backend, "_run", side_effect=run) as command, \
+                    patch.object(Path, "is_file", return_value=True), patch.object(Path, "is_dir", return_value=False), \
+                    patch.object(backend.shutil, "copyfile") as blacklist, patch.object(Path, "glob", return_value=[]), \
+                    patch.object(backend, "_verified_driver_source") as download:
+                self.assertFalse(backend.installed(app))
+                with self.assertRaisesRegex(RuntimeError, "Enroll MOK"):
+                    backend._install_driver_as_root(driver)
+                blacklist.assert_not_called()
+                blocked.return_value = False
+                with self.assertRaisesRegex(RuntimeError, "Key was rejected"):
+                    backend._install_driver_as_root(driver)
+                command.side_effect = None
+                backend._install_driver_as_root(driver)
+                self.assertTrue(backend.installed(app))
+                download.assert_not_called()
+                self.assertFalse(any(c.args[0][0] in ("dnf", "dkms") for c in command.call_args_list))
+
+    def test_enrollment_error_is_localized_without_progress_noise(self):
+        app = next(a for a in backend.APPS if a.source == "xone")
+        with patch.object(backend, "_run", side_effect=RuntimeError("building\n" + backend.CONTROLLER_MOK)):
+            with self.assertRaises(RuntimeError) as error:
+                backend.install(app)
+        self.assertEqual(str(error.exception), backend.CONTROLLER_MOK)
+        for lang in (*i18n.LANGUAGES, "pt_BR"):
+            text = i18n.messages(i18n.CATALOGS, i18n.POLISH, [lang])[backend.CONTROLLER_MOK]
+            self.assertIn("sudo mokutil --import /var/lib/dkms/mok.pub", text)
+            self.assertIn("Enroll MOK", text)
+
     def test_controller_install_uses_packaged_root_helper(self):
         app = next(app for app in backend.APPS if app.source == "xone")
         with patch.object(backend, "_run") as run:

@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=Infinity OS Theme Sync
+Name[de]=Infinity OS – Designsynchronisierung
+Name[fr]=Synchronisation du thème Infinity OS
+Name[es]=Sincronización del tema de Infinity OS
+Name[it]=Sincronizzazione del tema di Infinity OS
+Name[pt]=Sincronização do tema do Infinity OS
+Name[nl]=Themasynchronisatie van Infinity OS
+Name[cs]=Synchronizace motivu Infinity OS
+Name[uk]=Синхронізація теми Infinity OS
+Name[sv]=Temasynkronisering för Infinity OS
+Name[tr]=Infinity OS tema eşitleme
+Name[ja]=Infinity OS テーマ同期
+Name[pl]=Synchronizacja motywu Infinity OS
+Name[pt_BR]=Sincronização do tema do Infinity OS
 Exec=/usr/libexec/infinityos-theme-sync
 OnlyShowIn=GNOME;
 NotShowIn=GNOME-Greeter;

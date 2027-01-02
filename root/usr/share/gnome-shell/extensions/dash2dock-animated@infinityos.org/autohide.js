@@ -13,9 +13,7 @@ import {
 const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;
 const LAUNCHER_APP_IDS = new Set([
-  'org.infinityos.Setup.desktop',
   'org.infinityos.Welcome.desktop',
-  'infinity-setup.desktop',
 ]);
 const IS_LIVE_SESSION = GLib.get_user_name() === 'liveuser';
 
@@ -175,8 +173,7 @@ export let AutoHide = class {
       if (!window || this?.extension?._unmanagedWindows?.has(window) || !actor.visible || window.minimized || !window.showing_on_its_workspace())
         return false;
       return window.get_gtk_application_id?.() === 'org.infinityos.Welcome' ||
-        window.get_gtk_application_id?.() === 'org.infinityos.Setup' ||
-        window.get_wm_class?.() === 'org.infinityos.Setup' ||
+        window.get_wm_class?.() === 'org.infinityos.Welcome' ||
         LAUNCHER_APP_IDS.has(tracker.get_window_app(window)?.get_id());
     });
   }
@@ -250,6 +247,19 @@ export let AutoHide = class {
       return false;
     }
 
+    // A background maximized window must not hide the dock while either
+    // Chroma window (or one of its dialogs) has focus on this monitor.
+    const isChromaWindow = window => {
+      const id = window?.get_gtk_application_id?.() || window?.get_wm_class?.();
+      return id === 'org.infinityos.Setup' || id === 'org.infinityos.Config';
+    };
+    let focused = global.display?.focus_window;
+    while (focused?.get_transient_for?.())
+      focused = focused.get_transient_for();
+    if (isChromaWindow(focused) &&
+        focused.get_monitor() === this.dock._monitor?.index && !this.dock._monitor.inFullscreen)
+      return false;
+
     if (!this.extension.autohide_dodge) {
       return true;
     }
@@ -289,6 +299,7 @@ export let AutoHide = class {
       this._track(w);
       if (isOverlapped) return;
 
+      if (isChromaWindow(w)) return;
       let frame = w.get_frame_rect();
       let win = [frame.x, frame.y, frame.width, frame.height];
 

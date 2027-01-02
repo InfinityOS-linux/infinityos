@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Infinity OS updates: {count}"
+msgstr "Aggiornamenti di Infinity OS: {count}"
+
+msgid "Infinity OS {version} is available"
+msgstr "Infinity OS {version} è disponibile"
+
+msgid "InfinityUpdater, no updates available"
+msgstr "InfinityUpdater, nessun aggiornamento disponibile"
+
+msgid "Open InfinityUpdater to install current packages, then upgrade the release."
+msgstr "Aprire InfinityUpdater per installare i pacchetti correnti, quindi aggiornare la versione."
+
+msgid "Updates installed."
+msgstr "Gli aggiornamenti sono installati."

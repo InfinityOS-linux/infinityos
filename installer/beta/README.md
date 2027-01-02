@@ -9,7 +9,7 @@ Use the release workflow linked above for current images.
 
 The first six messages rotate every 16 seconds as the disk is prepared and files are copied. The dots show which message is visible. The phase below them comes from the installer service. When system configuration starts, the wizard switches to the last message and holds it through account creation and verification. Completion and failures interrupt the slideshow immediately. A fast install can skip messages. The slideshow never delays installation.
 
-English and Polish copy and the seven line illustrations live in `slides.py`. With desktop animations disabled the text changes without motion and the phase label replaces the pulsing bar.
+The seven illustrations and the English and Polish source text live in `slides.py`. The other translations are in `locales/`. With desktop animations disabled the text changes without motion and the phase label replaces the pulsing bar.
 
 ## Try it on an x86_64 InfinityOS host
 
@@ -20,7 +20,7 @@ sha256sum --check InfinityOS-2.1-Chroma-Installer-VM-Beta-x86_64.iso.sha256
 bash run-vm install
 ```
 
-Choose **Launch system** at the rEFInd menu. The wizard opens after GNOME starts. Choose a language and click Next to check the destination. Choose a disk layout and optionally enable [disk encryption](pc/README.md#optional-disk-encryption). Then select a profile picture, then enter a username and confirm the password. Review your choices before installing. Shut down from the final screen. Once QEMU exits, start the installed disk without the ISO.
+Choose **Launch system** at the rEFInd menu. The wizard opens after GNOME starts. Choose a language and click Next to check the destination. Choose a disk layout and optionally enable [disk encryption](pc/README.md#optional-disk-encryption). Then select a profile picture, then enter a username and confirm the password. Review your choices before installing. Select **Restart** on the final screen. QEMU boots from the ISO only once. To start the installed disk again after closing the VM, run the following command.
 
 ```bash
 bash run-vm boot
@@ -46,7 +46,7 @@ prepared mesh and does not need the generator.
 
 ## Try the partition editor
 
-To try all three modes, run `bash run-vm layout partition-test`. This creates a fresh 128 GiB sparse VM disk with two disposable ext4 partitions called Archive and Photos. The launcher needs sfdisk and mkfs.ext4. The partitions each hold a sample Keep.txt file. They leave two separate gaps of about 45 GiB and 61 GiB. Never use a disk with valuable files. After installing and shutting down, run `bash run-vm boot partition-test`.
+To try all three modes, run `bash run-vm layout partition-test`. This creates a fresh 128 GiB sparse VM disk with two disposable ext4 partitions called Archive and Photos. The launcher needs sfdisk and mkfs.ext4. The partitions each hold a sample Keep.txt file. They leave two separate gaps of about 45 GiB and 61 GiB. Never use a disk with valuable files. Select **Restart** after installation. To start the VM again later, run `bash run-vm boot partition-test`.
 
 - **Format drive and install only InfinityOS** replaces the partition table, deleting all existing partitions, files and operating systems on the virtual disk. It requires a separate checkbox and **Erase and install** on the review screen. This is not a secure data wipe.
 - **Automatic** is selected when available and picks the largest single unallocated region. It creates a 1 GiB EFI partition, a 2 GiB boot partition, and a Btrfs filesystem with separate root and home subvolumes that share space.
@@ -59,7 +59,7 @@ Unallocated space is outside partitions. Space available inside a filesystem is 
 
 Close the wizard with × and reopen it from **Install OS** on the live desktop. The language sets keyboard and time zone defaults. Use **Change settings** to override them or **Use my location** to request a one-time suggestion.
 
-The regular launcher leaves input devices alone. To give a dedicated controller to a separate guest, save both launchers together. Run `bash run-vm-controller` to list joystick devices, then use `bash run-vm-controller /dev/input/eventN` with the correct number. Check the device name again after reconnecting it. QEMU takes exclusive use until it exits. No root privileges are needed. After shutdown, use `bash run-vm boot chroma-pad` or `bash run-vm-controller /dev/input/eventN boot` with the gamepad.
+The regular launcher leaves input devices alone. To give a dedicated controller to a separate guest, save both launchers together. Run `bash run-vm-controller` to list joystick devices, then use `bash run-vm-controller /dev/input/eventN` with the correct number. Check the device name again after reconnecting it. QEMU takes exclusive use until it exits. No root privileges are needed. After installation, choose **Restart**. To start the VM again later, use `bash run-vm boot chroma-pad` or `bash run-vm-controller /dev/input/eventN boot` with the gamepad.
 
 The live wizard uses the GameHub SDL3 reader while focused. Use the D-pad or left stick to move, A (south) to select, B (east) to go back. On a field, A starts editing, directions change the value, A accepts and B cancels. Shoulder buttons jump ten time zones. On account fields, A opens the on-screen keyboard. Use A to type, the left shoulder button to delete and B to close. Review starts on Back. Move to the confirmation checkbox when formatting, then to the install button and press A. Controller input is scoped to the wizard and does not control firmware menus or the GNOME desktop.
 
@@ -67,7 +67,7 @@ The live wizard uses the GameHub SDL3 reader while focused. Use the D-pad or lef
 
 - x86_64 QEMU/KVM, UEFI, Secure Boot off, one blank or standard GPT VirtIO disk named vda, serial CHROMA-BETA, minimum 40 GiB. The launcher assigns the serial. No storage passthrough. Standard GNOME Boxes defaults alone will not meet the disk checks.
 - Automatic and Custom require at least 40 GiB of contiguous free space. All modes require 512-byte logical sectors and a standard 128-entry GPT on partitioned disks. No shrinking, individual partition deletion, physical GPU driver provisioning or ARM support. A disk without recognized signatures can still contain files. Always use a new disposable guest.
-- English and Polish UI. The system preferences include 15 language choices. Automatic suggestions require permission and a working GNOME location service. Nearest-city guesses may be wrong. Offline or unsupported regions can be configured manually. The first user is a local administrator (wheel). Choose one of eight pictures, a username starting with a lowercase ASCII letter (up to 31 lowercase letters, digits, hyphens or underscores), and a password of 8–128 printable characters. After reboot, sign in with that password.
+- The installer follows the live session language and lets you switch between [15 locale choices](../../docs/translations.md). Automatic suggestions require permission and a working GNOME location service. Nearest-city guesses may be wrong. Offline or unsupported regions can be configured manually. The first user is a local administrator (wheel). Choose one of eight pictures, a username starting with a lowercase ASCII letter (up to 31 lowercase letters, digits, hyphens or underscores), and a password of 8–128 printable characters. After reboot, sign in with that password.
 - This is a separate build artifact. The release ISO remains the source of the live desktop. The install archive is built from its pristine read-only EROFS tree, independently of live-session changes. This adds approximately 4.18 GB. It avoids rsync during deployment. A damaged source ISO can still prevent a build. SHA-256 verification here detects damaged bytes and does not authenticate a maliciously replaced ISO.
 
 ## Build locally

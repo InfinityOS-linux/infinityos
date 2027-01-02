@@ -18,13 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(Gtk, 'GTK requires Fedora and a display')
 class SteamSplashPageTests(unittest.TestCase):
-    def test_splash_stays_black_with_white_english_text_in_the_light_theme(self):
+    def test_splash_stays_black_with_white_localized_text_in_the_light_theme(self):
         if not Gtk.init_check():
             self.skipTest('GTK needs a display')
         import cairo
         gi.require_foreign('cairo')
 
         self.enterContext(patch.dict(os.environ, {'LANGUAGE': 'pl'}))
+        self.enterContext(patch.object(sys, 'path', [str(ROOT / 'packages/infinity-setup/root/usr/share/infinityos'), *sys.path]))
         splash = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-tv-steam-splash'),
                                run_name='infinityosSteamSplash')
         boot = splash['SteamBoot']
@@ -48,7 +49,7 @@ class SteamSplashPageTests(unittest.TestCase):
 
         labels = [child for child in window.get_child() if isinstance(child, Gtk.Label)]
         self.assertEqual([label.get_text() for label in labels], [
-            'Starting Steam', 'Steam may be downloading updates.\nThis can take a few minutes.',
+            'Uruchamianie Steam', 'Steam może pobierać aktualizacje.\nMoże to potrwać kilka minut.',
         ])
         for label in labels:
             color = label.get_color()

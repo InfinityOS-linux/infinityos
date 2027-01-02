@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=GPaste Preferences
+Name[de]=GPaste-Einstellungen
+Name[fr]=Préférences de GPaste
+Name[es]=Preferencias de GPaste
+Name[it]=Preferenze GPaste
+Name[pt]=Preferências do GPaste
+Name[nl]=GPaste-voorkeuren
+Name[cs]=Nastavení GPaste
+Name[uk]=Параметри GPaste
+Name[sv]=GPaste- inställningar
+Name[tr]=GPaste Seçenekleri
+Name[ja]=GPaste の設定
+Name[pl]=Preferencje GPaste
+Name[pt_BR]=Preferências do GPaste
 Icon=edit-paste
 Exec=/usr/libexec/gpaste/gpaste-preferences
 DBusActivatable=true

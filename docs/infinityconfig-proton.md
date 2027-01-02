@@ -30,7 +30,7 @@ manager does not restart Steam or interrupt games. It does not select a differen
 Proton for games automatically, install a game launcher, or provide a system-wide
 Wine replacement. Other launchers can use the displayed Proton path.
 
-The UI has English and Polish translations. Release lookups and downloads run off
+The UI follows the [desktop language](translations.md). Release lookups and downloads run off
 the GTK thread. Installed versions remain manageable if GitHub is unavailable.
 
 Verification: `tests/test_config_proton.py` covers architecture selection, integrity,

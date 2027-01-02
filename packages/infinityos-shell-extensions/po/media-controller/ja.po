@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 ファイル"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "設定ボタンの隣のボタンは現在の曲の歌詞を表示します。タイミングの良い歌詞が一行ずつ続き、一行をクリックするとそのまま再生される。ブラウザやビデオプレーヤーの映画には表示されません。音楽プレーヤーのみ表示されます。"
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "音量バーの隣のボタンは画面上のプレイヤーの名前を表示し、カードとパネルがどちらに従うかを選択するために、走行中のプレイヤーの名前とそれぞれのプレイしている曲を一覧表示する。"
+
+msgid "Album art"
+msgstr "アルバム・アート"
+
+msgid "Album art cache"
+msgstr "アルバムアートキャッシュ"
+
+msgid "Album art size"
+msgstr "アルバムアートサイズ"
+
+msgid "Appearance"
+msgstr "見た目"
+
+msgid "Artist"
+msgstr "アーティスト"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "ウェブ上で公開しているプレイヤーからダウンロードしたアートワークはディスクに保存され、再び取得されない。削除は安全で、必要なものはすべて再度ダウンロードされます。"
+
+msgid "Built-in"
+msgstr "内蔵"
+
+msgid "Cached artwork"
+msgstr "キャッシュされたアートワーク"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Card"
+msgstr "カード"
+
+msgid "Card width"
+msgstr "カード幅"
+
+msgid "Center"
+msgstr "中央"
+
+msgid "Clear"
+msgstr "消去"
+
+msgid "Clear Cache…"
+msgstr "キャッシュをクリア…"
+
+msgid "Clear the album art cache?"
+msgstr "アルバムのアートキャッシュをクリアしますか？"
+
+msgid "Clearing…"
+msgstr "クリア中…"
+
+msgid "Colors from album art"
+msgstr "アルバムアートの色"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "オフ、キュー全体、トラックの間をサイクルします。ループをサポートするプレーヤーが必要です。"
+
+msgid "Direction"
+msgstr "方向"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "ダウンロードしたカバーはディスクから削除されます。次に再生するトラックのアートワークが再ダウンロードされます。"
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "すべてのオプションはデフォルトに戻ります。これは元に戻せません。"
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "トラックにアートワークがないときはプレイヤーアイコンに戻ります。"
+
+msgid "Far left"
+msgstr "極左"
+
+msgid "Far right"
+msgstr "極右"
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "カードをアルバムアートからぼかした暗いフロストガラスの背景で満たします。明るいスタイルと暗いスタイルの両方です。オフのとき、またはアートワークのないトラックのとき、カードは単純な背景を保持します。"
+
+msgid "Hide GNOME media controls"
+msgstr "GNOME メディアコントロールを隠す"
+
+msgid "Hide when playback stops"
+msgstr "再生が止まったときに隠す"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "スキップボタンのジャンプ距離を秒単位で指定します。パネルのスキップボタンと共有します。"
+
+msgid "Instrumental"
+msgstr "インストゥルメンタル"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "一時停止されたメディアをパネルに保持します。再生が停止したりプレーヤーが閉じたときにインジケータを隠します。"
+
+msgid "Large"
+msgstr "大"
+
+msgid "Left"
+msgstr "左"
+
+msgid "Left to right"
+msgstr "左から右へ"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "長いタイトルは前後にスクロールします。オフにすると、適合しないテキストはエリプスで短縮されます。"
+
+msgid "Look up lyrics online"
+msgstr "歌詞検索"
+
+msgid "Loop"
+msgstr "ループ再生"
+
+msgid "Loop button"
+msgstr "ループボタン"
+
+msgid "Lyrics"
+msgstr "歌詞"
+
+msgid "Lyrics button"
+msgstr "歌詞ボタン"
+
+msgid "Lyrics height"
+msgstr "歌詞の高さ"
+
+msgid "Maintenance"
+msgstr "メンテナンス"
+
+msgid "Measured in pixels."
+msgstr "ピクセルで測定"
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "ピクセルで測定スクリーンが小さすぎるために短くしたので、カードは常にフィットします。"
+
+msgid "Measuring…"
+msgstr "測定中…"
+
+msgid "Medium"
+msgstr "普通"
+
+msgid "Multiple players"
+msgstr "マルチプレイヤー"
+
+msgid "Next"
+msgstr "次へ"
+
+msgid "Next track"
+msgstr "次のトラックに進む"
+
+msgid "No lyrics found for this track"
+msgstr "このトラックの歌詞が見つかりません"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "歌詞が見つかりません。設定でオンライン検索を無効にしました。"
+
+msgid "Nothing cached."
+msgstr "キャッシュされていません。"
+
+msgid "Nothing playing"
+msgstr "何も再生していません"
+
+msgid "Notification list"
+msgstr "通知リスト"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "プレイ，パウス，トラックスイッチングの他に，カードが提供するオプションコントロールを紹介した。"
+
+msgid "Panel"
+msgstr "パネル"
+
+msgid "Pause"
+msgstr "一時停止"
+
+msgid "Phone"
+msgstr "電話"
+
+msgid "Pixels per second."
+msgstr "ピクセル毎秒"
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "再生ボタンをプレーヤーアイコンとテキストの左に置きます。"
+
+msgid "Placement"
+msgstr "配置"
+
+msgid "Play"
+msgstr "再生"
+
+msgid "Play and pause"
+msgstr "再生と一時停止"
+
+msgid "Play one player at a time"
+msgstr "一度に一人のプレイヤーでプレイ"
+
+msgid "Playback"
+msgstr "再生"
+
+msgid "Playback controls"
+msgstr "再生コントロール"
+
+msgid "Player icon"
+msgstr "プレイヤーアイコン"
+
+msgid "Player switcher"
+msgstr "プレイヤースイッチ"
+
+msgid "Players"
+msgstr "プレイヤー"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Previous"
+msgstr "前へ"
+
+msgid "Previous track"
+msgstr "前のトラックに戻る"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "このインジケータとカードを繰り返す時計の下の通知リストに表示されている GNOME プレイヤーを削除します。これをオフにしたり 拡張機能を無効にしたら戻ってくる"
+
+msgid "Requires a player that reports the track length."
+msgstr "トラックの長さを報告するプレイヤーが必要です。"
+
+msgid "Requires a player that supports seeking."
+msgstr "探索をサポートするプレイヤーが必要です。"
+
+msgid "Requires a player that supports shuffle."
+msgstr "シャッフルをサポートするプレイヤーが必要です。"
+
+msgid "Reset"
+msgstr "リセット"
+
+msgid "Reset All Settings…"
+msgstr "すべての設定をリセット…"
+
+msgid "Reset all settings?"
+msgstr "すべての設定をリセットしますか？"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "パネルとカードページのすべての設定を、 それが出荷されたときの値に戻します。"
+
+msgid "Right"
+msgstr "右"
+
+msgid "Right to left"
+msgstr "右から左へ"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "インジケータの上をスクロールしてプレイヤーを上下に回転します。システム全体ではなく、プレーヤー自体の音量を設定します。"
+
+msgid "Scroll the text"
+msgstr "テキストをスクロール"
+
+msgid "Scroll to change volume"
+msgstr "ボリュームを変更するにはスクロール"
+
+msgid "Scrolling text"
+msgstr "スクロールテキスト"
+
+msgid "Seek bar"
+msgstr "検索バー"
+
+msgid "Show controls before track information"
+msgstr "トラック情報の前にコントロールを表示"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "スピーカーやヘッドホンなど、複数の出力が利用可能な場合、カードの右下に表示されます。サウンドメニューと同様にシステム全体の出力を切り替え、すべてのアプリケーションがそれに移動します。"
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "コントロールの左端に表示されます。シャッフルをサポートするプレイヤーが必要です。"
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "コントロールの右端に表示されます。オフ、キュー全体、トラックの間をサイクルします。"
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "コントロールの下に表示されます。システム全体ではなく、プレーヤー自体の音量を設定します。ブラウザの場合は、プレイ中は動作し、プレイ中でないと暗くなる。"
+
+msgid "Shuffle"
+msgstr "シャッフル"
+
+msgid "Shuffle button"
+msgstr "シャッフルボタン"
+
+msgid "Skip amount"
+msgstr "スキップ量"
+
+msgid "Skip backward"
+msgstr "後ろへスキップ"
+
+msgid "Skip buttons"
+msgstr "スキップボタン"
+
+msgid "Skip forward"
+msgstr "前へスキップ"
+
+msgid "Small"
+msgstr "小"
+
+msgid "Sound Output"
+msgstr "音声出力"
+
+msgid "Sound output"
+msgstr "音声出力"
+
+msgid "Sound output button"
+msgstr "音声出力ボタン"
+
+msgid "Sound output: %s"
+msgstr "音声出力: %s"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "Switch player"
+msgstr "スイッチプレーヤー"
+
+msgid "Text width"
+msgstr "テキスト幅"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "パネルの指示器をクリックするとカードが表示されます。"
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "Ｏｐｅｎｂａｒ拡張のライトメニューを用いて，カードを読みやすくした。"
+
+msgid "The lyrics could not be loaded"
+msgstr "歌詞を読み込めませんでした"
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "音量バーは、 設定のカードの下に隠すことができます。"
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "カードのボリュームバーはChromeやFirefoxのようなブラウザでも動作するようになった。ブラウザが再生されていないときは暗くなる。"
+
+msgid "This PC"
+msgstr "このPC"
+
+msgid "Track information"
+msgstr "トラック情報"
+
+msgid "Track title"
+msgstr "トラックタイトル"
+
+msgid "Unknown title"
+msgstr "不明なタイトル"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Volume bar"
+msgstr "ボリュームバー"
+
+msgid "What happens when more than one media player is running."
+msgstr "メディアプレーヤーが複数実行されている場合の処理を指定します。"
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "トラックテキストが予約幅より広いときの処理。"
+
+msgid "What the indicator shows about the current track."
+msgstr "現在のトラックについてのインジケータの表示内容。"
+
+msgid "What’s new in %s"
+msgstr "%s の新機能"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "プレイヤーがプレイを開始すると、他のプレイヤーがプレイしていたものを一時停止します。拡張開始時に既に実行中のプレイヤーは一人で残されます。"
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "プレーヤーがそれを持たず、トラックの隣に .lrc ファイルがない場合は、LRCLIB (lrclib.net) を検索します。歌詞が開いている間だけ、曲のタイトル、アーティスト、アルバム、長さが送られる。"
+
+msgid "Where the indicator appears in the top panel."
+msgstr "上部パネルに表示されるインジケータの位置。"
+
+msgid "Which buttons appear in the panel."
+msgstr "パネルに表示されるボタンの種類。"
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "トラックテキストの予約幅 (ピクセル)。インジケータは再生中にもこの幅を保持する。"
+
+msgid "files"
+msgstr "ファイル"

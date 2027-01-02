@@ -252,7 +252,7 @@ class DiskEditor:
             names = []
             for start, size in gaps:
                 prior = [n for s, length, n in self.disk['kept'] if s+length <= start]
-                where = (t('After partition ', 'Za partycją ') + str(prior[-1]) if prior
+                where = (t('After partition {number}', 'Za partycją {number}').format(number=prior[-1]) if prior
                          else t('Start of disk','Początek dysku'))
                 names.append(where + '   ·   ' + amount(size))
             current = next(i for i,g in enumerate(gaps) if g[0] == self.choice['start'])
@@ -351,12 +351,12 @@ class DiskEditor:
         count = len(self.disk['kept'])
         if c['mode'] == 'erase':
             self.note.add_css_class('warning')
-            self.note.set_text(t(f'Everything on {self.device} will be erased. This cannot be undone.',
-                                 f'Wszystkie dane na {self.device} zostaną usunięte. Tej operacji nie można cofnąć.'))
+            self.note.set_text(t('Everything on {device} will be erased. This cannot be undone.',
+                                 'Wszystkie dane na {device} zostaną usunięte. Tej operacji nie można cofnąć.').format(device=self.device))
             return
         if count:
-            note = t(f'{count} existing partitions stay unchanged. Only unallocated space will be used.',
-                     f'Zachowane partycje: {count}. Użyjemy tylko nieprzydzielonego miejsca.')
+            note = t('{count} existing partitions stay unchanged. Only unallocated space will be used.',
+                     'Zachowane partycje: {count}. Użyjemy tylko nieprzydzielonego miejsca.').format(count=count)
             if count == 1:
                 note = t('The existing partition stays unchanged. Only unallocated space will be used.',
                          'Istniejąca partycja pozostanie bez zmian. Użyjemy tylko nieprzydzielonego miejsca.')
@@ -404,8 +404,8 @@ class DiskEditor:
         notice = t('New partitions will be formatted. This cannot be undone.',
                    'Nowe partycje zostaną sformatowane. Tej operacji nie można cofnąć.')
         if c['mode'] == 'erase':
-            notice = t(f'All files, partitions and operating systems on {self.device} will be deleted permanently.',
-                       f'Wszystkie pliki, partycje i systemy na {self.device} zostaną trwale usunięte.')
+            notice = t('All files, partitions and operating systems on {device} will be deleted permanently.',
+                       'Wszystkie pliki, partycje i systemy na {device} zostaną trwale usunięte.').format(device=self.device)
         elif self.disk['kept']:
             notice += t(' Existing partitions will be kept.', ' Zachowamy istniejące partycje.')
         panel.append(label(notice, 'warning'))

@@ -765,13 +765,12 @@ export const WackLogoButton = GObject.registerClass(
                 this.menu.addMenuItem(new LogoMenuItem(_('Restart...'), () => {
                     SystemActions.getDefault().activateRestart();
                 }, getShortcut('restart'), isDark));
-                const isPolish = GLib.get_language_names().some(language => language.startsWith('pl'));
-                for (const [mode, english, polish] of [
-                    ['esde', 'Enter emulation mode', 'Przejdź do trybu emulacji'],
-                    ['steam', 'Enter Steam mode', 'Przejdź do trybu Steam'],
+                for (const [mode, label] of [
+                    ['esde', 'Enter emulation mode'],
+                    ['steam', 'Enter Steam mode'],
                 ]) {
                     if (tvModeEnabledForCurrentUser(mode)) {
-                        this.menu.addMenuItem(new LogoMenuItem(isPolish ? polish : english, () => {
+                        this.menu.addMenuItem(new LogoMenuItem(GLib.dgettext('infinityos-shell', label), () => {
                             Util.spawn(['pkexec', '/usr/libexec/infinityos-tv-enter', mode]);
                         }));
                     }
@@ -1466,14 +1465,13 @@ export class QuickSettingsPowerManager {
         this._tvItems = [];
         if (this._isLockscreen())
             return;
-        const isPolish = GLib.get_language_names().some(language => language.startsWith('pl'));
-        for (const [mode, english, polish] of [
-            ['esde', 'Enter emulation mode', 'Przejdź do trybu emulacji'],
-            ['steam', 'Enter Steam mode', 'Przejdź do trybu Steam'],
+        for (const [mode, label] of [
+            ['esde', 'Enter emulation mode'],
+            ['steam', 'Enter Steam mode'],
         ]) {
             if (!tvModeEnabledForCurrentUser(mode))
                 continue;
-            const item = new PopupMenu.PopupMenuItem(isPolish ? polish : english);
+            const item = new PopupMenu.PopupMenuItem(GLib.dgettext('infinityos-shell', label));
             item.connect('activate', () => {
                 Main.panel.closeQuickSettings();
                 Util.spawn(['pkexec', '/usr/libexec/infinityos-tv-enter', mode]);

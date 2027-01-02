@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · versteckt"
+
+msgid "12-hour time"
+msgstr "12-Stunden-Zeit"
+
+msgid "Add monitor"
+msgstr "Monitor hinzufügen"
+
+msgid "Add widget"
+msgstr "Widget hinzufügen"
+
+msgid "Add widgets…"
+msgstr "Widgets hinzufügen…"
+
+msgid "All interfaces"
+msgstr "Alle Schnittstellen anzeigen"
+
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Änderungen anwenden, ohne Ihre Terminalsitzungen zu schließen."
+
+msgid "Background"
+msgstr "Hintergrund"
+
+msgid "Background opacity"
+msgstr "Deckkraft des Hintergrunds"
+
+msgid "Bar"
+msgstr "Balken"
+
+msgid "Battery"
+msgstr "Akku"
+
+msgid "Blinking cursor"
+msgstr "Blinkender Cursor"
+
+msgid "Block"
+msgstr "Blockieren"
+
+msgid "Break"
+msgstr "Pause"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP (W), manuell"
+
+msgid "Change sensor / device"
+msgstr "Sensor / Gerät wechseln"
+
+msgid "Charging"
+msgstr "Lädt"
+
+msgid "Choose a location in Weather"
+msgstr "Wählen Sie einen Standort in Wetter"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Klicken Sie auf eine Kachel für Steuerelemente. Ziehen Sie es, um es zu verschieben. Klicken Sie mit der rechten Maustaste oder drücken Sie UMSCHALT+F10, um den Streifen zu verwalten."
+
+msgid "Clock"
+msgstr "Taktfrequenz"
+
+msgid "Completed"
+msgstr "Abgeschlossen"
+
+msgid "Copy on selection"
+msgstr "Kopieren auf Auswahl"
+
+msgid "Could not apply settings: "
+msgstr "Einstellungen konnten nicht angewendet werden: "
+
+msgid "Could not read saved settings."
+msgstr "Konnte gespeicherte Einstellungen nicht lesen."
+
+msgid "Cursor shape"
+msgstr "Cursorform"
+
+msgid "Custom colors"
+msgstr "Benutzerdefinierte Farben"
+
+msgid "Custom time zone…"
+msgstr "Benutzerdefinierte Zeitzone…"
+
+msgid "Disk Used"
+msgstr "Speicher belegt"
+
+msgid "Disks"
+msgstr "Laufwerke"
+
+msgid "Download"
+msgstr "Herunterladen"
+
+msgid "Duration"
+msgstr "Dauer"
+
+msgid "Fan"
+msgstr "Lüfter"
+
+msgid "Feels like"
+msgstr "Fühlt sich an wie"
+
+msgid "Finished"
+msgstr "Fertig"
+
+msgid "Focus"
+msgstr "Fokus"
+
+msgid "Focus duration"
+msgstr "Fokusdauer"
+
+msgid "Font"
+msgstr "Schrift"
+
+msgid "Font size"
+msgstr "Schriftgröße"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "Aus der CPU-Spezifikation. 0 = nicht bekannt. Nicht live Stromverbrauch oder eine Leistungsbegrenzung."
+
+msgid "Fully charged"
+msgstr "Vollständig geladen"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Wetter nicht installiert"
+
+msgid "Gestures and controls"
+msgstr "Gesten und Steuerelemente"
+
+msgid "Graph history (seconds)"
+msgstr "Graph-Verlauf (Sekunden)"
+
+msgid "Hardware monitors"
+msgstr "Hardwaremonitore"
+
+msgid "Hide unavailable sensors"
+msgstr "Nicht verfügbare Sensoren ausblenden"
+
+msgid "Horizontal padding"
+msgstr "Horizontale Polsterung"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Lap"
+msgstr "Runde"
+
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+msgid "Long break"
+msgstr "Lange Pause"
+
+msgid "Move"
+msgstr "Bewegen"
+
+msgid "Move left"
+msgstr "Nach links bewegen"
+
+msgid "Move right"
+msgstr "Nach rechts bewegen"
+
+msgid "Network"
+msgstr "Netzwerk"
+
+msgid "Network settings"
+msgstr "Netzwerkeinstellungen"
+
+msgid "No battery"
+msgstr "Kein Akku"
+
+msgid "No data"
+msgstr "Keine Daten"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Aus: Folgen Sie dem System-Hell-/Dunkel-Thema."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Aus: Primärmonitor. Ein: Monitor, der den Zeiger enthält."
+
+msgid "Open Clocks"
+msgstr "Uhren öffnen"
+
+msgid "Open System Monitor"
+msgstr "System Monitor öffnen"
+
+msgid "Open Weather"
+msgstr "Wetter öffnen"
+
+msgid "Open on current monitor"
+msgstr "Auf aktuellem Monitor öffnen"
+
+msgid "Pause"
+msgstr "Pausieren"
+
+msgid "Power"
+msgstr "Leistung"
+
+msgid "Power Limit"
+msgstr "Leistungsgrenze"
+
+msgid "Power settings"
+msgstr "Energieeinstellungen"
+
+msgid "Record lap"
+msgstr "Rekordrunde"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Reset session"
+msgstr "Sitzung zurücksetzen"
+
+msgid "Reset stopwatch"
+msgstr "Stoppuhr zurücksetzen"
+
+msgid "Reset timer"
+msgstr "Timer zurücksetzen"
+
+msgid "Resize InfinityTerminal"
+msgstr "Größe von InfinityTerminal ändern"
+
+msgid "Restart this phase"
+msgstr "Diese Phase neu starten"
+
+msgid "Restore appearance"
+msgstr "Wiederherstellen des Aussehens"
+
+msgid "Restore default layout"
+msgstr "Standardlayout wiederherstellen"
+
+msgid "Resume"
+msgstr "Fortsetzen"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Gerettet. Öffnen Sie das Terminal erneut, um es anzuwenden."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Sensor-Aktualisierung (Sekunden)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Sensortemperaturen in Fahrenheit"
+
+msgid "Set CPU TDP…"
+msgstr "CPU TDP einstellen…"
+
+msgid "Set location"
+msgstr "Ort festlegen"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Settings applied."
+msgstr "Die Einstellungen wurden angewendet."
+
+msgid "Show graphs"
+msgstr "Grafiken anzeigen"
+
+msgid "Show graphs and progress bars"
+msgstr "Grafiken und Fortschrittsbalken anzeigen"
+
+msgid "Show or hide terminal"
+msgstr "Terminal ein- oder ausblenden"
+
+msgid "Show seconds"
+msgstr "Sekunden anzeigen"
+
+msgid "Show widget strip"
+msgstr "Widget-Streifen anzeigen"
+
+msgid "Skip to break"
+msgstr "Zum Pause springen"
+
+msgid "Skip to focus"
+msgstr "Zum Fokus springen"
+
+msgid "Start"
+msgstr "Starten"
+
+msgid "Stopwatch"
+msgstr "Stoppuhr"
+
+msgid "System"
+msgstr "System"
+
+msgid "System (manual)"
+msgstr "System (manuell)"
+
+msgid "Temp"
+msgstr "Temperatur"
+
+msgid "Text color"
+msgstr "Textfarbe"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Drei Finger nach unten: öffnen; nach oben: verstecken. Pin hält das Fenster sichtbar. Ziehen Sie die untere Kante, um die Größe zu ändern; Doppelklicken, um die volle Höhe zu erhalten. Verwenden Sie die Bereichssteuerelemente, um das Terminal zu teilen."
+
+msgid "Time for a break."
+msgstr "Zeit für eine Pause."
+
+msgid "Time is up."
+msgstr "Die Zeit ist um."
+
+msgid "Time to focus."
+msgstr "Zeit, sich zu konzentrieren."
+
+msgid "Time unavailable"
+msgstr "Zeit nicht verfügbar"
+
+msgid "Time zone"
+msgstr "Zeitzone"
+
+msgid "Timer"
+msgstr "Timer"
+
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
+
+msgid "Underline"
+msgstr "Unterstreichen"
+
+msgid "Upload"
+msgstr "Hochladen"
+
+msgid "Vertical padding"
+msgstr "Vertikale Polsterung"
+
+msgid "Waiting for network data"
+msgstr "Warten auf Netzwerkdaten"
+
+msgid "Weather"
+msgstr "Wetter"
+
+msgid "Widget preferences…"
+msgstr "Widget-Einstellungen…"
+
+msgid "Widget strip"
+msgstr "Widget-Leiste"
+
+msgid "Widget time zone (IANA)"
+msgstr "Widget-Zeitzone (IANA)"
+
+msgid "Widgets"
+msgstr "Widgets"
+
+msgid "Window and shortcuts"
+msgstr "Fenster und Verknüpfungen"
+
+msgid "World clock"
+msgstr "Weltuhr"

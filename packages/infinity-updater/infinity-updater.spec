@@ -4,6 +4,7 @@ Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS update indicator and package updater
 License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
+BuildRequires:  gettext
 Source0:        infinity-updater-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       python3-gobject
@@ -20,6 +21,7 @@ Requires:       gnupg2
 Requires:       infinityos-repos >= 1.0.0
 Requires:       infinityos-beta-repository-policy
 Requires:       infinityos-shell-extensions >= 1.0.0
+Requires:       infinityos-message-catalogs = 1
 Requires:       infinity-setup >= 1.0.1
 Requires:       infinityos-flatpak-ref-update
 Requires:       infinityos-droidloom-update
@@ -41,6 +43,14 @@ Infinity OS styled update window from the GNOME top panel.
 
 %install
 cp -a usr %{buildroot}/
+for catalog in po/*/*.po; do
+    domain=$(basename "$(dirname "$catalog")")
+    lang=$(basename "$catalog" .po)
+    dir="%{buildroot}%{_datadir}/locale/$lang/LC_MESSAGES"
+    mkdir -p "$dir"
+    msgfmt --check-format "$catalog" -o "$dir/$domain.mo"
+done
+%find_lang infinity-updater
 mkdir -p %{buildroot}/usr/lib/systemd/user/graphical-session.target.wants
 ln -s ../infinity-nvidia-notice.timer %{buildroot}/usr/lib/systemd/user/graphical-session.target.wants/
 python3 -m py_compile %{buildroot}/usr/libexec/infinityos-upgrade-release %{buildroot}/usr/libexec/infinityos-offline-update %{buildroot}/usr/libexec/infinityos-backups-manage
@@ -72,7 +82,7 @@ if ls /boot/initramfs-*.img >/dev/null 2>&1; then
     /usr/libexec/infinityos-trim-efi
 fi
 
-%files
+%files -f infinity-updater.lang
 /usr/lib/kernel/install.d/96-infinityos-esp.install
 /usr/share/plymouth/themes/infinityos/infinityos.script
 /usr/share/plymouth/themes/infinityos/boot-*.png
@@ -96,7 +106,6 @@ fi
 /usr/libexec/__pycache__/infinityos-offline-update*.pyc
 /usr/libexec/__pycache__/infinityos-backups-manage*.pyc
 /usr/share/infinityos/updater/
-/usr/share/infinityos/panel_backdrop.py
 /usr/share/dbus-1/services/org.infinityos.Updater.service
 /usr/share/applications/org.infinityos.Updater.desktop
 /usr/share/icons/hicolor/512x512/apps/org.infinityos.Updater.png

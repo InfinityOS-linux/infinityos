@@ -5,8 +5,32 @@
   <action id="org.infinityos.tv-modes.enter">
     <description>Enter an enabled Infinity OS TV mode</description>
     <description xml:lang="pl">Przejdź do włączonego trybu TV w Infinity OS</description>
+    <description xml:lang="de">Einen aktivierten Infinity OS TV-Modus aufrufen</description>
+    <description xml:lang="fr">Entrez dans un mode TV Infinity OS activé</description>
+    <description xml:lang="es">Ingresa a un modo de TV con Infinity OS habilitado</description>
+    <description xml:lang="it">Accedere a una modalità TV Infinity OS abilitata</description>
+    <description xml:lang="pt">Entre em um modo de TV Infinity OS habilitado</description>
+    <description xml:lang="nl">Een Infinity OS TV-modus inschakelen</description>
+    <description xml:lang="cs">Vstupte do režimu televizoru s povoleným systémem Infinity OS</description>
+    <description xml:lang="uk">Ввести режим телевізора Infinity OS</description>
+    <description xml:lang="sv">Ange ett aktiverat Infinity OS TV-läge</description>
+    <description xml:lang="tr">Etkinleştirilmiş Infinity OS TV moduna gir</description>
+    <description xml:lang="ja">Infinity OS TV モードを有効にします</description>
+    <description xml:lang="pt_BR">Entre em um modo de TV Infinity OS habilitado</description>
     <message>Switch to your Infinity OS TV mode</message>
     <message xml:lang="pl">Przejdź do swojego trybu TV w Infinity OS</message>
+    <message xml:lang="de">Wechseln Sie in den Infinity OS TV-Modus</message>
+    <message xml:lang="fr">Passez au mode TV de votre Infinity OS</message>
+    <message xml:lang="es">Cambie al modo de TV de Infinity OS</message>
+    <message xml:lang="it">Passa alla modalità TV Infinity OS</message>
+    <message xml:lang="pt">Mude para o modo TV do Infinity OS</message>
+    <message xml:lang="nl">Schakel over naar de Infinity OS TV-modus</message>
+    <message xml:lang="cs">Přepněte do režimu televizoru Infinity OS</message>
+    <message xml:lang="uk">Перемкнути в режим телевізора з операційною системою Infinity</message>
+    <message xml:lang="sv">Växla till Infinity OS TV-läge</message>
+    <message xml:lang="tr">Infinity OS TV moduna geçin</message>
+    <message xml:lang="ja">Infinity OS TVモードに切り替え</message>
+    <message xml:lang="pt_BR">Mude para o modo TV do Infinity OS</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

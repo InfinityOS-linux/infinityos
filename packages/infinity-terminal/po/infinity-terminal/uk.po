@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · прихований"
+
+msgid "12-hour time"
+msgstr "12- годинний час"
+
+msgid "Add monitor"
+msgstr "Додати монітор"
+
+msgid "Add widget"
+msgstr "Додати віджет"
+
+msgid "Add widgets…"
+msgstr "Додати віджети…"
+
+msgid "All interfaces"
+msgstr "Всі інтерфейси"
+
+msgid "Appearance"
+msgstr "Вигляд"
+
+msgid "Apply"
+msgstr "Застосувати"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Застосувати зміни без закриття сеансів термінала."
+
+msgid "Background"
+msgstr "Тло"
+
+msgid "Background opacity"
+msgstr "Непрозорість тла"
+
+msgid "Bar"
+msgstr "Бар"
+
+msgid "Battery"
+msgstr "Акумулятор"
+
+msgid "Blinking cursor"
+msgstr "Мігаючий курсор"
+
+msgid "Block"
+msgstr "Блок"
+
+msgid "Break"
+msgstr "Перерва"
+
+msgid "CPU TDP (W), manual"
+msgstr "Потреба в енергії процесора (Вт), ручне"
+
+msgid "Change sensor / device"
+msgstr "Змінити датчик / пристрій"
+
+msgid "Charging"
+msgstr "Заряджання"
+
+msgid "Choose a location in Weather"
+msgstr "Виберіть розташування у Погоді"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Клацніть на плитці для керування. Перетягніть, щоб пересунути. Клацніть правою кнопкою миші або скористайтеся комбінацією клавіш Shift+F10, щоб керувати смужкою."
+
+msgid "Clock"
+msgstr "Частота"
+
+msgid "Completed"
+msgstr "Завершено"
+
+msgid "Copy on selection"
+msgstr "Копіювати на вибране"
+
+msgid "Could not apply settings: "
+msgstr "Не вдалося застосувати параметри: "
+
+msgid "Could not read saved settings."
+msgstr "Не вдалося прочитати збережені параметри."
+
+msgid "Cursor shape"
+msgstr "Форма курсора"
+
+msgid "Custom colors"
+msgstr "Нетипові кольори"
+
+msgid "Custom time zone…"
+msgstr "Нетиповий часовий пояс…"
+
+msgid "Disk Used"
+msgstr "Використано місця"
+
+msgid "Disks"
+msgstr "Диски"
+
+msgid "Download"
+msgstr "Завантажити"
+
+msgid "Duration"
+msgstr "Тривалість"
+
+msgid "Fan"
+msgstr "Вентилятор"
+
+msgid "Feels like"
+msgstr "Почуваюся як"
+
+msgid "Finished"
+msgstr "Завершено"
+
+msgid "Focus"
+msgstr "Зосередження"
+
+msgid "Focus duration"
+msgstr "Тривалість фокусування"
+
+msgid "Font"
+msgstr "Шрифт"
+
+msgid "Font size"
+msgstr "Розмір шрифту"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "З специфікації процесора. 0 = невідомо. Не живий споживання енергії або обмеження потужності."
+
+msgid "Fully charged"
+msgstr "Повністю заряджений"
+
+msgid "GNOME Weather not installed"
+msgstr "Погодні умови GNOME не встановлені"
+
+msgid "Gestures and controls"
+msgstr "Жести і керування"
+
+msgid "Graph history (seconds)"
+msgstr "Історія графіка (секунди)"
+
+msgid "Hardware monitors"
+msgstr "Монітори обладнання"
+
+msgid "Hide unavailable sensors"
+msgstr "Сховати недоступні датчики"
+
+msgid "Horizontal padding"
+msgstr "Горизонтальне заповнення"
+
+msgid "Interface"
+msgstr "Інтерфейс"
+
+msgid "Lap"
+msgstr "Коло"
+
+msgid "Loading…"
+msgstr "Завантаження…"
+
+msgid "Long break"
+msgstr "Довгий перерва"
+
+msgid "Move"
+msgstr "Пересунути"
+
+msgid "Move left"
+msgstr "Пересунути ліворуч"
+
+msgid "Move right"
+msgstr "Пересунути праворуч"
+
+msgid "Network"
+msgstr "Мережа"
+
+msgid "Network settings"
+msgstr "Параметри мережі"
+
+msgid "No battery"
+msgstr "Немає батареї"
+
+msgid "No data"
+msgstr "Немає даних"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Вимкнено: слідувати системній темі світло/ темно."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Вимкнено: основний монітор. Ввімкнено: монітор, на якому знаходиться вказівник."
+
+msgid "Open Clocks"
+msgstr "Відкрити годинник"
+
+msgid "Open System Monitor"
+msgstr "Відкрити монітор системи"
+
+msgid "Open Weather"
+msgstr "Відкрити Погоду"
+
+msgid "Open on current monitor"
+msgstr "Відкрити на поточному екрані"
+
+msgid "Pause"
+msgstr "Призупинити"
+
+msgid "Power"
+msgstr "Потужність"
+
+msgid "Power Limit"
+msgstr "Ліміт потужності"
+
+msgid "Power settings"
+msgstr "Енергетичні параметри"
+
+msgid "Record lap"
+msgstr "Записати коло"
+
+msgid "Remove"
+msgstr "Вилучити"
+
+msgid "Reset session"
+msgstr "Скинути сеанс"
+
+msgid "Reset stopwatch"
+msgstr "Скинути хронометр"
+
+msgid "Reset timer"
+msgstr "Скинути таймер"
+
+msgid "Resize InfinityTerminal"
+msgstr "Змінити розмір InfinityTerminal"
+
+msgid "Restart this phase"
+msgstr "Перезапустити цю фазу"
+
+msgid "Restore appearance"
+msgstr "Відновити вигляд"
+
+msgid "Restore default layout"
+msgstr "Відновити типове розташування"
+
+msgid "Resume"
+msgstr "Відновити"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Врятована. Перезавантажити термінал для застосування."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Інтервал оновлення датчика (секунди)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Температура датчика у градусах Фаренгейта"
+
+msgid "Set CPU TDP…"
+msgstr "Встановити TDP процесора…"
+
+msgid "Set location"
+msgstr "Встановити адресу"
+
+msgid "Settings"
+msgstr "Параметри"
+
+msgid "Settings applied."
+msgstr "Параметри застосовано."
+
+msgid "Show graphs"
+msgstr "Показати графіки"
+
+msgid "Show graphs and progress bars"
+msgstr "Показувати графіки та смужки поступу"
+
+msgid "Show or hide terminal"
+msgstr "Показати або сховати термінал"
+
+msgid "Show seconds"
+msgstr "Показувати секунди"
+
+msgid "Show widget strip"
+msgstr "Показати смужку віджетів"
+
+msgid "Skip to break"
+msgstr "Перейти до перерви"
+
+msgid "Skip to focus"
+msgstr "Перейти до фокусу"
+
+msgid "Start"
+msgstr "Запустити"
+
+msgid "Stopwatch"
+msgstr "Секундомір"
+
+msgid "System"
+msgstr "Система"
+
+msgid "System (manual)"
+msgstr "Система (вручну)"
+
+msgid "Temp"
+msgstr "Температура"
+
+msgid "Text color"
+msgstr "Колір тексту"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Три пальці вниз: відкрити; вгору: сховати. Прикріплює вікно до видимого місця. Перетягніть нижній край, щоб змінити розмір; двічі клацніть на ньому, щоб змінити його на повний розмір. Скористайтеся елементами керування панелі, щоб розділити термінал."
+
+msgid "Time for a break."
+msgstr "Пора на перерву."
+
+msgid "Time is up."
+msgstr "Время закончилось."
+
+msgid "Time to focus."
+msgstr "Час зосередитися."
+
+msgid "Time unavailable"
+msgstr "Час недоступний"
+
+msgid "Time zone"
+msgstr "Часовий пояс"
+
+msgid "Timer"
+msgstr "таймер"
+
+msgid "Unavailable"
+msgstr "Недоступне"
+
+msgid "Underline"
+msgstr "Підкреслений"
+
+msgid "Upload"
+msgstr "Вивантаження"
+
+msgid "Vertical padding"
+msgstr "Вертикальна заповнювальна смуга"
+
+msgid "Waiting for network data"
+msgstr "Очікування на мережеві дані"
+
+msgid "Weather"
+msgstr "Погода"
+
+msgid "Widget preferences…"
+msgstr "Параметри віджетів…"
+
+msgid "Widget strip"
+msgstr "Панель віджетів"
+
+msgid "Widget time zone (IANA)"
+msgstr "Часовий пояс віджета (IANA)"
+
+msgid "Widgets"
+msgstr "Віджети"
+
+msgid "Window and shortcuts"
+msgstr "Вікно і скорочення"
+
+msgid "World clock"
+msgstr "Всесвітній годинник"

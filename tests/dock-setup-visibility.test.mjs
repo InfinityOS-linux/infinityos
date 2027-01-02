@@ -6,30 +6,21 @@ const source = readFileSync(new URL('../root/usr/share/gnome-shell/extensions/da
 const launcherMethod = source.slice(source.indexOf('  _launcherOpen() {'), source.indexOf('\n\n  _installerOpen() {'));
 const installerMethod = source.slice(source.indexOf('  _installerOpen() {'), source.indexOf('\n\n  _track(window) {'));
 const checkMethod = source.slice(source.indexOf('  _checkHide() {'), source.lastIndexOf('\n};'));
-const launcherOpen = new Function('Shell', 'LAUNCHER_APP_IDS', 'global', `return ({${launcherMethod}})._launcherOpen`)({
-  WindowTracker: {get_default: () => ({get_window_app: () => ({get_id: () => 'org.infinityos.Setup.desktop'})})},
-}, new Set(['org.infinityos.Setup.desktop']), {
-  get_window_actors: () => [{visible: true, get_meta_window: () => ({
-    minimized: false,
-    showing_on_its_workspace: () => true,
-    get_gtk_application_id: () => 'org.infinityos.Setup',
-  })}],
-});
 const checkHide = new Function(`return ({${checkMethod}})._checkHide`)();
 
-test('InfinityApps is detected in a Live session and hides the dock until close', () => {
-  assert.equal(launcherOpen(), true);
-  let redraws = 0;
-  const dock = {visible: true, _beginAnimation: () => { redraws++; }};
-  const autohider = {_installerOpen: () => false, _launcherOpen: () => true, dock};
-  checkHide.call(autohider);
-  assert.equal(dock.visible, false);
-  autohider._launcherOpen = () => false;
-  autohider._enabled = false;
-  autohider.show = () => {};
-  checkHide.call(autohider);
-  assert.equal(dock.visible, true);
-  assert.equal(redraws, 1);
+test('InfinityApps and InfinityConfig never force the dock off', () => {
+  for (const id of ['org.infinityos.Setup', 'org.infinityos.Config']) {
+    const actor = {visible: true, get_meta_window: () => ({
+      showing_on_its_workspace: () => true, get_gtk_application_id: () => id, get_wm_class: () => id,
+    })};
+    const open = new Function('Shell', 'global', source.slice(source.indexOf('const LAUNCHER_APP_IDS'), source.indexOf('const IS_LIVE_SESSION')) +
+      `return ({${launcherMethod}})._launcherOpen`)({
+      WindowTracker: {get_default: () => ({get_window_app: () => ({get_id: () => id + '.desktop'})})},
+    }, {get_window_actors: () => [actor]});
+    const dock = {visible: true};
+    checkHide.call({_installerOpen: () => false, _launcherOpen: open, dock});
+    assert.equal(dock.visible, true);
+  }
 });
 
 test('returning to the Live desktop redraws the dock even while the installer actor remains', () => {

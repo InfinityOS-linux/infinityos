@@ -1,3 +1,4 @@
+import {dgettextFor} from './gettext.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -147,7 +148,7 @@ function createHarness({mode = 'unlock-dialog', lang = 'en_US.UTF-8', state = nu
         get_user_cache_dir: () => '/tmp/cache',
         build_filenamev: parts => parts.join('/'),
         mkdir_with_parents() {},
-        get_language_names: () => [lang],
+        dgettext: dgettextFor(lang),
         getenv: () => null,
         file_test: p => p.endsWith('state.json') ? stateFileExists : false,
         file_get_contents: () => currentState

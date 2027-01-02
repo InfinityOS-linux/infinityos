@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=Infinity OS Global Menu Setup
+Name[de]=Infinity OS – Globales Menü einrichten
+Name[fr]=Configuration du menu global Infinity OS
+Name[es]=Configuración del menú global de Infinity OS
+Name[it]=Impostazione del menu globale Infinity OS
+Name[pt]=Configuração do menu global do Infinity OS
+Name[nl]=Algemeen menu van Infinity OS instellen
+Name[cs]=Nastavení globální nabídky Infinity OS
+Name[uk]=Налаштування загального меню Infinity OS
+Name[sv]=Konfigurera den globala menyn i Infinity OS
+Name[tr]=Infinity OS Küresel Menü Yapılandırması
+Name[ja]=Infinity OS グローバルメニュー設定
+Name[pl]=Konfiguracja menu globalnego Infinity OS
+Name[pt_BR]=Configuração do menu global do Infinity OS
 Exec=/usr/libexec/infinityos-enable-global-menu
 OnlyShowIn=GNOME;
 NotShowIn=GNOME-Greeter;

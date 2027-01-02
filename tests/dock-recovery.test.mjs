@@ -51,6 +51,30 @@ test('healthy idle and intentionally empty docks do no work, including filtered 
   assert.deepEqual(calls, []);
 });
 
+test('stacked icons recover on both dock orientations, without treating a slide as a failure', () => {
+  for (const vertical of [false, true]) {
+    const {check, state, calls} = fixture();
+    state.isVertical = () => vertical;
+    const axis = vertical ? 'y' : 'x';
+    const icons = state.animator._renderers = [
+      {visible: true, x: 0, y: 0}, {visible: true, x: 0, y: 0},
+      {visible: false, x: 50, y: 50},
+    ];
+    icons[1][axis] = 60;
+    check();
+    assert.deepEqual(calls, []);
+    icons[1][axis] = 0;
+    check();
+    assert.deepEqual(calls, ['queue', 'animate']);
+    icons[1][axis] = 60;
+    check();
+    assert.equal(state._repairAttempts, 0);
+    icons[1].visible = false;
+    check();
+    assert.deepEqual(calls, ['queue', 'animate']);
+  }
+});
+
 test('same-length launcher replacement, missing paint, failed frame and lost favorites self-heal', () => {
   for (const reason of ['swap', 'missing', 'texture', 'detached', 'failed', 'empty', 'transparent']) {
     const {check, calls, favorites, items, state} = fixture();
@@ -112,6 +136,12 @@ test('a failed animation pauses only its own timer, discards the scan and can re
   state.animator.animate = () => { if (!frames++) throw Error('stale actor'); };
   state._animationSeq = timer.runLoop(() => animate.call(state), 10);
   state._beginAnimation = () => timer.runLoop(state._animationSeq);
+  state.autohider._setupHidden = true;
+  state.visible = false;
+  timer.onUpdate();
+  assert.equal(frames, 0);
+  state.autohider._setupHidden = false;
+  state.visible = true;
   timer.onUpdate();
   timer.onUpdate();
   assert.equal(frames, 1);

@@ -74,6 +74,13 @@ DRIVERS = {
     "xpadneo": ("atar-axis/xpadneo", "e8f103a77f777c2c54536dd947969cf228699c13",
                 "3e37e6d774ad6bd0e0f49d0854e30b715851b845520155cbaa428ca90d4780ac", "hid-xpadneo", "v0.10.5"),
 }
+DKMS_CERT = "/var/lib/dkms/mok.pub"
+CONTROLLER_MOK = (
+    "Secure Boot blocked the Xbox driver. If you trust this DKMS key, run the following command "
+    "in Terminal and set a one-time password.\n"
+    "sudo mokutil --import /var/lib/dkms/mok.pub\n"
+    "Restart, choose Enroll MOK, confirm with that password, then restart and retry in InfinityApps."
+)
 XONE_FIRMWARES = {
     "02e6": ("https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2017/03/2ea9591b-f751-442c-80ce-8f4692cdc67b_6b555a3a288153cf04aec6e03cba360afe2fce34.cab",
              "FW_ACC_00U.bin", "080ce4091e53a4ef3e5fe29939f51fd91f46d6a88be6d67eb6e99a5723b3a223"),
@@ -277,7 +284,9 @@ def _rpm_package_name(app):
 
 
 def removable(app, home=None, known_installed=None):
-    """Allow removal of installed applications across all managed package types."""
+    """Allow removal of installed applications except protected desktop tools."""
+    if app.source in {"org.chromium.Chromium", "com.github.tchx84.Flatseal", "chromium", "flatseal"}:
+        return False
     if app.kind in (
         "flatpak", "dnf", "github-rpm", "winboat-rpm", "discord-rpm",
         "github-appimage", "antigravity", "epic-native", "streaming",
@@ -446,8 +455,14 @@ def installed(app, home=None, flatpak_ids=None, rpm_names=None, model_names=None
         if not cli.is_file() or not os.access(cli, os.X_OK):
             return False
     if app.kind == "driver":
-        return _driver_module_installed(app.source, DRIVERS[app.source][4]) and (
-            app.source != "xone" or _xone_firmware_valid())
+        if not _driver_module_installed(app.source, DRIVERS[app.source][4]):
+            return False
+        if app.source == "xone" and (not _xone_firmware_valid() or
+                                    not Path("/etc/modprobe.d/xone-blacklist.conf").is_file()):
+            return False
+        # DKMS reports "installed" even when Secure Boot rejected the module.
+        module = "xone_dongle" if app.source == "xone" else "hid_xpadneo"
+        return Path("/sys/module", module).is_dir() or not _needs_controller_key(module)
     package = _rpm_package_name(app)
     if app.kind == "gsconnect":
         from launcher_phone import enabled
@@ -699,8 +714,11 @@ def _driver_module_installed(driver, version=None):
     if not shutil.which("dkms"):
         return False
     module = DRIVERS[driver][3]
-    result = subprocess.run(["dkms", "status", module], stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, text=True, check=False, timeout=15)
+    try:
+        result = subprocess.run(["dkms", "status", module], stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True, check=False, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
     if result.returncode:
         return False
     return any(line.startswith(f"{module}/{version}," if version else f"{module}/") and
@@ -769,11 +787,41 @@ def _install_xone_firmware(directory, firmware_dir=Path("/lib/firmware")):
         legacy.unlink()
 
 
+def _needs_controller_key(module):
+    """Offer enrollment only for a module signed with this machine's default DKMS certificate."""
+    def query(*args):
+        return subprocess.run(args, capture_output=True, text=True, timeout=5,
+                              env={**os.environ, "LC_ALL": "C"})
+
+    try:
+        if not Path(DKMS_CERT).is_file() or "SecureBoot enabled" not in query("mokutil", "--sb-state").stdout:
+            return False
+        key = query("modinfo", "-F", "sig_key", module).stdout.strip().replace(":", "")
+        serial = query("openssl", "x509", "-inform", "DER", "-in", DKMS_CERT,
+                       "-noout", "-serial").stdout.strip().removeprefix("serial=")
+        if not key or not serial or int(key, 16) != int(serial, 16):
+            return False
+        result = query("mokutil", "--test-key", DKMS_CERT)
+        # mokutil can return 0 for both results on Fedora.
+        return f"{DKMS_CERT} is not enrolled" in (result.stdout + result.stderr)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def _load_controller_module(module):
+    try:
+        _run(["modprobe", module])
+    except RuntimeError as error:
+        if _needs_controller_key(module):
+            raise RuntimeError(CONTROLLER_MOK) from error
+        raise
+
+
 def _activate_xone(usb=Path("/sys/bus/usb")):
     # A connected adapter may already be claimed by the mt76 Wi-Fi driver.
     # Rebind only Microsoft adapters supported by this version of xone.
-    _run(["modprobe", "xone_gip_gamepad"])
-    _run(["modprobe", "xone_dongle"])
+    _load_controller_module("xone_gip_gamepad")
+    _load_controller_module("xone_dongle")
     drivers = usb / "drivers"
     for interface in (usb / "devices").glob("*:*"):
         try:
@@ -804,7 +852,7 @@ def _activate_xone(usb=Path("/sys/bus/usb")):
 
 def _old_xone_versions():
     result = subprocess.run(["dkms", "status", "xone"], stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, text=True, check=False)
+                            stderr=subprocess.DEVNULL, text=True, check=False, timeout=15)
     return sorted({match.group(1) for line in result.stdout.splitlines()
                    if (match := re.match(r"^xone/([^,: ]+)", line))})
 
@@ -814,23 +862,28 @@ def _install_driver_as_root(driver):
         raise PermissionError("Controller driver installation requires root and a known driver.")
     kernel = os.uname().release
     build_dir = Path(f"/lib/modules/{kernel}/build")
-    prerequisites = ["dkms", "gcc", "make", "kernel-headers"]
-    if not build_dir.is_dir():
-        prerequisites.append(f"kernel-devel-{kernel}")
-    if driver == "xone":
+    version = DRIVERS[driver][4]
+    built = _driver_module_installed(driver, version)
+    need_firmware = driver == "xone" and not _xone_firmware_valid()
+    prerequisites = []
+    if not built:
+        prerequisites.extend(("dkms", "gcc", "make", "kernel-headers", "mokutil", "openssl"))
+        if not build_dir.is_dir():
+            prerequisites.append(f"kernel-devel-{kernel}")
+        if driver == "xpadneo":
+            prerequisites.append("bluez")
+    if need_firmware and not shutil.which("bsdtar"):
         prerequisites.append("bsdtar")
-    else:
-        prerequisites.extend(("bluez", "bluez-tools"))
-    _run(["dnf", "-y", "install", *prerequisites])
-    if not build_dir.is_dir():
+    if prerequisites:
+        _run(["dnf", "-y", "install", *prerequisites])
+    if not built and not build_dir.is_dir():
         raise RuntimeError(f"Kernel headers for {kernel} are missing. Update packages, reboot, then retry.")
     with tempfile.TemporaryDirectory(prefix="infinity-controller-") as directory:
-        if driver == "xone":
+        if need_firmware:
             _install_xone_firmware(directory)
-        if not _driver_module_installed(driver, DRIVERS[driver][4]):
-            source = _verified_driver_source(driver, directory)
+        if not built:
             if driver == "xone":
-                version = DRIVERS[driver][4]
+                source = _verified_driver_source(driver, directory)
                 for old_version in _old_xone_versions():
                     _run(["dkms", "remove", "-m", "xone", "-v", old_version, "--all"])
                     old_source = Path("/usr/src") / f"xone-{old_version}"
@@ -849,14 +902,23 @@ def _install_driver_as_root(driver):
                         config.write('MAKE[0]="make V=1 LLVM=1 -C ${kernel_source_dir} '
                                      'M=${dkms_tree}/${PACKAGE_NAME}/${PACKAGE_VERSION}/build"\n')
                 _run(["dkms", "install", "-m", "xone", "-v", version])
-                blacklist = Path("/etc/modprobe.d/xone-blacklist.conf")
-                shutil.copyfile(destination / "install/modprobe.conf", blacklist)
             else:
-                _run(["bash", str(source / "install.sh")])
+                # The upstream installer repeats dkms add and fails on a retry
+                # after a partial build. Resume an already registered version.
+                if (Path("/var/lib/dkms/hid-xpadneo") / version / "source").is_dir():
+                    _run(["dkms", "install", "-m", "hid-xpadneo", "-v", version])
+                else:
+                    source = _verified_driver_source(driver, directory)
+                    _run(["bash", str(source / "install.sh")])
     _run(["depmod", "-a"])
     if driver == "xone":
         _activate_xone()
+        # Keep the fallback drivers available until xone actually works.
+        blacklist = Path("/etc/modprobe.d/xone-blacklist.conf")
+        if not blacklist.exists():
+            shutil.copyfile(Path("/usr/src") / f"xone-{version}/install/modprobe.conf", blacklist)
     else:
+        _load_controller_module("hid_xpadneo")
         _run(["systemctl", "enable", "--now", "bluetooth.service"])
 
 
@@ -1196,8 +1258,14 @@ def install(app, home=None, *, defer_system_dependencies=False):
     elif app.kind == "driver":
         if app.source not in DRIVERS:
             raise ValueError(f"Unknown controller driver: {app.source}")
-        _run(["pkexec", "/usr/bin/python3", str(Path(__file__).resolve()),
-              "--install-driver", app.source])
+        try:
+            _run(["pkexec", "/usr/bin/python3", str(Path(__file__).resolve()),
+                  "--install-driver", app.source])
+        except RuntimeError as error:
+            # Drop progress lines before looking up the localized instructions.
+            if str(error).endswith(CONTROLLER_MOK):
+                raise RuntimeError(CONTROLLER_MOK) from error
+            raise
     elif app.kind == "gsconnect":
         from launcher_phone import configure
         _run(["pkexec", "dnf", "-y", "install", app.source])
@@ -1525,6 +1593,10 @@ if __name__ == "__main__":
         if Path("/etc/modprobe.d/xone-blacklist.conf").is_file():
             _activate_xone()
     elif len(sys.argv) == 3 and sys.argv[1] == "--install-driver":
-        _install_driver_as_root(sys.argv[2])
+        try:
+            with progress_reporting(lambda line: print(line, flush=True)):
+                _install_driver_as_root(sys.argv[2])
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+            raise SystemExit(str(error)) from None
     else:
         raise SystemExit("Usage: launcher_backend.py --install-driver xone|xpadneo or --prepare-xone")

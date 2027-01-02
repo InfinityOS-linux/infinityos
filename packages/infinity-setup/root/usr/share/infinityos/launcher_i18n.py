@@ -1,9 +1,23 @@
 """Small, bundled InfinityApps catalog; English is the fallback language."""
 
+import json
 import locale
+import os
+from functools import lru_cache
+from pathlib import Path
 
 
 POLISH = {
+    "Secure Boot blocked the Xbox driver. If you trust this DKMS key, run the following command in Terminal and set a one-time password.\n"
+    "sudo mokutil --import /var/lib/dkms/mok.pub\n"
+    "Restart, choose Enroll MOK, confirm with that password, then restart and retry in InfinityApps.":
+        "Secure Boot zablokował sterownik Xbox. Jeśli ufasz temu kluczowi DKMS, uruchom poniższe polecenie w terminalu i ustaw jednorazowe hasło.\n"
+        "sudo mokutil --import /var/lib/dkms/mok.pub\n"
+        "Uruchom komputer ponownie, wybierz Enroll MOK i potwierdź hasłem. Następnie uruchom komputer ponownie i spróbuj jeszcze raz w InfinityApps.",
+    "Starting Steam": "Uruchamianie Steam",
+    "Steam may be downloading updates.\nThis can take a few minutes.":
+        "Steam może pobierać aktualizacje.\nMoże to potrwać kilka minut.",
+    "TV Mode": "Tryb TV",
     "Local Models": "Modele lokalne",
     "Could not open InfinityConfig.": "Nie udało się otworzyć InfinityConfig.",
     "Download and manage models in InfinityConfig.": "Pobieraj modele i zarządzaj nimi w InfinityConfig.",
@@ -429,6 +443,41 @@ POLISH = {
 }
 
 
+LANGUAGES = frozenset("pl de fr es it pt nl cs uk sv tr ja".split())
+CATALOGS = Path(__file__).with_name("setup-locales")
+
+
+def language(languages=None):
+    """Select the first supported message language, respecting an explicit English fallback."""
+    if languages is None:
+        preference = os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+        languages = (preference or os.environ.get("LANG") or locale.getlocale()[0] or "C").split(":")
+    for value in languages:
+        code = value.split(".")[0].split("@")[0].replace("-", "_").lower()
+        base = code.split("_")[0]
+        if base in {"en", "c", "posix"}:
+            break
+        if base in LANGUAGES:
+            return "pt_BR" if code == "pt_br" else base
+    return "en"
+
+
+@lru_cache(maxsize=16)
+def _load(directory, code):
+    try:
+        return json.loads((directory / (code + ".json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def messages(directory, polish, languages=None):
+    code = language(languages)
+    if code == "pl":
+        return polish
+    if code == "en":
+        return {}
+    return _load(directory, code)
+
+
 def tr(message):
-    language = (locale.getlocale()[0] or "").split("_")[0]
-    return POLISH.get(message, message) if language == "pl" else message
+    return messages(CATALOGS, POLISH).get(message, message)

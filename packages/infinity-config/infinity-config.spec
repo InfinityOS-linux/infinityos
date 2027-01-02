@@ -15,8 +15,9 @@ Requires:       gsettings-desktop-schemas
 Requires:       libinput-maccurves >= 1
 Requires:       gnome-extensions-app
 Requires:       gnome-control-center-maccurves >= 1
-Requires:       infinityos-launcher-surface >= 1
+Requires:       infinityos-launcher-surface >= 2
 Requires:       infinityos-loq-sleep-menu
+Requires:       infinityos-message-catalogs = 1
 Requires:       infinity-setup >= 1.0.0-%{release}
 Requires:       infinity-updater >= 1.1.0-%{release}
 Requires:       infinityos-shell-extensions
@@ -71,6 +72,7 @@ systemctl start --no-block infinityos-security-init.service >/dev/null 2>&1 || :
 gtk-update-icon-cache -f -q /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
+/usr/share/infinityos/config-locales/
 %config(noreplace) /etc/tlp.d/00-infinityos-profiles.conf
 /usr/libexec/infinityos-tlp-profiles
 /usr/lib/systemd/system/tlp-pd.service.d/50-infinityos-profiles.conf

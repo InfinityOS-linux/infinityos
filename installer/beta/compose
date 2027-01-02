@@ -9,6 +9,7 @@ trap 'rm -rf "$stage"' EXIT
 app=$stage/usr/libexec/infinityos-chroma
 mkdir -p "$app"
 install -m 644 "$src"/{ui.py,slides.py,welcome.py,music.py,account.py,profile_view.py,layout.py,storage.py,widgets.py,disk_view.py,globe.py,land.json,language.svg,disk.svg,review.svg,engine.py,locale_data.py,deploy,style.css} "$app/"
+install -Dm 644 -t "$app/locales" "$src"/locales/*.json
 install -m 644 "$src"/{install-os.desktop,install-os.svg,pad.py} "$app/"
 install -m 755 "$src"/{live-start,launch} "$app/"
 install -d "$app/avatars"

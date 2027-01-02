@@ -382,25 +382,27 @@ def sync_android_folder(home, enabled):
     folder = _gnome_settings("org.gnome.desktop.app-folders.folder", ANDROID_FOLDER_PATH)
     if folders is None or folder is None:
         return False
-    children = folders.get_strv("folder-children")
     apps = folder.get_strv("apps")
     categories = folder.get_strv("categories")
-    added = enabled and ANDROID_FOLDER not in children
+    added = False
     if enabled:
         launcher = desktop_path(home).name
         if launcher not in apps:
             folder.set_strv("apps", [*apps, launcher])
         if ANDROID_CATEGORY not in categories:
             folder.set_strv("categories", [*categories, ANDROID_CATEGORY])
-        if added:
+        # Do not replay a list cached before the launcher/category updates.
+        children = folders.get_strv("folder-children")
+        if ANDROID_FOLDER not in children:
             folder.set_string("name", ANDROID_FOLDER)
-            folders.set_strv("folder-children", [*children, ANDROID_FOLDER])
-    elif ANDROID_FOLDER in children:
+            added = folders.set_strv("folder-children", [*children, ANDROID_FOLDER])
+    elif ANDROID_FOLDER in folders.get_strv("folder-children"):
         apps = [entry for entry in apps if entry != desktop_path(home).name]
         categories = [entry for entry in categories if entry != ANDROID_CATEGORY]
         folder.set_strv("apps", apps)
         folder.set_strv("categories", categories)
         if not apps and not categories:
+            children = folders.get_strv("folder-children")
             folders.set_strv("folder-children", [entry for entry in children if entry != ANDROID_FOLDER])
     folders.sync()
     return added
@@ -1162,7 +1164,8 @@ def show_error(message):
         )
         scroller.set_child(label)
         box.append(scroller)
-        button = Gtk.Button(label="Close", halign=Gtk.Align.END)
+        from launcher_i18n import tr
+        button = Gtk.Button(label=tr("Close"), halign=Gtk.Align.END)
         button.connect("clicked", lambda *_: window.close())
         box.append(button)
         window.set_child(box)

@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · gizli"
+
+msgid "12-hour time"
+msgstr "12 saatlik zaman."
+
+msgid "Add monitor"
+msgstr "Monitor Ekle"
+
+msgid "Add widget"
+msgstr "Ekle"
+
+msgid "Add widgets…"
+msgstr "Ekle…"
+
+msgid "All interfaces"
+msgstr "Tüm arayüzler"
+
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgid "Apply"
+msgstr "Uygula"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Terminal oturumlarınızı kapamadan değişiklikleri uygula."
+
+msgid "Background"
+msgstr "Arka Plan"
+
+msgid "Background opacity"
+msgstr "Arka plan ışıksızlığı"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Battery"
+msgstr "Batarya"
+
+msgid "Blinking cursor"
+msgstr "Kızışan işaretçi"
+
+msgid "Block"
+msgstr "Blok"
+
+msgid "Break"
+msgstr "Mola"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP (W), manuel"
+
+msgid "Change sensor / device"
+msgstr "Sensör / aygıt değiştir"
+
+msgid "Charging"
+msgstr "Şarj oluyor"
+
+msgid "Choose a location in Weather"
+msgstr "Hava durumu için bir yer seçin"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Kontrol için bir taş üzerine tıklayın. Çevirmek için çekin. Sağ tıklayın veya Shift+F10'u kullanarak şeridi yönetin."
+
+msgid "Clock"
+msgstr "Saat hızı"
+
+msgid "Completed"
+msgstr "Bitti"
+
+msgid "Copy on selection"
+msgstr "Seçimde kopyala"
+
+msgid "Could not apply settings: "
+msgstr "Ayarları uygulamaya konulamadı: "
+
+msgid "Could not read saved settings."
+msgstr "Depolanan ayarları okunamadı."
+
+msgid "Cursor shape"
+msgstr "Kursör şekli"
+
+msgid "Custom colors"
+msgstr "Özel renkler"
+
+msgid "Custom time zone…"
+msgstr "Özel zaman dilimi…"
+
+msgid "Disk Used"
+msgstr "Kullanılan alan"
+
+msgid "Disks"
+msgstr "Diskler"
+
+msgid "Download"
+msgstr "İndir"
+
+msgid "Duration"
+msgstr "Süre"
+
+msgid "Fan"
+msgstr "Fan"
+
+msgid "Feels like"
+msgstr "Sanki..."
+
+msgid "Finished"
+msgstr "Bitti."
+
+msgid "Focus"
+msgstr "Odaklanma"
+
+msgid "Focus duration"
+msgstr "Odak süresi"
+
+msgid "Font"
+msgstr "Yazı Tipi"
+
+msgid "Font size"
+msgstr "Yazı tipi boyutu"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "CPU özelliğinden. 0 = bilinmiyor. Yaşayan güç tüketimi veya güç sınırı değil."
+
+msgid "Fully charged"
+msgstr "Şarj Oldu"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Hava Durumu yüklenmedi"
+
+msgid "Gestures and controls"
+msgstr "Jester ve kontroller"
+
+msgid "Graph history (seconds)"
+msgstr "Grafik geçmişi (saniyede)"
+
+msgid "Hardware monitors"
+msgstr "Donanım monitörleri"
+
+msgid "Hide unavailable sensors"
+msgstr "Ulaşılamayan sensörleri gizle"
+
+msgid "Horizontal padding"
+msgstr "Yatay doldurma"
+
+msgid "Interface"
+msgstr "Arayüz"
+
+msgid "Lap"
+msgstr "Tur"
+
+msgid "Loading…"
+msgstr "Yükleniyor…"
+
+msgid "Long break"
+msgstr "Uzun bir mola."
+
+msgid "Move"
+msgstr "Taşı"
+
+msgid "Move left"
+msgstr "Sola Taşı"
+
+msgid "Move right"
+msgstr "Sağa Taşı"
+
+msgid "Network"
+msgstr "Ağ"
+
+msgid "Network settings"
+msgstr "Ağ Ayarları"
+
+msgid "No battery"
+msgstr "Pil yok"
+
+msgid "No data"
+msgstr "Veri Yok"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Kapalı: sistemin açık/karanlık temasını izler."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Kapalı: ana monitör. On: göstergeyi içeren monitör."
+
+msgid "Open Clocks"
+msgstr "Saatleri Aç"
+
+msgid "Open System Monitor"
+msgstr "Sistem Monitörünü Aç"
+
+msgid "Open Weather"
+msgstr "Hava Durumu’nu aç"
+
+msgid "Open on current monitor"
+msgstr "Mevcut monitörde aç"
+
+msgid "Pause"
+msgstr "Duraklat"
+
+msgid "Power"
+msgstr "Güç"
+
+msgid "Power Limit"
+msgstr "Güç sınırı"
+
+msgid "Power settings"
+msgstr "Güç Ayarları"
+
+msgid "Record lap"
+msgstr "Tur kaydı"
+
+msgid "Remove"
+msgstr "Kaldır"
+
+msgid "Reset session"
+msgstr "Oturumu yeniden başlat"
+
+msgid "Reset stopwatch"
+msgstr "Stopwatch'ı yeniden başlat"
+
+msgid "Reset timer"
+msgstr "Saati geri al"
+
+msgid "Resize InfinityTerminal"
+msgstr "InfinityTerminal’i yeniden boyutlandır"
+
+msgid "Restart this phase"
+msgstr "Bu aşamayı yeniden başlat"
+
+msgid "Restore appearance"
+msgstr "Görünümü geri al"
+
+msgid "Restore default layout"
+msgstr "Öntanımlı düzeni geri getir"
+
+msgid "Resume"
+msgstr "Sürdür"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Kurtarıldı. Uygulamak için terminali yeniden açın."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Sensör yenileme aralığı (saniyede)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Farenheit'te sensör sıcaklıkları"
+
+msgid "Set CPU TDP…"
+msgstr "CPU TDP'yi ayarla…"
+
+msgid "Set location"
+msgstr "Konum ayarları"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Settings applied."
+msgstr "Ayarlamalar uygulandı."
+
+msgid "Show graphs"
+msgstr "Grafikleri göster"
+
+msgid "Show graphs and progress bars"
+msgstr "Grafikleri ve ilerleme çubuklarını göster"
+
+msgid "Show or hide terminal"
+msgstr "Terminali göster veya gizle"
+
+msgid "Show seconds"
+msgstr "Saniyeleri göster"
+
+msgid "Show widget strip"
+msgstr "Widget çubuğunu göster"
+
+msgid "Skip to break"
+msgstr "Kesmeye atla"
+
+msgid "Skip to focus"
+msgstr "Odak noktasına atla"
+
+msgid "Start"
+msgstr "Başlat"
+
+msgid "Stopwatch"
+msgstr "Kronometre"
+
+msgid "System"
+msgstr "Sistem"
+
+msgid "System (manual)"
+msgstr "Sistem (elle)"
+
+msgid "Temp"
+msgstr "Sıcaklık"
+
+msgid "Text color"
+msgstr "Metin rengi"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Üç parmak aşağı: açık, yukarı: gizli. Pin pencereyi görünür kılar. Boyut değiştirmek için alt kenarı çekin; tam yükseklik için iki kez tıklayın. Terminali bölmek için panel kontrollerini kullanın."
+
+msgid "Time for a break."
+msgstr "Ara verme zamanı."
+
+msgid "Time is up."
+msgstr "Zaman doldu."
+
+msgid "Time to focus."
+msgstr "Dikkat et."
+
+msgid "Time unavailable"
+msgstr "Zaman mevcut değil"
+
+msgid "Time zone"
+msgstr "Saat Dilimi"
+
+msgid "Timer"
+msgstr "zamanlayıcı"
+
+msgid "Unavailable"
+msgstr "Kullanılabilir değil"
+
+msgid "Underline"
+msgstr "Altı çizili"
+
+msgid "Upload"
+msgstr "Yükleme"
+
+msgid "Vertical padding"
+msgstr "Dikey doldurma"
+
+msgid "Waiting for network data"
+msgstr "Ağ verileri bekleniyor"
+
+msgid "Weather"
+msgstr "Hava Durumu"
+
+msgid "Widget preferences…"
+msgstr "Widget tercihleri…"
+
+msgid "Widget strip"
+msgstr "Araç çubuğu"
+
+msgid "Widget time zone (IANA)"
+msgstr "Widget zaman dilimi (IANA)"
+
+msgid "Widgets"
+msgstr "Widget'ler"
+
+msgid "Window and shortcuts"
+msgstr "Pencere ve Kısayolları"
+
+msgid "World clock"
+msgstr "Dünya Saati"

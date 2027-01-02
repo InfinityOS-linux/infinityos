@@ -5,16 +5,15 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Stopwatch, Countdown, networkCounters, networkRate} from './monitor-model.mjs';
 
-const pl = GLib.get_language_names()[0].startsWith('pl');
-const tr = (en, polish) => pl ? polish : en;
+const tr = text => GLib.dgettext('infinity-terminal', text);
 export const widgetChoices = [
-    {id: 'widget:stopwatch', label: tr('Stopwatch', 'Stoper'), icon: 'preferences-system-time-symbolic'},
-    {id: 'widget:timer', label: tr('Timer', 'Minutnik'), icon: 'alarm-symbolic'},
+    {id: 'widget:stopwatch', label: tr('Stopwatch'), icon: 'preferences-system-time-symbolic'},
+    {id: 'widget:timer', label: tr('Timer'), icon: 'alarm-symbolic'},
     {id: 'widget:pomodoro', label: 'Pomodoro', icon: 'appointment-soon-symbolic'},
-    {id: 'widget:network', label: tr('Network', 'Sieć'), icon: 'network-transmit-receive-symbolic'},
-    {id: 'widget:battery', label: tr('Battery', 'Bateria'), icon: 'battery-symbolic'},
-    {id: 'widget:clock', label: tr('World clock', 'Zegar strefowy'), icon: 'preferences-system-time-symbolic'},
-    {id: 'widget:weather', label: tr('Weather', 'Pogoda'), icon: 'weather-few-clouds-symbolic'},
+    {id: 'widget:network', label: tr('Network'), icon: 'network-transmit-receive-symbolic'},
+    {id: 'widget:battery', label: tr('Battery'), icon: 'battery-symbolic'},
+    {id: 'widget:clock', label: tr('World clock'), icon: 'preferences-system-time-symbolic'},
+    {id: 'widget:weather', label: tr('Weather'), icon: 'weather-few-clouds-symbolic'},
 ];
 
 // Shell's addSettingsAction retains menu items after removeAll. These popups
@@ -47,19 +46,19 @@ export class MonitorWidgets {
         if (id === 'widget:stopwatch') {
             const running = this.stopwatch.running;
             return {...choice, text: this.stopwatch.text,
-                detail: this.stopwatch.count ? tr('Lap', 'Okrążenie') + ' ' + this.stopwatch.count : choice.label,
+                detail: this.stopwatch.count ? tr('Lap') + ' ' + this.stopwatch.count : choice.label,
                 tone: running ? 'amber' : 'muted'};
         }
         if (this.timers[id]) {
             const timer = this.timers[id];
             const tone = !timer.running ? (timer.seconds > 0 ? 'accent' : 'muted')
                 : timer.phase === 'break' ? 'green' : 'amber';
-            let detail = timer.seconds ? choice.label : tr('Finished', 'Koniec');
+            let detail = timer.seconds ? choice.label : tr('Finished');
             if (timer.pomodoro) {
                 if (timer.phase === 'work')
-                    detail = `${tr('Focus', 'Praca')} · ${timer.rounds % 4 + 1}/4`;
+                    detail = `${tr('Focus')} · ${timer.rounds % 4 + 1}/4`;
                 else
-                    detail = timer.longBreak ? tr('Long break', 'Długa przerwa') : tr('Break', 'Przerwa');
+                    detail = timer.longBreak ? tr('Long break') : tr('Break');
             }
             return {...choice, text: timer.text, detail,
                 scale: {mode: 'bar', ratio: Math.min(1, timer.seconds / timer.duration), tone, active: timer.running}};
@@ -97,34 +96,34 @@ export class MonitorWidgets {
             const charging = state === 1;
             const seconds = charging ? property('TimeToFull') : state === 2 ? property('TimeToEmpty') : 0;
             const valid = Boolean(present && Number.isFinite(percentage));
-            const text = present === false ? tr('No battery', 'Brak baterii') :
+            const text = present === false ? tr('No battery') :
                 valid ? `${Math.round(percentage)}%` : '—';
             const tone = !valid ? 'muted' : charging ? 'green' : percentage <= 12 ? 'red' : percentage <= 25 ? 'amber' : 'accent';
             return {...choice, text, charging,
                 icon: property('IconName') || choice.icon,
-                detail: present && state === 4 ? tr('Fully charged', 'Naładowana') :
+                detail: present && state === 4 ? tr('Fully charged') :
                     present && Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m` :
-                    present ? (charging ? tr('Charging', 'Ładowanie') : tr('Time unavailable', 'Brak szacunku')) : tr('Unavailable', 'Niedostępna'),
+                    present ? (charging ? tr('Charging') : tr('Time unavailable')) : tr('Unavailable'),
                 scale: {mode: 'bar', ratio: valid ? Math.max(0, Math.min(1, percentage / 100)) : 0, tone, active: Boolean(valid && charging)}};
         }
         const client = this.weather;
-        let text = tr('Unavailable', 'Niedostępna');
-        let detail = tr('GNOME Weather not installed', 'Brak GNOME Weather');
+        let text = tr('Unavailable');
+        let detail = tr('GNOME Weather not installed');
         let icon = choice.icon;
         let valid = false;
         if (client?.available) {
-            detail = tr('Choose a location in Weather', 'Wybierz lokalizację w Pogodzie');
+            detail = tr('Choose a location in Weather');
             if (client.hasLocation) {
                 detail = client.info.get_location()?.get_name() ?? choice.label;
                 if (client.info.is_valid()) {
                     text = client.info.get_temp();
                     icon = client.info.get_symbolic_icon_name() || icon;
                     valid = true;
-                } else text = client.loading ? tr('Loading…', 'Wczytywanie…') : tr('No data', 'Brak danych');
+                } else text = client.loading ? tr('Loading…') : tr('No data');
             }
         }
         const caption = valid ? detail : client?.available && !client.hasLocation
-            ? tr('Set location', 'Wybierz lokalizację') : choice.label;
+            ? tr('Set location') : choice.label;
         return {...choice, text, detail, caption, icon, hasTemperature: valid};
     }
 
@@ -204,8 +203,8 @@ export class MonitorWidgets {
         this._alarms.set(id, GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(1, Math.ceil(timer.seconds * 1000)), () => {
             this._alarms.delete(id);
             const phase = timer.finish();
-            if (phase) Main.notify(id === 'widget:pomodoro' ? 'Pomodoro' : tr('Timer', 'Minutnik'),
-                phase === 'done' ? tr('Time is up.', 'Czas minął.') : phase === 'break' ? tr('Time for a break.', 'Czas na przerwę.') : tr('Time to focus.', 'Czas na pracę.'));
+            if (phase) Main.notify(id === 'widget:pomodoro' ? 'Pomodoro' : tr('Timer'),
+                phase === 'done' ? tr('Time is up.') : phase === 'break' ? tr('Time for a break.') : tr('Time to focus.'));
             this._changed(); this._schedule(id);
             return GLib.SOURCE_REMOVE;
         }));
@@ -215,13 +214,13 @@ export class MonitorWidgets {
         const timer = id === 'widget:stopwatch' ? this.stopwatch : this.timers[id];
         const paused = timer === this.stopwatch ? timer.seconds > 0 : timer.seconds > 0 && timer.seconds < timer.duration;
         const primary = timer.running
-            ? ['toggle', tr('Pause', 'Pauza'), 'media-playback-pause-symbolic']
-            : ['toggle', paused ? tr('Resume', 'Wznów') : tr('Start', 'Start'), 'media-playback-start-symbolic'];
+            ? ['toggle', tr('Pause'), 'media-playback-pause-symbolic']
+            : ['toggle', paused ? tr('Resume') : tr('Start'), 'media-playback-start-symbolic'];
         const secondary = timer === this.stopwatch
-            ? ['lap', tr('Record lap', 'Zapisz okrążenie'), 'bookmark-new-symbolic', timer.running]
+            ? ['lap', tr('Record lap'), 'bookmark-new-symbolic', timer.running]
             : timer.pomodoro
-                ? ['skip', timer.phase === 'work' ? tr('Skip to break', 'Przejdź do przerwy') : tr('Skip to focus', 'Przejdź do pracy'), 'media-skip-forward-symbolic']
-                : ['reset', tr('Reset timer', 'Wyzeruj minutnik'), 'view-refresh-symbolic'];
+                ? ['skip', timer.phase === 'work' ? tr('Skip to break') : tr('Skip to focus'), 'media-skip-forward-symbolic']
+                : ['reset', tr('Reset timer'), 'view-refresh-symbolic'];
         return [primary, secondary];
     }
 
@@ -246,7 +245,7 @@ export class MonitorWidgets {
             const actions = this.controls(id).map(([command, label, icon]) =>
                 menu.addAction(label, () => this.command(id, command), icon));
             const refresh = current => {
-                if (phase) phase.text = `${current.detail}  ·  ${tr('Completed', 'Ukończono')} ${timer.rounds}`;
+                if (phase) phase.text = `${current.detail}  ·  ${tr('Completed')} ${timer.rounds}`;
                 this.controls(id).forEach(([, label, icon, enabled = true], i) => {
                     actions[i].label.text = label;
                     actions[i].setIcon(icon);
@@ -254,55 +253,55 @@ export class MonitorWidgets {
                 });
             };
             if (!timer) {
-                menu.addAction(tr('Reset stopwatch', 'Wyzeruj stoper'), () => this.command(id, 'reset'), 'view-refresh-symbolic');
+                menu.addAction(tr('Reset stopwatch'), () => this.command(id, 'reset'), 'view-refresh-symbolic');
                 for (const {number, split} of this.stopwatch.laps)
-                    info(`${tr('Lap', 'Okrążenie')} ${number}  ·  ${split}`);
+                    info(`${tr('Lap')} ${number}  ·  ${split}`);
                 return refresh;
             }
             if (timer.pomodoro) {
-                menu.addAction(tr('Restart this phase', 'Od początku etapu'), () => this.command(id, 'restartPhase'));
-                menu.addAction(tr('Reset session', 'Wyzeruj sesję'), () => this.command(id, 'reset'));
+                menu.addAction(tr('Restart this phase'), () => this.command(id, 'restartPhase'));
+                menu.addAction(tr('Reset session'), () => this.command(id, 'reset'));
             } else {
                 for (const minutes of [1, 5])
                     menu.addAction(`+ ${minutes} min`, () => this.command(id, 'extend', minutes));
             }
             const lengths = timer.pomodoro ? [15, 20, 25, 30, 45, 50] : [1, 3, 5, 10, 15, 25, 30, 45, 60];
-            choose(timer.pomodoro ? tr('Focus duration', 'Czas pracy') : tr('Duration', 'Czas'),
+            choose(timer.pomodoro ? tr('Focus duration') : tr('Duration'),
                 lengths.map(n => [n, `${n} min`]), timer.minutes, n => this.command(id, 'reset', n));
             return refresh;
         } else if (id === 'widget:clock') {
             const current = this.settings.get_string('monitor-timezone');
             if (widget.date) info(widget.date);
             const zones = new Set([current, 'UTC', 'Europe/Warsaw', 'Europe/London', 'America/New_York', 'Asia/Tokyo']);
-            choose(tr('Time zone', 'Strefa czasowa'), Array.from(zones, zone => [zone, zone]), current,
+            choose(tr('Time zone'), Array.from(zones, zone => [zone, zone]), current,
                 zone => this.settings.set_string('monitor-timezone', zone));
-            for (const [title, key] of [[tr('Show seconds', 'Pokaż sekundy'), 'monitor-clock-seconds'],
-                [tr('12-hour time', 'Format 12-godzinny'), 'monitor-clock-12h']]) {
+            for (const [title, key] of [[tr('Show seconds'), 'monitor-clock-seconds'],
+                [tr('12-hour time'), 'monitor-clock-12h']]) {
                 const item = new PopupMenu.PopupSwitchMenuItem(title, this.settings.get_boolean(key));
                 item.connect('toggled', (_item, state) => this.settings.set_boolean(key, state));
                 menu.addMenuItem(item);
             }
-            addAppAction(menu, tr('Open Clocks', 'Otwórz Zegary'), 'org.gnome.clocks.desktop');
+            addAppAction(menu, tr('Open Clocks'), 'org.gnome.clocks.desktop');
         } else if (id === 'widget:network') {
             const selected = this.settings.get_string('monitor-interface');
             const down = info();
             const up = info();
             const names = new Set(this._networkCounters?.keys());
             if (selected) names.add(selected);
-            choose(tr('Interface', 'Interfejs'), [['', tr('All interfaces', 'Wszystkie interfejsy')],
+            choose(tr('Interface'), [['', tr('All interfaces')],
                 ...Array.from(names, name => [name, name])], selected, name => this.settings.set_string('monitor-interface', name));
-            addAppAction(menu, tr('Network settings', 'Ustawienia sieci'), 'gnome-network-panel.desktop');
+            addAppAction(menu, tr('Network settings'), 'gnome-network-panel.desktop');
             return current => {
-                down.text = current.rx ? `↓  ${tr('Download', 'Pobieranie')}   ${current.rx} ${current.detail}`
-                    : tr('Waiting for network data', 'Oczekiwanie na dane sieci');
-                up.text = current.tx ? `↑  ${tr('Upload', 'Wysyłanie')}   ${current.tx} ${current.detail}` : '';
+                down.text = current.rx ? `↓  ${tr('Download')}   ${current.rx} ${current.detail}`
+                    : tr('Waiting for network data');
+                up.text = current.tx ? `↑  ${tr('Upload')}   ${current.tx} ${current.detail}` : '';
                 up.get_parent().visible = Boolean(current.tx);
             };
         } else if (id === 'widget:battery') {
             const status = info();
-            addAppAction(menu, tr('Power settings', 'Ustawienia zasilania'), 'gnome-power-panel.desktop');
+            addAppAction(menu, tr('Power settings'), 'gnome-power-panel.desktop');
             return current => {
-                const charging = tr('Charging', 'Ładowanie');
+                const charging = tr('Charging');
                 status.text = current.charging && current.detail !== charging
                     ? `${charging} · ${current.detail}` : current.detail;
             };
@@ -312,10 +311,10 @@ export class MonitorWidgets {
                 const sky = this.weather.info.get_sky?.();
                 const feels = this.weather.info.get_apparent?.();
                 if (sky) info(sky);
-                if (feels) info(`${tr('Feels like', 'Odczuwalna')}  ${feels}`);
+                if (feels) info(`${tr('Feels like')}  ${feels}`);
             }
             if (this.weather?.available)
-                menu.addAction(tr('Open Weather', 'Otwórz Pogodę'), () => this.weather.activateApp());
+                menu.addAction(tr('Open Weather'), () => this.weather.activateApp());
         }
     }
 

@@ -93,8 +93,8 @@ export default class RamdriveRestart {
         dialog.dialogLayout.add_action(this.keyController);
     }
 
-    text(english, polish) {
-        return GLib.get_language_names().some(language => language.startsWith('pl')) ? polish : english;
+    text(message) {
+        return GLib.dgettext('infinityos-shell', message);
     }
 
     activate(signal) {
@@ -112,10 +112,10 @@ export default class RamdriveRestart {
         this.dialog.clearButtons();
         this.buttons = [
             this.dialog.addButton({label: signal === POWER_OFF
-                ? this.text('Remove & Power Off', 'Usuń i wyłącz')
-                : this.text('Remove & Restart', 'Usuń i uruchom ponownie'),
+                ? this.text('Remove & Power Off')
+                : this.text('Remove & Restart'),
                 action: () => { this.prepare('clear'); }}),
-            this.dialog.addButton({label: this.text('Save files', 'Zapisz pliki'),
+            this.dialog.addButton({label: this.text('Save files'),
                 action: () => { this.prepare('save'); }}),
         ];
         this.buttons[0].add_style_class_name('ramdrive-remove');
@@ -124,13 +124,10 @@ export default class RamdriveRestart {
     }
 
     sync() {
-        this.dialog._messageDialogContent.title = this.text(
-            'Files in RAMDrive', 'Pliki na RAMDrive');
+        this.dialog._messageDialogContent.title = this.text('Files in RAMDrive');
         this.dialog._messageDialogContent.description = this.status || (this.confirmationSignal === POWER_OFF
-            ? this.text('Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel.',
-                'Przenieś pliki do folderu Saved Files na pulpicie lub usuń je przed wyłączeniem komputera. Naciśnij Esc, aby anulować.')
-            : this.text('Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel.',
-                'Przenieś pliki do folderu Saved Files na pulpicie lub usuń je przed ponownym uruchomieniem komputera. Naciśnij Esc, aby anulować.'));
+            ? this.text('Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel.')
+            : this.text('Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel.'));
     }
 
     async prepare(action) {
@@ -140,21 +137,19 @@ export default class RamdriveRestart {
         this.busy = true;
         this.buttons.forEach(button => { button.reactive = button.can_focus = false; });
         this.status = action === 'save'
-            ? this.text('Saving files…', 'Zapisywanie plików…')
-            : this.text('Removing files…', 'Usuwanie plików…');
+            ? this.text('Saving files…')
+            : this.text('Removing files…');
         this.sync();
         try {
             await this.run(action);
             if (epoch !== this.epoch) return;
-            if (this.occupied()) throw new Error(this.text(
-                'RAMDrive still contains files. Check them and try again.',
-                'RAMDrive nadal zawiera pliki. Sprawdź je i spróbuj ponownie.'));
+            if (this.occupied()) throw new Error(this.text('RAMDrive still contains files. Check them and try again.'));
             // Let GNOME handle the original action and any pending updates.
             await this.confirm.call(this.dialog, signal);
         } catch (error) {
             if (epoch !== this.epoch) return;
-            const stopped = signal === POWER_OFF ? this.text('Power off stopped. ', 'Wyłączanie zatrzymane. ')
-                : this.text('Restart stopped. ', 'Restart zatrzymany. ');
+            const stopped = signal === POWER_OFF ? this.text('Power off stopped. ')
+                : this.text('Restart stopped. ');
             this.status = stopped + error.message;
             this.busy = false;
             this.buttons.forEach(button => { button.reactive = button.can_focus = true; });

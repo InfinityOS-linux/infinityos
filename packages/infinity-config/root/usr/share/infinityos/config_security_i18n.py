@@ -1,5 +1,8 @@
-"""English and Polish translations for InfinityOS Security UI and notifications."""
-import locale
+"""Translations for InfinityOS Security UI and notifications."""
+from pathlib import Path
+from launcher_i18n import messages
+
+CATALOGS = Path(__file__).with_name("config-locales")
 
 POLISH = {
     'No threats detected': 'Nie wykryto zagrożeń',
@@ -95,5 +98,4 @@ POLISH = {
 
 
 def tr(message):
-    lang = (locale.getlocale()[0] or '').split('_')[0]
-    return POLISH.get(message, message) if lang == 'pl' else message
+    return messages(CATALOGS, POLISH).get(message, message)

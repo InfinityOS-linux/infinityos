@@ -8,11 +8,8 @@ from launcher_i18n import tr
 CONTENT_INSET = 24
 
 STYLE = b"""
-window.infinity-window box.infinity-card { background: #1d1b28; border-color: rgba(255,255,255,.16); border-radius: 20px; }
-window.infinity-window.shell-backdrop box.infinity-shade { background: rgba(7,5,14,.08); }
-window.infinity-window.shell-backdrop box.infinity-card { background: rgba(27,24,49,.31); }
+window.infinity-window box.infinity-card { background: #1d1b28; border: 1px solid rgba(255,255,255,.16); border-radius: 20px; }
 window.infinity-window.light-mode box.infinity-card { background: #f3eff8; border-color: rgba(52,25,85,.15); }
-window.infinity-window.shell-backdrop.light-mode box.infinity-card { background: rgba(250,246,255,.71); }
 window.infinity-window box.crystal-body { background: rgba(28,27,36,.94); border-left: 1px solid rgba(255,255,255,.12); }
 window.infinity-window.light-mode box.crystal-body { background: rgba(252,250,255,.96); border-color: rgba(55,30,87,.12); }
 window.infinity-window box.crystal-body box.infinity-row { background: rgba(255,255,255,.057); border-color: rgba(255,255,255,.055); padding: 12px 14px; border-radius: 12px; }
@@ -70,7 +67,7 @@ class Surface:
         self.body.add_css_class("crystal-body")
         self.toolbar = Gtk.Box(spacing=10, margin_start=CONTENT_INSET, margin_end=CONTENT_INSET,
                                margin_top=16, margin_bottom=12)
-        self.body.append(self.toolbar)
+        self.body.append(Gtk.WindowHandle(child=self.toolbar))
         self.nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         self.nav.add_css_class("infinity-nav")
         self.nav.set_hexpand(False)
@@ -84,7 +81,7 @@ class Surface:
         name.add_css_class("crystal-brand")
         brand.append(name)
         sidebar.set_hexpand(False)
-        sidebar.append(brand)
+        sidebar.append(Gtk.WindowHandle(child=brand))
         sidebar.append(scroll)
         self.menu = None
         if compact:

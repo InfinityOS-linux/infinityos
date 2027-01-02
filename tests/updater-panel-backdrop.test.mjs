@@ -98,25 +98,13 @@ test('a failed backdrop creation is retried without requiring a settings change'
     f.helper.destroy();
 });
 
-test('Setup and Config only make their own surface transparent', () => {
+test('only the updater drawer requests a backdrop for application windows', () => {
+    const extension = readFileSync(new URL('../packages/infinity-updater/root/usr/share/gnome-shell/extensions/infinity-updater@infinityos.org/extension.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(extension, /_attachAppBackdrop|org\.infinityos\.(Setup|Config)/);
     const f = fixture();
-    const config = new f.Actor();
-    Object.assign(config, {
-        get_compositor_private: () => new f.Actor(),
-        get_frame_rect: () => f.frame, get_buffer_rect: () => f.buffer,
-        get_monitor: () => 1,
-    });
-    f.helper.attach(f.window, 'SetupReady');
-    assert.equal(f.helper.SetupReady, true);
-    assert.equal(f.helper.ConfigReady, false);
-    assert.equal(f.helper.Ready, false);
-    f.helper.attach(config, 'ConfigReady');
-    f.helper.detach(f.window);
-    assert.equal(f.helper.SetupReady, false);
-    assert.equal(f.helper.ConfigReady, true);
-    assert.deepEqual(f.properties, [['SetupReady', true], ['ConfigReady', true], ['SetupReady', false]]);
+    assert.equal('SetupReady' in f.helper, false);
+    assert.equal('ConfigReady' in f.helper, false);
     f.helper.destroy();
-    assert.equal(f.helper.ConfigReady, false);
 });
 
 test('dynamic blur fills the drawer and reconnects after preset changes and panel resets', () => {
@@ -194,7 +182,7 @@ test('attached modal dimmer offscreen effect is kept disabled while backdrop blu
     const f = fixture();
     const dimmer = new f.Actor({enabled: true});
     f.actor.get_effect = name => (name === 'dimmer' ? dimmer : null);
-    f.helper.attach(f.window, 'SetupReady');
+    f.helper.attach(f.window);
     assert.equal(dimmer.enabled, false);
     dimmer.enabled = true;
     for (const {name, callback} of dimmer.signals.values()) {

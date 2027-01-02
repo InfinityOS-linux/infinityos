@@ -8,6 +8,8 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import {desktopBuild} from './buildInfo.mjs';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 const REPO = 'https://github.com/InfinityOS-linux/infinityos';
 const HERE = Gio.File.new_for_uri(import.meta.url).get_parent();
 const LOGO = '/usr/share/icons/hicolor/256x256/apps/infinityos-logo.png';
@@ -43,7 +45,7 @@ function systemInfo() {
         version: version === '2.1' ? '2.1 Chroma' : version,
         build,
         rows: [
-            ['Desktop build', join(build.number, build.channel), `${REPO}/actions/workflows/publish-rpm.yml`],
+            ['Desktop build', join(build.number, build.channel && tr(build.channel)), `${REPO}/actions/workflows/publish-rpm.yml`],
             ['Desktop revision', revision.slice(0, 7), commit(revision)],
             ['GNOME Shell', query('gnome-shell', '--version').replace(/^GNOME Shell /, '')],
             ['System base', join(base && `Fedora ${base}`, query('uname', '-m'))],
@@ -103,8 +105,8 @@ function link(window, title, uri, icon = null) {
             launcher.launch_finish(result);
         } catch (e) {
             if (!e.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)) {
-                const alert = new Adw.AlertDialog({heading: 'Cannot open link', body: e.message});
-                alert.add_response('close', 'Close');
+                const alert = new Adw.AlertDialog({heading: tr('Cannot open link'), body: e.message});
+                alert.add_response('close', tr('Close'));
                 alert.present(window);
             }
         }
@@ -120,7 +122,7 @@ function overview(window) {
     const mark = name => Gtk.Image.new_from_gicon(new Gio.FileIcon({
         file: HERE.resolve_relative_path(`icons/infinity-${name}-symbolic.svg`),
     }));
-    buttons.append(link(window, 'Website', 'https://infinityos.eu/', mark('website')));
+    buttons.append(link(window, tr('Website'), 'https://infinityos.eu/', mark('website')));
     buttons.append(link(window, 'GitHub', REPO, mark('github')));
     const discord = link(window, 'Discord', 'https://discord.gg/QA8N3XKsH8', mark('discord'));
     discord.add_css_class('discord');
@@ -131,7 +133,7 @@ function overview(window) {
     thanks.halign = center;
     const heart = label('♡', 'accent');
     thanks.append(heart);
-    thanks.append(label('Special thanks to:', 'caption'));
+    thanks.append(label(tr('Special thanks to:'), 'caption'));
     page.append(thanks);
     const names = label('matej_0042    ·    DEMON    ·    ќячќ۵s', 'names');
     names.selectable = true;
@@ -145,14 +147,14 @@ function details(window, rows) {
     page.add_css_class('detail');
     for (const [title, text, uri] of rows) {
         const row = box(12);
-        const key = label(title, 'dim-label');
+        const key = label(tr(title), 'dim-label');
         key.hexpand = true;
         key.xalign = 0;
         row.append(key);
         if (uri && text) {
             row.append(link(window, text, uri));
         } else {
-            const value = label(text || 'Unavailable');
+            const value = label(text || tr('Unavailable'));
             value.selectable = true;
             row.append(value);
         }
@@ -164,7 +166,7 @@ function details(window, rows) {
 function createWindow(application) {
     const info = systemInfo();
     const window = new Adw.ApplicationWindow({
-        application, title: 'About InfinityOS', default_width: 452, resizable: false,
+        application, title: tr('About InfinityOS'), default_width: 452, resizable: false,
         css_classes: ['about'],
     });
     const updateStyle = () => {
@@ -183,7 +185,7 @@ function createWindow(application) {
     window.content = main;
     const header = new Gtk.CenterBox({margin_top: 8, margin_end: 10, margin_start: 10});
     header.center_widget = label(window.title, 'caption');
-    const close = new Gtk.Button({icon_name: 'window-close-symbolic', tooltip_text: 'Close',
+    const close = new Gtk.Button({icon_name: 'window-close-symbolic', tooltip_text: tr('Close'),
         css_classes: ['flat', 'circular']});
     close.connect('clicked', () => window.close());
     header.end_widget = close;
@@ -211,7 +213,7 @@ function createWindow(application) {
     main.append(release);
     const build = new Gtk.Button({halign: center, margin_top: 5, css_classes: ['flat', 'build']});
     const title = box(4);
-    title.append(label(info.build.number ? `Build ${info.build.number}` : 'Build details'));
+    title.append(label(info.build.number ? tr('Build {number}').replace('{number}', info.build.number) : tr('Build details')));
     const arrow = Gtk.Image.new_from_icon_name('go-next-symbolic');
     arrow.pixel_size = 12;
     title.append(arrow);

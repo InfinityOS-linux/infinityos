@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%-d %b %A"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "InfinityOS Hakkında"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Durumuyla değişen ve Çöp Kutusunu Boşalt eylemi için erişime sahip dinamik bir çöp kutusu simgesi ekle."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Mevcut duvar kağıdı ile arka plan belirsizliği ekle. ImageMagick'in yüklenmesi gerekmektedir."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Mevcut duvar kağıdı ile arka plan belirsizliği ekle. [blur-my-shell@aunetx] uzantısını gerektirir. UYARI! Bu özellik DESTEKSİZ'dir."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Yeni uygulamalar açıldığında çizgi simgelerinde geri tepme animasyonu ekle."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Pencerelerin küçültülmesinde lamba animasyonunda genie ekle. [compiz-alike-magic-lamp-effect@hermes83.github.com] uzantısı gerekiyor. UYARI! Bu özellik DESTEKSİZ'dir. Bu ayarı değiştirmek için uzantıyı yeniden başlatmanız gerekebilir."
+
+msgid "Add icon shadow effect."
+msgstr "İkon gölge etkisi ekle."
+
+msgid "Add icons that change according to system state."
+msgstr "Sistem durumuna göre değişen simgeler ekle."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Ekran kenarından dok uzaklığını ayarlayınız."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "İkon boyutlarını kişisel ölçekle ayarla. Varsayılan ölçek için sıfıra ayarla."
+
+msgid "Adjust icons spacing."
+msgstr "İkon aralığını ayarlayınız."
+
+msgid "Always"
+msgstr "Her zaman"
+
+msgid "Animate Icons"
+msgstr "Tipoları Animasyona Geçirin"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "İşaretçinin dok üzerinde hareket ettiğinde çizgi simgelerini animasyona geçir."
+
+msgid "Animation"
+msgstr "Animasyon"
+
+msgid "App Indicators"
+msgstr "Uygulama göstergeleri"
+
+msgid "Applications"
+msgstr "Uygulamalar"
+
+msgid "Apps Icon"
+msgstr "Uygulama simgesi"
+
+msgid "Apps Icon at Front"
+msgstr "Önde Uygulama simgesi"
+
+msgid "Autohide"
+msgstr "Otomatik Gizle"
+
+msgid "Autohide Icons"
+msgstr "Tipoları Otomatik Gizle"
+
+msgid "Autohide Speed"
+msgstr "Otomatik Gizleme Hızı"
+
+msgid "Automatic scans off"
+msgstr "Otomatik tarama kapalı"
+
+msgid "Background Blur"
+msgstr "Arka Plan Bulutluğu"
+
+msgid "Background Color"
+msgstr "Arka plan rengi"
+
+msgid "Badge Color"
+msgstr "Bayrak Renk"
+
+msgid "Behavior"
+msgstr "Davranış"
+
+msgid "Binary"
+msgstr "İkilik"
+
+msgid "Blur Background"
+msgstr "Arka Planı Bulutlaştır"
+
+msgid "Blur Quality"
+msgstr "Bulutluk Kalitesi"
+
+msgid "Border Color"
+msgstr "Çevre Renk"
+
+msgid "Border Radius"
+msgstr "Çevre Yarıçapı"
+
+msgid "Border Thickness"
+msgstr "Kenar Kalınlığı"
+
+msgid "Bottom"
+msgstr "Alt"
+
+msgid "Bounce"
+msgstr "Bounce"
+
+msgid "Bounce Frequency"
+msgstr "Geri Dönme Frekansı"
+
+msgid "Bounce Height"
+msgstr "Geri Dönüş Yüksekliği"
+
+msgid "Build details"
+msgstr "Derleme ayrıntıları"
+
+msgid "Build {number}"
+msgstr "Derleme {number}"
+
+msgid "Buy me a coffee"
+msgstr "Bana bir kahve al."
+
+msgid "Calendar"
+msgstr "Takvim"
+
+msgid "Calendar Style"
+msgstr "Takvim Tarzı"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Cannot open link"
+msgstr "Bağlantı açılamıyor"
+
+msgid "Clear Menu"
+msgstr "Menüyü temizle"
+
+msgid "Clear all"
+msgstr "Tümünü Temizle"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Pencereleri küçültmek için simgeye tıkla. Shift tuşuna basın ve büyütmek için tıklayın."
+
+msgid "Clock"
+msgstr "Saat"
+
+msgid "Clock Style"
+msgstr "Saat Tarzı"
+
+msgid "Close"
+msgstr "Kapat"
+
+msgid "Connected"
+msgstr "Bağlı"
+
+msgid "Could not launch application."
+msgstr "Uygulama başlatılamadı."
+
+msgid "Could not open item."
+msgstr "Ürün açılamadı."
+
+msgid "Cubic Ease Out"
+msgstr "Kübik Açıklama"
+
+msgid "Custom Drawn Icons"
+msgstr "Özel Çizilmiş İkonlar"
+
+msgid "Customize"
+msgstr "Özelleştir"
+
+msgid "Customize the notification badge style."
+msgstr "İletişim simgesinin stilini özelleştir."
+
+msgid "Customize the running app indicator style."
+msgstr "Çalışan uygulama göstergesinin tarzını özelleştir."
+
+msgid "Cycle Windows"
+msgstr "Pencereleri Döndür"
+
+msgid "Dash"
+msgstr "Çizgi"
+
+msgid "Dashes"
+msgstr "Dashes"
+
+msgid "Debug"
+msgstr "Hata Ayıklama"
+
+msgid "Default"
+msgstr "Öntanımlı"
+
+msgid "Desktop build"
+msgstr "Masaüstü derlemesi"
+
+msgid "Desktop revision"
+msgstr "Masaüstü revizyonu"
+
+msgid "Diamond"
+msgstr "Diamond"
+
+msgid "Diamonds"
+msgstr "Elmaslar."
+
+msgid "Disable at Overview"
+msgstr "Genel Bakışta Engelle"
+
+msgid "Disable bluring at overview"
+msgstr "Genel bakışta bulutsuyu etkinleştir"
+
+msgid "Do Not Disturb"
+msgstr "Rahatsız Etme"
+
+msgid "Do not show dock icon labels."
+msgstr "Dok ikon etiketlerini gösterme."
+
+msgid "Dock"
+msgstr "Dokla"
+
+msgid "Dock padding"
+msgstr "Doklama padding"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Dash'ı tam genişlikte bir panele yerleştir."
+
+msgid "Documents"
+msgstr "Belgeler"
+
+msgid "Dodge Only"
+msgstr "Sadece Kaçış"
+
+msgid "Dot"
+msgstr "Nokta"
+
+msgid "Dots"
+msgstr "Noktalar"
+
+msgid "Downloads"
+msgstr "İndirmeler"
+
+msgid "Dynamic Icons"
+msgstr "Dinamik simgeler"
+
+msgid "Edge Distance"
+msgstr "Kenar Mesafesi"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "İhraç edilen tarzınızı /tmp/theme.json'da düzenleyin ve {HOME}/.config/d2da/themes/'e kopyalayın."
+
+msgid "Empty Trash"
+msgstr "Çöpü Boşalt"
+
+msgid "Enable label customization."
+msgstr "Etiket özelleştirmesini etkinleştir."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Deneysel özellikler için ayarları etkinleştir. Bu özellikler muhtemelen hala hatalar içerebilir."
+
+msgid "Enable topbar customization."
+msgstr "Topbar kişiselleştirmesini etkinleştir."
+
+msgid "Enter Steam mode"
+msgstr "Steam moduna gir"
+
+msgid "Enter emulation mode"
+msgstr "Emülasyon moduna gir"
+
+msgid "Expand notifications"
+msgstr "Uyarıları genişlet"
+
+msgid "Experimental Features"
+msgstr "Deneysel Özellikler"
+
+msgid "Favorite Apps Only"
+msgstr "Sadece Favori Uygulamaları"
+
+msgid "Files in RAMDrive"
+msgstr "RAMDrive’daki Dosyalar"
+
+msgid "Filter actions to current monitor."
+msgstr "Şu anki monitöre filtre eylemleri."
+
+msgid "Focused Icon Background"
+msgstr "Odaklanmış İkon Arka Planı"
+
+msgid "Force Quit"
+msgstr "Kapanmaya Zorla"
+
+msgid "Force Quit…"
+msgstr "Kapanmaya Zorla…"
+
+msgid "Force quit this application?"
+msgstr "Uygulama zorla kapatılsın mı?"
+
+msgid "Force quit {name}?"
+msgstr "{name}'i zorla kapatmak ister misiniz?"
+
+msgid "Foreground Color"
+msgstr "Ön alan rengi"
+
+msgid "Framerate"
+msgstr "Çerçeve Oranı"
+
+msgid "General"
+msgstr "Genel"
+
+msgid "Hide Labels"
+msgstr "Etiketleri Gizle"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Dokunu yalnızca pencerelerle örtüştüğünde veya tam ekran modunda olduğunda gizle."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Pencerelerle örtüştüğünde veya tam ekran modunda olduğunda dokunu gizle."
+
+msgid "High"
+msgstr "Yüksek"
+
+msgid "Hold"
+msgstr "Basılı tut"
+
+msgid "Hold 1 s"
+msgstr "1 sn basılı tut"
+
+msgid "Hold any button to close"
+msgstr "Kapatmak için herhangi bir düğmeye basın"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Fare modu için 1 saniye tut"
+
+msgid "Icon Effect"
+msgstr "İkon Etkisi"
+
+msgid "Icon Effect Color"
+msgstr "İkon Etki Renk"
+
+msgid "Icon Quality"
+msgstr "Simge Kalitesi"
+
+msgid "Icon Shadow"
+msgstr "İkon Gölgesi"
+
+msgid "Icon Size"
+msgstr "Simge Boyutu"
+
+msgid "Icon Visiblity and Location"
+msgstr "İkon Görünürlüğü ve Konum"
+
+msgid "Icons"
+msgstr "İkonlar"
+
+msgid "Icons Spacing"
+msgstr "İkonlar Arasındaki Fark"
+
+msgid "Indicator Color"
+msgstr "Gösterge Renkleri"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Infinity Launcher başlatılıyor…"
+
+msgid "Items Angle"
+msgstr "Nesne Açısı"
+
+msgid "Keyboard"
+msgstr "Klavye"
+
+msgid "Label"
+msgstr "Etiket"
+
+msgid "Lamp Animation"
+msgstr "Lamba Animasyonu"
+
+msgid "Launch new instance"
+msgstr "Yeni örneği başlat"
+
+msgid "Left"
+msgstr "Sol"
+
+msgid "License"
+msgstr "Lisans"
+
+msgid "Linux kernel"
+msgstr "Linux çekirdeği"
+
+msgid "Low"
+msgstr "Düşük"
+
+msgid "Magnification"
+msgstr "Büyükleme"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Pencereleri Büyükleştir/Küçükleştir"
+
+msgid "Maximum Recent Items"
+msgstr "Son Düzenleme"
+
+msgid "Medium"
+msgstr "Orta"
+
+msgid "Monitor Filter"
+msgstr "Gözlem Filtresi"
+
+msgid "Monochrome"
+msgstr "Monokrom"
+
+msgid "Mounted Devices"
+msgstr "Bağlanmış Aygıtlar"
+
+msgid "Mouse mode"
+msgstr "Fare modu"
+
+msgid "Mouse mode off"
+msgstr "Fare modu kapalı"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Dash görüntülenmesini zorlamak için işareti aşağıya taşıyın."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Dosyalarınızı masaüstünüzdeki “Saved Files” klasörüne taşıyın veya kapamadan önce onları kaldırın. İptal etmek için Esc tuşuna basın."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Dosyalarınızı masaüstünüzdeki “Saved Files” klasörüne taşıyın veya yeniden başlatmadan önce onları kaldırın. İptal etmek için Esc tuşuna basın."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Çok monitörlü strateji"
+
+msgid "No filter"
+msgstr "Filtre Yok"
+
+msgid "No recent items"
+msgstr "Son Düzenleme"
+
+msgid "None"
+msgstr "Hiçbiri"
+
+msgid "Notice"
+msgstr "Notlar"
+
+msgid "Notification Badge Size"
+msgstr "İletişim simgesi boyutu"
+
+msgid "Notification Badge Style"
+msgstr "İletişim Bağlama Tarzı"
+
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgid "Open"
+msgstr "Aç"
+
+msgid "Open Downloads"
+msgstr "İndirmeleri Aç"
+
+msgid "Open launcher"
+msgstr "Başlatıcıyı aç"
+
+msgid "Opening Animation"
+msgstr "Açma Animasyonu"
+
+msgid "Original image"
+msgstr "Kurulum kalıbı"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "İkon görünümünü özel çizmeler ve animasyonlarla değiştir."
+
+msgid "Panel Mode"
+msgstr "Panel Modu"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Çizgi üzerinde durulduğunda veya gizlendiğinde kısmen simgeleri göster."
+
+msgid "Paused"
+msgstr "Durduruldu"
+
+msgid "Peek Icons"
+msgstr "İkonları Göster"
+
+msgid "Performance"
+msgstr "Performans"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Önde Overview Apps simgesini konumlandırın."
+
+msgid "Power off stopped. "
+msgstr "Güç kapatılıyor. "
+
+msgid "Preferred Dock Location"
+msgstr "Önerilen Doklama Konumları"
+
+msgid "Preferred Monitor"
+msgstr "İstenilen monitör"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Yeni bir uygulama örneği başlatmak için CTRL tuşuna basın ve simgeye tıklayın."
+
+msgid "Press both to toggle keyboard"
+msgstr "Klavyeyi değiştirmek için ikisine de basın"
+
+msgid "Pressure Sense"
+msgstr "Basınç sensörü"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Basınç sensörü"
+
+msgid "Project page"
+msgstr "Proje sayfası"
+
+msgid "Quadratic Ease Out"
+msgstr "Kadarsal Açılım"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive dosyaları içerir. Kapatmadan veya yeniden başlatmadan önce bunları kaydet veya kaldır. Masaüstüne dönmek için İptal et."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive hala dosyaları içerir. Kontrol edin ve tekrar deneyin."
+
+msgid "Recent Files"
+msgstr "Son dosyalar"
+
+msgid "Recent Items"
+msgstr "Son Nesneler"
+
+msgid "Remove & Power Off"
+msgstr "Sil ve kapat"
+
+msgid "Remove & Restart"
+msgstr "Sil ve yeniden başlat"
+
+msgid "Remove background on overview."
+msgstr "Genel bakışta arka planı kaldır."
+
+msgid "Removing files…"
+msgstr "Dosyalar kaldırılıyor…"
+
+msgid "Report a Bug"
+msgstr "Bir Hata Raporla"
+
+msgid "Reset"
+msgstr "Sıfırla"
+
+msgid "Reset Settings"
+msgstr "Ayarları Geri Yükle"
+
+msgid "Restart stopped. "
+msgstr "Yeniden başlatma durduruldu. "
+
+msgid "Right"
+msgstr "Sağ"
+
+msgid "Rise"
+msgstr "Kalk."
+
+msgid "Rise Curve"
+msgstr "Yükselme Eğrisi"
+
+msgid "Rise curve function."
+msgstr "Yükselme eğrisi fonksiyonu."
+
+msgid "Rotate labels"
+msgstr "Etiketleri Çevir"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Etiketleri indirilen dosya simgeleriyle döndür."
+
+msgid "Run"
+msgstr "Çalıştır"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Kendini test et. Mesajlar journalctl -f'yi çalıştıran terminalde kaydedilecek. UYARI: Bu işlemin bitmesi birkaç dakika sürer."
+
+msgid "Running Indicator Size"
+msgstr "Çalışan İşaretleyici Boyutu"
+
+msgid "Running Indicator Style"
+msgstr "Çalışan İşaretleyici Tarzı"
+
+msgid "Save files"
+msgstr "Dosyaları kaydet"
+
+msgid "Saving files…"
+msgstr "Dosyalar kaydedilir…"
+
+msgid "Scan incomplete"
+msgstr "Tarama tamamlanmadı"
+
+msgid "Scan pending"
+msgstr "Tarama bekliyor"
+
+msgid "Scanning"
+msgstr "Taranıyor"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Dock simgelerinin üzerine kaydırın. Sadece mevcut çalışma alanının pencerelerini etkilemek için CTRL tuşuna basın."
+
+msgid "Secured"
+msgstr "Güvenli"
+
+msgid "Security alert"
+msgstr "Güvenlik alarmı"
+
+msgid "Segmented"
+msgstr "Bölümlü"
+
+msgid "Select a theme or Export current settings."
+msgstr "Bir tema seçin veya mevcut ayarları ihraç et."
+
+msgid "Select an application window first."
+msgstr "Önce bir uygulama penceresi seçin."
+
+msgid "Select border color."
+msgstr "Çevre rengini seçin."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Gözlemlenecek indirmeler dizinini seçin. (seçenekli)"
+
+msgid "Select icon effect color."
+msgstr "İkon etkisi rengini seçin."
+
+msgid "Select indicator color."
+msgstr "Gösterge rengini seçin."
+
+msgid "Select separator color."
+msgstr "Ayrıcı rengini seçin."
+
+msgid "Sensitivity"
+msgstr "Duyarlılık"
+
+msgid "Separator Color"
+msgstr "Ayrıştırıcı Renk"
+
+msgid "Separator Thickness"
+msgstr "Ayrıcı Kalınlığı"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Animasyon çerçeve hızını ayarlayınız. Yüksek ayar yüksek CPU kaynağı pahasına yumuşak animasyonlar gösterir."
+
+msgid "Set autohide animation speed."
+msgstr "Otomatik gizleme animasyon hızını ayarlar."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Bulutsu çözünürlüğü kalitesini ayarlar (başlama zamanına etki eder)."
+
+msgid "Set border thickness."
+msgstr "Kenar kalınlığını ayarlayınız."
+
+msgid "Set calendar style."
+msgstr "Takvim stilini ayarlayınız."
+
+msgid "Set clock style."
+msgstr "Saat stilini ayarlayınız."
+
+msgid "Set dash background border radius."
+msgstr "Dash arka plan kenar yarıçapı ayarlanır."
+
+msgid "Set dash padding size."
+msgstr "Dash doldurma büyüklüğünü ayarlar."
+
+msgid "Set dock background color."
+msgstr "Dock arka plan rengini ayarlar."
+
+msgid "Set dock position on the screen."
+msgstr "Ekrandaki dok pozisyonunu ayarlayınız."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Çok monitör modunda dok pozisyonlarını ayarlayınız."
+
+msgid "Set folder items pullout angle."
+msgstr "Dizin öğelerinin çıkarma açısını ayarlayınız."
+
+msgid "Set icon background color for focused app."
+msgstr "Odaklanmış uygulama için simge arka plan rengini ayarlar."
+
+msgid "Set icon border radius."
+msgstr "Simbol kenar yarıçapı ayarlanır."
+
+msgid "Set icon rendering effect."
+msgstr "İkon görüntüleme etkisini ayarlar."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Render kalitesini artırmak için simge çözünürlüğünü ayarla."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Tıklandığında ve animasyon yapıldığında simgelerin geri tepme sıklığını ayarlar."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Tıklandığında ve animasyon yapıldığında simgelerin geri tepme yüksekliğini ayarlar."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Büyükleştirildiğinde ve animasyon yapıldığında simgelerin yükselme yüksekliğini ayarlar."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Büyükletildiklerinde ve animasyon yapıldıklarında simgelerin yayılma yarıçapı ayarlanır."
+
+msgid "Set label border radius."
+msgstr "Etiketin kenar yarıçapını ayarlayınız."
+
+msgid "Set label panel background color."
+msgstr "Etiket paneli arka plan rengini ayarlar."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Etiket panelinin ön plan rengini ayarlar. Arka planla uyum sağlamak için opaklığı sıfıra ayarla."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Zoom ve animasyon sırasında maksimum simge boyutunu belirle."
+
+msgid "Set maximum recent items to show."
+msgstr "Gösterilecek en son nesnelerin maksimumunu ayarlayınız."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Basınç hissi hassasiyetini ayarlayınız."
+
+msgid "Set running app indicator size."
+msgstr "Çalışan uygulama göstergesinin büyüklüğünü ayarlar."
+
+msgid "Set scroll sensitivity."
+msgstr "Geri çekilme hassasiyetini ayarlayınız."
+
+msgid "Set separator thickness."
+msgstr "Ayrıcı kalınlığını ayarla."
+
+msgid "Set the notification badge size."
+msgstr "İletişim simgesinin büyüklüğünü ayarlar."
+
+msgid "Set topbar panel background color."
+msgstr "Üst çubuğun arka plan rengini ayarlar."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Üst çubuğun ön plan rengini ayarlar. Arka planla uyum sağlamak için opaklığı sıfıra ayarla."
+
+msgid "Show All Windows"
+msgstr "Tüm pencereleri göster"
+
+msgid "Show Desktop"
+msgstr "Masaüstünü Göster"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Analog saat parçacığı göster. Saat uygulaması (gnome-clocks) dashboard'a sabitlenmiş gerektirir."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Bir takvim parçacığı göster. Takvim uygulaması (gnome-calendar) gerektirir."
+
+msgid "Show dock on selected monitor."
+msgstr "Seçilmiş ekranda dok göster."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Son indirmeye erişmek için indirmeler dizinini göster."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Hızlıca açılan veya bağlantı kesilmiş olan volumeler için bağlanmış aygıt simgelerini göster."
+
+msgid "Show on all monitors"
+msgstr "Tüm monitörlerde göster"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Sadece favori uygulamaların simgelerini göster. Başka çalışan uygulamaların simgelerini gizle."
+
+msgid "Show only one dock"
+msgstr "Sadece bir dok göster"
+
+msgid "Show or hide certain icons."
+msgstr "Belirli simgeleri göster veya gizle."
+
+msgid "Show recently accessed files."
+msgstr "Son erişimi yapılan dosyaları göster."
+
+msgid "Show the Overview Apps icon."
+msgstr "Genel Uygulamalar simgesini göster."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Animasyonlar çalıştığında görsel göstergeleri göster."
+
+msgid "Shrink Icons"
+msgstr "Simgeleri küçült"
+
+msgid "Shrink the dash icons size."
+msgstr "Dash simgelerinin boyutlarını küçült."
+
+msgid "Solid"
+msgstr "Sıcak"
+
+msgid "Special thanks to:"
+msgstr "Özel teşekkürler:"
+
+msgid "Spread"
+msgstr "Yay"
+
+msgid "Square"
+msgstr "Kare"
+
+msgid "Squares"
+msgstr "Kareler"
+
+msgid "Stable"
+msgstr "Sabit"
+
+msgid "Style"
+msgstr "Biçem"
+
+msgid "System Settings"
+msgstr "Sistem Ayarları"
+
+msgid "System base"
+msgstr "Sistem tabanı"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "This application is not installed."
+msgstr "Bu uygulama yüklenmedi."
+
+msgid "Threat found"
+msgstr "Tehdit bulundu"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Kilitli ekran taraması sırasında tehditler tespit edildi. InfinityConfig'i açın → Güvenlik incelemek için."
+
+msgid "Tint"
+msgstr "Renk"
+
+msgid "Today"
+msgstr "Bugün"
+
+msgid "Top"
+msgstr "Üst"
+
+msgid "Topbar"
+msgstr "Üst çubuğu"
+
+msgid "Transparent Background on Overview"
+msgstr "Genel Bakış’ta Şeffaf Arka Plan"
+
+msgid "Trash"
+msgstr "Çöp"
+
+msgid "Triangle"
+msgstr "Üçgen"
+
+msgid "Triangles"
+msgstr "Üçgenler"
+
+msgid "Tweak"
+msgstr "Düzenle"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Performans veya kalite için animasyon ayarlarını düzenleyebilirsiniz."
+
+msgid "Tweak autohide settings."
+msgstr "Otomatik gizleme ayarlarını düzeltin."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "İkonlar üzerinde tıklandı veya kaydırıldıklarında davranışlarını düzenler."
+
+msgid "Unavailable"
+msgstr "Kullanılabilir değil"
+
+msgid "Unmount"
+msgstr "Bağlantıyı kes"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Bu uygulamada kaydedilmeyen değişiklikler kaybedilecek."
+
+msgid "Visual Indicators"
+msgstr "Görsel Göstergeler"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "UYARI: Bu, tüm kullanıcı ayarlarını varsayılan değerlere geri döndürecektir."
+
+msgid "Waiting for power"
+msgstr "Güç bekleniyor"
+
+msgid "Website"
+msgstr "Web Sitesi"
+
+msgid "Whenever applicable"
+msgstr "Uygulanabilirse"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

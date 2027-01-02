@@ -1,4 +1,8 @@
 """Locale, XKB layout, time zone and common country defaults for the installer."""
+import json
+from functools import lru_cache
+from pathlib import Path
+
 LANGUAGES = {
     'English (US)': ('en_US', 'us', 'America/New_York', 'US'),
     'Polski': ('pl_PL', 'pl', 'Europe/Warsaw', 'PL'),
@@ -20,6 +24,38 @@ KEYS = {'us':'English (US)', 'pl':'Polski (programisty)', 'gb':'English (UK)',
         'de':'Deutsch', 'fr':'Français', 'es':'Español', 'it':'Italiano',
         'br':'Português (Brasil)', 'pt':'Português', 'us+intl':'US International',
         'cz':'Čeština', 'ua':'Українська', 'se':'Svenska', 'tr':'Türkçe', 'jp':'日本語'}
+
+
+def initial_language(preferences):
+    """Match the live session, preferring the exact region when available."""
+    for preference in preferences:
+        code = preference.split('.')[0].split('@')[0].replace('-', '_').lower()
+        if code in ('c', 'posix'):
+            break
+        for name, (locale, *_) in LANGUAGES.items():
+            if locale.lower() == code:
+                return name
+        base = code.split('_')[0]
+        if base == 'pt':
+            return 'Português'
+        for name, (locale, *_) in LANGUAGES.items():
+            if locale.startswith(base + '_'):
+                return name
+    return 'English (US)'
+
+
+@lru_cache(maxsize=len(LANGUAGES))
+def catalog(name):
+    code = LANGUAGES[name][0]
+    language = code if code == 'pt_BR' else code.split('_')[0]
+    if language == 'en':
+        return {}
+    try:
+        path = Path(__file__).with_name('locales') / (language + '.json')
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
 
 def zones():
     with open('/usr/share/zoneinfo/zone.tab') as table:

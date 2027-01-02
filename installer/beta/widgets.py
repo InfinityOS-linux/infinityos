@@ -23,10 +23,14 @@ def button(text, fn, style=''):
     return obj
 
 
-def dropdown(values, value, fn):
+def dropdown(values, value, fn, *, display=str):
     values = list(values)
-    obj = Gtk.DropDown.new_from_strings(values)
-    obj.set_enable_search(len(values) > 10)
+    obj = Gtk.DropDown.new_from_strings([display(item) for item in values])
+    if len(values) > 10:
+        # GTK needs an explicit search expression even for a Gtk.StringList.
+        obj.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, 'string'))
+        obj.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)
+        obj.set_enable_search(True)
     obj.set_selected(values.index(value))
     obj.connect('notify::selected', lambda widget, _: fn(values[widget.get_selected()]))
     return obj

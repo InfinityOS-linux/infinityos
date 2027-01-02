@@ -627,6 +627,8 @@ export default class Smoke extends Extension {
                 surface.pipeline.effect.enabled = false;
                 await wait(settle);
                 const sharp = await edgeContrast(edge, y);
+                if (surface.is_notification_surface?.())
+                    console.log('INFINITY_NOTIFICATION_BLUR_PIXELS ' + JSON.stringify({label, blurred, sharp}));
                 check(sharp.contrast > 20 && blurred.contrast + 6 < sharp.contrast,
                     `${label} obscures the wallpaper or lacks blur: ${JSON.stringify({blurred, sharp})}`);
             } finally {
@@ -718,6 +720,10 @@ export default class Smoke extends Extension {
                         shield.add_child(dialog);
                         Main.uiGroup.add_child(shield);
                         try {
+                            // Build the accessible relation while the hint is alive.
+                            // GNOME 51 can otherwise first resolve it during a deferred
+                            // style update after the disposable prompt was destroyed.
+                            check(entry.get_accessible(), 'unlock field has no accessible object');
                             entry.add_style_pseudo_class('focus');
                             check(name.get_theme_node().get_foreground_color().red === 41, 'unreadable unlock username');
                             check(entry.get_theme_node().get_foreground_color().red === 41, 'unreadable password');
@@ -779,6 +785,40 @@ export default class Smoke extends Extension {
                         bin.destroy();
                     }
                     check(!popups.surfaces.has(banner), 'dismissal left a notification backdrop');
+                    // Test the actual tray hierarchy, including its entrance transform.
+                    const tray = Main.messageTray;
+                    const align = tray._bannerBin.x_align;
+                    const files = new MessageTray.Source({title: 'Files', iconName: 'system-file-manager-symbolic'});
+                    const savedFile = new MessageTray.Notification({source: files, title: 'Saved',
+                        body: 'File ready', urgency: variant === 'Dark' ? MessageTray.Urgency.NORMAL : MessageTray.Urgency.CRITICAL});
+                    try {
+                        tray._bannerBin.x_align = Clutter.ActorAlign.END;
+                        tray.add(files);
+                        files.addNotification(savedFile);
+                        await wait(650);
+                        const native = tray._banner;
+                        check(native?.notification === savedFile, 'Shell did not show the Files banner');
+                        const surface = popups.surfaces.get(native);
+                        const [left, top] = native.get_transformed_position();
+                        check(surface?.blur_actor?.mapped && !surface.blur_actor.reactive &&
+                            native.get_theme_node().get_background_color().alpha < 180 &&
+                            left + native.width > global.stage.width - 50,
+                            `${variant} app notification missing top-right glass at ${left},${top}`);
+                        await checkBackdrop(surface, Math.round(left + native.width - 75),
+                            Math.round(top + native.height / 2), variant + ' app notification', 250);
+                        popupSettings.popup.BLUR_NOTIFICATIONS = false;
+                        popups.destroy_blur(native);
+                        popups.try_blur(native);
+                        await wait(150);
+                        check(!popups.surfaces.has(native) && native.get_theme_node().get_background_color().alpha === 255,
+                            'banner did not return to opaque fallback when blur was removed');
+                    } finally {
+                        // Destroying the last notification also disposes its source.
+                        savedFile.destroy();
+                        popupSettings.popup.BLUR_NOTIFICATIONS = true;
+                        tray._bannerBin.x_align = align;
+                        await wait(400);
+                    }
                     // Exercise the real session dialog in an isolated Shell. Never
                     // let its timeout contact the session manager or updater.
                     const session = Main.endSessionDialog;
@@ -1569,6 +1609,7 @@ export default class Smoke extends Extension {
             launcher._glass.x === launcher.x && launcher._glass.y === launcher.y &&
             launcher._glass.width === launcher.width && launcher._glass.height === launcher.height;
         check(fitsLauncher() && !launcher._scroll.visible, 'empty launcher glass is misaligned');
+        check(launcher._entry.get_accessible(), 'launcher search has no accessible object');
         const entryNode = launcher._entry.get_theme_node();
         check(entryNode.get_border_width(St.Side.TOP) === 0 && entryNode.get_background_color().alpha === 0,
             'launcher focus painted a second frame');
@@ -1824,23 +1865,54 @@ export default class Smoke extends Extension {
         }
         updater._drawerBackdrop.attach(drawer.meta_window); await wait();
         check(readBackdrop().transparent, 'GTK did not recover after reattaching the backdrop');
-        for (const [app, ready] of [['Setup', 'SetupReady'], ['Config', 'ConfigReady']]) {
+        for (const app of ['Setup', 'Config']) {
             const id = `org.infinityos.${app}`;
             const report = GLib.getenv('INFINITY_SMOKE_BACKDROP_REPORT').replace(/\.json$/, `-${app}.state`);
-            const surface = Gio.Subprocess.new(['python3', this.dir.get_child('app-backdrop-client.py').get_path(),
-                id, ready, report], Gio.SubprocessFlags.NONE);
-            this._objects.push({disable: () => surface.force_exit()});
+            const client = Gio.Subprocess.new(['python3', this.dir.get_child('chroma-client.py').get_path(),
+                id, report], Gio.SubprocessFlags.NONE);
+            this._objects.push({disable: () => client.force_exit()});
             await wait(); await wait(); await wait();
             const found = global.get_window_actors().find(actor => actor.meta_window?.get_gtk_application_id() === id);
-            check(found && updater._drawerBackdrop._entries.get(found.meta_window)?.backdrop,
-                `${app} did not receive the shared GNOME Shell blur`);
-            const read = () => new TextDecoder().decode(GLib.file_get_contents(report)[1]);
-            check(read() === 'ready', `${app} stayed opaque after its backdrop became ready`);
-            const other = ready === 'SetupReady' ? 'ConfigReady' : 'SetupReady';
-            check(!updater._drawerBackdrop[other], `${app} made the other app's backdrop appear ready`);
-            updater._drawerBackdrop.detach(found.meta_window); await wait();
-            check(read() === 'opaque', `${app} lost its backdrop without restoring the opaque fallback`);
-            surface.force_exit(); await wait();
+            const window = found?.meta_window;
+            check(window && !updater._drawerBackdrop._entries.has(window),
+                `${app} missing or attached to the updater backdrop`);
+            Main.activateWindow(window);
+            await wait(1150);
+            check(window.get_buffer_rect().width > window.get_frame_rect().width &&
+                window.get_frame_rect().width < global.stage.width,
+                `${app} lacks shadow space outside the window frame`);
+            const alpha = () => Number(new TextDecoder().decode(GLib.file_get_contents(report)[1]));
+            check(alpha() > .95, `${app} missing focused shadow`);
+            if (app === 'Setup') {
+                const tracked = Shell.WindowTracker.get_default().get_window_app(window);
+                check(tracked?.get_id() === 'infinity-setup.desktop', 'InfinityApps did not match its pinned launcher');
+            }
+            // Having room in the Wayland buffer does not guarantee GTK
+            // paints into it. Measure the actual falloff on a black field.
+            const field = new St.Widget({width: global.stage.width, height: global.stage.height,
+                style: 'background-color: black;'});
+            found.get_parent().insert_child_below(field, found);
+            try {
+                await wait(200);
+                const frame = window.get_frame_rect();
+                const image = await stageImage();
+                const pixels = image.get_pixels();
+                const y = Math.floor(frame.y + frame.height / 2);
+                const intensity = x => {
+                    const offset = y * image.rowstride + x * image.n_channels;
+                    return Math.max(...pixels.slice(offset, offset + 3));
+                };
+                for (const x of [frame.x - 8, frame.x + frame.width + 8]) {
+                    const outer = x + (x < frame.x ? -72 : 72);
+                    check(intensity(x) > intensity(outer) + 15, `${app} shadow clipped at x=${x}`);
+                }
+            } finally {
+                field.destroy();
+            }
+            Main.activateWindow(drawer.meta_window);
+            await wait(1150);
+            check(alpha() === 0, `${app} kept its shadow after losing focus`);
+            client.force_exit(); await wait();
         }
         const panelIndicators = new PanelIndicators();
         this._objects.push({disable: () => panelIndicators.destroy()});

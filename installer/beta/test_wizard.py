@@ -18,7 +18,9 @@ class WizardTests(unittest.TestCase):
         silence = patch.object(Music, 'start')
         silence.start()
         self.addCleanup(silence.stop)
-        with patch.object(Gamepad, 'connect', return_value=False), patch.object(Wizard, 'poll', return_value=False):
+        with (patch.object(Gamepad, 'connect', return_value=False),
+              patch.object(Wizard, 'poll', return_value=False),
+              patch('ui.initial_language', return_value='English (US)')):
             self.win = Wizard(self.app)
         self.addCleanup(self.win.destroy)
         self.win.set_default_size(1024, 768)
@@ -156,6 +158,59 @@ class WizardTests(unittest.TestCase):
             self.assertGreaterEqual(n.get_width(), 34)
             self.assertEqual(n.get_width(), n.get_height())
 
+    def test_switching_language_rebuilds_labels_and_disk_warnings(self):
+        from locale_data import LANGUAGES
+        win = self.win
+        for name, (code, *_) in LANGUAGES.items():
+            with self.subTest(locale=code):
+                win.language(name)
+                english = code.startswith('en_')
+                self.assertEqual(win.next.get_label() == 'Next   →', english)
+                self.assertEqual(win.get_title() == 'InfinityOS Installer', english)
+                win.go(3)
+                warning = win.tr('Erase everything on {device}', 'Usuń wszystko z dysku {device}')
+                self.assertIn('/dev/test', warning.format(device='/dev/test'))
+                self.assertEqual(warning.startswith('Erase everything'), english)
+        win.send.assert_not_called()
+
+    def test_regional_search_filters_and_selects_on_first_open(self):
+        from ui import GLib, Gtk
+        win = self.win
+        win.present()
+        win.go(2)
+
+        def descendants(widget, kind):
+            for child in widget:
+                if isinstance(child, kind):
+                    yield child
+                yield from descendants(child, kind)
+
+        def choose(index, query, expected):
+            # Each selection rebuilds the regional page. Use its new controls.
+            dropdown = [item for item in self.pad.items if isinstance(item, Gtk.DropDown)][index]
+            dropdown.activate()
+            search = next(descendants(dropdown, Gtk.SearchEntry))
+            results = next(descendants(dropdown, Gtk.ListView))
+            model = results.get_model()
+            self.assertGreater(model.get_n_items(), 1)
+            search.set_text(query)
+            deadline = GLib.get_monotonic_time() + 2_000_000
+            while model.get_n_items() != 1 and GLib.get_monotonic_time() < deadline:
+                GLib.MainContext.default().iteration(False)
+                GLib.usleep(4000)
+            self.assertEqual(model.get_n_items(), 1, query)
+            self.assertEqual(model.get_item(0).get_string(), expected)
+            results.emit('activate', 0)
+
+        choose(0, 'pol', 'Polski')
+        self.assertEqual(win.lang, 'Polski')
+        win.manual(editing=True)
+        choose(1, 'fran', 'Français')
+        self.assertEqual(win.key, 'fr')
+        choose(2, 'new york', 'America/New York')
+        self.assertEqual(win.zone, 'America/New_York')
+        win.send.assert_not_called()
+
     def test_language_animation(self):
         from ui import GLib
         self.win.motion = True
@@ -255,6 +310,23 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(win.step, 7)
         self.assertFalse(win.install_timer)
         win.send.assert_not_called()
+
+    @patch('ui.subprocess.Popen')
+    def test_restart_requires_explicit_selection_after_success(self, launch):
+        win = self.win
+        win.receive(dict(phase='done'))
+        self.assertEqual(len(self.pad.items), 1)
+        self.assertEqual(self.pad.items[0].get_label(), 'Restart')
+        launch.assert_not_called()
+        self.pad.items[0].emit('clicked')
+        launch.assert_called_once_with(['systemctl', 'reboot'])
+
+        launch.reset_mock()
+        win.lang = 'Polski'
+        win.go(7)
+        self.assertEqual(self.pad.items[0].get_label(), 'Uruchom ponownie')
+        self.press('accept')
+        launch.assert_called_once_with(['systemctl', 'reboot'])
 
     def test_install_failure_interrupts_transition(self):
         win = self.win

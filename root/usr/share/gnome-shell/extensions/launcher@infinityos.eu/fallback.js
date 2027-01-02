@@ -6,6 +6,8 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 export function isLauncher(win) {
     return /^Infinity Launcher( \(DEBUG\))?$/.test(win?.get_title() ?? '');
 }
@@ -73,7 +75,7 @@ export class SteamFallback {
         this._stopStarting();
         const icon = app.get_icon() ?? new Gio.ThemedIcon({name: 'applications-games-symbolic'});
         const show = () => Main.osdWindowManager.showOne(global.display.get_current_monitor(),
-            icon, 'Infinity Launcher is starting…', null, null);
+            icon, tr('Infinity Launcher is starting…'), null, null);
         show();
         // Keep one GNOME OSD visible through a slow debug build. A window
         // map normally ends the wait. Also check for a delayed title.

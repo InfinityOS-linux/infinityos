@@ -2138,12 +2138,13 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   color: #f3efff;
 }
 
-.bms-popup-surface-dark .message.notification-banner {
-  background-color: rgba(20, 16, 34, 0.58);
+.message.notification-banner.bms-notification-blur {
+  background-color: rgba(23, 18, 40, 0.42);
+  border-color: rgba(215, 200, 255, 0.38);
 }
 
-.bms-popup-surface-dark .message.notification-banner:hover {
-  background-color: rgba(32, 26, 50, 0.69);
+.message.notification-banner.bms-notification-blur:hover {
+  background-color: rgba(32, 26, 50, 0.54);
 }
 
 .message.notification-banner:focus {

@@ -88,6 +88,6 @@ class ProtonPageTests(unittest.TestCase):
         import config_proton_i18n
         page = object.__new__(self.ui.ProtonPage)
         state = Gtk.Label()
-        with patch.object(config_proton_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             page.release_controls(Gtk.Box(), state, None)
         self.assertIn('Lista wydań niedostępna', state.get_text())

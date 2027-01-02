@@ -23,6 +23,9 @@ mkdir -p "$work/source/$package-$version" "$work/rpmbuild/SOURCES" "$work/rpmbui
 if [[ -d "$repo/packages/$package/root" ]]; then
   cp -a "$repo/packages/$package/root/." "$work/source/$package-$version/"
 fi
+if [[ -d "$repo/packages/$package/po" ]]; then
+  cp -a "$repo/packages/$package/po" "$work/source/$package-$version/"
+fi
 if [[ "$package" == infinity-terminal ]]; then
   extensions=usr/share/gnome-shell/extensions
   install -m 0644 "$repo/packages/infinity-updater/root/$extensions/infinity-updater@infinityos.org/panel-backdrop.js" \
@@ -189,6 +192,8 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   cp -a "$repo/root/usr/share/infinityos/sushi-overlays" "$source_root/usr/share/infinityos/"
   install -m 0644 "$repo/packages/infinityos-shell-extensions/Sushi-COPYING" \
     "$source_root/usr/share/licenses/infinityos-shell-extensions/Sushi-COPYING"
+  install -Dm 0644 "$repo/root/etc/dnf/protected.d/infinityos-desktop.conf" \
+    "$source_root/etc/dnf/protected.d/infinityos-desktop.conf"
   install -Dm 0644 "$repo/root/etc/environment.d/91-infinityos-settings.conf" \
     "$source_root/etc/environment.d/91-infinityos-settings.conf"
   for variant in Light Dark; do
@@ -359,7 +364,7 @@ if [[ "$package" == infinityos-shell-extensions ]]; then
     -v "$work/rpmbuild/SOURCES:/source:ro" \
     -v "$work/rpmbuild/RPMS:/output" \
     -v "$repo/packages/$package/$package.spec:/build/$package.spec:ro" \
-    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install rpm-build python3 python3-gobject librsvg2 bsdtar && \
+    fedora:45 sh -ec 'dnf -y --disablerepo="*" --enablerepo=fedora install rpm-build python3 python3-gobject librsvg2 bsdtar gettext && \
       mkdir -p /build/rpmbuild/SOURCES && cp -a /source/. /build/rpmbuild/SOURCES/ && \
       rpmbuild -bb --define "_topdir /build/rpmbuild" \
         --define "infinity_release '${INFINITY_PACKAGE_RELEASE:-1}'" \
@@ -367,6 +372,9 @@ if [[ "$package" == infinityos-shell-extensions ]]; then
       cp -a /build/rpmbuild/RPMS/. /output/'
 else
   build_deps="rpm-build python3"
+  if [[ -d "$repo/packages/$package/po" ]]; then
+    build_deps+=" gettext"
+  fi
   if [[ "$package" == infinityos-wallpapers ]]; then
     build_deps+=" ImageMagick"
   fi

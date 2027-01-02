@@ -2,6 +2,19 @@
 Type=Application
 Name=GPaste
 GenericName=Clipboard Manager
+GenericName[de]=Zwischenablage-Manager
+GenericName[fr]=Gestionnaire de presse-papiers
+GenericName[es]=Administrador del portapapeles
+GenericName[it]=Gestione degli Appunti
+GenericName[pt]=Clipboard Manager
+GenericName[nl]=Klembordbeheerder
+GenericName[cs]=Správce schránky
+GenericName[uk]=Менеджер буфера обміну
+GenericName[sv]=Urklippshanteraren
+GenericName[tr]=Klipboard Yöneticisi
+GenericName[ja]=クリップボードマネージャ
+GenericName[pl]=Menedżer schowka
+GenericName[pt_BR]=Clipboard Manager
 Icon=edit-paste
 Exec=/usr/libexec/gpaste/gpaste-ui
 DBusActivatable=true
@@ -13,8 +26,34 @@ Actions=prefs;about;
 
 [Desktop Action prefs]
 Name=Preferences
+Name[de]=Einstellungen
+Name[fr]=Préférences
+Name[es]=Preferencias
+Name[it]=Preferenze
+Name[pt]=Preferências
+Name[nl]=Voorkeuren
+Name[cs]=Předvolby
+Name[uk]=Налаштування
+Name[sv]=Inställningar
+Name[tr]=Tercihler
+Name[ja]=設定
+Name[pl]=Preferencje
+Name[pt_BR]=Preferências
 Exec=gapplication action org.gnome.GPaste.Ui prefs
 
 [Desktop Action about]
 Name=About
+Name[de]=Info
+Name[fr]=À propos
+Name[es]=Acerca de
+Name[it]=Informazioni
+Name[pt]=Acerca
+Name[nl]=Info
+Name[cs]=O aplikaci
+Name[uk]=Про програму
+Name[sv]=Om
+Name[tr]=Hakkında
+Name[ja]=情報
+Name[pl]=O aplikacji
+Name[pt_BR]=Sobre
 Exec=gapplication action org.gnome.GPaste.Ui about

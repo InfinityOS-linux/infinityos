@@ -5,8 +5,32 @@
   <action id="org.infinityos.tv-modes.manage">
     <description>Manage Infinity OS TV modes</description>
     <description xml:lang="pl">Zarządzaj trybami TV w Infinity OS</description>
+    <description xml:lang="de">Infinity OS TV-Modi verwalten</description>
+    <description xml:lang="fr">Gérer les modes TV Infinity OS</description>
+    <description xml:lang="es">Administrar modos de TV de Infinity OS</description>
+    <description xml:lang="it">Gestisci le modalità TV Infinity OS</description>
+    <description xml:lang="pt">Gerencie os modos de TV Infinity OS</description>
+    <description xml:lang="nl">Infinity OS-tv-modi beheren</description>
+    <description xml:lang="cs">Správa režimů televizoru Infinity OS</description>
+    <description xml:lang="uk">Керування режимами телевізора Infinity OS</description>
+    <description xml:lang="sv">Hantera Infinity OS TV-lägen</description>
+    <description xml:lang="tr">Infinity OS TV modlarını yönetin</description>
+    <description xml:lang="ja">Infinity OS TV モードの管理</description>
+    <description xml:lang="pt_BR">Gerencie os modos de TV Infinity OS</description>
     <message>Authenticate to change Infinity OS TV modes</message>
     <message xml:lang="pl">Uwierzytelnij się, aby zmienić tryby TV w Infinity OS</message>
+    <message xml:lang="de">Authentifizierung zum Ändern der Infinity OS TV-Modi</message>
+    <message xml:lang="fr">Authentification pour changer les modes de télévision Infinity OS</message>
+    <message xml:lang="es">Autenticación para cambiar los modos de TV de Infinity OS</message>
+    <message xml:lang="it">Autenticazione per cambiare le modalità TV Infinity OS</message>
+    <message xml:lang="pt">Autentique-se para alterar os modos de TV do Infinity OS</message>
+    <message xml:lang="nl">Verifiëren om Infinity OS TV-modi te wijzigen</message>
+    <message xml:lang="cs">Ověření pro změnu režimů televizoru Infinity OS</message>
+    <message xml:lang="uk">Автентифікація для зміни режимів телевізора Infinity OS</message>
+    <message xml:lang="sv">Autentisera för att ändra Infinity OS TV-lägen</message>
+    <message xml:lang="tr">Infinity OS TV modlarını değiştirmek için kimlik doğrula</message>
+    <message xml:lang="ja">Infinity OS TV モードを変更するには認証を行ってください</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar os modos de TV do Infinity OS</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

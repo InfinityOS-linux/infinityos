@@ -5,7 +5,33 @@
   <vendor>InfinityOS</vendor>
   <action id="org.infinityos.automount.configure">
     <description>Configure automatic mounting for a protected drive</description>
+    <description xml:lang="de">Konfigurieren der automatischen Einbindung für ein geschütztes Laufwerk</description>
+    <description xml:lang="fr">Configurer le montage automatique pour un lecteur protégé</description>
+    <description xml:lang="es">Configurar el montaje automático para una unidad protegida</description>
+    <description xml:lang="it">Configurare il montaggio automatico per un'unità protetta</description>
+    <description xml:lang="pt">Configurar a montagem automática para uma unidade protegida</description>
+    <description xml:lang="nl">Automatisch aankoppelen instellen voor een beschermde schijf</description>
+    <description xml:lang="cs">Konfigurace automatického připojení pro chráněnou jednotku</description>
+    <description xml:lang="uk">Налаштування автоматичного монтування для захищеного пристрою</description>
+    <description xml:lang="sv">Konfigurera automatisk montering för en skyddad enhet</description>
+    <description xml:lang="tr">Korumalı bir sürücü için otomatik bağlamayı yapılandır</description>
+    <description xml:lang="ja">保護されたドライブの自動マウントを設定</description>
+    <description xml:lang="pl">Konfigurowanie automatycznego montowania dla chronionego dysku</description>
+    <description xml:lang="pt_BR">Configurar a montagem automática para uma unidade protegida</description>
     <message>Administrator approval is required to change Automount permission for this drive.</message>
+    <message xml:lang="de">Zum Ändern der Berechtigung zum automatischen Einbinden für dieses Laufwerk ist die Genehmigung des Administrators erforderlich.</message>
+    <message xml:lang="fr">L'approbation de l'administrateur est requise pour modifier l'autorisation de montage automatique pour ce lecteur.</message>
+    <message xml:lang="es">Se requiere la aprobación del administrador para cambiar el permiso de montaje automático para esta unidad.</message>
+    <message xml:lang="it">Per modificare l'autorizzazione di montaggio automatico per questa unità è necessaria l'approvazione dell'amministratore.</message>
+    <message xml:lang="pt">É necessária a aprovação do administrador para alterar a permissão de montagem automática para esta unidade.</message>
+    <message xml:lang="nl">Goedkeuring door de beheerder is vereist om de machtiging voor automatisch aankoppelen voor dit station te wijzigen.</message>
+    <message xml:lang="cs">Chcete-li změnit oprávnění k automatickému připojení pro tuto jednotku, je vyžadováno schválení správcem.</message>
+    <message xml:lang="uk">Для зміни дозволів на автоматичне монтування для цього пристрою потрібне схвалення адміністратора.</message>
+    <message xml:lang="sv">Administratörsgodkännande krävs för att ändra Automount-behörighet för den här enheten.</message>
+    <message xml:lang="tr">Bu sürücü için Otomatik Kurulum iznini değiştirmek için yönetici onayı gerekmektedir.</message>
+    <message xml:lang="ja">このドライブの自動マウント権限を変更するには、管理者の承認が必要です。</message>
+    <message xml:lang="pl">Zatwierdzenie administratora jest wymagane do zmiany uprawnienia Automount dla tego dysku.</message>
+    <message xml:lang="pt_BR">É necessária a aprovação do administrador para alterar a permissão de montagem automática para esta unidade.</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

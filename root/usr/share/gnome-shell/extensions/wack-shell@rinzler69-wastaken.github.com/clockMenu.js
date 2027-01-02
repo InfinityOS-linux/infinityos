@@ -8,8 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PopupSwitchMenuItem} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const center = Clutter.ActorAlign.CENTER;
-const polish = GLib.get_language_names()[0].startsWith('pl');
-const tr = (en, pl) => polish ? pl : en;
+const tr = text => GLib.dgettext('infinityos-shell', text);
 
 function label(text, style) {
     return new St.Label({text, style_class: style, y_align: center});
@@ -25,7 +24,7 @@ class NotificationGroup {
             icon_size: 20, y_align: center});
         group._headerBox.insert_child_at_index(this.sourceIcon, 0);
         this.badge = new St.Button({style_class: 'infinity-group-count', can_focus: true,
-            y_align: center, accessible_name: tr('Expand notifications', 'Rozwiń powiadomienia')});
+            y_align: center, accessible_name: tr('Expand notifications')});
         const row = new St.BoxLayout();
         this.count = label('', 'infinity-count-label');
         row.add_child(this.count);
@@ -59,7 +58,7 @@ class NotificationGroup {
             }
         }
         this.count.text = String(items.length);
-        this.badge.accessible_name = tr('Expand notifications', 'Rozwiń powiadomienia') + ' · ' + items.length;
+        this.badge.accessible_name = tr('Expand notifications') + ' · ' + items.length;
         if (expanded) group.add_style_class_name('infinity-expanded');
         else group.remove_style_class_name('infinity-expanded');
         items.forEach((item, index) => {
@@ -145,7 +144,7 @@ export class ClockMenu {
         this.controlsAlign = this.controls.y_align;
         this.controls.y_align = Clutter.ActorAlign.END;
         this.heading = new St.BoxLayout({style_class: 'infinity-clock-heading'});
-        this.heading.add_child(label(tr('Notifications', 'Powiadomienia'), 'infinity-clock-title'));
+        this.heading.add_child(label(tr('Notifications'), 'infinity-clock-title'));
         this.total = label('', 'infinity-clock-total');
         this.heading.add_child(this.total);
         column.insert_child_at_index(this.heading, 0);
@@ -153,11 +152,11 @@ export class ClockMenu {
         this.clearLabel = clear.label;
         this.clearAlign = clear.x_align;
         this.controls.remove_child(clear);
-        clear.label = tr('Clear all', 'Wyczyść wszystkie');
+        clear.label = tr('Clear all');
         clear.x_align = Clutter.ActorAlign.END;
         this.heading.add_child(clear);
 
-        this.dnd = new PopupSwitchMenuItem(tr('Do Not Disturb', 'Nie przeszkadzać'), false);
+        this.dnd = new PopupSwitchMenuItem(tr('Do Not Disturb'), false);
         this.dnd.x_expand = true;
         this.dnd.add_style_class_name('infinity-clock-dnd');
         this.dnd.insert_child_at_index(new St.Icon({icon_name: 'notifications-disabled-symbolic',
@@ -175,7 +174,7 @@ export class ClockMenu {
         this.dateLabel = label('', 'infinity-clock-title');
         this.dateLabel.x_expand = true;
         this.dateRow.add_child(this.dateLabel);
-        this.dateRow.add_child(label(tr('Today', 'Dzisiaj'), 'infinity-clock-today'));
+        this.dateRow.add_child(label(tr('Today'), 'infinity-clock-today'));
         date._dayLabel.hide();
         date._dateLabel.hide();
         date.child.add_child(this.dateRow);
@@ -199,7 +198,7 @@ export class ClockMenu {
     }
 
     _date(time) {
-        const text = time.format(polish ? '%A, %-d %b' : '%A, %b %-d');
+        const text = time.format(tr('%A, %b %-d'));
         this.dateLabel.text = text.charAt(0).toUpperCase() + text.slice(1);
     }
 

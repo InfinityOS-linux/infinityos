@@ -27,11 +27,6 @@ from config_security import has_unseen_threats
 from config_tweaks_page import TweaksControls
 from config_backups_i18n import tr as backups_tr
 
-try:
-    from panel_backdrop import PanelBackdrop
-except ImportError:
-    PanelBackdrop = None
-
 
 CSS = b"""
 window.infinity-window box.infinity-nav separator.config-divider {
@@ -101,7 +96,6 @@ label.snapshot-ok { color: #a7f3cb; background: rgba(57,188,112,.16); }
 label.snapshot-warning { color: #ffcd8b; background: rgba(255,154,82,.16); }
 window.light-mode label.snapshot-ok { color: #146343; }
 window.light-mode label.snapshot-warning { color: #87450a; }
-window.infinity-window { background: transparent; }
 window.infinity-window image.config-icon { color: #b6a6d9; }
 window.infinity-window.light-mode image.config-icon { color: #40368D; }
 window.infinity-window label.config-badge { font-size: 12px; font-weight: 600; color: #c9b9f4; background: rgba(157,133,204,.16); padding: 3px 9px; border-radius: 12px; }
@@ -111,8 +105,7 @@ window.infinity-window progressbar.config-meter progress { background: #aa91dd; 
 window.infinity-window progressbar.config-meter.low progress { background: #e6a674; }
 window.infinity-window button.config-primary { background: #71599e; color: white; font-weight: 600; }
 window.infinity-window button.config-primary:hover { background: #8269af; }
-box.infinity-shade { background: rgba(6, 4, 11, 0.76); }
-box.infinity-card { background: #121116; border: 1px solid #715b94; border-radius: 22px; box-shadow: 0 0 64px 8px rgba(100,83,148,0.28), 0 24px 72px rgba(0,0,0,0.65); color: #f3eef8; }
+box.infinity-card { color: #f3eef8; }
 label.infinity-eyebrow { color: #bb9ce5; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
 label.infinity-title { color: #f8f5fc; font-size: 29px; font-weight: 700; }
 label.infinity-subtitle { color: #ada1bd; font-size: 13px; }
@@ -137,8 +130,7 @@ button.infinity-action image { color: #f3eef8; }
 button.infinity-action:hover { background: #352942; border-color: #8c6db5; }
 button.infinity-action:focus-visible { outline: 2px solid #c3a2ef; }
 box.infinity-footer { border-top: 1px solid #392d49; padding-top: 12px; }
-window.infinity-window.light-mode box.infinity-shade { background: rgba(32, 24, 45, 0.28); }
-window.infinity-window.light-mode box.infinity-card { background: #ffffff; border-color: #d5c6e6; color: #291f36; box-shadow: 0 24px 72px rgba(30, 19, 44, 0.22); }
+window.infinity-window.light-mode box.infinity-card { color: #291f36; }
 window.infinity-window.light-mode label.infinity-eyebrow,
 window.infinity-window.light-mode label.infinity-value { color: #654287; }
 window.infinity-window.light-mode label.infinity-title,
@@ -275,18 +267,14 @@ class InfinityConfig(Gtk.Application):
             self.window.present()
             return
 
-        self.window = Gtk.ApplicationWindow(application=self, title="InfinityConfig")
-        self.window.set_decorated(False)
-        self.window.add_css_class("infinity-window")
-        if PanelBackdrop:
-            PanelBackdrop(self.window, "ConfigReady")
+        from launcher_window import ChromaWindow, WINDOW_STYLE
+        self.window = ChromaWindow(application=self, title="InfinityConfig", width=1040, compact_width=980)
         self.color_settings = Gio.Settings.new("org.gnome.desktop.interface")
         self.color_settings.connect("changed::color-scheme", self._sync_color_scheme)
         self._sync_color_scheme()
-        self.window.maximize()
         css = Gtk.CssProvider()
         css.load_from_data(
-            CSS + DESIGN_CSS + (PanelBackdrop.CSS if PanelBackdrop else b"") + STYLE
+            CSS + DESIGN_CSS + WINDOW_STYLE + STYLE
             + banner_style(__file__, "ai", "#242133", "#4e4169", width=348)
             + banner_style(__file__, "proton", "#192134", "#364969", width=348)
             + banner_style(__file__, "overclocking", "#201936", "#5a4489", width=300)
@@ -296,24 +284,9 @@ class InfinityConfig(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(
             self.window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
-        overlay = Gtk.Overlay()
-        shade = Gtk.Box()
-        shade.add_css_class("infinity-shade")
-        overlay.set_child(shade)
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        card.set_halign(Gtk.Align.CENTER)
-        card.set_valign(Gtk.Align.CENTER)
-        monitor = self.window.get_display().get_monitors().get_item(0)
-        geometry = monitor.get_geometry()
-        card.set_size_request(min(1040, max(400, geometry.width - 48)),
-                              min(704, max(360, geometry.height - 48)))
-        card.add_css_class("infinity-card")
-        overlay.add_overlay(card)
-        self.window.set_child(overlay)
-
-        compact = geometry.width < 980
-        if compact:
-            self.window.add_css_class("compact")
+        card = self.window.card
+        compact = self.window.has_css_class("compact")
+        geometry = self.window.get_display().get_monitors().get_item(0).get_geometry()
         self.surface = Surface(card, "InfinityConfig", "infinity-config", compact, tr("Close InfinityConfig"))
         card = self.surface.body
         nav = self.surface.nav

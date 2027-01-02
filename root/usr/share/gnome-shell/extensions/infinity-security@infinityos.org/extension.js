@@ -179,28 +179,8 @@ export default class InfinitySecurityExtension extends Extension {
         params.onComplete?.();
     }
 
-    _isPolish() {
-        const langs = GLib.get_language_names?.() ?? [];
-        return (langs[0] ?? '').split(/[_.@-]/)[0] === 'pl';
-    }
-
     _tr(text) {
-        if (!this._isPolish())
-            return text;
-        const map = {
-            'Secured': 'Zabezpieczono',
-            'Scanning': 'Skanowanie',
-            'Paused': 'Wstrzymano',
-            'Waiting for power': 'Czeka na zasilanie',
-            'Scan incomplete': 'Skan nieukończony',
-            'Scan pending': 'Skan oczekuje',
-            'Automatic scans off': 'Skanowanie\nwyłączone',
-            'Threat found': 'Wykryto zagrożenie',
-            'Security alert': 'Alert bezpieczeństwa',
-            'Threats were detected during lock-screen scan. Open InfinityConfig → Security to review.':
-                'Wykryto zagrożenia podczas skanowania na ekranie blokady. Otwórz InfinityConfig → Bezpieczeństwo.',
-        };
-        return map[text] ?? text;
+        return GLib.dgettext('infinityos-shell', text);
     }
 
     _isLockscreenActive() {

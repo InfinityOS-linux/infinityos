@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " 隠し"
+
+msgid "12-hour time"
+msgstr "12時間制"
+
+msgid "Add monitor"
+msgstr "モニタを追加"
+
+msgid "Add widget"
+msgstr "ウィジェットを追加"
+
+msgid "Add widgets…"
+msgstr "ウィジェットを追加…"
+
+msgid "All interfaces"
+msgstr "すべてのインターフェース"
+
+msgid "Appearance"
+msgstr "見た目"
+
+msgid "Apply"
+msgstr "適用"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "ターミナルセッションを閉じることなく変更を適用します。"
+
+msgid "Background"
+msgstr "背景"
+
+msgid "Background opacity"
+msgstr "背景の不透明度"
+
+msgid "Bar"
+msgstr "バー"
+
+msgid "Battery"
+msgstr "バッテリー"
+
+msgid "Blinking cursor"
+msgstr "点滅するカーソル"
+
+msgid "Block"
+msgstr "ブロック"
+
+msgid "Break"
+msgstr "休憩"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP  マニュアル"
+
+msgid "Change sensor / device"
+msgstr "センサ/デバイスを変更"
+
+msgid "Charging"
+msgstr "充電中"
+
+msgid "Choose a location in Weather"
+msgstr "気象の場所を選択"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "タイルをクリックしてコントロールします。ドラッグして移動します。ストリップを管理するには、右クリックまたは Shift+F10 を使ってください。"
+
+msgid "Clock"
+msgstr "クロック周波数"
+
+msgid "Completed"
+msgstr "完了"
+
+msgid "Copy on selection"
+msgstr "選択範囲をコピー"
+
+msgid "Could not apply settings: "
+msgstr "設定を適用できませんでした: "
+
+msgid "Could not read saved settings."
+msgstr "保存された設定を読み込めませんでした。"
+
+msgid "Cursor shape"
+msgstr "カーソルの形状"
+
+msgid "Custom colors"
+msgstr "カスタム色"
+
+msgid "Custom time zone…"
+msgstr "カスタムタイムゾーン…"
+
+msgid "Disk Used"
+msgstr "ディスク使用量"
+
+msgid "Disks"
+msgstr "ディスク"
+
+msgid "Download"
+msgstr "ダウンロード"
+
+msgid "Duration"
+msgstr "時間"
+
+msgid "Fan"
+msgstr "ファン"
+
+msgid "Feels like"
+msgstr "感じる"
+
+msgid "Finished"
+msgstr "終了"
+
+msgid "Focus"
+msgstr "集中"
+
+msgid "Focus duration"
+msgstr "焦点時間"
+
+msgid "Font"
+msgstr "フォント"
+
+msgid "Font size"
+msgstr "フォントサイズ"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "CPUの仕様から。0 = 未知ライブ電力消費量や電力制限はない。"
+
+msgid "Fully charged"
+msgstr "フル充電"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Weather はインストールされていません"
+
+msgid "Gestures and controls"
+msgstr "ジェスチャーとコントロール"
+
+msgid "Graph history (seconds)"
+msgstr "グラフの履歴 (秒)"
+
+msgid "Hardware monitors"
+msgstr "ハードウェアモニター"
+
+msgid "Hide unavailable sensors"
+msgstr "利用できないセンサを隠す"
+
+msgid "Horizontal padding"
+msgstr "水平パッド"
+
+msgid "Interface"
+msgstr "インターフェース"
+
+msgid "Lap"
+msgstr "ラップ"
+
+msgid "Loading…"
+msgstr "読み込み中…"
+
+msgid "Long break"
+msgstr "ロングブレイク"
+
+msgid "Move"
+msgstr "移動"
+
+msgid "Move left"
+msgstr "左へ移動"
+
+msgid "Move right"
+msgstr "右へ移動"
+
+msgid "Network"
+msgstr "ネットワーク"
+
+msgid "Network settings"
+msgstr "ネットワーク設定"
+
+msgid "No battery"
+msgstr "バッテリーなし"
+
+msgid "No data"
+msgstr "データがありません"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "オフ: システムのライト/ダークテーマに従います。"
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "オン: 主モニターオン: ポインタを含むモニタ。"
+
+msgid "Open Clocks"
+msgstr "オープンクロック"
+
+msgid "Open System Monitor"
+msgstr "システムモニタを開く"
+
+msgid "Open Weather"
+msgstr "天気を開く"
+
+msgid "Open on current monitor"
+msgstr "現在のモニタで開く"
+
+msgid "Pause"
+msgstr "一時停止"
+
+msgid "Power"
+msgstr "電力"
+
+msgid "Power Limit"
+msgstr "電力上限"
+
+msgid "Power settings"
+msgstr "電源設定"
+
+msgid "Record lap"
+msgstr "レコードラップ"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Reset session"
+msgstr "セッションをリセット"
+
+msgid "Reset stopwatch"
+msgstr "ストップウォッチをリセット"
+
+msgid "Reset timer"
+msgstr "タイマーをリセット"
+
+msgid "Resize InfinityTerminal"
+msgstr "InfinityTerminal のサイズを変更"
+
+msgid "Restart this phase"
+msgstr "このフェーズを再起動"
+
+msgid "Restore appearance"
+msgstr "外観を復元"
+
+msgid "Restore default layout"
+msgstr "標準レイアウトを復元"
+
+msgid "Resume"
+msgstr "再開"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "救われた適用するにはターミナルを再開してください。"
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "センサの更新間隔 (秒)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "センサ温度"
+
+msgid "Set CPU TDP…"
+msgstr "CPU TDP を設定…"
+
+msgid "Set location"
+msgstr "場所を設定"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Settings applied."
+msgstr "設定を適用しました。"
+
+msgid "Show graphs"
+msgstr "グラフを表示"
+
+msgid "Show graphs and progress bars"
+msgstr "グラフと進捗表示を表示"
+
+msgid "Show or hide terminal"
+msgstr "ターミナルを表示または隠す"
+
+msgid "Show seconds"
+msgstr "秒を表示"
+
+msgid "Show widget strip"
+msgstr "ウィジェットストリップを表示"
+
+msgid "Skip to break"
+msgstr "ブレイクにスキップ"
+
+msgid "Skip to focus"
+msgstr "フォーカスにスキップ"
+
+msgid "Start"
+msgstr "開始"
+
+msgid "Stopwatch"
+msgstr "ストップウォッチ"
+
+msgid "System"
+msgstr "システム"
+
+msgid "System (manual)"
+msgstr "システム (手動)"
+
+msgid "Temp"
+msgstr "温度"
+
+msgid "Text color"
+msgstr "テキスト色"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "3本の指を下げると開く、上げると隠す。ピンはウィンドウを見える状態にします。下の端をドラッグしてサイズを変更します。ダブルクリックすると全高になります。ターミナルを分割するには、パネルコントロールを使用してください。"
+
+msgid "Time for a break."
+msgstr "休憩の時間だ"
+
+msgid "Time is up."
+msgstr "時間切れだ"
+
+msgid "Time to focus."
+msgstr "集中する時間だ"
+
+msgid "Time unavailable"
+msgstr "時間がない"
+
+msgid "Time zone"
+msgstr "タイムゾーン"
+
+msgid "Timer"
+msgstr "タイマー"
+
+msgid "Unavailable"
+msgstr "利用できません"
+
+msgid "Underline"
+msgstr "下線"
+
+msgid "Upload"
+msgstr "アップロード"
+
+msgid "Vertical padding"
+msgstr "垂直パッド"
+
+msgid "Waiting for network data"
+msgstr "ネットワークデータを待っています"
+
+msgid "Weather"
+msgstr "天気"
+
+msgid "Widget preferences…"
+msgstr "ウィジェットの設定…"
+
+msgid "Widget strip"
+msgstr "ウィジェットバー"
+
+msgid "Widget time zone (IANA)"
+msgstr "ウィジェットタイムゾーン (IANA)"
+
+msgid "Widgets"
+msgstr "ウィジェット"
+
+msgid "Window and shortcuts"
+msgstr "ウィンドウとショートカット"
+
+msgid "World clock"
+msgstr "世界時計"

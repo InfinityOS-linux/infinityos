@@ -12,9 +12,10 @@ function fixture() {
     tempPath: name => `/tmp/${name}`,
     GioUnix: {DesktopAppInfo: {new_from_filename: () => null}},
     Gio: {file_new_for_path: path => ({get_path: () => '/home/test/' + path}), FileCreateFlags: {REPLACE_DESTINATION: 0}, File: {new_for_path: path => ({
+      load_contents: () => [true, readFileSync(new URL('../root/usr/share/gnome-shell/extensions/dash2dock-animated@infinityos.org/' + path.slice('/test/dock/'.length), import.meta.url), 'utf8')],
       replace_contents: content => files.set(path, content), delete: () => files.delete(path),
     })}},
-    GLib: {ChecksumType: {SHA256: 0}, compute_checksum_for_string: (_type, text) => createHash('sha256').update(text).digest('hex')},
+    GLib: {dgettext: (_, text) => text, ChecksumType: {SHA256: 0}, compute_checksum_for_string: (_type, text) => createHash('sha256').update(text).digest('hex')},
   });
   const service = Object.create(prototype);
   service._mounts = {};

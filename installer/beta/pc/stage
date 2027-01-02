@@ -11,6 +11,7 @@ case $arch in
     *) echo "Unsupported Chroma architecture: $arch" >&2; exit 1 ;;
 esac
 mkdir -p "$dest"
+install -Dm 0644 -t "$dest/locales" "$src"/locales/*.json
 install -m 0644 "$src"/{engine,hardware,storage,layout,ui,slides,music,welcome,disk_view,globe,account,locale_data,profile_view,pad,widgets}.py "$dest"
 install -m 0644 "$src"/{deploy,install-os.desktop,land.json,style.css,install-os.svg,language.svg,disk.svg,review.svg} "$dest"
 install -m 0755 "$src"/{live-start,launch} "$dest/"

@@ -41,6 +41,16 @@ spec.loader.exec_module(upgrade_release)
 
 
 class UpdaterTests(unittest.TestCase):
+    def test_offline_update_saves_only_active_folder_ids(self):
+        gio, glib = Mock(), Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            glib.get_user_state_dir.return_value = directory
+            gio.Settings.new_full.return_value.get_strv.return_value = ['System', 'Games']
+            updater.save_grid_folders(gio, glib)
+            gio.Settings.new_full.return_value.get_strv.assert_called_once_with('folder-children')
+            glib.file_set_contents.assert_called_once_with(
+                str(Path(directory) / 'infinityos/grid-folders-before-update'), b'System\nGames')
+
     def test_release_prerequisites_match_system_updates_only(self):
         state = dict(release={'supported': True}, rpm_check_ok=True)
         with patch.object(updater, 'tr', side_effect=lambda text: text):
@@ -113,7 +123,7 @@ class UpdaterTests(unittest.TestCase):
             checker.check_updates(sources.append)
         self.assertEqual(sources, ['System packages', 'InfinityApps apps',
             'System Flatpaks', 'Your Flatpaks', 'Device firmware', 'Infinity OS releases'])
-        with patch.object(i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.assertEqual(i18n.tr('Checking: {source}').format(
                 source=i18n.tr('System packages')), 'Sprawdzanie: Pakiety systemowe')
 
@@ -163,7 +173,7 @@ class UpdaterTests(unittest.TestCase):
             self.assertFalse(updater.network_is_offline(monitor, gio))
 
     def test_updater_offline_copy_follows_system_language(self):
-        with patch.object(i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.assertEqual(i18n.tr('No internet connection'), 'Brak połączenia z internetem')
             self.assertEqual(i18n.tr('Connect to the internet and check again.'),
                              'Połącz się z internetem i sprawdź ponownie.')
@@ -172,7 +182,7 @@ class UpdaterTests(unittest.TestCase):
             self.assertEqual(i18n.update_count(12), '12 dostępnych aktualizacji')
             self.assertEqual(i18n.tr('RPM updates waiting for compatible dependencies: {packages}').format(
                 packages='libheif'), 'Aktualizacje RPM czekają na zgodne zależności: libheif')
-        with patch.object(i18n.locale, 'getlocale', return_value=('en_US', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='en_US'):
             self.assertEqual(i18n.tr('No internet connection'), 'No internet connection')
             self.assertEqual(i18n.update_count(1), '1 available update')
 

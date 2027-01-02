@@ -29,6 +29,16 @@ class Input(io.StringIO):
 
 
 class InstallAuthTests(unittest.TestCase):
+    def test_protected_desktop_apps_and_driver_allowlist(self):
+        with patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}):
+            for package, app_id in [('chromium', 'org.chromium.Chromium'), ('flatseal', 'com.github.tchx84.Flatseal')]:
+                self.assertFalse(helper.allowed(['rpm', '-e', '--', package]))
+                self.assertFalse(helper.allowed(['flatpak', 'uninstall', '--system', '--noninteractive',
+                                                 '--assumeyes', app_id]))
+            for driver in ('xone', 'xpadneo', 'other'):
+                self.assertEqual(helper.allowed(['/usr/bin/python3', '/usr/share/infinityos/launcher_backend.py',
+                                                 '--install-driver', driver]), driver != 'other')
+
     def test_docker_group_is_only_for_the_authorizing_caller(self):
         user = helper.pwd.getpwuid(os.getuid()).pw_name
         with patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}):

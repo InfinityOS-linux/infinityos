@@ -124,7 +124,7 @@ const models = {
     generic: ['Controller', 'View / Share', 'X', 'Guide'],
 };
 
-export function connectionCard(model) {
+export function connectionCard(model, translate = text => text) {
     if (!Object.hasOwn(models, model)) return null;
     const [name, view, key, guide] = models[model];
     const pad = artwork(model).image.replace('<svg ', '<svg x="4" y="74" width="188" height="58" ');
@@ -143,12 +143,12 @@ export function connectionCard(model) {
         <path d="M26 2 H506" stroke="url(#line)" stroke-width="2.5"/>
         <g font-family="IBM Plex Sans, sans-serif" fill="#fcfaff">
           <circle cx="27" cy="30" r="4.5" fill="#76f3bf"/>
-          <text x="40" y="35" font-size="15" font-weight="600" fill="#93ebcc">Connected</text>
+          <text x="40" y="35" font-size="15" font-weight="600" fill="#93ebcc">${translate('Connected')}</text>
           <text x="22" y="60" font-size="18" font-weight="bold">${name}</text>
           <path d="M196 19V113" stroke="#49405d"/>
-          <g font-size="16"><text x="216" y="38">Mouse mode</text><text x="216" y="72">Keyboard</text><text x="216" y="106">Open launcher</text></g>
-          <g fill="#c6badb" font-size="14"><text x="504" y="37" text-anchor="end">Hold 1 s</text>
-          <text x="504" y="105" text-anchor="end">Hold</text><text x="459" y="72">+</text></g>
+          <g font-size="16"><text x="216" y="38">${translate('Mouse mode')}</text><text x="216" y="72">${translate('Keyboard')}</text><text x="216" y="106">${translate('Open launcher')}</text></g>
+          <g fill="#c6badb" font-size="14"><text x="504" y="37" text-anchor="end">${translate('Hold 1 s')}</text>
+          <text x="504" y="105" text-anchor="end">${translate('Hold')}</text><text x="459" y="72">+</text></g>
           ${cap(444-w,20,w,view)}${cap(451-w,54,w,view)}${cap(476,54,30,key)}${cap(400,88,60,guide)}
         </g>${pad}
       </g></svg>`;

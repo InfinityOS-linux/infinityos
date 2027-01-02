@@ -1,5 +1,8 @@
-"""English and Polish recovery UI strings."""
-import locale
+"""Recovery UI strings."""
+from pathlib import Path
+from launcher_i18n import messages
+
+CATALOGS = Path(__file__).with_name("config-locales")
 
 POLISH = {
     'Free space: {free:.1f} GiB. Automatic backup limit: {limit}. Manual backups are kept.':
@@ -43,4 +46,4 @@ POLISH = {
 
 
 def tr(message):
-    return POLISH.get(message, message) if (locale.getlocale()[0] or '').split('_')[0] == 'pl' else message
+    return messages(CATALOGS, POLISH).get(message, message)

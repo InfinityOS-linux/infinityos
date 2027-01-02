@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%A %-d. %b"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "O systému InfinityOS"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Přidejte dynamickou ikonu koše, která se mění se svým stavem a která má přístup k akci Vyprázdnit koš."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Přidat rozostření pozadí s aktuální tapety. Vyžaduje imagemagick nainstalován."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Přidat rozostření pozadí s aktuální tapety. Vyžaduje rozšíření [blur-my-shell@aunetx]. UPOZORNĚNÍ! Tato funkce je nestabilní."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Přidání animace odrazu na ikony dash při otevírání nových aplikací."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Přidat genie na animaci lampy na minimalizaci oken. Vyžaduje rozšíření [compiz-alike-magic-lamp-effect@hermes83.github.com]. UPOZORNĚNÍ! Tato funkce je nestabilní. Změna tohoto nastavení může vyžadovat restartování rozšíření."
+
+msgid "Add icon shadow effect."
+msgstr "Přidat ikonu stín efekt."
+
+msgid "Add icons that change according to system state."
+msgstr "Přidat ikony, které se mění podle stavu systému."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Nastavte vzdálenost dokování od okraje obrazovky."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "Upravte velikost ikon s vlastním měřítkem. Nastavit na nulu pro výchozí měřítko."
+
+msgid "Adjust icons spacing."
+msgstr "Upravte rozestupy ikon."
+
+msgid "Always"
+msgstr "Vždy"
+
+msgid "Animate Icons"
+msgstr "Animate Icons"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "Animujte ikony pomlček, když ukazatel vstoupí a přesune se nad dok."
+
+msgid "Animation"
+msgstr "Animace"
+
+msgid "App Indicators"
+msgstr "Indikátory aplikací"
+
+msgid "Applications"
+msgstr "Aplikace"
+
+msgid "Apps Icon"
+msgstr "Ikona aplikací"
+
+msgid "Apps Icon at Front"
+msgstr "Ikona aplikací na přední straně"
+
+msgid "Autohide"
+msgstr "Automatické skrytí"
+
+msgid "Autohide Icons"
+msgstr "Autohide Icons"
+
+msgid "Autohide Speed"
+msgstr "Rychlost automatického skrytí"
+
+msgid "Automatic scans off"
+msgstr "Auto. kontrola vypnuta"
+
+msgid "Background Blur"
+msgstr "Rozostření pozadí"
+
+msgid "Background Color"
+msgstr "Barva pozadí"
+
+msgid "Badge Color"
+msgstr "Barva odznaku"
+
+msgid "Behavior"
+msgstr "Chování"
+
+msgid "Binary"
+msgstr "Dvojkový"
+
+msgid "Blur Background"
+msgstr "Rozostření pozadí"
+
+msgid "Blur Quality"
+msgstr "Kvalita rozostření"
+
+msgid "Border Color"
+msgstr "Barva ohraničení"
+
+msgid "Border Radius"
+msgstr "Poloměr hranice"
+
+msgid "Border Thickness"
+msgstr "Tloušťka hranice"
+
+msgid "Bottom"
+msgstr "Spodní"
+
+msgid "Bounce"
+msgstr "Bounce"
+
+msgid "Bounce Frequency"
+msgstr "Frekvence odrazu (Bounce Frequency)"
+
+msgid "Bounce Height"
+msgstr "Výška odrazu"
+
+msgid "Build details"
+msgstr "Podrobnosti sestavení"
+
+msgid "Build {number}"
+msgstr "Sestavení {number}"
+
+msgid "Buy me a coffee"
+msgstr "Kup mi kávu"
+
+msgid "Calendar"
+msgstr "Kalendář"
+
+msgid "Calendar Style"
+msgstr "Styl kalendáře"
+
+msgid "Cancel"
+msgstr "Zrušit"
+
+msgid "Cannot open link"
+msgstr "Odkaz nelze otevřít"
+
+msgid "Clear Menu"
+msgstr "Vymazat nabídku"
+
+msgid "Clear all"
+msgstr "Vymazat vše"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Klikněte na ikonu pro minimalizaci oken. Stiskněte klávesu SHIFT a klikněte na maximalizovat."
+
+msgid "Clock"
+msgstr "Hodiny"
+
+msgid "Clock Style"
+msgstr "Styl hodin"
+
+msgid "Close"
+msgstr "Zavřít"
+
+msgid "Connected"
+msgstr "Připojeno"
+
+msgid "Could not launch application."
+msgstr "Nelze spustit aplikaci."
+
+msgid "Could not open item."
+msgstr "Položku nelze otevřít."
+
+msgid "Cubic Ease Out"
+msgstr "Cubic Ease Out"
+
+msgid "Custom Drawn Icons"
+msgstr "Vlastní tažené ikony"
+
+msgid "Customize"
+msgstr "Přizpůsobit"
+
+msgid "Customize the notification badge style."
+msgstr "Přizpůsobte si styl odznaku oznámení."
+
+msgid "Customize the running app indicator style."
+msgstr "Přizpůsobte si styl indikátoru spuštěné aplikace."
+
+msgid "Cycle Windows"
+msgstr "Cycle Windows"
+
+msgid "Dash"
+msgstr "Čárka"
+
+msgid "Dashes"
+msgstr "Pomlčky"
+
+msgid "Debug"
+msgstr "Ladění"
+
+msgid "Default"
+msgstr "Výchozí"
+
+msgid "Desktop build"
+msgstr "Sestavení prostředí"
+
+msgid "Desktop revision"
+msgstr "Revize prostředí"
+
+msgid "Diamond"
+msgstr "Diamond"
+
+msgid "Diamonds"
+msgstr "Diamanty"
+
+msgid "Disable at Overview"
+msgstr "Zakázat na přehledu"
+
+msgid "Disable bluring at overview"
+msgstr "Zakázat rozmazání na přehledu"
+
+msgid "Do Not Disturb"
+msgstr "Nerušit"
+
+msgid "Do not show dock icon labels."
+msgstr "Nezobrazujte štítky ikon doku."
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Dock padding"
+msgstr "Dock padding"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Dokujte palubní desku na panel s plnou šířkou."
+
+msgid "Documents"
+msgstr "Dokumenty"
+
+msgid "Dodge Only"
+msgstr "Dodge Only"
+
+msgid "Dot"
+msgstr "Tečka"
+
+msgid "Dots"
+msgstr "Tečky"
+
+msgid "Downloads"
+msgstr "Stahování"
+
+msgid "Dynamic Icons"
+msgstr "Dynamické ikony"
+
+msgid "Edge Distance"
+msgstr "Vzdálenost hran"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "Upravte exportovaný styl v /tmp/theme.json a zkopírujte jej do {HOME}/.config/d2da/themes/."
+
+msgid "Empty Trash"
+msgstr "Vyprázdnit koš"
+
+msgid "Enable label customization."
+msgstr "Povolit přizpůsobení štítku."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Povolte nastavení experimentálních funkcí. Tyto funkce mohou pravděpodobně stále obsahovat chyby."
+
+msgid "Enable topbar customization."
+msgstr "Povolit topbar přizpůsobení."
+
+msgid "Enter Steam mode"
+msgstr "Vstupte do režimu Steam"
+
+msgid "Enter emulation mode"
+msgstr "Vstup do režimu emulace"
+
+msgid "Expand notifications"
+msgstr "Rozbalit oznámení"
+
+msgid "Experimental Features"
+msgstr "Experimentální funkce"
+
+msgid "Favorite Apps Only"
+msgstr "Pouze oblíbené aplikace"
+
+msgid "Files in RAMDrive"
+msgstr "Soubory v RAMDrive"
+
+msgid "Filter actions to current monitor."
+msgstr "Filtrovat akce na aktuální monitor."
+
+msgid "Focused Icon Background"
+msgstr "Zaměřené ikony pozadí"
+
+msgid "Force Quit"
+msgstr "Vynutit ukončení"
+
+msgid "Force Quit…"
+msgstr "Vynutit ukončení…"
+
+msgid "Force quit this application?"
+msgstr "Vynutit ukončení této aplikace?"
+
+msgid "Force quit {name}?"
+msgstr "Vynutit ukončení {name}?"
+
+msgid "Foreground Color"
+msgstr "Barva popředí"
+
+msgid "Framerate"
+msgstr "Framerate"
+
+msgid "General"
+msgstr "Obecné"
+
+msgid "Hide Labels"
+msgstr "Skrýt štítky"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Skrýt dock pouze tehdy, když se překrývá s okny nebo v režimu celé obrazovky."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Skrýt dok, když se překrývá s okny nebo když je v režimu celé obrazovky."
+
+msgid "High"
+msgstr "Vysoká"
+
+msgid "Hold"
+msgstr "Podržet"
+
+msgid "Hold 1 s"
+msgstr "Podržet 1 s"
+
+msgid "Hold any button to close"
+msgstr "Podržte libovolné tlačítko pro zavření"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Podržet po dobu 1s pro režim myši"
+
+msgid "Icon Effect"
+msgstr "Efekt ikony"
+
+msgid "Icon Effect Color"
+msgstr "Barva efektu ikony"
+
+msgid "Icon Quality"
+msgstr "Kvalita ikony"
+
+msgid "Icon Shadow"
+msgstr "Stín ikon"
+
+msgid "Icon Size"
+msgstr "Velikost ikon"
+
+msgid "Icon Visiblity and Location"
+msgstr "Viditelnost a umístění ikony"
+
+msgid "Icons"
+msgstr "Ikony"
+
+msgid "Icons Spacing"
+msgstr "Rozteč ikon"
+
+msgid "Indicator Color"
+msgstr "Barva indikátoru"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Infinity Launcher je spuštěn…"
+
+msgid "Items Angle"
+msgstr "Položky Úhel"
+
+msgid "Keyboard"
+msgstr "Klávesnice"
+
+msgid "Label"
+msgstr "Popisek"
+
+msgid "Lamp Animation"
+msgstr "Animace lampy"
+
+msgid "Launch new instance"
+msgstr "Spuštění nové instance"
+
+msgid "Left"
+msgstr "Levé"
+
+msgid "License"
+msgstr "Licence"
+
+msgid "Linux kernel"
+msgstr "Linuxové jádro"
+
+msgid "Low"
+msgstr "Nízká"
+
+msgid "Magnification"
+msgstr "Zvětšení"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Maximalizace/minimalizace oken"
+
+msgid "Maximum Recent Items"
+msgstr "Maximální počet nedávných položek"
+
+msgid "Medium"
+msgstr "Střední"
+
+msgid "Monitor Filter"
+msgstr "Filtr monitoru"
+
+msgid "Monochrome"
+msgstr "Monochromatický"
+
+msgid "Mounted Devices"
+msgstr "Montované zařízení"
+
+msgid "Mouse mode"
+msgstr "Režim myši"
+
+msgid "Mouse mode off"
+msgstr "Režim myši vypnutý"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Přesuňte ukazatel dolů pro vynucení viditelnosti pomlčky."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Přesuňte soubory do složky “Saved Files” na ploše nebo je před vypnutím odstraňte. Stisknutím klávesy Esc zrušte."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Přesuňte soubory do složky “Saved Files” na ploše nebo je před restartováním odstraňte. Stisknutím klávesy Esc zrušte."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Strategie pro více monitorů"
+
+msgid "No filter"
+msgstr "Bez filtru"
+
+msgid "No recent items"
+msgstr "Žádné nedávné položky"
+
+msgid "None"
+msgstr "Žádné"
+
+msgid "Notice"
+msgstr "Oznámení"
+
+msgid "Notification Badge Size"
+msgstr "Velikost odznaku oznámení"
+
+msgid "Notification Badge Style"
+msgstr "Styl odznaku oznámení"
+
+msgid "Notifications"
+msgstr "Upozornění"
+
+msgid "Open"
+msgstr "Otevřít"
+
+msgid "Open Downloads"
+msgstr "Otevřít soubory ke stažení"
+
+msgid "Open launcher"
+msgstr "Otevřít spouštěč"
+
+msgid "Opening Animation"
+msgstr "Animace při otevírání"
+
+msgid "Original image"
+msgstr "Instalační obraz"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "Přepsat ikonu vzhled s vlastní kresbou a animací."
+
+msgid "Panel Mode"
+msgstr "Režim panelu"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Částečně zobrazit ikony, když není pomlčka přesunuta nebo skryta."
+
+msgid "Paused"
+msgstr "Přerušeno"
+
+msgid "Peek Icons"
+msgstr "Peek Icons"
+
+msgid "Performance"
+msgstr "Výkon"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Umístěte ikonu Přehled aplikací dopředu."
+
+msgid "Power off stopped. "
+msgstr "Vypnutí zastaveno. "
+
+msgid "Preferred Dock Location"
+msgstr "Preferované umístění doku"
+
+msgid "Preferred Monitor"
+msgstr "Preferovaný monitor"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Stiskněte CTRL a klikněte na ikonu pro spuštění nové instance aplikace."
+
+msgid "Press both to toggle keyboard"
+msgstr "Stiskněte oba pro přepnutí klávesnice"
+
+msgid "Pressure Sense"
+msgstr "Tlakový senzor"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Tlaková citlivost"
+
+msgid "Project page"
+msgstr "Stránka projektu"
+
+msgid "Quadratic Ease Out"
+msgstr "Quadratic Ease Out"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive obsahuje soubory. Před vypnutím nebo restartováním je uložte nebo odstraňte. Klepnutím na tlačítko Zrušit se vrátíte na plochu."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive stále obsahuje soubory. Zkontrolujte je a zkuste to znovu."
+
+msgid "Recent Files"
+msgstr "Naposledy použité soubory"
+
+msgid "Recent Items"
+msgstr "Nedávné položky"
+
+msgid "Remove & Power Off"
+msgstr "Smazat a vypnout"
+
+msgid "Remove & Restart"
+msgstr "Smazat a restartovat"
+
+msgid "Remove background on overview."
+msgstr "Odstraňte pozadí na přehledu."
+
+msgid "Removing files…"
+msgstr "Odebírání souborů…"
+
+msgid "Report a Bug"
+msgstr "Nahlásit chybu"
+
+msgid "Reset"
+msgstr "Původní"
+
+msgid "Reset Settings"
+msgstr "Resetovat nastavení"
+
+msgid "Restart stopped. "
+msgstr "Restartování zastaveno. "
+
+msgid "Right"
+msgstr "Pravé"
+
+msgid "Rise"
+msgstr "Rise"
+
+msgid "Rise Curve"
+msgstr "Rise Curve"
+
+msgid "Rise curve function."
+msgstr "Funkce Rise curve."
+
+msgid "Rotate labels"
+msgstr "Otočení štítků"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Otočte štítky se staženými ikonami souborů."
+
+msgid "Run"
+msgstr "Spustit"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Spusťte autotest. Zprávy budou zaznamenávány na terminálu spuštěným příkazem journalctl -f. UPOZORNĚNÍ: Tento proces může trvat několik minut."
+
+msgid "Running Indicator Size"
+msgstr "Velikost běžeckého indikátoru"
+
+msgid "Running Indicator Style"
+msgstr "Styl indikátoru běhu"
+
+msgid "Save files"
+msgstr "Uložení souborů"
+
+msgid "Saving files…"
+msgstr "Ukládání souborů…"
+
+msgid "Scan incomplete"
+msgstr "Skenování je neúplné"
+
+msgid "Scan pending"
+msgstr "Čeká na kontrolu"
+
+msgid "Scanning"
+msgstr "Kontrola"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Přejděte na ikony doku. Stisknutím klávesy CTRL ovlivníte pouze okna v aktuálním pracovním prostoru."
+
+msgid "Secured"
+msgstr "Zajištěno"
+
+msgid "Security alert"
+msgstr "Bezpečnostní upozornění"
+
+msgid "Segmented"
+msgstr "Segmentovaný"
+
+msgid "Select a theme or Export current settings."
+msgstr "Vyberte motiv nebo Exportovat aktuální nastavení."
+
+msgid "Select an application window first."
+msgstr "Nejprve vyberte okno aplikace."
+
+msgid "Select border color."
+msgstr "Vyberte barvu ohraničení."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Vyberte složku stahování ke sledování. (volitelné)"
+
+msgid "Select icon effect color."
+msgstr "Vyberte barvu efektu ikony."
+
+msgid "Select indicator color."
+msgstr "Vyberte barvu indikátoru."
+
+msgid "Select separator color."
+msgstr "Vyberte barvu oddělovače."
+
+msgid "Sensitivity"
+msgstr "Citlivost"
+
+msgid "Separator Color"
+msgstr "Barva oddělovače"
+
+msgid "Separator Thickness"
+msgstr "Tloušťka separátoru"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Nastavit animace framerate. Vysoké nastavení zobrazuje plynulé animace na úkor vysoké CPU zdroje."
+
+msgid "Set autohide animation speed."
+msgstr "Nastavte rychlost animace autohide."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Nastavte kvalitu rozlišení rozmazání (ovlivňuje čas spuštění)."
+
+msgid "Set border thickness."
+msgstr "Nastavte tloušťku ohraničení."
+
+msgid "Set calendar style."
+msgstr "Nastavte styl kalendáře."
+
+msgid "Set clock style."
+msgstr "Nastavte styl hodin."
+
+msgid "Set dash background border radius."
+msgstr "Nastavte poloměr ohraničení pozadí pomlčky."
+
+msgid "Set dash padding size."
+msgstr "Nastavte velikost výplně pomlčky."
+
+msgid "Set dock background color."
+msgstr "Nastavit barvu pozadí dock."
+
+msgid "Set dock position on the screen."
+msgstr "Nastavte pozici dokování na obrazovce."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Nastavte pozice dokování v režimu více monitorů."
+
+msgid "Set folder items pullout angle."
+msgstr "Nastavte úhel vytažení položek složky."
+
+msgid "Set icon background color for focused app."
+msgstr "Nastavte barvu pozadí ikony pro zaměřené aplikace."
+
+msgid "Set icon border radius."
+msgstr "Nastavte poloměr ohraničení ikony."
+
+msgid "Set icon rendering effect."
+msgstr "Nastavte efekt vykreslování ikony."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Nastavte rozlišení ikony pro zlepšení kvality vykreslování."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Nastavte ikony odrazové frekvence při kliknutí a animované."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Nastavte výšku odrazu ikon při kliknutí a animaci."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Nastavte výšku ikony při přiblížení a animaci."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Nastavte ikony rozšířené poloměr při přiblížení a animaci."
+
+msgid "Set label border radius."
+msgstr "Nastavte poloměr ohraničení štítku."
+
+msgid "Set label panel background color."
+msgstr "Nastavte barvu pozadí panelu štítků."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Nastavte barvu popředí panelu štítků. Nastavte neprůhlednost na nulu, aby se přizpůsobila pozadí."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Nastavte maximální velikost ikony při přiblížení a animaci."
+
+msgid "Set maximum recent items to show."
+msgstr "Nastavte maximální počet posledních položek, které se mají zobrazit."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Nastavte citlivost snímání tlaku."
+
+msgid "Set running app indicator size."
+msgstr "Nastavte velikost indikátoru spuštěné aplikace."
+
+msgid "Set scroll sensitivity."
+msgstr "Nastavte citlivost posouvání."
+
+msgid "Set separator thickness."
+msgstr "Nastavte tloušťku separátoru."
+
+msgid "Set the notification badge size."
+msgstr "Nastavte velikost odznaku oznámení."
+
+msgid "Set topbar panel background color."
+msgstr "Nastavit barvu pozadí panelu topbar."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Nastavte barvu popředí panelu topbar. Nastavte neprůhlednost na nulu, aby se přizpůsobila pozadí."
+
+msgid "Show All Windows"
+msgstr "Zobrazit všechny Windows"
+
+msgid "Show Desktop"
+msgstr "Zobrazit plochu"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Zobrazit analogové hodiny widget. Vyžaduje Hodiny app (gnome-hodiny) připnutý k palubní desce."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Zobrazit widget kalendáře. Vyžaduje aplikaci Kalendář (gnome-kalendář) připnutý k palubní desce."
+
+msgid "Show dock on selected monitor."
+msgstr "Zobrazit dok na vybraném monitoru."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Zobrazit složku stahování pro přístup k nedávnému stažení."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Zobrazit ikony připojených zařízení pro rychlé otevření nebo odpojení svazků."
+
+msgid "Show on all monitors"
+msgstr "Zobrazit na všech monitorech"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Zobrazit pouze ikony oblíbených aplikací. Skrýt ikony jiných spuštěných aplikací."
+
+msgid "Show only one dock"
+msgstr "Zobrazit pouze jeden dock"
+
+msgid "Show or hide certain icons."
+msgstr "Zobrazit nebo skrýt určité ikony."
+
+msgid "Show recently accessed files."
+msgstr "Zobrazit nedávno otevřené soubory."
+
+msgid "Show the Overview Apps icon."
+msgstr "Zobrazte ikonu Přehled aplikací."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Zobrazit vizuální indikátory, když jsou spuštěny animace."
+
+msgid "Shrink Icons"
+msgstr "Zmenšit ikony"
+
+msgid "Shrink the dash icons size."
+msgstr "Zmenšit velikost ikon pomlčky."
+
+msgid "Solid"
+msgstr "Solid"
+
+msgid "Special thanks to:"
+msgstr "Zvláštní poděkování:"
+
+msgid "Spread"
+msgstr "Spread"
+
+msgid "Square"
+msgstr "Čtverec"
+
+msgid "Squares"
+msgstr "Čtverce"
+
+msgid "Stable"
+msgstr "stabilní"
+
+msgid "Style"
+msgstr "Styl"
+
+msgid "System Settings"
+msgstr "Nastavení systému"
+
+msgid "System base"
+msgstr "Základna systému"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Theme"
+msgstr "Motiv"
+
+msgid "This application is not installed."
+msgstr "Tato aplikace není nainstalována."
+
+msgid "Threat found"
+msgstr "Nalezena hrozba"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Hrozby byly zjištěny během kontroly uzamčené obrazovky. Otevřete InfinityConfig → Zabezpečení pro kontrolu."
+
+msgid "Tint"
+msgstr "Tón"
+
+msgid "Today"
+msgstr "Dnes"
+
+msgid "Top"
+msgstr "Horní"
+
+msgid "Topbar"
+msgstr "Topbar"
+
+msgid "Transparent Background on Overview"
+msgstr "Průhledné pozadí na pozadí"
+
+msgid "Trash"
+msgstr "Koš"
+
+msgid "Triangle"
+msgstr "Trojúhelník"
+
+msgid "Triangles"
+msgstr "Trojúhelníky"
+
+msgid "Tweak"
+msgstr "Vylepšení"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Vylaďte nastavení animace pro výkon nebo kvalitu."
+
+msgid "Tweak autohide settings."
+msgstr "Tweak autohide nastavení."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "Tweak chování ikony při kliknutí nebo posouvání."
+
+msgid "Unavailable"
+msgstr "Nedostupné"
+
+msgid "Unmount"
+msgstr "Odpojit"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Neuložené změny v této aplikaci budou ztraceny."
+
+msgid "Visual Indicators"
+msgstr "Vizuální indikátory"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "VAROVÁNÍ: Tímto se obnoví všechna uživatelská nastavení na výchozí hodnoty."
+
+msgid "Waiting for power"
+msgstr "Čekání na napájení"
+
+msgid "Website"
+msgstr "Webové stránky"
+
+msgid "Whenever applicable"
+msgstr "Kdykoli je to možné"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

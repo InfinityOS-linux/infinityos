@@ -779,7 +779,11 @@ export default class Dash2DockLiteExt extends Extension {
       changed();
     };
     window.connectObject(
-      'notify::minimized', () => this._updateWindowTarget(window),
+      'notify::minimized', () => {
+        // A background window can minimize without changing focus or stacking.
+        this.checkHide();
+        this._updateWindowTarget(window);
+      },
       'size-changed', sizeChanged,
       'notify::window-type', changed,
       'notify::skip-taskbar', changed,

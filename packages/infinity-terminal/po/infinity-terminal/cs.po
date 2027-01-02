@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · skryté položky"
+
+msgid "12-hour time"
+msgstr "12hodinový čas"
+
+msgid "Add monitor"
+msgstr "Přidat monitor"
+
+msgid "Add widget"
+msgstr "Přidat widget"
+
+msgid "Add widgets…"
+msgstr "Přidat widgety…"
+
+msgid "All interfaces"
+msgstr "Všechna rozhraní"
+
+msgid "Appearance"
+msgstr "Vzhled"
+
+msgid "Apply"
+msgstr "Použít"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Použijte změny bez zavření relace terminálu."
+
+msgid "Background"
+msgstr "Pozadí"
+
+msgid "Background opacity"
+msgstr "Neprůhlednost pozadí"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Battery"
+msgstr "Akumulátor"
+
+msgid "Blinking cursor"
+msgstr "Blikající kurzor"
+
+msgid "Block"
+msgstr "Blok"
+
+msgid "Break"
+msgstr "Přestávka"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP (W), manuální"
+
+msgid "Change sensor / device"
+msgstr "Změna čidla / zařízení"
+
+msgid "Charging"
+msgstr "Nabíjí se"
+
+msgid "Choose a location in Weather"
+msgstr "Vyberte si lokalitu v Počasí"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Klikněte na dlaždici pro ovládací prvky. Přetáhněte ji, abyste ji přesunuli. Klepněte pravým tlačítkem myši nebo stiskněte kombinaci kláves Shift+F10 pro správu pruhu."
+
+msgid "Clock"
+msgstr "Frekvence"
+
+msgid "Completed"
+msgstr "Dokončené"
+
+msgid "Copy on selection"
+msgstr "Kopírovat na výběr"
+
+msgid "Could not apply settings: "
+msgstr "Nelze použít nastavení: "
+
+msgid "Could not read saved settings."
+msgstr "Nelze číst uložená nastavení."
+
+msgid "Cursor shape"
+msgstr "Tvar kurzoru"
+
+msgid "Custom colors"
+msgstr "Vlastní barvy"
+
+msgid "Custom time zone…"
+msgstr "Vlastní časové pásmo…"
+
+msgid "Disk Used"
+msgstr "Obsazeno"
+
+msgid "Disks"
+msgstr "Disky"
+
+msgid "Download"
+msgstr "Stáhnout"
+
+msgid "Duration"
+msgstr "Čas"
+
+msgid "Fan"
+msgstr "Ventilátor"
+
+msgid "Feels like"
+msgstr "Mám pocit, že"
+
+msgid "Finished"
+msgstr "Dokončeno"
+
+msgid "Focus"
+msgstr "Soustředění"
+
+msgid "Focus duration"
+msgstr "Doba trvání ostření"
+
+msgid "Font"
+msgstr "Font"
+
+msgid "Font size"
+msgstr "Velikost textu"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "Ze specifikace CPU. 0 = neznámý. Není živá spotřeba energie nebo omezení výkonu."
+
+msgid "Fully charged"
+msgstr "Plně nabito"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Počasí není nainstalováno"
+
+msgid "Gestures and controls"
+msgstr "Gesta a ovládací prvky"
+
+msgid "Graph history (seconds)"
+msgstr "Historie grafu (v sekundách)"
+
+msgid "Hardware monitors"
+msgstr "Hardware monitory"
+
+msgid "Hide unavailable sensors"
+msgstr "Skrýt nedostupné senzory"
+
+msgid "Horizontal padding"
+msgstr "Horizontální padding"
+
+msgid "Interface"
+msgstr "Rozhraní"
+
+msgid "Lap"
+msgstr "Mezičas"
+
+msgid "Loading…"
+msgstr "Načítání…"
+
+msgid "Long break"
+msgstr "Dlouhá přestávka"
+
+msgid "Move"
+msgstr "Přesunout"
+
+msgid "Move left"
+msgstr "Posunout doleva"
+
+msgid "Move right"
+msgstr "Posunout doprava"
+
+msgid "Network"
+msgstr "Síť"
+
+msgid "Network settings"
+msgstr "Nastavení sítě"
+
+msgid "No battery"
+msgstr "Bez baterie"
+
+msgid "No data"
+msgstr "Žádná data"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Vypnuto: následuje systémový světlý/tmavý motiv."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Vypnuto: primární monitor. Zapnuto: monitor obsahující ukazatel."
+
+msgid "Open Clocks"
+msgstr "Otevřené hodiny"
+
+msgid "Open System Monitor"
+msgstr "Otevřete System Monitor"
+
+msgid "Open Weather"
+msgstr "Otevřít Počasí"
+
+msgid "Open on current monitor"
+msgstr "Otevřít na aktuálním monitoru"
+
+msgid "Pause"
+msgstr "Pozastavit"
+
+msgid "Power"
+msgstr "Příkon"
+
+msgid "Power Limit"
+msgstr "Limit příkonu"
+
+msgid "Power settings"
+msgstr "Nastavení napájení"
+
+msgid "Record lap"
+msgstr "Rekordní kolo"
+
+msgid "Remove"
+msgstr "Odebrat"
+
+msgid "Reset session"
+msgstr "Resetovat relaci"
+
+msgid "Reset stopwatch"
+msgstr "Reset stopek"
+
+msgid "Reset timer"
+msgstr "Reset časovač"
+
+msgid "Resize InfinityTerminal"
+msgstr "Změnit velikost InfinityTerminal"
+
+msgid "Restart this phase"
+msgstr "Restartovat tuto fázi"
+
+msgid "Restore appearance"
+msgstr "Obnovení vzhledu"
+
+msgid "Restore default layout"
+msgstr "Obnovení výchozího rozložení"
+
+msgid "Resume"
+msgstr "Pokračovat"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Zachráněno. Znovu otevřete terminál pro použití."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Interval obnovení senzoru (v sekundách)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Teploty senzoru ve stupních Fahrenheita"
+
+msgid "Set CPU TDP…"
+msgstr "Nastavit CPU TDP…"
+
+msgid "Set location"
+msgstr "Nastavit polohu"
+
+msgid "Settings"
+msgstr "Nastavení"
+
+msgid "Settings applied."
+msgstr "Nastavení bylo použito."
+
+msgid "Show graphs"
+msgstr "Zobrazit grafy"
+
+msgid "Show graphs and progress bars"
+msgstr "Zobrazit grafy a ukazatele průběhu"
+
+msgid "Show or hide terminal"
+msgstr "Zobrazit nebo skrýt terminál"
+
+msgid "Show seconds"
+msgstr "Zobrazit sekundy"
+
+msgid "Show widget strip"
+msgstr "Zobrazit widgetový pruh"
+
+msgid "Skip to break"
+msgstr "Přeskočit na přestávku"
+
+msgid "Skip to focus"
+msgstr "Přeskočit na zaměření"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Stopwatch"
+msgstr "Stopky"
+
+msgid "System"
+msgstr "Systém"
+
+msgid "System (manual)"
+msgstr "Systém (ručně)"
+
+msgid "Temp"
+msgstr "Teplota"
+
+msgid "Text color"
+msgstr "Barva textu"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Tři prsty dolů: otevřít; nahoru: skrýt. Pin udržuje okno viditelné. Přetažením dolního okraje změníte velikost; dvojitým kliknutím na něj dosáhnete plné výšky. K rozdělení terminálu použijte ovládací prvky panelu."
+
+msgid "Time for a break."
+msgstr "Čas na přestávku."
+
+msgid "Time is up."
+msgstr "Čas vypršel."
+
+msgid "Time to focus."
+msgstr "Čas se soustředit."
+
+msgid "Time unavailable"
+msgstr "Čas není k dispozici"
+
+msgid "Time zone"
+msgstr "Časové pásmo"
+
+msgid "Timer"
+msgstr "Odpočet"
+
+msgid "Unavailable"
+msgstr "Nedostupné"
+
+msgid "Underline"
+msgstr "Podtržení"
+
+msgid "Upload"
+msgstr "Odesílání"
+
+msgid "Vertical padding"
+msgstr "Vertikální padding"
+
+msgid "Waiting for network data"
+msgstr "Čekání na síťová data"
+
+msgid "Weather"
+msgstr "Počasí"
+
+msgid "Widget preferences…"
+msgstr "Předvolby widgetu…"
+
+msgid "Widget strip"
+msgstr "Panel widgetů"
+
+msgid "Widget time zone (IANA)"
+msgstr "Časové pásmo widgetu (IANA)"
+
+msgid "Widgets"
+msgstr "Widgety"
+
+msgid "Window and shortcuts"
+msgstr "Okno a zkratky"
+
+msgid "World clock"
+msgstr "Světový čas"

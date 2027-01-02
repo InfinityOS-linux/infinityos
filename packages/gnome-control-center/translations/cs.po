@@ -1,0 +1,40 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Flat"
+msgstr "Konstantní"
+
+msgid "For Apple touchpads with pressure and contact-size sensors"
+msgstr "Pro touchpady Apple se senzory tlaku a velikosti kontaktů"
+
+msgid "Minimum finger pressure"
+msgstr "Minimální tlak prstu"
+
+msgid "Minimum front-edge pressure"
+msgstr "Minimální tlak přední hrany"
+
+msgid "Momentum scrolling"
+msgstr "Setrvačné posouvání"
+
+msgid "Palm contact size threshold"
+msgstr "Prahová hodnota velikosti kontaktu dlaně"
+
+msgid "Palm rejection"
+msgstr "Detekce dlaně"
+
+msgid "Pointer acceleration"
+msgstr "Zrychlení ukazatele"
+
+msgid "Scroll distance multiplier"
+msgstr "Násobek posuvné vzdálenosti"
+
+msgid "Sign out and back in to apply MacCurves changes."
+msgstr "Odhlaste se a znovu se přihlaste, abyste použili změny MacCurves."
+
+msgid "Standard"
+msgstr "Standardní"

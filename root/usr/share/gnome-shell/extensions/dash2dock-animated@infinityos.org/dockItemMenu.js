@@ -137,7 +137,7 @@ export const DockItemList = GObject.registerClass(
             ? targetY - monitor.y - 1.5 * size
             : monitor.y + monitor.height - targetY - 3 * size;
           const openFolder = {
-            name: GLib.get_language_names()[0].startsWith('pl') ? 'Otwórz Pobrane' : 'Open Downloads',
+            name: GLib.dgettext('infinityos-shell', 'Open Downloads'),
             exec: '/usr/libexec/infinityos-open-downloads',
             icon: target._icon.gicon ?? target._icon.icon_name,
             type: 'exec',

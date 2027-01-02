@@ -17,6 +17,7 @@ class BackupsPageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-config/root/usr/share/infinityos'))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-setup/root/usr/share/infinityos'))
         import config_backups_page
         cls.ui = config_backups_page
         if not Gtk.init_check():
@@ -42,7 +43,7 @@ class BackupsPageTests(unittest.TestCase):
 
     def test_polish_empty_error_and_paired_snapshot_states(self):
         import config_backups_i18n
-        with patch.object(config_backups_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.page.finish({'ready': True, 'snapshots': [], 'free_bytes': 12 * 1024**3,
                               'automatic_limit': 2}, None, False)
             self.assertIn('Limit kopii automatycznych: 2', self.page.latest.get_text())

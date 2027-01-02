@@ -1,3 +1,4 @@
+import {dgettextFor} from './gettext.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -17,7 +18,7 @@ for (const [name, state, total] of [
     test(name, () => {
         const indicator = vm.runInNewContext(`${source}\nnew InfinityUpdater()`, {
             Extension: class {}, TextDecoder,
-            GLib: {file_get_contents: () => [true, Buffer.from(JSON.stringify(state))]},
+            GLib: {dgettext: dgettextFor('en'), file_get_contents: () => [true, Buffer.from(JSON.stringify(state))]},
             Main: {notify() {}},
         });
         indicator._bootId = 'current';
@@ -51,7 +52,7 @@ for (const [name, status, checkedAt, remaining, heldPackages] of [
         const resultPath = '/var/lib/infinityos/offline-update-result.json';
         const indicator = vm.runInNewContext(`${source}\nnew InfinityUpdater()`, {
             Extension: class {}, TextDecoder,
-            GLib: {file_get_contents: path => [true, Buffer.from(JSON.stringify(path === resultPath ? result : state))]},
+            GLib: {dgettext: dgettextFor('en'), file_get_contents: path => [true, Buffer.from(JSON.stringify(path === resultPath ? result : state))]},
             Gio: {FileQueryInfoFlags: {NONE: 0}, File: {new_for_path: () => ({
                 query_info: () => ({
                     get_attribute_uint64: () => Date.parse('2026-11-09T20:00:00Z') / 1000,
@@ -321,7 +322,7 @@ for (const [appId, id, action, target, expected] of [
             let dismissed = false;
             const extension = vm.runInNewContext(`${source}\nnew InfinityUpdater()`, {
                 Extension: class {},
-                GLib: {get_language_names: () => [locale]},
+                GLib: {dgettext: dgettextFor(locale)},
                 MessageTray: {Notification: class { activate() { dismissed = true; } }},
             });
             extension._simplifiedNotifications = new WeakSet();

@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=Infinity OS Desktop Additions Setup
+Name[de]=Infinity OS – Desktop-Erweiterungen einrichten
+Name[fr]=Configuration des extensions du bureau Infinity OS
+Name[es]=Configuración de complementos del escritorio de Infinity OS
+Name[it]=Configurazione delle estensioni del desktop di Infinity OS
+Name[pt]=Configuração dos extras do ambiente de trabalho do Infinity OS
+Name[nl]=Bureaubladuitbreidingen van Infinity OS instellen
+Name[cs]=Nastavení doplňků plochy Infinity OS
+Name[uk]=Налаштування додатків стільниці Infinity OS
+Name[sv]=Konfigurera skrivbordstillägg för Infinity OS
+Name[tr]=Infinity OS Masaüstü Eklentileri Kurulumu
+Name[ja]=Infinity OS デスクトップ追加設定
+Name[pl]=Konfiguracja dodatków pulpitu Infinity OS
+Name[pt_BR]=Configuração dos complementos da área de trabalho do Infinity OS
 Exec=/usr/libexec/infinityos-enable-desktop-additions
 OnlyShowIn=GNOME;
 NotShowIn=GNOME-Greeter;

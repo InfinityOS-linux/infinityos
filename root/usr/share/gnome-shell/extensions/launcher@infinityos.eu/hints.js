@@ -7,6 +7,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {artwork, connectionCard} from './controller.js';
 
+const tr = text => GLib.dgettext('infinityos-shell', text);
+
 function drawing(parent, x, y, width, height, paint) {
     const area = new St.DrawingArea({x, y, width, height, reactive: false});
     area.connect('repaint', actor => {
@@ -115,7 +117,7 @@ export class ControllerHints {
         const pad = artwork(this.model);
         image(root, left, top, 540 * unit, 164 * unit, pad.image);
         this._markers = pad.targets.map(target => marker(root, target, left, top, unit));
-        this._lines = ['Hold for 1s for mouse mode', 'Press both to toggle keyboard'].map((text, i) => {
+        this._lines = [tr('Hold for 1s for mouse mode'), tr('Press both to toggle keyboard')].map((text, i) => {
             const row = new St.BoxLayout({opacity: i ? 0 : 255, style: 'spacing: 12px; color: #faf8ff;'});
             row.add_child(new St.Icon({icon_name: i ? 'input-keyboard-symbolic' : 'input-mouse-symbolic',
                 icon_size: Math.round(32 * unit), style: 'color: #ccb0ff;'}));
@@ -127,7 +129,7 @@ export class ControllerHints {
             row.set_width(w);
             return row;
         });
-        const close = new St.Label({text: 'Hold any button to close',
+        const close = new St.Label({text: tr('Hold any button to close'),
             style: `color: #ded8eb; font-size: ${Math.round(18 * unit)}px;`});
         root.add_child(close);
         const max = left - unit * 70;
@@ -193,7 +195,7 @@ export class ControllerHints {
 // A single, non-interactive toast. Its lifetime is independent of pointer hints.
 export class ConnectionNotice {
     show(model) {
-        const svg = connectionCard(model);
+        const svg = connectionCard(model, text => GLib.markup_escape_text(tr(text), -1));
         const monitor = Main.layoutManager.currentMonitor;
         if (!svg || !monitor) return;
         this.destroy();

@@ -9,7 +9,6 @@ import {
   getScalingFactorOf,
   getWindows,
   isPointInsideRect,
-  isTileOnContainerBorder,
   squaredEuclideanDistance
 } from "../../utils/ui.js";
 import TilingLayout from "../../components/tilingsystem/tilingLayout.js";
@@ -425,9 +424,8 @@ class TilingManager {
     );
     if (Settings.ENABLE_BLUR_SNAP_ASSISTANT || Settings.ENABLE_BLUR_SELECTED_TILEPREVIEW) {
       this._signals.connect(window, "position-changed", () => {
-        if (Settings.ENABLE_BLUR_SELECTED_TILEPREVIEW) {
-          this._selectedTilesPreview.get_effect("blur")?.queue_repaint();
-        }
+        if (this._selectedTilesPreview.mapped && Settings.ENABLE_BLUR_SELECTED_TILEPREVIEW)
+          this._selectedTilesPreview.queue_redraw();
         if (Settings.ENABLE_BLUR_SNAP_ASSISTANT) {
           this._snapAssist.get_first_child()?.get_effect("blur")?.queue_repaint();
         }
@@ -611,7 +609,7 @@ class TilingManager {
         tilingLayout.close();
         this._selectedTilesPreview.close(true);
       }
-      this._updateSnapTarget(window, currPointerPos, tilingLayout);
+      this._updateSnapTarget(currPointerPos, tilingLayout);
       return GLib.SOURCE_CONTINUE;
     }
     if (!tilingLayout.showing) {
@@ -640,17 +638,17 @@ class TilingManager {
       );
     }
     tilingLayout.hoverTilesInRect(selectionRect, !allowSpanMultipleTiles);
-    this.openSelectionTilePreview(selectionRect, true, true, window);
+    this.openSelectionTilePreview(selectionRect);
     return GLib.SOURCE_CONTINUE;
   }
 
-  _updateSnapTarget(window, pos, tilingLayout) {
+  _updateSnapTarget(pos, tilingLayout) {
     const gap = Settings.SNAP_ASSIST ? this._snapAssist.topGap : 0;
     if (Settings.ACTIVE_SCREEN_EDGES && this._edgeTilingManager.canActivateEdgeTiling(pos, gap)) {
       this._snapAssist.close(true);
       this._snapAssistingInfo.update(void 0);
       const { changed, rect } = this._edgeTilingManager.startEdgeTiling(pos);
-      if (changed) this._showEdgeTiling(window, rect, pos.x, pos.y, tilingLayout);
+      if (changed) this._showEdgeTiling(rect, pos.x, pos.y, tilingLayout);
       return;
     }
     if (this._edgeTilingManager.isPerformingEdgeTiling()) {
@@ -669,7 +667,7 @@ class TilingManager {
       const touch = TouchPointer.get();
       const [x, y] = touch.isTouchDeviceActive() ? touch.get_pointer(window) : global.get_pointer();
       if (x !== this._lastCursorPos.x || y !== this._lastCursorPos.y)
-        this._updateSnapTarget(window, { x, y }, tilingLayout);
+        this._updateSnapTarget({ x, y }, tilingLayout);
       if (!this._snapAssistingInfo.isSnapAssisting) this._snapAssist.commitPreview();
     }
     this._isGrabbingWindow = false;
@@ -813,12 +811,11 @@ class TilingManager {
     const currentWs = global.workspaceManager.get_active_workspace();
     const tilingLayout = this._workspaceTilingLayout.get(currentWs);
     if (!tilingLayout) return;
-    this._selectedTilesPreview.get_parent()?.set_child_above_sibling(this._selectedTilesPreview, null);
-    this.openSelectionTilePreview(scaledRect, false, true, void 0);
+    this.openSelectionTilePreview(scaledRect);
     this._snapAssistingInfo.update(layoutId);
   }
 
-  openSelectionTilePreview(position, isAboveLayout, ease, window) {
+  openSelectionTilePreview(position) {
     const currentWs = global.workspaceManager.get_active_workspace();
     const tilingLayout = this._workspaceTilingLayout.get(currentWs);
     if (!tilingLayout) return;
@@ -830,34 +827,7 @@ class TilingManager {
       this._enableScaling ? getScalingFactorOf(tilingLayout)[1] : void 0
     ).gaps;
     this._selectedTilesPreview.get_parent()?.set_child_above_sibling(this._selectedTilesPreview, null);
-    const gaps = this._selectedTilesPreview.gaps;
-    if (isAboveLayout) {
-      this._selectedTilesPreview.updateBorderRadius(
-        gaps.top > 0,
-        gaps.right > 0,
-        gaps.bottom > 0,
-        gaps.left > 0
-      );
-    } else {
-      const { isTop, isRight, isBottom, isLeft } = isTileOnContainerBorder(
-        buildRectangle({
-          x: position.x + gaps.left,
-          y: position.y + gaps.top,
-          width: position.width - gaps.left - gaps.right,
-          height: position.height - gaps.top - gaps.bottom
-        }),
-        this._workArea
-      );
-      this._selectedTilesPreview.updateBorderRadius(
-        !isTop,
-        !isRight,
-        !isBottom,
-        !isLeft
-      );
-    }
-    if (window)
-      this._selectedTilesPreview.openAbove(window, position, ease);
-    else this._selectedTilesPreview.open(position, ease);
+    this._selectedTilesPreview.open(position, true);
   }
 
   /**
@@ -877,7 +847,7 @@ class TilingManager {
     return this._monitor.index === pointerMonitorIndex;
   }
 
-  _showEdgeTiling(window, edgeTile, pointerX, pointerY, tilingLayout) {
+  _showEdgeTiling(edgeTile, pointerX, pointerY, tilingLayout) {
     this._selectedTilesPreview.gaps = buildTileGaps(
       edgeTile,
       tilingLayout.innerGaps,
@@ -899,7 +869,7 @@ class TilingManager {
       initialRect.y -= initialRect.height / 2;
       this._selectedTilesPreview.open(initialRect, false);
     }
-    this.openSelectionTilePreview(edgeTile, false, true, window);
+    this.openSelectionTilePreview(edgeTile);
   }
 
   _easeWindowRectFromTile(tile, window, skipAnimation = false) {

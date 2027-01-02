@@ -10,8 +10,14 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {appendSample, defaultMetrics, formatMetric, dropPosition, resolveMetric, toggleMetric, dropMetric} from './monitor-model.mjs';
 import {metricTone, paintInstrumentScale, paintSectionDivider} from './widget-surface.mjs';
 
-const pl = GLib.get_language_names()[0].startsWith('pl');
-const tr = (en, polish) => pl ? polish : en;
+const tr = text => GLib.dgettext('infinity-terminal', text);
+
+// Sensor selection matches the original names. Translate only the visible
+// label, preserving model names, mount points and other hardware suffixes.
+function metricLabel(metric) {
+    return metric.label.replace(/(Disk Used|Power Limit|Temp|Power|Clock|Fan)(?= · |$)/,
+        name => tr(name));
+}
 
 export class HardwareMonitor {
     constructor(extension, changed, mappedChanged = () => {}) {
@@ -24,7 +30,7 @@ export class HardwareMonitor {
         this._alive = true;
         this._widgets = new MonitorWidgets(() => { if (this._alive) this._updateWidgets(); }, this._settings);
         this.actor = new St.Widget({layout_manager: new Clutter.BinLayout(), reactive: true, visible: false,
-            style_class: 'infinity-monitor', accessible_name: tr('Hardware monitors', 'Wskaźniki sprzętowe')});
+            style_class: 'infinity-monitor', accessible_name: tr('Hardware monitors')});
         // Shell uses PickMode.ALL during DND, including our full-size decorative divider.
         // Resolve drops once on the parent, including gaps and the buttons inside tiles.
         this.actor._delegate = {
@@ -313,7 +319,7 @@ export class HardwareMonitor {
         }
         {
             const button = new St.Button({style_class: 'infinity-monitor-empty',
-                label: tr('Add widgets…', 'Dodaj widgety…'), y_align: Clutter.ActorAlign.CENTER, can_focus: true});
+                label: tr('Add widgets…'), y_align: Clutter.ActorAlign.CENTER, can_focus: true});
             button.connect('clicked', () => this._openMenu(-1));
             row.add_child(button);
             this._emptyButton = button;
@@ -347,8 +353,8 @@ export class HardwareMonitor {
             cell.reading = reading;
             cell.value.text = disk && metric.maximum > 0 && Number.isFinite(metric.value)
                 ? `${Math.round(100 * metric.value / metric.maximum)}%` : reading;
-            cell.label.text = metric.label.toUpperCase();
-            cell.actor.accessible_name = `${metric.group ?? ''} ${metric.label}: ${reading}`;
+            cell.label.text = metricLabel(metric).toUpperCase();
+            cell.actor.accessible_name = `${metric.group ? tr(metric.group) : ''} ${metricLabel(metric)}: ${reading}`;
             const symbol = disk ? 'storage' : ({'°C': 'temperature', GHz: 'chip', GiB: 'memory',
                 RPM: 'fan', W: 'power'})[metric.unit] ?? 'chip';
             this._setIcon(cell, symbol, metricTone(metric));
@@ -424,13 +430,13 @@ export class HardwareMonitor {
         const available = new Map([...this._metrics, ...selectedMetrics, tdp].map(metric => [metric.id, metric]));
         for (const metric of available.values()) {
             if (!groups.has(metric.group)) {
-                parent.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(metric.group));
+                parent.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(metric.group ? tr(metric.group) : ''));
                 groups.add(metric.group);
             }
             const selected = this._cells.filter(cell => cell.metric?.id === metric.id);
             const displayed = selected.some(cell => cell.actor.visible);
-            const hidden = selected.length && !displayed ? tr(' · hidden', ' · ukryty') : '';
-            const item = parent.menu.addAction(`${metric.label} (${formatMetric(metric, fahrenheit)})${hidden}`, () => select(metric.id));
+            const hidden = selected.length && !displayed ? tr(' · hidden') : '';
+            const item = parent.menu.addAction(`${metricLabel(metric)} (${formatMetric(metric, fahrenheit)})${hidden}`, () => select(metric.id));
             item.setOrnament(displayed ? PopupMenu.Ornament.CHECK
                 : selected.length ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
         }
@@ -441,18 +447,18 @@ export class HardwareMonitor {
         this._prepareMenu(this._anchor(cell));
         const metric = cell.metric;
         this._menuCell = cell;
-        this._heading = new PopupMenu.PopupMenuItem(`${metric.label}  ·  ${cell.reading ?? cell.value.text}`, {reactive: false, can_focus: false});
+        this._heading = new PopupMenu.PopupMenuItem(`${metricLabel(metric)}  ·  ${cell.reading ?? cell.value.text}`, {reactive: false, can_focus: false});
         this._heading.add_style_class_name('infinity-widget-heading');
         this._menu.addMenuItem(this._heading);
         if (cell.id.startsWith('widget:')) {
             this._refreshDetails = this._widgets.populateMenu(this._menu, cell.id);
             this._refreshDetails?.(metric);
             if (cell.id === 'widget:clock')
-                this._menu.addAction(tr('Custom time zone…', 'Własna strefa czasowa…'), () => this._extension.openPreferences());
+                this._menu.addAction(tr('Custom time zone…'), () => this._extension.openPreferences());
         } else {
             if (metric.group)
-                this._menu.addMenuItem(new PopupMenu.PopupMenuItem(metric.group, {reactive: false, can_focus: false}));
-            this._sources(tr('Change sensor / device', 'Zmień czujnik / urządzenie'), id => {
+                this._menu.addMenuItem(new PopupMenu.PopupMenuItem(tr(metric.group), {reactive: false, can_focus: false}));
+            this._sources(tr('Change sensor / device'), id => {
                 const ids = this._settings.get_strv('monitor-metrics');
                 const index = ids.indexOf(cell.id);
                 if (index < 0) return;
@@ -464,8 +470,8 @@ export class HardwareMonitor {
                 this._settings.set_strv('monitor-metrics', ids);
             });
             if (cell.id === 'cpu:tdp')
-                this._menu.addAction(tr('Set CPU TDP…', 'Ustaw TDP CPU…'), () => this._extension.openPreferences());
-            addAppAction(this._menu, tr('Open System Monitor', 'Otwórz Monitor systemu'), 'org.gnome.SystemMonitor.desktop');
+                this._menu.addAction(tr('Set CPU TDP…'), () => this._extension.openPreferences());
+            addAppAction(this._menu, tr('Open System Monitor'), 'org.gnome.SystemMonitor.desktop');
         }
         this._showMenu();
     }
@@ -476,7 +482,7 @@ export class HardwareMonitor {
         this._prepareMenu(coordinates ?? (cell ? this._anchor(cell) : global.get_pointer()));
         const ids = this._settings.get_strv('monitor-metrics');
         const save = next => this._settings.set_strv('monitor-metrics', next);
-        const widgets = new PopupMenu.PopupSubMenuMenuItem(tr('Add widget', 'Dodaj widget'));
+        const widgets = new PopupMenu.PopupSubMenuMenuItem(tr('Add widget'));
         this._menu.addMenuItem(widgets);
         for (const choice of widgetChoices) {
             const item = new PopupMenu.PopupImageMenuItem(choice.label, choice.icon);
@@ -484,32 +490,32 @@ export class HardwareMonitor {
             item.connect('activate', () => save(toggleMetric(ids, choice.id, this._metrics)));
             widgets.menu.addMenuItem(item);
         }
-        this._sources(tr('Add monitor', 'Dodaj wskaźnik'), id => save(toggleMetric(ids, id, this._metrics)));
+        this._sources(tr('Add monitor'), id => save(toggleMetric(ids, id, this._metrics)));
         const visible = this._cells.filter(c => c.actor.visible);
         if (cell && visible.length > 1) {
-            const move = new PopupMenu.PopupSubMenuMenuItem(tr('Move', 'Przenieś'));
+            const move = new PopupMenu.PopupSubMenuMenuItem(tr('Move'));
             this._menu.addMenuItem(move);
             const i = visible.indexOf(cell);
             for (const [label, target, after] of [
-                [tr('Move left', 'Przesuń w lewo'), visible[i - 1], false],
-                [tr('Move right', 'Przesuń w prawo'), visible[i + 1], true],
+                [tr('Move left'), visible[i - 1], false],
+                [tr('Move right'), visible[i + 1], true],
             ]) {
                 if (target) move.menu.addAction(label, () => save(dropMetric(ids, cell.id, target.id, after)));
             }
         }
-        const settings = new PopupMenu.PopupSubMenuMenuItem(tr('Settings', 'Ustawienia'));
+        const settings = new PopupMenu.PopupSubMenuMenuItem(tr('Settings'));
         this._menu.addMenuItem(settings);
-        for (const [label, key] of [[tr('Hide unavailable sensors', 'Ukryj niedostępne czujniki'), 'monitor-hide-unavailable'],
-            [tr('Show graphs', 'Pokaż wykresy'), 'monitor-graphs'], ['Fahrenheit (°F)', 'monitor-fahrenheit']]) {
+        for (const [label, key] of [[tr('Hide unavailable sensors'), 'monitor-hide-unavailable'],
+            [tr('Show graphs'), 'monitor-graphs'], ['Fahrenheit (°F)', 'monitor-fahrenheit']]) {
             const item = new PopupMenu.PopupSwitchMenuItem(label, this._settings.get_boolean(key));
             item.connect('toggled', (_item, state) => this._settings.set_boolean(key, state));
             settings.menu.addMenuItem(item);
         }
-        settings.menu.addAction(tr('Widget preferences…', 'Preferencje widgetów…'), () => this._extension.openPreferences());
-        settings.menu.addAction(tr('Restore default layout', 'Przywróć domyślny układ'), () => save(defaultMetrics));
+        settings.menu.addAction(tr('Widget preferences…'), () => this._extension.openPreferences());
+        settings.menu.addAction(tr('Restore default layout'), () => save(defaultMetrics));
         if (cell) {
             this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            this._menu.addAction(tr('Remove', 'Usuń') + ' · ' + cell.metric.label, () => save(ids.filter(id => id !== cell.id)));
+            this._menu.addAction(tr('Remove') + ' · ' + metricLabel(cell.metric), () => save(ids.filter(id => id !== cell.id)));
         }
         this._showMenu();
     }
@@ -544,7 +550,7 @@ export class HardwareMonitor {
         for (const cell of this._cells) {
             if (!cell.id.startsWith('widget:')) continue;
             const widget = this._widgets.read(cell.id);
-            cell.metric = {...widget, group: tr('Widgets', 'Widgety')};
+            cell.metric = {...widget, group: tr('Widgets')};
             cell.scale = widget.scale;
             cell.value.text = widget.text;
             if (cell.buttons) {
@@ -578,7 +584,7 @@ export class HardwareMonitor {
             if (cell.id === 'widget:weather' && this.actor.visible) this._widgets.refreshWeather();
         }
         if (this._menuCell && this._menu.isOpen) {
-            this._heading.label.text = `${this._menuCell.metric.label}  ·  ${this._menuCell.reading ?? this._menuCell.value.text}`;
+            this._heading.label.text = `${metricLabel(this._menuCell.metric)}  ·  ${this._menuCell.reading ?? this._menuCell.value.text}`;
             this._refreshDetails?.(this._menuCell.metric);
         }
     }

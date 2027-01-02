@@ -10,6 +10,45 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 
 class DesktopAdditionsTests(unittest.TestCase):
+    def test_recover_only_linked_nonempty_custom_folders_without_moving_apps(self):
+        repair = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['restore_grid_folders']
+        shell, gio = Mock(), Mock()
+        active, games, deleted, moved, saved, stale = [f'{n:08}-aaaa-bbbb-cccc-123456789012' for n in range(6)]
+        shell.get_value.return_value.unpack.return_value = [
+            {active: {}, games: {}, 'foo.desktop': {}}, {games: {}, deleted: {}, moved: {}}]
+        folders = gio.Settings.new.return_value
+        current = ['Utilities', 'Android', active]
+        folders.get_strv.return_value = current
+        folders.set_strv.return_value = True
+        def folder(schema, path):
+            key = path.split('/')[-2]
+            self.assertNotEqual(key, stale)
+            apps = {active: ['moved.desktop'], games: ['game.desktop'], moved: ['moved.desktop'],
+                    deleted: [], saved: ['extra.desktop']}.get(key, [])
+            item = Mock()
+            item.get_string.return_value = '' if key == deleted else 'Games'
+            item.get_strv.side_effect = {'apps': apps, 'excluded-apps': []}.__getitem__
+            return item
+        gio.Settings.new_with_path.side_effect = folder
+        snapshot = ['System', active, games, saved, '../invalid']
+        self.assertTrue(repair(gio, shell, snapshot))
+        folders.set_strv.assert_called_once_with('folder-children', [*current, games, saved])
+        folders.set_strv.reset_mock()
+        folders.get_strv.return_value = [*current, games, saved]
+        self.assertFalse(repair(gio, shell, snapshot))
+        folders.get_strv.side_effect = [current, [*current, 'New']]
+        self.assertFalse(repair(gio, shell, snapshot))
+        folders.set_strv.assert_not_called()
+
+    def test_native_apps_are_protected_on_upgrades(self):
+        name = 'etc/dnf/protected.d/infinityos-desktop.conf'
+        self.assertEqual(set((ROOT / 'root' / name).read_text().split()), {'chromium', 'flatseal'})
+        spec = (ROOT / 'packages/infinityos-shell-extensions/infinityos-shell-extensions.spec').read_text()
+        self.assertIn('%config(noreplace) /' + name, spec)
+        self.assertIn('$source_root/' + name, (ROOT / 'packages/build-rpm.sh').read_text())
+        for package in ('chromium', 'flatseal'):
+            self.assertRegex(spec, rf'(?m)^Requires:\s+{package}$')
+
     def test_nvidia_preview_switches_back_and_preserves_custom_services(self):
         configure = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))['configure_preview']
         service = ROOT / 'root/usr/share/infinityos/nvidia-preview.service'
@@ -30,6 +69,7 @@ class DesktopAdditionsTests(unittest.TestCase):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         retired = funcs['RETIRED_LOCKSCREEN']
         settings = Mock()
+        settings.get_value.return_value.unpack.return_value = []
         settings.get_strv.return_value = ['custom@test', retired, 'panel@test']
         gi = Mock()
         gi.Gio.Settings.new.return_value = settings
@@ -61,6 +101,7 @@ class DesktopAdditionsTests(unittest.TestCase):
     def test_media_migration_replaces_nowplay_once_and_retries_failed_write(self):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         shell = Mock()
+        shell.get_value.return_value.unpack.return_value = []
         shell.get_strv.side_effect = lambda key: enabled.copy() if key == 'enabled-extensions' else disabled.copy()
         shell.set_strv.return_value = False
         gi = Mock()
@@ -117,6 +158,7 @@ class DesktopAdditionsTests(unittest.TestCase):
         gi = Mock()
         shell = gi.Gio.Settings.new.return_value
         disabled = [uuid]
+        shell.get_value.return_value.unpack.return_value = []
         shell.get_strv.side_effect = lambda key: ['custom@test'] if key == 'enabled-extensions' else disabled
 
         with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'gi.repository': gi}), \
@@ -150,6 +192,7 @@ class DesktopAdditionsTests(unittest.TestCase):
         disabled = []
         folder_apps = ['org.gnome.Logs.desktop']
         shell = Mock()
+        shell.get_value.return_value.unpack.return_value = []
         shell.get_strv.side_effect = lambda key: enabled.copy() if key == 'enabled-extensions' else disabled.copy()
         shell.set_strv.return_value = True
         folder = Mock()
@@ -222,6 +265,7 @@ class DesktopAdditionsTests(unittest.TestCase):
     def check_folder_migration(self, target, migration, app):
         funcs = runpy.run_path(str(ROOT / 'root/usr/libexec/infinityos-enable-desktop-additions'))
         shell, folders, folder, graphics = Mock(), Mock(), Mock(), Mock()
+        shell.get_value.return_value.unpack.return_value = []
         shell.get_strv.return_value = []
         folders.get_strv.return_value = [target, 'Graphics']
         folder.get_strv.side_effect = {

@@ -4,7 +4,33 @@
 <policyconfig>
   <action id="org.infinityos.install-session">
     <description>Install selected Infinity OS software and updates</description>
+    <description xml:lang="de">Installieren Sie ausgewählte Infinity OS-Software und Updates</description>
+    <description xml:lang="fr">Installez le logiciel Infinity OS sélectionné et les mises à jour</description>
+    <description xml:lang="es">Instalar el software y las actualizaciones de Infinity OS seleccionados</description>
+    <description xml:lang="it">Installare software e aggiornamenti Infinity OS selezionati</description>
+    <description xml:lang="pt">Instale software e atualizações selecionados do Infinity OS</description>
+    <description xml:lang="nl">Installeer geselecteerde Infinity OS-software en updates</description>
+    <description xml:lang="cs">Instalace vybraného softwaru a aktualizací Infinity OS</description>
+    <description xml:lang="uk">Встановлення вибраного програмного забезпечення та оновлень Infinity OS</description>
+    <description xml:lang="sv">Installera utvald Infinity OS-programvara och uppdateringar</description>
+    <description xml:lang="tr">Seçilen Infinity OS yazılımını ve güncellemelerini yükle</description>
+    <description xml:lang="ja">選択した Infinity OS ソフトウェアと更新をインストールします</description>
+    <description xml:lang="pl">Zainstaluj wybrane oprogramowanie i aktualizacje systemu Infinity OS</description>
+    <description xml:lang="pt_BR">Instale software e atualizações selecionados do Infinity OS</description>
     <message>Authenticate once to apply selected Infinity OS changes</message>
+    <message xml:lang="de">Einmalige Authentifizierung, um ausgewählte Infinity OS-Änderungen anzuwenden</message>
+    <message xml:lang="fr">Authentification une fois pour appliquer les modifications Infinity OS sélectionnées</message>
+    <message xml:lang="es">Autentique una vez para aplicar los cambios seleccionados de Infinity OS</message>
+    <message xml:lang="it">Autenticazione una volta per applicare le modifiche selezionate di Infinity OS</message>
+    <message xml:lang="pt">Autentique uma vez para aplicar alterações selecionadas do Infinity OS</message>
+    <message xml:lang="nl">Eenmaal verifiëren om geselecteerde Infinity OS-wijzigingen toe te passen</message>
+    <message xml:lang="cs">Jednorázové ověření pro použití vybraných změn Infinity OS</message>
+    <message xml:lang="uk">Автентифікація один раз для застосування вибраних змін до ОС Infinity</message>
+    <message xml:lang="sv">Autentisera en gång för att tillämpa valda Infinity OS-ändringar</message>
+    <message xml:lang="tr">Seçilmiş Infinity OS değişikliklerini uygulamak için bir kez kimlik doğrula</message>
+    <message xml:lang="ja">選択した Infinity OS の変更を適用するには、一度認証を行ってください</message>
+    <message xml:lang="pl">Uwierzytelnianie raz, aby zastosować wybrane zmiany systemu Infinity OS</message>
+    <message xml:lang="pt_BR">Autentique uma vez para aplicar alterações selecionadas do Infinity OS</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

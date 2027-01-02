@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%-m月%-d日（%A）"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "InfinityOSについて"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "状態に応じて変化するダイナミックなごみ箱アイコンを追加します。ごみ箱を空にするアクションにアクセスできます。"
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "現在の壁紙に背景のぼかしを追加imagemagick がインストールされている必要があります。"
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "現在の壁紙に背景のぼかしを追加[blur-my-shell@aunetx] 拡張子が必要です。警告！この機能は UNSTABLE です。"
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "新しいアプリケーションを開くときにダッシュアイコンにバウンスアニメーションを追加します。"
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "ウィンドウを最小化するときにランプのアニメーションに genie を追加します。拡張子 [compiz-alike-magic-lamp-effect@hermes83.github.com] が必要です。警告！この機能は UNSTABLE です。この設定を変更すると、拡張機能を再起動する必要があります。"
+
+msgid "Add icon shadow effect."
+msgstr "アイコンの影効果を追加します。"
+
+msgid "Add icons that change according to system state."
+msgstr "システム状態に応じて変化するアイコンを追加します。"
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "スクリーンの端からドックの距離を調整します。"
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "アイコンのサイズをカスタムスケールで調整します。標準のスケールをゼロに設定します。"
+
+msgid "Adjust icons spacing."
+msgstr "アイコンの間隔を調整します。"
+
+msgid "Always"
+msgstr "常に"
+
+msgid "Animate Icons"
+msgstr "アイコンをアニメーション"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "ポインタがドックに入り、移動するときにダッシュアイコンをアニメーションします。"
+
+msgid "Animation"
+msgstr "アニメーション"
+
+msgid "App Indicators"
+msgstr "アプリケーションの指示"
+
+msgid "Applications"
+msgstr "アプリケーション"
+
+msgid "Apps Icon"
+msgstr "アプリケーションアイコン"
+
+msgid "Apps Icon at Front"
+msgstr "前面のアプリケーションアイコン"
+
+msgid "Autohide"
+msgstr "自動隠し"
+
+msgid "Autohide Icons"
+msgstr "アイコンを自動的に隠す"
+
+msgid "Autohide Speed"
+msgstr "自動隠し速度"
+
+msgid "Automatic scans off"
+msgstr "自動スキャン無効"
+
+msgid "Background Blur"
+msgstr "背景のぼかし"
+
+msgid "Background Color"
+msgstr "背景色"
+
+msgid "Badge Color"
+msgstr "バージ色"
+
+msgid "Behavior"
+msgstr "動作"
+
+msgid "Binary"
+msgstr "2 進数"
+
+msgid "Blur Background"
+msgstr "背景をぼかす"
+
+msgid "Blur Quality"
+msgstr "ブルーアッシュ品質"
+
+msgid "Border Color"
+msgstr "境界色"
+
+msgid "Border Radius"
+msgstr "境界半径"
+
+msgid "Border Thickness"
+msgstr "境界の厚さ"
+
+msgid "Bottom"
+msgstr "下"
+
+msgid "Bounce"
+msgstr "バウンス"
+
+msgid "Bounce Frequency"
+msgstr "バウンス周波数"
+
+msgid "Bounce Height"
+msgstr "バウンス高さ"
+
+msgid "Build details"
+msgstr "ビルドの詳細"
+
+msgid "Build {number}"
+msgstr "ビルド {number}"
+
+msgid "Buy me a coffee"
+msgstr "コーヒーを買ってくれ"
+
+msgid "Calendar"
+msgstr "カレンダー"
+
+msgid "Calendar Style"
+msgstr "カレンダースタイル"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Cannot open link"
+msgstr "リンクを開けません"
+
+msgid "Clear Menu"
+msgstr "メニューをクリア"
+
+msgid "Clear all"
+msgstr "すべてクリア"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "アイコンをクリックしてウィンドウを最小化します。Shift キーを押しながらクリックして最大化します。"
+
+msgid "Clock"
+msgstr "時計"
+
+msgid "Clock Style"
+msgstr "クロックスタイル"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Connected"
+msgstr "接続済み"
+
+msgid "Could not launch application."
+msgstr "アプリケーションを起動できませんでした。"
+
+msgid "Could not open item."
+msgstr "アイテムを開けませんでした。"
+
+msgid "Cubic Ease Out"
+msgstr "キュービック・イーゼアウト"
+
+msgid "Custom Drawn Icons"
+msgstr "カスタムアイコン"
+
+msgid "Customize"
+msgstr "カスタマイズ"
+
+msgid "Customize the notification badge style."
+msgstr "通知バグのスタイルをカスタマイズします。"
+
+msgid "Customize the running app indicator style."
+msgstr "実行中のアプリケーションのインジケータのスタイルをカスタマイズします。"
+
+msgid "Cycle Windows"
+msgstr "サイクルウィンドウ"
+
+msgid "Dash"
+msgstr "線"
+
+msgid "Dashes"
+msgstr "ダッシュ"
+
+msgid "Debug"
+msgstr "デバッグ"
+
+msgid "Default"
+msgstr "デフォルト"
+
+msgid "Desktop build"
+msgstr "デスクトップビルド"
+
+msgid "Desktop revision"
+msgstr "デスクトップのリビジョン"
+
+msgid "Diamond"
+msgstr "ダイヤモンド"
+
+msgid "Diamonds"
+msgstr "ダイヤモンド"
+
+msgid "Disable at Overview"
+msgstr "概要で無効にする"
+
+msgid "Disable bluring at overview"
+msgstr "概要時のぼかしを無効にする"
+
+msgid "Do Not Disturb"
+msgstr "通知を表示しない"
+
+msgid "Do not show dock icon labels."
+msgstr "ドックアイコンのラベルを表示しない。"
+
+msgid "Dock"
+msgstr "ドック"
+
+msgid "Dock padding"
+msgstr "ドックパディング"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "ダッシュをフル幅のパネルにドッキングします。"
+
+msgid "Documents"
+msgstr "ドキュメント"
+
+msgid "Dodge Only"
+msgstr "ダッジ・オンリー"
+
+msgid "Dot"
+msgstr "点"
+
+msgid "Dots"
+msgstr "ドット"
+
+msgid "Downloads"
+msgstr "ダウンロード"
+
+msgid "Dynamic Icons"
+msgstr "ダイナミックアイコン"
+
+msgid "Edge Distance"
+msgstr "エッジ距離"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "スタイルを編集して {HOME}/.config/d2da/themes/にコピーします。"
+
+msgid "Empty Trash"
+msgstr "ゴミ箱を空にする"
+
+msgid "Enable label customization."
+msgstr "ラベルのカスタマイズを有効にします。"
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "実験的な機能の設定を有効にします。これらの機能はまだバグを含んでいる可能性がある。"
+
+msgid "Enable topbar customization."
+msgstr "トップバーのカスタマイズを有効にします。"
+
+msgid "Enter Steam mode"
+msgstr "Steam モードに入る"
+
+msgid "Enter emulation mode"
+msgstr "エミュレーションモードに入る"
+
+msgid "Expand notifications"
+msgstr "通知を展開"
+
+msgid "Experimental Features"
+msgstr "実験的な特徴"
+
+msgid "Favorite Apps Only"
+msgstr "お気に入りのアプリケーションのみ"
+
+msgid "Files in RAMDrive"
+msgstr "RAMDriveのファイル"
+
+msgid "Filter actions to current monitor."
+msgstr "現在のモニタにフィルタアクションを適用します。"
+
+msgid "Focused Icon Background"
+msgstr "フォーカスされたアイコンの背景"
+
+msgid "Force Quit"
+msgstr "強制終了"
+
+msgid "Force Quit…"
+msgstr "強制終了…"
+
+msgid "Force quit this application?"
+msgstr "このアプリを強制終了しますか？"
+
+msgid "Force quit {name}?"
+msgstr "{name} を強制終了しますか？"
+
+msgid "Foreground Color"
+msgstr "前景色"
+
+msgid "Framerate"
+msgstr "フレームレート"
+
+msgid "General"
+msgstr "全般"
+
+msgid "Hide Labels"
+msgstr "ラベルを隠す"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "ドックがウィンドウと重なったりフルスクリーンモードになったときのみドックを隠します。"
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "ウィンドウと重なったりフルスクリーンモードのときにドックを隠します。"
+
+msgid "High"
+msgstr "高"
+
+msgid "Hold"
+msgstr "長押し"
+
+msgid "Hold 1 s"
+msgstr "1 秒長押し"
+
+msgid "Hold any button to close"
+msgstr "閉じるにはどのボタンも押してください"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "マウスモードの場合は 1 秒間押しておく"
+
+msgid "Icon Effect"
+msgstr "アイコン効果"
+
+msgid "Icon Effect Color"
+msgstr "アイコン効果の色"
+
+msgid "Icon Quality"
+msgstr "アイコンの品質"
+
+msgid "Icon Shadow"
+msgstr "アイコンシャドウ"
+
+msgid "Icon Size"
+msgstr "アイコンの大きさ"
+
+msgid "Icon Visiblity and Location"
+msgstr "アイコンの表示と位置"
+
+msgid "Icons"
+msgstr "アイコン"
+
+msgid "Icons Spacing"
+msgstr "アイコン間隔"
+
+msgid "Indicator Color"
+msgstr "指示色"
+
+msgid "Infinity Launcher is starting…"
+msgstr "インフィニティ・ランチャー…"
+
+msgid "Items Angle"
+msgstr "角度"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Label"
+msgstr "ラベル"
+
+msgid "Lamp Animation"
+msgstr "ランプアニメーション"
+
+msgid "Launch new instance"
+msgstr "新しいインスタンスを起動"
+
+msgid "Left"
+msgstr "左"
+
+msgid "License"
+msgstr "ライセンス"
+
+msgid "Linux kernel"
+msgstr "Linuxカーネル"
+
+msgid "Low"
+msgstr "低"
+
+msgid "Magnification"
+msgstr "拡大"
+
+msgid "Maximize/Minimize Windows"
+msgstr "ウィンドウを最大化/最小化"
+
+msgid "Maximum Recent Items"
+msgstr "最近のアイテムの最大数"
+
+msgid "Medium"
+msgstr "普通"
+
+msgid "Monitor Filter"
+msgstr "モニタフィルタ"
+
+msgid "Monochrome"
+msgstr "モノクロ"
+
+msgid "Mounted Devices"
+msgstr "マウントされたデバイス"
+
+msgid "Mouse mode"
+msgstr "マウスモード"
+
+msgid "Mouse mode off"
+msgstr "マウスモード オフ"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "ポインタを下に動かすとダッシュが強制的に表示されます。"
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "電源を切る前に、ファイルをデスクトップの「Saved Files」フォルダに移動したり、削除したりしてください。キャンセルするには Esc を押してください。"
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "再起動前にファイルをデスクトップの “Saved Files” フォルダに移動するか、削除してください。キャンセルするには Esc を押してください。"
+
+msgid "Multi-Monitor Strategy"
+msgstr "マルチモニター戦略"
+
+msgid "No filter"
+msgstr "フィルタなし"
+
+msgid "No recent items"
+msgstr "最近のアイテムはありません"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Notice"
+msgstr "ノーティス"
+
+msgid "Notification Badge Size"
+msgstr "通知バッジのサイズ"
+
+msgid "Notification Badge Style"
+msgstr "通知バッジのスタイル"
+
+msgid "Notifications"
+msgstr "通知"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "Open Downloads"
+msgstr "ダウンロードを開く"
+
+msgid "Open launcher"
+msgstr "ランチャーを開く"
+
+msgid "Opening Animation"
+msgstr "開幕アニメーション"
+
+msgid "Original image"
+msgstr "インストールイメージ"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "アイコンの外観をカスタムの描画とアニメーションでオブジェクト化します。"
+
+msgid "Panel Mode"
+msgstr "パネルモード"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "ダッシュがホバリングされていないか隠されていないときにアイコンを部分的に表示します。"
+
+msgid "Paused"
+msgstr "一時停止"
+
+msgid "Peek Icons"
+msgstr "ピックアイコン"
+
+msgid "Performance"
+msgstr "パフォーマンス"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "概要アプリケーションアイコンを前面に配置します。"
+
+msgid "Power off stopped. "
+msgstr "電源オフを停止しました。 "
+
+msgid "Preferred Dock Location"
+msgstr "優先するドックの場所"
+
+msgid "Preferred Monitor"
+msgstr "選択したモニタ"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "新しいアプリケーションインスタンスを起動するには、 CTRL キーを押しながらアイコンをクリックしてください。"
+
+msgid "Press both to toggle keyboard"
+msgstr "両方を押すとキーボードが切り替わります"
+
+msgid "Pressure Sense"
+msgstr "圧力センサ"
+
+msgid "Pressure Sense-sitivity"
+msgstr "圧力感知"
+
+msgid "Project page"
+msgstr "プロジェクトページ"
+
+msgid "Quadratic Ease Out"
+msgstr "二次的なエイズアウト"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDriveにはファイルが含まれています。電源を切るか再起動する前に保存または削除します。デスクトップに戻るにはキャンセルをクリックします。"
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDriveにはまだファイルがあるチェックして もう一度試して"
+
+msgid "Recent Files"
+msgstr "最近開いたファイル"
+
+msgid "Recent Items"
+msgstr "最近のアイテム"
+
+msgid "Remove & Power Off"
+msgstr "削除して電源を切る"
+
+msgid "Remove & Restart"
+msgstr "削除して再起動"
+
+msgid "Remove background on overview."
+msgstr "概要の背景を削除します。"
+
+msgid "Removing files…"
+msgstr "ファイルを削除中…"
+
+msgid "Report a Bug"
+msgstr "バグを報告"
+
+msgid "Reset"
+msgstr "リセット"
+
+msgid "Reset Settings"
+msgstr "設定をリセット"
+
+msgid "Restart stopped. "
+msgstr "再起動を停止しました。 "
+
+msgid "Right"
+msgstr "右"
+
+msgid "Rise"
+msgstr "ライズ"
+
+msgid "Rise Curve"
+msgstr "ライズカーブ"
+
+msgid "Rise curve function."
+msgstr "上昇曲線機能。"
+
+msgid "Rotate labels"
+msgstr "ラベルを回転"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "ダウンロードしたファイルのアイコンのラベルを回転します。"
+
+msgid "Run"
+msgstr "実行"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "自己テストを実行メッセージは journalctl -f を実行するターミナルにログされます。警告: 完了には数分かかります。"
+
+msgid "Running Indicator Size"
+msgstr "実行中のインジケータのサイズ"
+
+msgid "Running Indicator Style"
+msgstr "実行中のインジケータのスタイル"
+
+msgid "Save files"
+msgstr "ファイルを保存"
+
+msgid "Saving files…"
+msgstr "ファイルを保存中…"
+
+msgid "Scan incomplete"
+msgstr "スキャン不完了"
+
+msgid "Scan pending"
+msgstr "スキャン待機中"
+
+msgid "Scanning"
+msgstr "スキャン中"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "ドックアイコンをスクロールします。現在のワークスペースのウィンドウのみに影響を与えるには CTRL を押してください。"
+
+msgid "Secured"
+msgstr "保証"
+
+msgid "Security alert"
+msgstr "セキュリティ警報"
+
+msgid "Segmented"
+msgstr "セグメント化"
+
+msgid "Select a theme or Export current settings."
+msgstr "テーマを選択または現在の設定をエクスポートします。"
+
+msgid "Select an application window first."
+msgstr "まずアプリケーションウィンドウを選択してください。"
+
+msgid "Select border color."
+msgstr "境界色を選択"
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "ダウンロードフォルダを選択"
+
+msgid "Select icon effect color."
+msgstr "アイコン効果の色を選択"
+
+msgid "Select indicator color."
+msgstr "インジケータの色を選択"
+
+msgid "Select separator color."
+msgstr "分離器の色を選択"
+
+msgid "Sensitivity"
+msgstr "感度"
+
+msgid "Separator Color"
+msgstr "セパレータ色"
+
+msgid "Separator Thickness"
+msgstr "セパレータ厚さ"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "アニメーションフレームレートを設定します。高い設定は高いcpuリソースを犠牲にして滑らかなアニメーションを示す。"
+
+msgid "Set autohide animation speed."
+msgstr "自動隠しアニメーションの速度を設定します。"
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "ぼかし解像度の品質を設定します (起動時間に影響します)"
+
+msgid "Set border thickness."
+msgstr "境界の厚さを設定します。"
+
+msgid "Set calendar style."
+msgstr "カレンダーのスタイルを設定します。"
+
+msgid "Set clock style."
+msgstr "時計のスタイルを設定します。"
+
+msgid "Set dash background border radius."
+msgstr "ダッシュ背景の枠の半径を設定します。"
+
+msgid "Set dash padding size."
+msgstr "ダッシュパッドのサイズを設定します。"
+
+msgid "Set dock background color."
+msgstr "ドックの背景色を設定します。"
+
+msgid "Set dock position on the screen."
+msgstr "スクリーン上のドックの位置を設定します。"
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "マルチモニタモードでドック位置を設定します。"
+
+msgid "Set folder items pullout angle."
+msgstr "フォルダアイテムの引き出し角度を設定します。"
+
+msgid "Set icon background color for focused app."
+msgstr "フォーカスされたアプリケーションのアイコンの背景色を設定します。"
+
+msgid "Set icon border radius."
+msgstr "アイコンの枠の半径を設定します。"
+
+msgid "Set icon rendering effect."
+msgstr "アイコンのレンダリング効果を設定します。"
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "レンダリングの品質を向上させるためにアイコンの解像度を設定します。"
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "アイコンがクリックされるときの反射頻度を設定します。"
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "アイコンがクリックされるときのバウンス高さを設定します。"
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "ズームやアニメーション時のアイコンの上昇高さを設定します。"
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "アイコンがズームされ、アニメーションされる際の拡散半径を設定します。"
+
+msgid "Set label border radius."
+msgstr "ラベルの境界半径を設定します。"
+
+msgid "Set label panel background color."
+msgstr "ラベルパネルの背景色を設定します。"
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "ラベルパネルの前景色を設定します。不透明度をゼロに設定して背景に合わせます。"
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "ズームやアニメーションの際の最大アイコンサイズを設定します。"
+
+msgid "Set maximum recent items to show."
+msgstr "最近表示されたアイテムの最大数を設定します。"
+
+msgid "Set pressure sense sensitivity."
+msgstr "圧力センサー感度を設定します。"
+
+msgid "Set running app indicator size."
+msgstr "実行中のアプリケーションのインジケータのサイズを設定します。"
+
+msgid "Set scroll sensitivity."
+msgstr "スクロール感度を設定します。"
+
+msgid "Set separator thickness."
+msgstr "セパレータの厚さを設定します。"
+
+msgid "Set the notification badge size."
+msgstr "通知バッジのサイズを設定します。"
+
+msgid "Set topbar panel background color."
+msgstr "トップバーパネルの背景色を設定します。"
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "トップバーパネルの前景色を設定します。不透明度をゼロに設定して背景に合わせます。"
+
+msgid "Show All Windows"
+msgstr "すべてのウィンドウを表示"
+
+msgid "Show Desktop"
+msgstr "デスクトップを表示"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "アナログ時計ウィジェットを表示します。クロックアプリケーション (gnome-clocks) をダッシュにピンする必要があります。"
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "カレンダーウィジェットを表示します。カレンダーアプリケーション (gnome-calendar) をダッシュにピンする必要があります。"
+
+msgid "Show dock on selected monitor."
+msgstr "選択したモニタでドックを表示します。"
+
+msgid "Show downloads folder to access recent download."
+msgstr "最近のダウンロードにアクセスするためのダウンロードフォルダを表示します。"
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "ボリュームを迅速に開くか、アンマウントするためにマウントされたデバイスのアイコンを表示します。"
+
+msgid "Show on all monitors"
+msgstr "すべてのモニタで表示"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "お気に入りのアプリケーションのアイコンのみを表示します。他の実行中のアプリケーションのアイコンを隠します。"
+
+msgid "Show only one dock"
+msgstr "1 つのドックのみ表示"
+
+msgid "Show or hide certain icons."
+msgstr "特定のアイコンを表示または隠します。"
+
+msgid "Show recently accessed files."
+msgstr "最近アクセスしたファイルを表示します。"
+
+msgid "Show the Overview Apps icon."
+msgstr "概要アプリケーションアイコンを表示します。"
+
+msgid "Show visual indicators when animations are running."
+msgstr "アニメーションが実行中のときに視覚的な指示を表示します。"
+
+msgid "Shrink Icons"
+msgstr "アイコンを縮小"
+
+msgid "Shrink the dash icons size."
+msgstr "ダッシュアイコンのサイズを縮小します。"
+
+msgid "Solid"
+msgstr "固体"
+
+msgid "Special thanks to:"
+msgstr "特別な感謝を"
+
+msgid "Spread"
+msgstr "スプレッド"
+
+msgid "Square"
+msgstr "正方形"
+
+msgid "Squares"
+msgstr "四角形"
+
+msgid "Stable"
+msgstr "安定"
+
+msgid "Style"
+msgstr "スタイル"
+
+msgid "System Settings"
+msgstr "システム設定"
+
+msgid "System base"
+msgstr "システムベース"
+
+msgid "Test"
+msgstr "テスト"
+
+msgid "Theme"
+msgstr "テーマ"
+
+msgid "This application is not installed."
+msgstr "このアプリケーションはインストールされていません。"
+
+msgid "Threat found"
+msgstr "脅威を検出"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "ロック画面スキャン中に脅威が検出された。InfinityConfig → Security を開き、検証します。"
+
+msgid "Tint"
+msgstr "色調"
+
+msgid "Today"
+msgstr "今日"
+
+msgid "Top"
+msgstr "上"
+
+msgid "Topbar"
+msgstr "トップバー"
+
+msgid "Transparent Background on Overview"
+msgstr "概要の透明な背景"
+
+msgid "Trash"
+msgstr "ゴミ箱"
+
+msgid "Triangle"
+msgstr "三角形"
+
+msgid "Triangles"
+msgstr "三角形"
+
+msgid "Tweak"
+msgstr "ツイック"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "パフォーマンスや品質のためにアニメーションの設定を調整します。"
+
+msgid "Tweak autohide settings."
+msgstr "自動隠し設定を調整します。"
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "アイコンをクリックしたりスクロールしたときのアイコンの挙動を調整します。"
+
+msgid "Unavailable"
+msgstr "利用できません"
+
+msgid "Unmount"
+msgstr "アンマウント"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "このアプリケーションの未保存の変更は失われます。"
+
+msgid "Visual Indicators"
+msgstr "視覚的な指示器"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "注意: これはすべてのユーザ設定をデフォルト値に戻します。"
+
+msgid "Waiting for power"
+msgstr "電源接続待ち"
+
+msgid "Website"
+msgstr "ウェブサイト"
+
+msgid "Whenever applicable"
+msgstr "適用される場合"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

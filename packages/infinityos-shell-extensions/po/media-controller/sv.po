@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 fil"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "En knapp bredvid inställningsknappen visar texten till den aktuella låten. Timed texter följer längs rad för rad, och klicka på en rad spelar därifrån. Visas endast för musikspelare — inte för webbläsare, eller för filmer i videospelare."
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "En knapp bredvid volymfältet namnger spelaren på skärmen och listar varje löpande spelare, med vad varje spelar, för att välja vilken som kortet och panelen följer."
+
+msgid "Album art"
+msgstr "Albumomslag"
+
+msgid "Album art cache"
+msgstr "Cachen för albumbilder"
+
+msgid "Album art size"
+msgstr "Albumkonststorlek"
+
+msgid "Appearance"
+msgstr "Utseende"
+
+msgid "Artist"
+msgstr "Artist"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "Konstverk som hämtas från spelare som publicerar dem på webben lagras på disken så att de inte hämtas igen. Det är säkert att ta bort den; allt som fortfarande behövs hämtas en gång till."
+
+msgid "Built-in"
+msgstr "Inbyggd"
+
+msgid "Cached artwork"
+msgstr "Cachelagd konst"
+
+msgid "Cancel"
+msgstr "Avbryt"
+
+msgid "Card"
+msgstr "Kort"
+
+msgid "Card width"
+msgstr "Bredd på kort"
+
+msgid "Center"
+msgstr "Centrum"
+
+msgid "Clear"
+msgstr "Rensa"
+
+msgid "Clear Cache…"
+msgstr "Rensa cacheminnet…"
+
+msgid "Clear the album art cache?"
+msgstr "Rensa cacheminnet för albumbilder?"
+
+msgid "Clearing…"
+msgstr "Clearing…"
+
+msgid "Colors from album art"
+msgstr "Färger från albumomslag"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "Cykler mellan av, hela kön och ett spår. Kräver en spelare som stöder looping."
+
+msgid "Direction"
+msgstr "Riktning"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "Varje hämtat omslag raderas från disken. Bildmaterial för de låtar du spelar upp härnäst hämtas igen."
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "Varje alternativ återgår till standardinställningen. Detta kan inte ångras."
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "Faller tillbaka till spelarikonen när spåret inte har någon grafik."
+
+msgid "Far left"
+msgstr "Längst till vänster"
+
+msgid "Far right"
+msgstr "Längst till höger"
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "Fyll kortet med en mörk frostat glas bakgrund suddig från albumbilden, i både ljus och mörk stil. När den är avstängd, eller för spår utan konstverk, behåller kortet sin vanliga bakgrund."
+
+msgid "Hide GNOME media controls"
+msgstr "Dölj GNOME:s mediekontroller"
+
+msgid "Hide when playback stops"
+msgstr "Dölj när uppspelningen slutar"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "Hur långt hoppknapparna hoppar, i sekunder. Delas med panelens hoppknappar."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "Behåll pausade media i panelen. Dölj indikatorn när uppspelningen stoppas eller spelaren stängs."
+
+msgid "Large"
+msgstr "Stor"
+
+msgid "Left"
+msgstr "Vänster"
+
+msgid "Left to right"
+msgstr "Vänster till höger"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "Långa titlar rullar fram och tillbaka. När det är avstängt förkortas text som inte passar med en ellips."
+
+msgid "Look up lyrics online"
+msgstr "Slå upp texter online"
+
+msgid "Loop"
+msgstr "Upprepa"
+
+msgid "Loop button"
+msgstr "Loop-knapp"
+
+msgid "Lyrics"
+msgstr "Texter"
+
+msgid "Lyrics button"
+msgstr "Knappen för texter"
+
+msgid "Lyrics height"
+msgstr "Texthöjd"
+
+msgid "Maintenance"
+msgstr "Underhåll"
+
+msgid "Measured in pixels."
+msgstr "Mätt i pixlar."
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "Mätt i pixlar. Gjort kortare på skärmar för små för det, så kortet passar alltid."
+
+msgid "Measuring…"
+msgstr "Mäter…"
+
+msgid "Medium"
+msgstr "Medel"
+
+msgid "Multiple players"
+msgstr "Flera spelare"
+
+msgid "Next"
+msgstr "Nästa"
+
+msgid "Next track"
+msgstr "Nästa spår"
+
+msgid "No lyrics found for this track"
+msgstr "Inga texter hittades för denna låt"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "Inga texter hittades. Onlineuppslagning är avstängd i inställningarna."
+
+msgid "Nothing cached."
+msgstr "Inget cachelagrat."
+
+msgid "Nothing playing"
+msgstr "Inget som spelas"
+
+msgid "Notification list"
+msgstr "Anmälningslista"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "Valfria kontroller som kortet erbjuder tillsammans med play, pausa och spårväxling."
+
+msgid "Panel"
+msgstr "Panel"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Pixels per second."
+msgstr "Pixlar per sekund."
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "Placera uppspelningsknapparna till vänster om spelarikonen och texten."
+
+msgid "Placement"
+msgstr "Placering"
+
+msgid "Play"
+msgstr "Spela"
+
+msgid "Play and pause"
+msgstr "Spela upp och pausa"
+
+msgid "Play one player at a time"
+msgstr "Spela en spelare i taget"
+
+msgid "Playback"
+msgstr "Uppspelning"
+
+msgid "Playback controls"
+msgstr "Uppspelningskontroller"
+
+msgid "Player icon"
+msgstr "Spelarikonen"
+
+msgid "Player switcher"
+msgstr "Spelarväxlare"
+
+msgid "Players"
+msgstr "Spelare"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Previous"
+msgstr "Föregående"
+
+msgid "Previous track"
+msgstr "Föregående spår"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "Ta bort spelaren GNOME visar i meddelandelistan under klockan, som upprepar denna indikator och dess kort. Det kommer tillbaka när detta är avstängt eller tillägget är inaktiverat."
+
+msgid "Requires a player that reports the track length."
+msgstr "Kräver en spelare som rapporterar spårlängden."
+
+msgid "Requires a player that supports seeking."
+msgstr "Kräver en spelare som stöder sökning."
+
+msgid "Requires a player that supports shuffle."
+msgstr "Kräver en spelare som stöder shuffle."
+
+msgid "Reset"
+msgstr "Återställ"
+
+msgid "Reset All Settings…"
+msgstr "Återställ alla inställningar…"
+
+msgid "Reset all settings?"
+msgstr "Återställa alla inställningar?"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "Återställ varje inställning på panel- och kortsidorna till det värde som den levererades med."
+
+msgid "Right"
+msgstr "Höger"
+
+msgid "Right to left"
+msgstr "Höger till vänster"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "Bläddra över indikatorn för att vrida spelaren uppåt eller nedåt. Ställer in volymen för själva spelaren, inte för hela systemet."
+
+msgid "Scroll the text"
+msgstr "Rulla texten"
+
+msgid "Scroll to change volume"
+msgstr "Rulla för att ändra volym"
+
+msgid "Scrolling text"
+msgstr "Rullande text"
+
+msgid "Seek bar"
+msgstr "Sökfält"
+
+msgid "Show controls before track information"
+msgstr "Visa reglage före spårinformation"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "Visas längst ned till höger på kortet när fler än en utgång är tillgänglig, till exempel högtalare och hörlurar. Växlar utgången för hela systemet, som ljudmenyn gör, så att varje app flyttas till den."
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "Visas i vänsterkant av kontrollerna. Kräver en spelare som stöder shuffle."
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "Visas i den högra kanten av kontrollerna. Cykler mellan av, hela kön och ett spår."
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "Visas under kontrollerna. Ställer in volymen för själva spelaren, inte för hela systemet. För webbläsare fungerar det medan de spelar, och är nedtonad när de inte är."
+
+msgid "Shuffle"
+msgstr "Blanda"
+
+msgid "Shuffle button"
+msgstr "Knappen Shuffle (blandning)"
+
+msgid "Skip amount"
+msgstr "Hoppa över belopp"
+
+msgid "Skip backward"
+msgstr "Hoppa bakåt"
+
+msgid "Skip buttons"
+msgstr "Hoppa över knappar"
+
+msgid "Skip forward"
+msgstr "Hoppa framåt"
+
+msgid "Small"
+msgstr "Litet"
+
+msgid "Sound Output"
+msgstr "Ljudutgång"
+
+msgid "Sound output"
+msgstr "Ljudutgång"
+
+msgid "Sound output button"
+msgstr "Ljudutgångsknapp"
+
+msgid "Sound output: %s"
+msgstr "Ljudutgång: %s"
+
+msgid "Speed"
+msgstr "Hastighet"
+
+msgid "Switch player"
+msgstr "Byt spelare"
+
+msgid "Text width"
+msgstr "Textbredd"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "Kortet visas när du klickar på panelindikatorn."
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "Kortet är lätt att läsa med Openbar-tilläggets ljusa menyer."
+
+msgid "The lyrics could not be loaded"
+msgstr "Texterna kunde inte laddas"
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "Volymfältet kan döljas under Card i inställningarna."
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "Volymfältet på kortet fungerar nu för webbläsare som Chrome och Firefox också. Det dämpas när webbläsaren inte spelar."
+
+msgid "This PC"
+msgstr "Den här datorn"
+
+msgid "Track information"
+msgstr "Spårinformation"
+
+msgid "Track title"
+msgstr "Spårtitel"
+
+msgid "Unknown title"
+msgstr "Okänd titel"
+
+msgid "Volume"
+msgstr "Volym"
+
+msgid "Volume bar"
+msgstr "Volymfält"
+
+msgid "What happens when more than one media player is running."
+msgstr "Vad händer när mer än en mediaspelare körs."
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "Vad händer när spårtexten är bredare än den reserverade bredden."
+
+msgid "What the indicator shows about the current track."
+msgstr "Vad indikatorn visar om det aktuella spåret."
+
+msgid "What’s new in %s"
+msgstr "Vad är nytt i %s"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "När en spelare börjar spela, pausa den andra spelaren som spelade. Spelare som redan är igång när förlängningen startar lämnas ensamma."
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "När spelaren inte har någon och det inte finns någon .lrc-fil bredvid spåret, sök LRCLIB (lrclib.net). Titeln, artisten, albumet och längden på spåret skickas, och bara medan texterna är öppna."
+
+msgid "Where the indicator appears in the top panel."
+msgstr "Där indikatorn visas i den övre panelen."
+
+msgid "Which buttons appear in the panel."
+msgstr "Vilka knappar som visas i panelen."
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "Bredd reserverad för spårtexten, i pixlar. Indikatorn behåller denna bredd oavsett vad som spelas."
+
+msgid "files"
+msgstr "Filer"

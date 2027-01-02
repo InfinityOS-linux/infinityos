@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · dolda filer"
+
+msgid "12-hour time"
+msgstr "12-timmars tid"
+
+msgid "Add monitor"
+msgstr "Lägg till monitor"
+
+msgid "Add widget"
+msgstr "Lägg till widget"
+
+msgid "Add widgets…"
+msgstr "Lägg till widgetar…"
+
+msgid "All interfaces"
+msgstr "Alla gränssnitt"
+
+msgid "Appearance"
+msgstr "Utseende"
+
+msgid "Apply"
+msgstr "Verkställ"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Tillämpa ändringar utan att stänga dina terminalsessioner."
+
+msgid "Background"
+msgstr "Bakgrund"
+
+msgid "Background opacity"
+msgstr "Bakgrundsopacitet"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Battery"
+msgstr "Batteri"
+
+msgid "Blinking cursor"
+msgstr "Blinkande markör"
+
+msgid "Block"
+msgstr "Blockera"
+
+msgid "Break"
+msgstr "Paus"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP (W), manuell"
+
+msgid "Change sensor / device"
+msgstr "Byt sensor/enhet"
+
+msgid "Charging"
+msgstr "Laddar upp"
+
+msgid "Choose a location in Weather"
+msgstr "Välj en plats i Väder"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Klicka på en bricka för kontroller. Dra den för att flytta den. Högerklicka eller använd Skift+F10 för att hantera remsan."
+
+msgid "Clock"
+msgstr "Klockfrekvens"
+
+msgid "Completed"
+msgstr "Slutförd"
+
+msgid "Copy on selection"
+msgstr "Kopiera på markering"
+
+msgid "Could not apply settings: "
+msgstr "Det gick inte att tillämpa inställningarna: "
+
+msgid "Could not read saved settings."
+msgstr "Det gick inte att läsa sparade inställningar."
+
+msgid "Cursor shape"
+msgstr "Markören form"
+
+msgid "Custom colors"
+msgstr "Anpassade färger"
+
+msgid "Custom time zone…"
+msgstr "Anpassad tidszon…"
+
+msgid "Disk Used"
+msgstr "Använt utrymme"
+
+msgid "Disks"
+msgstr "Diskar"
+
+msgid "Download"
+msgstr "Hämta"
+
+msgid "Duration"
+msgstr "Tid"
+
+msgid "Fan"
+msgstr "Fläkt"
+
+msgid "Feels like"
+msgstr "Känns som att"
+
+msgid "Finished"
+msgstr "Färdig"
+
+msgid "Focus"
+msgstr "Fokus"
+
+msgid "Focus duration"
+msgstr "Fokuseringstid"
+
+msgid "Font"
+msgstr "Typsnitt"
+
+msgid "Font size"
+msgstr "Typsnittsstorlek"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "Från CPU-specifikationen. 0 = okänd. Inte levande strömförbrukning eller en effektgräns."
+
+msgid "Fully charged"
+msgstr "Fulladdad"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Väder inte installerat"
+
+msgid "Gestures and controls"
+msgstr "Gester och kontroller"
+
+msgid "Graph history (seconds)"
+msgstr "Grafhistorik (sekunder)"
+
+msgid "Hardware monitors"
+msgstr "Hårdvarumonitorer"
+
+msgid "Hide unavailable sensors"
+msgstr "Dölj otillgängliga sensorer"
+
+msgid "Horizontal padding"
+msgstr "Horisontell stoppning"
+
+msgid "Interface"
+msgstr "Gränssnitt"
+
+msgid "Lap"
+msgstr "Varv"
+
+msgid "Loading…"
+msgstr "Läser in…"
+
+msgid "Long break"
+msgstr "Lång paus"
+
+msgid "Move"
+msgstr "Flytta"
+
+msgid "Move left"
+msgstr "Flytta vänster"
+
+msgid "Move right"
+msgstr "Flytta höger"
+
+msgid "Network"
+msgstr "Nätverk"
+
+msgid "Network settings"
+msgstr "Nätverksinställningar"
+
+msgid "No battery"
+msgstr "Inget batteri"
+
+msgid "No data"
+msgstr "Inga data"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Av: följ systemets ljusa/mörka tema."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Av: primär bildskärm. På: bildskärm som innehåller pekaren."
+
+msgid "Open Clocks"
+msgstr "Öppna klockor"
+
+msgid "Open System Monitor"
+msgstr "Öppna Systemövervakaren"
+
+msgid "Open Weather"
+msgstr "Öppna Väder"
+
+msgid "Open on current monitor"
+msgstr "Öppna på aktuell bildskärm"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "Power"
+msgstr "Effekt"
+
+msgid "Power Limit"
+msgstr "Effektgräns"
+
+msgid "Power settings"
+msgstr "Ströminställningar"
+
+msgid "Record lap"
+msgstr "Rekordvarv"
+
+msgid "Remove"
+msgstr "Ta bort"
+
+msgid "Reset session"
+msgstr "Återställ session"
+
+msgid "Reset stopwatch"
+msgstr "Återställ stoppuret"
+
+msgid "Reset timer"
+msgstr "Återställ timer"
+
+msgid "Resize InfinityTerminal"
+msgstr "Ändra storlek på InfinityTerminal"
+
+msgid "Restart this phase"
+msgstr "Starta om denna fas"
+
+msgid "Restore appearance"
+msgstr "Återställ utseende"
+
+msgid "Restore default layout"
+msgstr "Återställ standardlayout"
+
+msgid "Resume"
+msgstr "Fortsätt"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Räddad. Öppna terminalen igen för att tillämpa."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Sensoruppdateringsintervall (sekunder)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Sensortemperaturer i Fahrenheit"
+
+msgid "Set CPU TDP…"
+msgstr "Ställ in CPU TDP…"
+
+msgid "Set location"
+msgstr "Ställ in plats"
+
+msgid "Settings"
+msgstr "Inställningar"
+
+msgid "Settings applied."
+msgstr "Inställningarna tillämpas."
+
+msgid "Show graphs"
+msgstr "Visa grafer"
+
+msgid "Show graphs and progress bars"
+msgstr "Visa grafer och förloppsindikatorer"
+
+msgid "Show or hide terminal"
+msgstr "Visa eller dölja terminalen"
+
+msgid "Show seconds"
+msgstr "Visa sekunder"
+
+msgid "Show widget strip"
+msgstr "Visa widgetremsa"
+
+msgid "Skip to break"
+msgstr "Hoppa till brytning"
+
+msgid "Skip to focus"
+msgstr "Hoppa till fokus"
+
+msgid "Start"
+msgstr "Starta"
+
+msgid "Stopwatch"
+msgstr "Stoppur"
+
+msgid "System"
+msgstr "System"
+
+msgid "System (manual)"
+msgstr "System (manuellt)"
+
+msgid "Temp"
+msgstr "Temperatur"
+
+msgid "Text color"
+msgstr "Textfärg"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Tre fingrar ner: öppna; upp: gömma. Pin håller fönstret synligt. Dra den nedre kanten för att ändra storlek. Dubbelklicka på den för full höjd. Använd panelkontrollerna för att dela terminalen."
+
+msgid "Time for a break."
+msgstr "Dags för en paus."
+
+msgid "Time is up."
+msgstr "Tiden är slut."
+
+msgid "Time to focus."
+msgstr "Dags att fokusera."
+
+msgid "Time unavailable"
+msgstr "Tiden är inte tillgänglig"
+
+msgid "Time zone"
+msgstr "Tidszon"
+
+msgid "Timer"
+msgstr "tidtagare"
+
+msgid "Unavailable"
+msgstr "Inte tillgängligt"
+
+msgid "Underline"
+msgstr "Understruken"
+
+msgid "Upload"
+msgstr "Uppladdning"
+
+msgid "Vertical padding"
+msgstr "Vertikal stoppning"
+
+msgid "Waiting for network data"
+msgstr "Väntar på nätverksdata"
+
+msgid "Weather"
+msgstr "Väder"
+
+msgid "Widget preferences…"
+msgstr "Widget-inställningar…"
+
+msgid "Widget strip"
+msgstr "Widgetrad"
+
+msgid "Widget time zone (IANA)"
+msgstr "Widget tidszon (IANA)"
+
+msgid "Widgets"
+msgstr "Widgets"
+
+msgid "Window and shortcuts"
+msgstr "Fönster och genvägar"
+
+msgid "World clock"
+msgstr "Världsklocka"

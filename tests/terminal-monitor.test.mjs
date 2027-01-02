@@ -52,7 +52,7 @@ test('monitor cells use GNOME 51 BoxLayout orientation', async () => {
         add_child(child) { (this.children ??= []).push(child); } set_child(child) { this.child = child; } connect() {} destroy_all_children() {}
     }
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en']}, global: {stage: {}},
+        GLib: {dgettext: (_, text) => text}, global: {stage: {}},
         DND: {makeDraggable: () => ({connect() {}})},
         Clutter: {Orientation: {VERTICAL: 1}, ActorAlign: {START: 0, FILL: 1}},
         St: {Widget: Actor, Icon: Actor, BoxLayout: Actor, ScrollView: Actor, Button: Actor, Label: Actor, DrawingArea: Actor,
@@ -106,7 +106,7 @@ test('monitor hides missing readings without forgetting selections and restores 
     const source = readFileSync(new URL('../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/hardware-monitor.js', import.meta.url), 'utf8')
         .replace(/^import .*;\n/gm, '').replace('export class', 'class');
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en']}, resolveMetric, formatMetric, appendSample, metricTone: () => 'accent',
+        GLib: {dgettext: (_, text) => text}, resolveMetric, formatMetric, appendSample, metricTone: () => 'accent',
     });
     let hide = true;
     const monitor = Object.create(prototype);
@@ -141,7 +141,7 @@ test('sensor menu follows click coordinates and marks displayed, hidden and unse
         connect() {} add_style_class_name() {} setOrnament(value) { this.ornament = value; }
     }
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en']}, global: {get_pointer: () => [900, 120, 0]},
+        GLib: {dgettext: (_, text) => text}, global: {get_pointer: () => [900, 120, 0]},
         Main: {layoutManager: {screenShieldGroup: shield}, uiGroup: {set_child_below_sibling(actor, sibling) {
             stack.splice(stack.indexOf(actor), 1);
             stack.splice(stack.indexOf(sibling), 0, actor);
@@ -237,7 +237,7 @@ test('weather shares Shell settings, handles removal and throttles refreshes', a
         .replace(/^import .*;\n/gm, '').replaceAll('export ', '');
     const Widgets = vm.runInNewContext(`${source}\nMonitorWidgets`, {Stopwatch, Countdown, networkCounters, networkRate,
         Gio: {Cancellable: class { cancel() {} }},
-        GLib: {get_language_names: () => ['en'], get_monotonic_time: () => now * 1000000,
+        GLib: {dgettext: (_, text) => text, get_monotonic_time: () => now * 1000000,
             timeout_add(_priority, _ms, callback) { alarms.set(++nextAlarm, callback); return nextAlarm; },
             Source: {remove(id) { alarms.delete(id); }}},
         Main: {notify: (...args) => notices.push(args), panel: {statusArea: {dateMenu: {_weatherItem: {_weatherClient: client}}}}}});
@@ -341,7 +341,7 @@ test('reopening the strip samples immediately and ignores a stopped sensor proce
     const timers = new Set();
     let nextId = 0;
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en'],
+        GLib: {dgettext: (_, text) => text,
             timeout_add_seconds() { timers.add(++nextId); return nextId; },
             Source: {remove(id) { timers.delete(id); }}},
         Gio: {SubprocessFlags: {STDOUT_PIPE: 1, STDERR_SILENCE: 2}, Subprocess: {
@@ -382,7 +382,7 @@ test('drag commits only after DND releases actors, ignores foreign sources', asy
         .replace(/^import .*;\n/gm, '').replace('export class', 'class');
     let idle, saved, selected = ['a', 'b'];
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en'], idle_add(_priority, callback) { idle = callback; return 1; }},
+        GLib: {dgettext: (_, text) => text, idle_add(_priority, callback) { idle = callback; return 1; }},
         dropMetric, dropPosition,
     });
     const monitor = Object.assign(Object.create(prototype), {_alive: true,
@@ -409,7 +409,7 @@ test('network resume discards stale in-flight samples and starts a fresh baselin
     const source = readFileSync(new URL('../packages/infinity-terminal/root/usr/share/gnome-shell/extensions/ghostty@infinityos.org/monitor-widgets.js', import.meta.url), 'utf8')
         .replace(/^import .*;\n/gm, '').replaceAll('export ', '');
     const Widgets = vm.runInNewContext(`${source}\nMonitorWidgets`, {Stopwatch, Countdown, networkCounters, networkRate, TextDecoder,
-        GLib: {get_language_names: () => ['en'], get_monotonic_time: () => now * 1000000},
+        GLib: {dgettext: (_, text) => text, get_monotonic_time: () => now * 1000000},
         Gio: {Cancellable: class {}, File: {new_for_path: () => file}}, Main: {panel: {statusArea: {}}}});
     let selected = 'eth0';
     const widgets = new Widgets(() => refreshes++, {get_string: () => selected});

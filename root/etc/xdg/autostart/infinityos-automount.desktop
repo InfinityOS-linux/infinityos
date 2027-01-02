@@ -1,6 +1,19 @@
 [Desktop Entry]
 Type=Application
 Name=InfinityOS drive automount
+Name[de]=InfinityOS – Laufwerke automatisch einhängen
+Name[fr]=Montage automatique des disques dans InfinityOS
+Name[es]=Montaje automático de unidades en InfinityOS
+Name[it]=Montaggio automatico delle unità in InfinityOS
+Name[pt]=Montagem automática de unidades no InfinityOS
+Name[nl]=Schijven automatisch aankoppelen in InfinityOS
+Name[cs]=Automatické připojení jednotky InfinityOS
+Name[uk]=Автомонтування диска InfinityOS
+Name[sv]=Automontering av InfinityOS-enhet
+Name[tr]=InfinityOS sürücülerini otomatik bağlama
+Name[ja]=InfinityOS ドライブ自動マウント
+Name[pl]=Automatyczne montowanie dysków w InfinityOS
+Name[pt_BR]=Montagem automática de unidades no InfinityOS
 Exec=/usr/libexec/infinityos-automount
 OnlyShowIn=GNOME;
 NoDisplay=true

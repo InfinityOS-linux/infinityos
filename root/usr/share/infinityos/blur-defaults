@@ -13,6 +13,7 @@ unblur-in-overview=false
 
 [org/gnome/shell/extensions/blur-my-shell/popup]
 blur=true
+blur-notifications=true
 static-blur=false
 sigma=28
 brightness=0.64

@@ -115,7 +115,7 @@ test('strip keeps independent playback actions, theme switching and separators b
     }
 
     const prototype = vm.runInNewContext(`${source}\nHardwareMonitor.prototype`, {
-        GLib: {get_language_names: () => ['en']},
+        GLib: {dgettext: (_, text) => text},
         global: {stage: {}}, Gio: {icon_new_for_string: path => path},
         DND: {makeDraggable: () => ({connect() {}})},
         Clutter: {

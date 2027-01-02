@@ -1,5 +1,8 @@
-"""English and Polish GPU controls."""
-import locale
+"""GPU controls."""
+from pathlib import Path
+from launcher_i18n import messages
+
+CATALOGS = Path(__file__).with_name("config-locales")
 
 POLISH = {
     'Overclocking': 'Podkręcanie',
@@ -51,4 +54,4 @@ POLISH = {
 
 
 def tr(message):
-    return POLISH.get(message, message) if (locale.getlocale()[0] or '').split('_')[0] == 'pl' else message
+    return messages(CATALOGS, POLISH).get(message, message)

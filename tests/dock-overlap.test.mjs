@@ -14,6 +14,15 @@ for(const live of [true,false]) test(`dock dodges touching windows in ${live?'li
  const dock={_monitor:{index:0},_isWithinDash:()=>false,struts:{get_transformed_position:()=>[400,740],width:400,height:60}};
  const controller={dock,extension:{autohide_dash:true,autohide_dodge:true},_track(){}};
  assert.equal(check.call(controller),true);
+ for (const id of ['org.infinityos.Setup','org.infinityos.Config']) {
+   const app={get_gtk_application_id:()=>id,get_monitor:()=>0};
+   guest.display={focus_window:{get_transient_for:()=>app}};
+   assert.equal(check.call(controller),false);
+   guest.display.focus_window=null;
+   window.get_gtk_application_id=()=>id;
+   assert.equal(check.call(controller),false);
+   delete window.get_gtk_application_id;
+ }
  bottom=739; assert.equal(check.call(controller),false);
  bottom=800; window.minimized=true; assert.equal(check.call(controller),false);
  window.minimized=false; controller.extension._inOverview=true; assert.equal(check.call(controller),false);

@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 dosya"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "Ayar düğmesinin yanındaki bir düğme mevcut şarkının sözlerini gösterir. Zamanlanmış sözler satır satır sıralanır ve bir satıra tıklayarak oradan oynanır. Sadece müzik oynatıcıları için gösterilir — tarayıcılar için değil, video oynatıcılarında filmler için de değil."
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "Ses barının yanındaki bir düğme ekrandaki oyuncuyu adlandırır ve her bir oyuncunun oynadığı her oyuncuyu listeler, kart ve panelin hangisini izlediğini seçmek için."
+
+msgid "Album art"
+msgstr "Albüm kapağı"
+
+msgid "Album art cache"
+msgstr "Albüm kapağı önbelleği"
+
+msgid "Album art size"
+msgstr "Albüm resmi büyüklüğü"
+
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgid "Artist"
+msgstr "Sanatçı"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "Onu web üzerinden yayınlayan oyunculardan indirilen sanat eserleri diskte depolanır, böylece tekrar alınmaz. Onu kaldırmak güvenlidir; hala ihtiyaç duyulan her şey bir kez daha indirilir."
+
+msgid "Built-in"
+msgstr "İçerik"
+
+msgid "Cached artwork"
+msgstr "Önbelleklenen resim"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Card"
+msgstr "Kart"
+
+msgid "Card width"
+msgstr "Kart genişliği"
+
+msgid "Center"
+msgstr "Merkez"
+
+msgid "Clear"
+msgstr "Temizle"
+
+msgid "Clear Cache…"
+msgstr "Önbelleği temizle…"
+
+msgid "Clear the album art cache?"
+msgstr "Albüm kapağı önbelleği temizlensin mi?"
+
+msgid "Clearing…"
+msgstr "Açılır…"
+
+msgid "Colors from album art"
+msgstr "Albüm kapağından renkler"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "Kapalı, tüm kuyruk ve tek bir parça arasında döngüler. Döngüyü destekleyen bir oyuncu gerektirir."
+
+msgid "Direction"
+msgstr "Yön"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "Her indirilen kapak diskten silinir. Bir sonraki çalacağınız parçaların arşivleri tekrar indirilecektir."
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "Her seçenek varsayılan değerine geri döner. Bu geri alınamaz."
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "Parçanın sanat çalışması olmadığında oynatıcı simgesine geri döner."
+
+msgid "Far left"
+msgstr "Sola doğru"
+
+msgid "Far right"
+msgstr "Sağ taraftan."
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "Kartı albüm kapağından belirsiz bir koyu mat cam arka planla doldurun, hem açık hem de koyu stilde. Kapatıldığında, ya da sanat eserleri olmayan parçalar için, kart sıradan arka planını koruyor."
+
+msgid "Hide GNOME media controls"
+msgstr "GNOME medya kontrollerini gizle"
+
+msgid "Hide when playback stops"
+msgstr "Oynatma durduğunda gizle"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "Atlama düğmelerinin ne kadar uzağa atladığı, saniye olarak. Panelin atlama düğmeleriyle paylaşılır."
+
+msgid "Instrumental"
+msgstr "Enstrümantal"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "Durdurulmuş medyayı panelde tut. Oynatma durduğunda veya çalgı kapandığında göstergeyi gizle."
+
+msgid "Large"
+msgstr "Büyük"
+
+msgid "Left"
+msgstr "Sol"
+
+msgid "Left to right"
+msgstr "Soldan sağa"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "Uzun başlıklar öne ve arkaya kayıyor. Kapatıldığında, uygun olmayan metin bir ellipsis ile kısaltılır."
+
+msgid "Look up lyrics online"
+msgstr "Sözleri online araştırın"
+
+msgid "Loop"
+msgstr "Döngü"
+
+msgid "Loop button"
+msgstr "Döngü düğmesi"
+
+msgid "Lyrics"
+msgstr "Sözler"
+
+msgid "Lyrics button"
+msgstr "Sözler düğmesi"
+
+msgid "Lyrics height"
+msgstr "Sözler yüksekliği"
+
+msgid "Maintenance"
+msgstr "Bakım"
+
+msgid "Measured in pixels."
+msgstr "Piksellerde ölçülür."
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "Piksellerde ölçülür. Ekranlar çok küçük olduğu için kısaltılmış, böylece kart her zaman uyumlu."
+
+msgid "Measuring…"
+msgstr "Ölçülüyor…"
+
+msgid "Medium"
+msgstr "Orta"
+
+msgid "Multiple players"
+msgstr "Çok oyunculu"
+
+msgid "Next"
+msgstr "Sonraki"
+
+msgid "Next track"
+msgstr "Sonraki parça"
+
+msgid "No lyrics found for this track"
+msgstr "Bu şarkı için sözler bulunamamıştır"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "Sözler bulunamıyor. Çevrimiçi arama ayarlarda kapatılmıştır."
+
+msgid "Nothing cached."
+msgstr "Hiçbir şey kaydedilmedi."
+
+msgid "Nothing playing"
+msgstr "Hiçbir şey çalmıyor"
+
+msgid "Notification list"
+msgstr "Uyarı listesi"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "Kartın sunduğu seçenek kontrolleri, oynatma, durdurma ve şarkı değiştirme ile birliktedir."
+
+msgid "Panel"
+msgstr "Sistem Paneli"
+
+msgid "Pause"
+msgstr "Duraklat"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Pixels per second."
+msgstr "Saniyede piksel."
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "Oynat düğmelerini oynatıcı simgesinin ve metnin sol tarafına yerleştir."
+
+msgid "Placement"
+msgstr "Yerleştirme"
+
+msgid "Play"
+msgstr "Oynat"
+
+msgid "Play and pause"
+msgstr "Çalış ve durdur"
+
+msgid "Play one player at a time"
+msgstr "Bir anda tek oyuncuyla oyna"
+
+msgid "Playback"
+msgstr "Oynatma"
+
+msgid "Playback controls"
+msgstr "Oynatma kontrolleri"
+
+msgid "Player icon"
+msgstr "Oyuncu simgesi"
+
+msgid "Player switcher"
+msgstr "Oyuncu değiştirici"
+
+msgid "Players"
+msgstr "Oyuncular"
+
+msgid "Position"
+msgstr "Konum"
+
+msgid "Previous"
+msgstr "Önceki"
+
+msgid "Previous track"
+msgstr "Önceki parça"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "Bu gösterge ve kartını tekrarlayan GNOME'un saatin altındaki bildirim listesinde gösterdiği oyuncuyu kaldır. Bu kapatılınca ya da uzatma engellendiğinde geri geliyor."
+
+msgid "Requires a player that reports the track length."
+msgstr "Pist uzunluğunu bildiren bir oyuncu gerektirir."
+
+msgid "Requires a player that supports seeking."
+msgstr "Aramayı destekleyen bir oyuncu gerektirir."
+
+msgid "Requires a player that supports shuffle."
+msgstr "Karıştırmayı destekleyen bir oyuncu gerektirir."
+
+msgid "Reset"
+msgstr "Sıfırla"
+
+msgid "Reset All Settings…"
+msgstr "Tüm Ayarları Geri Yükle…"
+
+msgid "Reset all settings?"
+msgstr "Tüm ayarları geri yükle?"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "Panel ve Kart sayfalarındaki her ayarlamayı gönderildiği değere geri döndür."
+
+msgid "Right"
+msgstr "Sağ"
+
+msgid "Right to left"
+msgstr "Sağdan sola"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "Oyuncuyu yukarı ya da aşağı çevirmek için göstergenin üzerinde kaydırın. Oyuncunun ses seviyesini, tüm sistemin değil, sadece kendisinin ayarlar."
+
+msgid "Scroll the text"
+msgstr "Metinleri kaydır"
+
+msgid "Scroll to change volume"
+msgstr "Ses seviyesini değiştirmek için kaydır"
+
+msgid "Scrolling text"
+msgstr "Geri dönen metin"
+
+msgid "Seek bar"
+msgstr "Araç çubuğu"
+
+msgid "Show controls before track information"
+msgstr "Plak bilgisinden önce kontrolleri göster"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "Hoparlörler ve kulaklıklar gibi birden fazla çıkış mevcutken kartın sağ alt köşesinde gösterilir. Tüm sistemin çıkışını değiştirir, tıpkı ses menülerinde olduğu gibi, böylece her uygulama ona hareket eder."
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "Kontrollerin sol tarafında gösterilir. Karıştırmayı destekleyen bir oyuncu gerektirir."
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "Kontrollerin sağ tarafında gösterilir. Kapalı, tüm kuyruk ve tek bir parça arasında döngüler."
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "Kontrollerin altında gösterilmiştir. Oyuncunun ses seviyesini, tüm sistemin değil, sadece kendisinin ayarlar. Tarayıcılar için, oynadıkları zaman çalışır ve oynamadıkları zaman söndürülür."
+
+msgid "Shuffle"
+msgstr "Karıştır"
+
+msgid "Shuffle button"
+msgstr "Karıştır düğmesi"
+
+msgid "Skip amount"
+msgstr "Aşağıda"
+
+msgid "Skip backward"
+msgstr "Geriye atla"
+
+msgid "Skip buttons"
+msgstr "Atlama düğmeleri"
+
+msgid "Skip forward"
+msgstr "Öne atla"
+
+msgid "Small"
+msgstr "Küçük"
+
+msgid "Sound Output"
+msgstr "Ses Çıktısı"
+
+msgid "Sound output"
+msgstr "Ses Çıktısı"
+
+msgid "Sound output button"
+msgstr "Ses çıkış düğmesi"
+
+msgid "Sound output: %s"
+msgstr "Ses çıkışı: %s"
+
+msgid "Speed"
+msgstr "Hız"
+
+msgid "Switch player"
+msgstr "Oyuncu değiştir"
+
+msgid "Text width"
+msgstr "Metin genişliği"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "Panel göstergesine tıkladığınızda kart gösterilir."
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "Kart, Openbar uzantısı ile ışık menüleriyle okunması kolaydır."
+
+msgid "The lyrics could not be loaded"
+msgstr "Sözler yüklenemedi"
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "Ses çubuğu tercihlerde Kart altında gizlenebilir."
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "Kart üzerindeki ses çubuğu artık Chrome ve Firefox gibi tarayıcılar için de çalışmaktadır. Tarayıcının oynatmadığı sürece sönüyor."
+
+msgid "This PC"
+msgstr "Bu bilgisayar"
+
+msgid "Track information"
+msgstr "Parça bilgisi"
+
+msgid "Track title"
+msgstr "Plak adı"
+
+msgid "Unknown title"
+msgstr "Bilinmeyen başlık"
+
+msgid "Volume"
+msgstr "Ses"
+
+msgid "Volume bar"
+msgstr "Ses çubuğu"
+
+msgid "What happens when more than one media player is running."
+msgstr "Birden fazla medya oynatıcısı çalıştığında ne olur."
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "Parça metni rezerve edilen genişlikten daha geniş olduğunda ne olur."
+
+msgid "What the indicator shows about the current track."
+msgstr "Göstergenin mevcut parça hakkında gösterdiği şey."
+
+msgid "What’s new in %s"
+msgstr "%s'de yeni ne var"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "Bir oyuncu oynamaya başladığında, diğer oyuncuların oynadığı herhangi bir oyunu durdur. Uzatma başladığında zaten oynayan oyuncular yalnız bırakılır."
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "Oyuncu hiçbir şeye sahip değilse ve şarkının yanında .lrc dosyası yoksa, LRCLIB (lrclib.net) arayın. Şarkının adı, sanatçı, albüm ve uzunluğu gönderilir ve sadece sözler açıkken gönderilir."
+
+msgid "Where the indicator appears in the top panel."
+msgstr "Göstergenin üst panelde göründüğü yer."
+
+msgid "Which buttons appear in the panel."
+msgstr "Panelde hangi düğmelerin görüneceği."
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "Piksel olarak, şarkı metni için rezerve edilen genişlik. İzleyici bu genişliği oynandığı her şeyde koruyor."
+
+msgid "files"
+msgstr "Dosyalar"

@@ -6,6 +6,7 @@ Release:        %{?infinity_release}%{!?infinity_release:1}%{?dist}
 Summary:        Infinity OS drop-down terminal based on Ghostty
 License:        MIT AND GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
+BuildRequires:  gettext
 Source0:        infinity-terminal-%{version}.tar.gz
 ExclusiveArch:  aarch64 x86_64
 Requires:       python3
@@ -27,11 +28,19 @@ GNOME Shell controller and a persistent user service.
 
 %install
 cp -a usr etc %{buildroot}/
+for catalog in po/*/*.po; do
+    domain=$(basename "$(dirname "$catalog")")
+    lang=$(basename "$catalog" .po)
+    dir="%{buildroot}%{_datadir}/locale/$lang/LC_MESSAGES"
+    mkdir -p "$dir"
+    msgfmt --check-format "$catalog" -o "$dir/$domain.mo"
+done
+%find_lang infinity-terminal
 
 %posttrans
 glib-compile-schemas /usr/share/gnome-shell/extensions/ghostty@infinityos.org/schemas || :
 
-%files
+%files -f infinity-terminal.lang
 %license /usr/share/licenses/infinity-terminal/GHOSTTY-LICENSE
 %license /usr/share/licenses/infinity-terminal/KORA-LICENSE
 /usr/share/infinityos/build-revisions/infinity-terminal

@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 файл"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "Кнопка, розташована поруч з кнопкою параметрів, показує слова поточної пісні. Текст пісні з часом виконується рядок за рядком, і натискання лівої кнопки миші на рядку продовжить відтворення з цього рядка. Показувати лише для музичних програвачів — не для переглядачів, ані для фільмів у відеопрогравачах."
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "Кнопка, розташована поруч зі смужкою гучності, показує назву гравця на екрані і список всіх гравців, які виконують пісню, а також те, що кожна з них грає, за допомогою цієї кнопки ви можете обрати гравця, за яким буде слідувати картка і пан"
+
+msgid "Album art"
+msgstr "Обкладинка альбому"
+
+msgid "Album art cache"
+msgstr "Кеш обкладинок альбомів"
+
+msgid "Album art size"
+msgstr "Розмір обкладинки альбому"
+
+msgid "Appearance"
+msgstr "Вигляд"
+
+msgid "Artist"
+msgstr "Виконавець"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "Образки, звантажені з програвачів, які опублікували їх у мережі, зберігаються на диску, отже їх не буде отримано знову. Видалення цього файла безпечно; всі необхідні файли буде звантажено ще раз."
+
+msgid "Built-in"
+msgstr "Вбудований"
+
+msgid "Cached artwork"
+msgstr "Кешовані зображення"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Card"
+msgstr "Картка"
+
+msgid "Card width"
+msgstr "Товщина картки"
+
+msgid "Center"
+msgstr "За центром"
+
+msgid "Clear"
+msgstr "Очистити"
+
+msgid "Clear Cache…"
+msgstr "Очистити кеш…"
+
+msgid "Clear the album art cache?"
+msgstr "Спорожнити кеш обкладинок альбомів?"
+
+msgid "Clearing…"
+msgstr "Очищення…"
+
+msgid "Colors from album art"
+msgstr "Кольори з обкладинки альбому"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "Цикли між вимкненим, цілою чергою і однією доріжкою. Потрібний програвач, який підтримує циклічність."
+
+msgid "Direction"
+msgstr "Напрямок"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "Кожну звантажену обкладинку буде вилучено з диска. Обкладинки композицій, які ви відтворюватимете далі, буде звантажено знову."
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "Кожен параметр повертається до типового. Це не можна скасувати."
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "Повертається до піктограми програвача, якщо на доріжці немає зображення."
+
+msgid "Far left"
+msgstr "Країна ліворуч"
+
+msgid "Far right"
+msgstr "Країна праворуч"
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "Заповнити картку темним матовим скляним тлом, розмитим від обкладинки альбому, у світлому і темному стилях. Якщо цей параметр вимкнено, або для композицій без обкладинки, картка зберігає просте тло."
+
+msgid "Hide GNOME media controls"
+msgstr "Сховати керування медіа GNOME"
+
+msgid "Hide when playback stops"
+msgstr "Сховати, коли відтворення припиняється"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "Як далеко перескочують кнопки пропуску, у секундах. Спільно використовується з кнопками пропуску панелі."
+
+msgid "Instrumental"
+msgstr "Інструментальна"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "Зберігати призупинений носій на панелі. Ховати індикатор, коли відтворення припиняється або програвач закривається."
+
+msgid "Large"
+msgstr "Великий"
+
+msgid "Left"
+msgstr "Ліворуч"
+
+msgid "Left to right"
+msgstr "Зліва направо"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "Довгі заголовки прокручуються вперед і назад. Якщо цей параметр вимкнено, текст, який не вписується, скорочуватиметься за допомогою еліпсоїда."
+
+msgid "Look up lyrics online"
+msgstr "Пошук текстів пісень у мережі"
+
+msgid "Loop"
+msgstr "Зациклити"
+
+msgid "Loop button"
+msgstr "Кнопка циклу"
+
+msgid "Lyrics"
+msgstr "Текст"
+
+msgid "Lyrics button"
+msgstr "Кнопка « Текст »"
+
+msgid "Lyrics height"
+msgstr "Висота тексту"
+
+msgid "Maintenance"
+msgstr "Супроводження"
+
+msgid "Measured in pixels."
+msgstr "Вимірюється у пікселях."
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "Вимірюється у пікселях. Зменшено на екранах, які занадто малі для цього, щоб картка завжди вміщалася."
+
+msgid "Measuring…"
+msgstr "Вимірювання…"
+
+msgid "Medium"
+msgstr "Середній"
+
+msgid "Multiple players"
+msgstr "Декілька гравців"
+
+msgid "Next"
+msgstr "Далі"
+
+msgid "Next track"
+msgstr "Наступна доріжка"
+
+msgid "No lyrics found for this track"
+msgstr "Не знайдено тексту для цієї композиції"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "Не знайдено текстів пісень. Пошук у мережі вимкнено у параметрах."
+
+msgid "Nothing cached."
+msgstr "Нічого не кешовано."
+
+msgid "Nothing playing"
+msgstr "Нічого не відтворюється"
+
+msgid "Notification list"
+msgstr "Список сповіщень"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "Додаткові елементи керування, які карта пропонує разом з відтворенням, паузою і перемиканням доріжок."
+
+msgid "Panel"
+msgstr "Панель"
+
+msgid "Pause"
+msgstr "Призупинити"
+
+msgid "Phone"
+msgstr "Телефон"
+
+msgid "Pixels per second."
+msgstr "Пікселів за секунду."
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "Розташувати кнопки відтворення ліворуч від піктограми програвача і тексту."
+
+msgid "Placement"
+msgstr "Розташування"
+
+msgid "Play"
+msgstr "Відтворити"
+
+msgid "Play and pause"
+msgstr "Відтворення і пауза"
+
+msgid "Play one player at a time"
+msgstr "Грати по одному гравцеві одночасно"
+
+msgid "Playback"
+msgstr "Відтворення"
+
+msgid "Playback controls"
+msgstr "Керування відтворенням"
+
+msgid "Player icon"
+msgstr "Піктограма гравця"
+
+msgid "Player switcher"
+msgstr "Перемикання гравців"
+
+msgid "Players"
+msgstr "Гравці"
+
+msgid "Position"
+msgstr "Розташування"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Previous track"
+msgstr "Попередня доріжка"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "Вилучити програвач, який GNOME показує у списку сповіщень під годинником, який повторює цей індикатор і його картку. Вона повертається, якщо цей параметр вимкнено або додаток вимкнено."
+
+msgid "Requires a player that reports the track length."
+msgstr "Потрібно, щоб програвач повідомляв про довжину доріжки."
+
+msgid "Requires a player that supports seeking."
+msgstr "Потрібний програвач, який підтримує пошук."
+
+msgid "Requires a player that supports shuffle."
+msgstr "Потрібний програвач, який підтримує перетасовування."
+
+msgid "Reset"
+msgstr "Скинути"
+
+msgid "Reset All Settings…"
+msgstr "Скинути всі параметри…"
+
+msgid "Reset all settings?"
+msgstr "Скинути всі параметри?"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "Відновити всі параметри на сторінках Панель і Карта до значення, з яким вони були поставлені."
+
+msgid "Right"
+msgstr "Праворуч"
+
+msgid "Right to left"
+msgstr "Справа наліво"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "Проведіть вказівник миші над індикатором, щоб перевернути програвач вгору або вниз. Встановлює гучність для самого програвача, а не для всієї системи."
+
+msgid "Scroll the text"
+msgstr "Прокрутити текст"
+
+msgid "Scroll to change volume"
+msgstr "Прокрутити, щоб змінити гучність"
+
+msgid "Scrolling text"
+msgstr "Текст прокрутки"
+
+msgid "Seek bar"
+msgstr "Панель пошуку"
+
+msgid "Show controls before track information"
+msgstr "Показувати керування перед інформацією про композицію"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "Показується у нижньому правому кутку картки, якщо доступно декілька виходів, наприклад, гучномовці і навушники. Перемикає вивід для всієї системи, як це робиться у меню звуку, так що всі програми переходять до цього виводу."
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "Показано на лівій стороні елементів керування. Потрібний програвач, який підтримує перетасовування."
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "Показано на правому краю елементів керування. Цикли між вимкненим, цілою чергою і однією доріжкою."
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "Показано під елементами керування. Встановлює гучність для самого програвача, а не для всієї системи. Для переглядачів він працює під час відтворення, і тьмяніє, коли він не відтворюється."
+
+msgid "Shuffle"
+msgstr "Порівняння"
+
+msgid "Shuffle button"
+msgstr "Кнопка порівняння"
+
+msgid "Skip amount"
+msgstr "Кількість пропусків"
+
+msgid "Skip backward"
+msgstr "Пропустити назад"
+
+msgid "Skip buttons"
+msgstr "Кнопки пропуску"
+
+msgid "Skip forward"
+msgstr "Перейти вперед"
+
+msgid "Small"
+msgstr "Малий"
+
+msgid "Sound Output"
+msgstr "Виведення звуку"
+
+msgid "Sound output"
+msgstr "Виведення звуку"
+
+msgid "Sound output button"
+msgstr "Кнопка виводу звуку"
+
+msgid "Sound output: %s"
+msgstr "Звуковий вивід: %s"
+
+msgid "Speed"
+msgstr "Швидкість"
+
+msgid "Switch player"
+msgstr "Перемкнути гравця"
+
+msgid "Text width"
+msgstr "Ширина тексту"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "Картку буде показано після того, як ви клацнете індикатор панелі."
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "Картку легко читати завдяки світлим меню розширення Openbar."
+
+msgid "The lyrics could not be loaded"
+msgstr "Не вдалося завантажити тексти пісень"
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "Смужку гучності можна сховати у пункті Картка у налаштуваннях."
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "Панель гучності на картці тепер працює для таких браузерів, як Chrome і Firefox. Вона зменшується, коли браузер не відтворює."
+
+msgid "This PC"
+msgstr "Цей комп’ютер"
+
+msgid "Track information"
+msgstr "Інформація про доріжку"
+
+msgid "Track title"
+msgstr "Заголовок доріжки"
+
+msgid "Unknown title"
+msgstr "Невідома назва"
+
+msgid "Volume"
+msgstr "Гучність"
+
+msgid "Volume bar"
+msgstr "Панель гучності"
+
+msgid "What happens when more than one media player is running."
+msgstr "Що робити, якщо запущено більше одного програвача медіа."
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "Що робити, якщо текст доріжки ширший за розмір, що було передбачено."
+
+msgid "What the indicator shows about the current track."
+msgstr "Що показує індикатор щодо поточної композиції."
+
+msgid "What’s new in %s"
+msgstr "Що нового в %s"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "Коли гравець починає грати, зупиняє будь- який інший гравець, який грає. Гравці, які вже запущені під час запуску розширення, залишаються наодинці."
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "Якщо у програвача немає такого файла, а поряд з доріжкою немає файла . lrc, пошукайте його у LRCLIB (lrclib. net). Назва, виконавець, альбом і тривалість композиції буде надіслано лише тоді, коли відкрито текст композиції."
+
+msgid "Where the indicator appears in the top panel."
+msgstr "Де буде показано індикатор на верхній панелі."
+
+msgid "Which buttons appear in the panel."
+msgstr "Які кнопки буде показано на панелі."
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "Ширина, резервована для тексту доріжки, у пікселях. Індикатор зберігає цю ширину незалежно від того, що відтворюється."
+
+msgid "files"
+msgstr "Файли"

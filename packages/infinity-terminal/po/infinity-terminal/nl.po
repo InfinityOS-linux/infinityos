@@ -1,0 +1,361 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · hidden"
+msgstr " · verborgen"
+
+msgid "12-hour time"
+msgstr "12-uurs tijd"
+
+msgid "Add monitor"
+msgstr "Monitor toevoegen"
+
+msgid "Add widget"
+msgstr "Widget toevoegen"
+
+msgid "Add widgets…"
+msgstr "Widgets toevoegen…"
+
+msgid "All interfaces"
+msgstr "Alle interfaces"
+
+msgid "Appearance"
+msgstr "Uiterlijk"
+
+msgid "Apply"
+msgstr "Toepassen"
+
+msgid "Apply changes without closing your terminal sessions."
+msgstr "Pas wijzigingen toe zonder uw terminalsessies te sluiten."
+
+msgid "Background"
+msgstr "Achtergrond"
+
+msgid "Background opacity"
+msgstr "Dekking van achtergrond"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Battery"
+msgstr "Accu"
+
+msgid "Blinking cursor"
+msgstr "Knipperende cursor"
+
+msgid "Block"
+msgstr "Blok"
+
+msgid "Break"
+msgstr "Pauze"
+
+msgid "CPU TDP (W), manual"
+msgstr "CPU TDP (W), handmatig"
+
+msgid "Change sensor / device"
+msgstr "Sensor/apparaat wijzigen"
+
+msgid "Charging"
+msgstr "Aan het opladen"
+
+msgid "Choose a location in Weather"
+msgstr "Kies een locatie in Weer"
+
+msgid "Click a tile for controls. Drag it to move it. Right-click or use Shift+F10 to manage the strip."
+msgstr "Klik op een tegel voor besturingselementen. Sleep het om het te verplaatsen. Klik met de rechtermuisknop of gebruik Shift+F10 om de strip te beheren."
+
+msgid "Clock"
+msgstr "Kloksnelheid"
+
+msgid "Completed"
+msgstr "Voltooid"
+
+msgid "Copy on selection"
+msgstr "Kopiëren op selectie"
+
+msgid "Could not apply settings: "
+msgstr "Kon de instellingen niet toepassen: "
+
+msgid "Could not read saved settings."
+msgstr "Kan opgeslagen instellingen niet lezen."
+
+msgid "Cursor shape"
+msgstr "Cursorvorm"
+
+msgid "Custom colors"
+msgstr "Aangepaste kleuren op maat"
+
+msgid "Custom time zone…"
+msgstr "Aangepaste tijdzone…"
+
+msgid "Disk Used"
+msgstr "Gebruikte ruimte"
+
+msgid "Disks"
+msgstr "Schijven"
+
+msgid "Download"
+msgstr "Downloaden"
+
+msgid "Duration"
+msgstr "Tijd"
+
+msgid "Fan"
+msgstr "Ventilator"
+
+msgid "Feels like"
+msgstr "Voelt als een"
+
+msgid "Finished"
+msgstr "Voltooid"
+
+msgid "Focus"
+msgstr "Focus"
+
+msgid "Focus duration"
+msgstr "Duur van focus"
+
+msgid "Font"
+msgstr "Lettertype"
+
+msgid "Font size"
+msgstr "Lettergrootte"
+
+msgid "From the CPU specification. 0 = unknown. Not live power consumption or a power limit."
+msgstr "Uit de CPU specificatie. 0 = onbekend. Niet live stroomverbruik of een vermogenslimiet."
+
+msgid "Fully charged"
+msgstr "Volledig opgeladen"
+
+msgid "GNOME Weather not installed"
+msgstr "GNOME Weather niet geïnstalleerd"
+
+msgid "Gestures and controls"
+msgstr "Gebaren en bedieningselementen"
+
+msgid "Graph history (seconds)"
+msgstr "Grafiekgeschiedenis (seconden)"
+
+msgid "Hardware monitors"
+msgstr "Hardwaremeters"
+
+msgid "Hide unavailable sensors"
+msgstr "Onbeschikbare sensoren verbergen"
+
+msgid "Horizontal padding"
+msgstr "Horizontale padding"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Lap"
+msgstr "Ronde"
+
+msgid "Loading…"
+msgstr "Laden…"
+
+msgid "Long break"
+msgstr "Lange pauze"
+
+msgid "Move"
+msgstr "Verplaatsen"
+
+msgid "Move left"
+msgstr "Naar links verplaatsen"
+
+msgid "Move right"
+msgstr "Naar rechts verplaatsen"
+
+msgid "Network"
+msgstr "Netwerk"
+
+msgid "Network settings"
+msgstr "Netwerkinstellingen"
+
+msgid "No battery"
+msgstr "Geen accu"
+
+msgid "No data"
+msgstr "Geen gegevens"
+
+msgid "Off: follow the system light/dark theme."
+msgstr "Uit: volg het licht/donker thema van het systeem."
+
+msgid "Off: primary monitor. On: monitor containing the pointer."
+msgstr "Uit: primaire monitor. Aan: monitor met de aanwijzer."
+
+msgid "Open Clocks"
+msgstr "Klokken openen"
+
+msgid "Open System Monitor"
+msgstr "Systeemmonitor openen"
+
+msgid "Open Weather"
+msgstr "Weer openen"
+
+msgid "Open on current monitor"
+msgstr "Openen op huidige monitor"
+
+msgid "Pause"
+msgstr "Pauzeren"
+
+msgid "Power"
+msgstr "Vermogen"
+
+msgid "Power Limit"
+msgstr "Vermogenslimiet"
+
+msgid "Power settings"
+msgstr "Energie-instellingen"
+
+msgid "Record lap"
+msgstr "Record ronde"
+
+msgid "Remove"
+msgstr "Verwijderen"
+
+msgid "Reset session"
+msgstr "Sessie opnieuw instellen"
+
+msgid "Reset stopwatch"
+msgstr "Stopwatch opnieuw instellen"
+
+msgid "Reset timer"
+msgstr "Timer opnieuw instellen"
+
+msgid "Resize InfinityTerminal"
+msgstr "Grootte van InfinityTerminal wijzigen"
+
+msgid "Restart this phase"
+msgstr "Herstart deze fase"
+
+msgid "Restore appearance"
+msgstr "Herstel het uiterlijk"
+
+msgid "Restore default layout"
+msgstr "Standaard lay-out herstellen"
+
+msgid "Resume"
+msgstr "Hervatten"
+
+msgid "Saved. Reopen the terminal to apply."
+msgstr "Gered. Open de terminal opnieuw om toe te passen."
+
+msgid "Sensor refresh interval (seconds)"
+msgstr "Sensorvernieuwingsinterval (seconden)"
+
+msgid "Sensor temperatures in Fahrenheit"
+msgstr "Sensortemperaturen in Fahrenheit"
+
+msgid "Set CPU TDP…"
+msgstr "CPU TDP instellen…"
+
+msgid "Set location"
+msgstr "Locatie instellen"
+
+msgid "Settings"
+msgstr "Instellingen"
+
+msgid "Settings applied."
+msgstr "Instellingen toegepast."
+
+msgid "Show graphs"
+msgstr "Grafieken tonen"
+
+msgid "Show graphs and progress bars"
+msgstr "Grafieken en voortgangsbalken weergeven"
+
+msgid "Show or hide terminal"
+msgstr "Terminal tonen of verbergen"
+
+msgid "Show seconds"
+msgstr "Toon seconden"
+
+msgid "Show widget strip"
+msgstr "Widgetstrook tonen"
+
+msgid "Skip to break"
+msgstr "Naar pauze"
+
+msgid "Skip to focus"
+msgstr "Ga naar focus"
+
+msgid "Start"
+msgstr "Starten"
+
+msgid "Stopwatch"
+msgstr "Stopwatch"
+
+msgid "System"
+msgstr "Systeem"
+
+msgid "System (manual)"
+msgstr "Systeem (handmatig)"
+
+msgid "Temp"
+msgstr "Temperatuur"
+
+msgid "Text color"
+msgstr "Tekstkleur"
+
+msgid "Three fingers down: open; up: hide. Pin keeps the window visible. Drag the bottom edge to resize; double-click it for full height. Use the pane controls to split the terminal."
+msgstr "Drie vingers naar beneden: open; omhoog: verbergen. Pin houdt het venster zichtbaar. Sleep de onderste rand om de grootte te wijzigen; dubbelklik erop voor volledige hoogte. Gebruik de paneelregelaars om de terminal te splitsen."
+
+msgid "Time for a break."
+msgstr "Tijd voor een pauze."
+
+msgid "Time is up."
+msgstr "De tijd is om."
+
+msgid "Time to focus."
+msgstr "Tijd om te focussen."
+
+msgid "Time unavailable"
+msgstr "Tijd niet beschikbaar"
+
+msgid "Time zone"
+msgstr "Tijdzone"
+
+msgid "Timer"
+msgstr "Timer"
+
+msgid "Unavailable"
+msgstr "Niet beschikbaar"
+
+msgid "Underline"
+msgstr "Onderstrepen"
+
+msgid "Upload"
+msgstr "Uploaden"
+
+msgid "Vertical padding"
+msgstr "Verticale padding"
+
+msgid "Waiting for network data"
+msgstr "Wacht op netwerkgegevens"
+
+msgid "Weather"
+msgstr "Weer"
+
+msgid "Widget preferences…"
+msgstr "Widgetvoorkeuren…"
+
+msgid "Widget strip"
+msgstr "Widgetbalk"
+
+msgid "Widget time zone (IANA)"
+msgstr "Widget tijdzone (IANA)"
+
+msgid "Widgets"
+msgstr "Widgets"
+
+msgid "Window and shortcuts"
+msgstr "Venster en snelkoppelingen"
+
+msgid "World clock"
+msgstr "De wereldklok"

@@ -53,7 +53,7 @@ function fixture(enableAnimations = true, inset = 0) {
     const context = vm.createContext({
         St: {Settings: {get: () => ({enable_animations: enableAnimations})}},
         Extension: class {},
-        GLib: {get_language_names: () => ['en'], idle_add: schedule, timeout_add: (p, _delay, callback) => schedule(p, callback),
+        GLib: {dgettext: (_, text) => text, idle_add: schedule, timeout_add: (p, _delay, callback) => schedule(p, callback),
             Source: {remove(id) { callbacks.delete(id); }}, SOURCE_REMOVE: false},
         Main: {overview: {visible: false, _overview: {controls: {_workspacesDisplay: {_updateWorkspacesViews() {}}}}},
             sessionMode, layoutManager: {primaryMonitor: {}, screenShieldGroup},

@@ -1,6 +1,12 @@
 """Small built-in translation catalog for the updater window."""
 
-import locale
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from launcher_i18n import language, messages
+
+CATALOGS = Path(__file__).with_name('locales')
 
 
 POLISH = {
@@ -129,13 +135,26 @@ POLISH = {
 
 
 def tr(message):
-    language = (locale.getlocale()[0] or '').split('_')[0]
-    return POLISH.get(message, message) if language == 'pl' else message
+    return messages(CATALOGS, POLISH).get(message, message)
+
+
+# A count label avoids embedding language-specific plural rules in the UI.
+_UPDATE_LABELS = {
+    'cs': 'Dostupné aktualizace', 'de': 'Verfügbare Aktualisierungen',
+    'es': 'Actualizaciones disponibles', 'fr': 'Mises à jour disponibles',
+    'it': 'Aggiornamenti disponibili', 'ja': '利用可能な更新',
+    'nl': 'Beschikbare updates', 'pt': 'Atualizações disponíveis',
+    'pt_BR': 'Atualizações disponíveis', 'sv': 'Tillgängliga uppdateringar',
+    'tr': 'Kullanılabilir güncellemeler', 'uk': 'Доступні оновлення',
+}
 
 
 def update_count(count):
-    language = (locale.getlocale()[0] or '').split('_')[0]
-    if language != 'pl':
+    code = language()
+    if code in _UPDATE_LABELS:
+        separator = {'ja': '：', 'fr': ' : '}.get(code, ': ')
+        return f'{_UPDATE_LABELS[code]}{separator}{count}'
+    if code != 'pl':
         return f'{count} available update' + ('' if count == 1 else 's')
     if count == 1:
         return '1 dostępna aktualizacja'

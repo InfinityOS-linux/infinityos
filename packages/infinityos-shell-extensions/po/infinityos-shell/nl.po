@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%A, %-d %b"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "Meer over InfinityOS"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Voeg een dynamisch prullenbakpictogram toe dat verandert met de status en toegang heeft tot de actie Prullenbak leegmaken."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Voeg achtergrondvervaging toe met huidige achtergrond. Vereist imagemagick geïnstalleerd."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Voeg achtergrondvervaging toe met huidige achtergrond. Vereist de extensie [blur-my-shell@aunetx]. WAARSCHUWING! Deze functie is onstabiel."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Voeg bounce animatie op dash pictogrammen bij het openen van nieuwe apps."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Genie toevoegen op een lampanimatie bij het minimaliseren van vensters. Vereist de [compiz-alike-magic-lamp-effect@hermes83.github.com] extensie. WAARSCHUWING! Deze functie is onstabiel. Als u deze instelling wijzigt, moet de extensie mogelijk opnieuw worden gestart."
+
+msgid "Add icon shadow effect."
+msgstr "Voeg pictogram schaduw effect."
+
+msgid "Add icons that change according to system state."
+msgstr "Voeg pictogrammen toe die veranderen afhankelijk van de systeemstatus."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Pas de afstand van het dock tot de rand van het scherm aan."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "Pas pictogramgroottes aan met aangepaste schaal. Zet op nul voor standaard schaal."
+
+msgid "Adjust icons spacing."
+msgstr "Pas de pictogrammenafstand aan."
+
+msgid "Always"
+msgstr "Altijd"
+
+msgid "Animate Icons"
+msgstr "Pictogrammen animeren"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "Animatie van de streepictogrammen wanneer de aanwijzer het dock binnengaat en eroverheen beweegt."
+
+msgid "Animation"
+msgstr "Animatie"
+
+msgid "App Indicators"
+msgstr "Indicatoren voor apps"
+
+msgid "Applications"
+msgstr "Toepassingen"
+
+msgid "Apps Icon"
+msgstr "Pictogram van apps"
+
+msgid "Apps Icon at Front"
+msgstr "Apps pictogram aan de voorzijde"
+
+msgid "Autohide"
+msgstr "Automatisch verbergen"
+
+msgid "Autohide Icons"
+msgstr "Pictogrammen automatisch verbergen"
+
+msgid "Autohide Speed"
+msgstr "Snelheid van Autohide"
+
+msgid "Automatic scans off"
+msgstr "Auto-scan uit"
+
+msgid "Background Blur"
+msgstr "Achtergrond onscherp maken"
+
+msgid "Background Color"
+msgstr "Achtergrondkleur"
+
+msgid "Badge Color"
+msgstr "Kleur van Badge"
+
+msgid "Behavior"
+msgstr "Gedrag"
+
+msgid "Binary"
+msgstr "Binair"
+
+msgid "Blur Background"
+msgstr "Vervagen van achtergrond"
+
+msgid "Blur Quality"
+msgstr "De kwaliteit van Blur"
+
+msgid "Border Color"
+msgstr "Randkleur"
+
+msgid "Border Radius"
+msgstr "Randstraal"
+
+msgid "Border Thickness"
+msgstr "De Dikte van de grens"
+
+msgid "Bottom"
+msgstr "Onderzijde"
+
+msgid "Bounce"
+msgstr "Bounce"
+
+msgid "Bounce Frequency"
+msgstr "Bounce Frequentie (BTF)"
+
+msgid "Bounce Height"
+msgstr "De Hoogte van de stuiter"
+
+msgid "Build details"
+msgstr "Buildgegevens"
+
+msgid "Build {number}"
+msgstr "Build {number}"
+
+msgid "Buy me a coffee"
+msgstr "Koop me een koffie"
+
+msgid "Calendar"
+msgstr "Agenda"
+
+msgid "Calendar Style"
+msgstr "Kalenderstijl"
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Cannot open link"
+msgstr "Kan de koppeling niet openen"
+
+msgid "Clear Menu"
+msgstr "Menu wissen"
+
+msgid "Clear all"
+msgstr "Alles wissen"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Klik op het pictogram om vensters te minimaliseren. Druk op SHIFT en klik om te maximaliseren."
+
+msgid "Clock"
+msgstr "Klok"
+
+msgid "Clock Style"
+msgstr "De Stijl van de klok"
+
+msgid "Close"
+msgstr "Sluiten"
+
+msgid "Connected"
+msgstr "Verbonden"
+
+msgid "Could not launch application."
+msgstr "Kan de toepassing niet starten."
+
+msgid "Could not open item."
+msgstr "Kan item niet openen."
+
+msgid "Cubic Ease Out"
+msgstr "Cubic Ease Out op Pinterest"
+
+msgid "Custom Drawn Icons"
+msgstr "Aangepaste getekende pictogrammen"
+
+msgid "Customize"
+msgstr "Aanpassen"
+
+msgid "Customize the notification badge style."
+msgstr "Pas de stijl van de meldingsbadge aan."
+
+msgid "Customize the running app indicator style."
+msgstr "Pas de indicatorstijl voor actieve apps aan."
+
+msgid "Cycle Windows"
+msgstr "Cyclusvensters"
+
+msgid "Dash"
+msgstr "Streepje"
+
+msgid "Dashes"
+msgstr "Streepjes"
+
+msgid "Debug"
+msgstr "Foutopsporing"
+
+msgid "Default"
+msgstr "Standaard"
+
+msgid "Desktop build"
+msgstr "Desktopbuild"
+
+msgid "Desktop revision"
+msgstr "Desktoprevisie"
+
+msgid "Diamond"
+msgstr "Diamant"
+
+msgid "Diamonds"
+msgstr "Diamanten"
+
+msgid "Disable at Overview"
+msgstr "Uitschakelen bij Overzicht"
+
+msgid "Disable bluring at overview"
+msgstr "Vervaging bij overzicht uitschakelen"
+
+msgid "Do Not Disturb"
+msgstr "Niet storen"
+
+msgid "Do not show dock icon labels."
+msgstr "Geef geen labels voor dockpictogrammen weer."
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Dock padding"
+msgstr "Binnenmarge van het dock"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Dock het dashboard op een paneel met volledige breedte."
+
+msgid "Documents"
+msgstr "Documenten"
+
+msgid "Dodge Only"
+msgstr "Alleen voor Dodge"
+
+msgid "Dot"
+msgstr "Punt"
+
+msgid "Dots"
+msgstr "Punten"
+
+msgid "Downloads"
+msgstr "Downloads"
+
+msgid "Dynamic Icons"
+msgstr "Dynamische pictogrammen"
+
+msgid "Edge Distance"
+msgstr "Randafstand"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "Bewerk je geëxporteerde stijl in /tmp/theme.json en kopieer ze naar {HOME}/.config/d2da/themes/."
+
+msgid "Empty Trash"
+msgstr "Prullenbak legen"
+
+msgid "Enable label customization."
+msgstr "Schakel labelaanpassing in."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Schakel instellingen voor experimentele functies in. Deze functies kunnen waarschijnlijk nog bugs bevatten."
+
+msgid "Enable topbar customization."
+msgstr "Schakel topbar aanpassing in."
+
+msgid "Enter Steam mode"
+msgstr "Steam-modus inschakelen"
+
+msgid "Enter emulation mode"
+msgstr "Emulatiemodus inschakelen"
+
+msgid "Expand notifications"
+msgstr "Meldingen uitvouwen"
+
+msgid "Experimental Features"
+msgstr "Experimentele functies"
+
+msgid "Favorite Apps Only"
+msgstr "Alleen favoriete apps"
+
+msgid "Files in RAMDrive"
+msgstr "Bestanden in RAMDrive"
+
+msgid "Filter actions to current monitor."
+msgstr "Filteracties naar huidige monitor."
+
+msgid "Focused Icon Background"
+msgstr "Geconcentreerde pictogram achtergrond"
+
+msgid "Force Quit"
+msgstr "Gedwongen afsluiten"
+
+msgid "Force Quit…"
+msgstr "Gedwongen afsluiten…"
+
+msgid "Force quit this application?"
+msgstr "Deze toepassing geforceerd afsluiten?"
+
+msgid "Force quit {name}?"
+msgstr "{name} geforceerd afsluiten?"
+
+msgid "Foreground Color"
+msgstr "Voorgrondkleur"
+
+msgid "Framerate"
+msgstr "Framesnelheid"
+
+msgid "General"
+msgstr "Algemeen"
+
+msgid "Hide Labels"
+msgstr "Labels verbergen"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Verberg het dock alleen wanneer het overlapt met vensters of wanneer het in de modus volledig scherm staat."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Verberg het dock wanneer het overlapt met vensters of wanneer het in de modus volledig scherm staat."
+
+msgid "High"
+msgstr "Hoog"
+
+msgid "Hold"
+msgstr "Ingedrukt"
+
+msgid "Hold 1 s"
+msgstr "1 s ingedrukt"
+
+msgid "Hold any button to close"
+msgstr "Houd een knop ingedrukt om te sluiten"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Houd 1s ingedrukt voor muismodus"
+
+msgid "Icon Effect"
+msgstr "Pictogram effect"
+
+msgid "Icon Effect Color"
+msgstr "Pictogram effect kleur"
+
+msgid "Icon Quality"
+msgstr "Kwaliteit van pictogram"
+
+msgid "Icon Shadow"
+msgstr "Pictogramschaduw"
+
+msgid "Icon Size"
+msgstr "Pictogramgrootte"
+
+msgid "Icon Visiblity and Location"
+msgstr "Pictogramzichtbaarheid en locatie"
+
+msgid "Icons"
+msgstr "Pictogrammen"
+
+msgid "Icons Spacing"
+msgstr "Pictogrammen Spacing"
+
+msgid "Indicator Color"
+msgstr "Kleur van indicator"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Infinity Launcher is begonnen…"
+
+msgid "Items Angle"
+msgstr "Hoek van items"
+
+msgid "Keyboard"
+msgstr "Toetsenbord"
+
+msgid "Label"
+msgstr "Label"
+
+msgid "Lamp Animation"
+msgstr "Animatie van de lamp"
+
+msgid "Launch new instance"
+msgstr "Nieuwe instantie starten"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "License"
+msgstr "Licentie"
+
+msgid "Linux kernel"
+msgstr "Linux kernel"
+
+msgid "Low"
+msgstr "Laag"
+
+msgid "Magnification"
+msgstr "Vergroting"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Vensters maximaliseren/minimaliseren"
+
+msgid "Maximum Recent Items"
+msgstr "Recente items"
+
+msgid "Medium"
+msgstr "Medium"
+
+msgid "Monitor Filter"
+msgstr "Monitorfilter"
+
+msgid "Monochrome"
+msgstr "Monochroom"
+
+msgid "Mounted Devices"
+msgstr "Gemonteerde apparaten"
+
+msgid "Mouse mode"
+msgstr "Muismodus"
+
+msgid "Mouse mode off"
+msgstr "Muismodus uit"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Beweeg de aanwijzer omlaag om de zichtbaarheid van streepjes te forceren."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Verplaats uw bestanden naar de map “Saved Files” op uw bureaublad of verwijder ze voordat u de computer uitschakelt. Druk op Esc om te annuleren."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Verplaats uw bestanden naar de map “Saved Files” op uw bureaublad of verwijder ze voordat u opnieuw opstart. Druk op Esc om te annuleren."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Strategie voor meerdere monitoren"
+
+msgid "No filter"
+msgstr "Geen filter gevonden"
+
+msgid "No recent items"
+msgstr "Geen recente items"
+
+msgid "None"
+msgstr "Geen"
+
+msgid "Notice"
+msgstr "Kennisgeving"
+
+msgid "Notification Badge Size"
+msgstr "Grootte van de meldingsbadge"
+
+msgid "Notification Badge Style"
+msgstr "Stijl van meldingsbadge"
+
+msgid "Notifications"
+msgstr "Notificaties"
+
+msgid "Open"
+msgstr "Openen"
+
+msgid "Open Downloads"
+msgstr "Open downloads"
+
+msgid "Open launcher"
+msgstr "Starter openen"
+
+msgid "Opening Animation"
+msgstr "Animatie bij opening"
+
+msgid "Original image"
+msgstr "Installatiekopie"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "Override pictogram look met aangepaste tekening en animatie."
+
+msgid "Panel Mode"
+msgstr "Paneelmodus"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Pictogrammen gedeeltelijk weergeven wanneer het dashboard niet wordt gehouden of verborgen is."
+
+msgid "Paused"
+msgstr "Gepauzeerd"
+
+msgid "Peek Icons"
+msgstr "Peek pictogrammen"
+
+msgid "Performance"
+msgstr "Performance"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Plaats het pictogram Overzicht Apps aan de voorzijde."
+
+msgid "Power off stopped. "
+msgstr "Stroom uit gestopt. "
+
+msgid "Preferred Dock Location"
+msgstr "Voorkeurslocatie van dock"
+
+msgid "Preferred Monitor"
+msgstr "Voorkeursmonitor"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Druk op CTRL en klik op het pictogram om een nieuwe app-instantie te starten."
+
+msgid "Press both to toggle keyboard"
+msgstr "Druk op beide om toetsenbord te schakelen"
+
+msgid "Pressure Sense"
+msgstr "Druksensor voor de auto"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Druk Sense-sitivity"
+
+msgid "Project page"
+msgstr "Projectpagina"
+
+msgid "Quadratic Ease Out"
+msgstr "Quadratische Ease Out"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive bevat bestanden. Sla ze op of verwijder ze voordat u de computer uitschakelt of opnieuw opstart. Annuleren om terug te keren naar het bureaublad."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive bevat nog steeds bestanden. Controleer ze en probeer het opnieuw."
+
+msgid "Recent Files"
+msgstr "Onlangs gebruikte bestanden"
+
+msgid "Recent Items"
+msgstr "Recente items"
+
+msgid "Remove & Power Off"
+msgstr "Verwijderen en afsluiten"
+
+msgid "Remove & Restart"
+msgstr "Verwijderen en herstarten"
+
+msgid "Remove background on overview."
+msgstr "Verwijder achtergrond op overzicht."
+
+msgid "Removing files…"
+msgstr "Bestanden worden verwijderd…"
+
+msgid "Report a Bug"
+msgstr "Een bug melden"
+
+msgid "Reset"
+msgstr "Herstellen"
+
+msgid "Reset Settings"
+msgstr "Instellingen opnieuw instellen"
+
+msgid "Restart stopped. "
+msgstr "Herstart gestopt. "
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "Rise"
+msgstr "Opstaan."
+
+msgid "Rise Curve"
+msgstr "Stijging curve"
+
+msgid "Rise curve function."
+msgstr "Stijging curve functie."
+
+msgid "Rotate labels"
+msgstr "Labels draaien"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Labelen draaien met gedownloade bestandspictogrammen."
+
+msgid "Run"
+msgstr "Uitvoeren"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Voer een zelftest uit. Berichten worden gelogd op de terminal die journalctl -f uitvoert. WAARSCHUWING: Dit duurt een paar minuten om te voltooien."
+
+msgid "Running Indicator Size"
+msgstr "Grootte van de loopindicator"
+
+msgid "Running Indicator Style"
+msgstr "Lopende indicatorstijl"
+
+msgid "Save files"
+msgstr "Bestanden opslaan"
+
+msgid "Saving files…"
+msgstr "Bestanden worden opgeslagen…"
+
+msgid "Scan incomplete"
+msgstr "Scan onvolledig"
+
+msgid "Scan pending"
+msgstr "Scan in wachtrij"
+
+msgid "Scanning"
+msgstr "Scannen"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Scroll over dock iconen. Druk op CTRL om alleen vensters in de huidige werkruimte te beïnvloeden."
+
+msgid "Secured"
+msgstr "Beveiligd"
+
+msgid "Security alert"
+msgstr "Veiligheidsalarm"
+
+msgid "Segmented"
+msgstr "Segment"
+
+msgid "Select a theme or Export current settings."
+msgstr "Selecteer een thema of Exporteer huidige instellingen."
+
+msgid "Select an application window first."
+msgstr "Selecteer eerst een toepassingsvenster."
+
+msgid "Select border color."
+msgstr "Selecteer randkleur."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Selecteer de map met downloads die u wilt controleren. (optioneel)"
+
+msgid "Select icon effect color."
+msgstr "Selecteer pictogram effect kleur."
+
+msgid "Select indicator color."
+msgstr "Selecteer indicatorkleur."
+
+msgid "Select separator color."
+msgstr "Selecteer scheidingskleur."
+
+msgid "Sensitivity"
+msgstr "Gevoeligheid"
+
+msgid "Separator Color"
+msgstr "Kleur van scheidingsteken"
+
+msgid "Separator Thickness"
+msgstr "De Dikte van de separator"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Stel animatie framerate. Hoge instelling toont vloeiende animaties ten koste van hoge cpu-bron."
+
+msgid "Set autohide animation speed."
+msgstr "Stel de animatiesnelheid voor automatisch verbergen in."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Stel de kwaliteit van de onscherpteresolutie in (beïnvloedt de opstarttijd)."
+
+msgid "Set border thickness."
+msgstr "Stel de randdikte in."
+
+msgid "Set calendar style."
+msgstr "Stel kalenderstijl in."
+
+msgid "Set clock style."
+msgstr "Stel klokstijl in."
+
+msgid "Set dash background border radius."
+msgstr "Stel de straal van de streepjesachtergrondrand in."
+
+msgid "Set dash padding size."
+msgstr "Stel de opvulgrootte van streepjes in."
+
+msgid "Set dock background color."
+msgstr "Stel dock achtergrondkleur."
+
+msgid "Set dock position on the screen."
+msgstr "Stel dock positie op het scherm."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Stel dockposities in op multi-monitor modus."
+
+msgid "Set folder items pullout angle."
+msgstr "Stel map items pullout hoek."
+
+msgid "Set icon background color for focused app."
+msgstr "Stel pictogram achtergrondkleur voor gerichte app."
+
+msgid "Set icon border radius."
+msgstr "Stel pictogram rand radius."
+
+msgid "Set icon rendering effect."
+msgstr "Stel pictogram rendering effect."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Stel de pictogramresolutie in om de renderingkwaliteit te verbeteren."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Stel de bouncefrequentie van pictogrammen in wanneer er op wordt geklikt en geanimeerd."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Stel pictogrammen bounce hoogte wanneer erop wordt geklikt en geanimeerd."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Stel pictogrammen op om de hoogte te verhogen wanneer ingezoomd en geanimeerd."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Stel pictogrammen verspreid straal wanneer ingezoomd en geanimeerd."
+
+msgid "Set label border radius."
+msgstr "Stel label rand radius."
+
+msgid "Set label panel background color."
+msgstr "Stel de achtergrondkleur van het labelpaneel in."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Voorgrondkleur labelpaneel instellen. Zet de dekking op nul om aan te passen aan de achtergrond."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Stel de maximale pictogramgrootte in wanneer ingezoomd en geanimeerd."
+
+msgid "Set maximum recent items to show."
+msgstr "Stel het maximum aantal recente items in dat moet worden weergegeven."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Stel de gevoeligheid van de druksensor in."
+
+msgid "Set running app indicator size."
+msgstr "Stel de grootte van de indicator voor actieve apps in."
+
+msgid "Set scroll sensitivity."
+msgstr "Stel de scrollgevoeligheid in."
+
+msgid "Set separator thickness."
+msgstr "Stel de dikte van de scheidingslijn in."
+
+msgid "Set the notification badge size."
+msgstr "Stel de grootte van de meldingsbadge in."
+
+msgid "Set topbar panel background color."
+msgstr "Stel de achtergrondkleur van het topbar-paneel in."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Stel de voorgrondkleur van het bovenbalkpaneel in. Zet de dekking op nul om aan te passen aan de achtergrond."
+
+msgid "Show All Windows"
+msgstr "Alle ramen weergeven"
+
+msgid "Show Desktop"
+msgstr "Bureaublad tonen"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Toon een analoge klok widget. Vereist Klokken app (gnome-klokken) vastgemaakt aan het dashboard."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Een kalenderwidget weergeven. Vereist Agenda app (gnome-kalender) vastgemaakt aan het dashboard."
+
+msgid "Show dock on selected monitor."
+msgstr "Dock op geselecteerde monitor weergeven."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Toon downloads map om toegang te krijgen tot recente download."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Toon gekoppelde apparaatpictogrammen om volumes snel te openen of te ontkoppelen."
+
+msgid "Show on all monitors"
+msgstr "Toon op alle monitoren"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Toon alleen pictogrammen van favoriete apps. Verberg pictogrammen van andere actieve apps."
+
+msgid "Show only one dock"
+msgstr "Slechts één dock weergeven"
+
+msgid "Show or hide certain icons."
+msgstr "Bepaalde pictogrammen weergeven of verbergen."
+
+msgid "Show recently accessed files."
+msgstr "Recent geopende bestanden weergeven."
+
+msgid "Show the Overview Apps icon."
+msgstr "Het pictogram Overzicht Apps weergeven."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Toon visuele indicatoren wanneer animaties worden uitgevoerd."
+
+msgid "Shrink Icons"
+msgstr "Pictogrammen verkleinen"
+
+msgid "Shrink the dash icons size."
+msgstr "Verklein de grootte van de dash-pictogrammen."
+
+msgid "Solid"
+msgstr "Solide"
+
+msgid "Special thanks to:"
+msgstr "Speciale dank aan:"
+
+msgid "Spread"
+msgstr "Spread"
+
+msgid "Square"
+msgstr "Vierkant"
+
+msgid "Squares"
+msgstr "Vierkanten"
+
+msgid "Stable"
+msgstr "Stabiel"
+
+msgid "Style"
+msgstr "Stijl"
+
+msgid "System Settings"
+msgstr "Systeeminstellingen"
+
+msgid "System base"
+msgstr "Systeembasis"
+
+msgid "Test"
+msgstr "Testen"
+
+msgid "Theme"
+msgstr "Thema"
+
+msgid "This application is not installed."
+msgstr "Deze applicatie is niet geïnstalleerd."
+
+msgid "Threat found"
+msgstr "Bedreiging gevonden"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Bedreigingen werden gedetecteerd tijdens de scan van het vergrendelingsscherm. Open InfinityConfig → Beveiliging om te bekijken."
+
+msgid "Tint"
+msgstr "Kleurtint"
+
+msgid "Today"
+msgstr "Vandaag"
+
+msgid "Top"
+msgstr "Bovenzijde"
+
+msgid "Topbar"
+msgstr "Bovenbalk"
+
+msgid "Transparent Background on Overview"
+msgstr "Transparante achtergrond op overzicht"
+
+msgid "Trash"
+msgstr "Prullenbak"
+
+msgid "Triangle"
+msgstr "Driehoek"
+
+msgid "Triangles"
+msgstr "Driehoeken"
+
+msgid "Tweak"
+msgstr "Tweak"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Tweak animatie-instellingen voor prestaties of kwaliteit."
+
+msgid "Tweak autohide settings."
+msgstr "Tweak autohide instellingen."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "Tweak pictogram gedrag wanneer erop wordt geklikt of geschoven."
+
+msgid "Unavailable"
+msgstr "Niet beschikbaar"
+
+msgid "Unmount"
+msgstr "Ontkoppelen"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Niet-opgeslagen wijzigingen in deze toepassing gaan verloren."
+
+msgid "Visual Indicators"
+msgstr "Visuele indicatoren"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "WAARSCHUWING: Hiermee worden alle gebruikersinstellingen teruggezet naar de standaardwaarden."
+
+msgid "Waiting for power"
+msgstr "Wacht op netstroom"
+
+msgid "Website"
+msgstr "Website"
+
+msgid "Whenever applicable"
+msgstr "Wanneer van toepassing"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

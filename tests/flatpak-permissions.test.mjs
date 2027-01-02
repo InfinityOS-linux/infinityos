@@ -22,11 +22,11 @@ test('native applications and invalid exports have no permissions shortcut', () 
 
 test('permissions label follows the desktop language and locale fallback order', () => {
     assert.equal(permissionsLabel(['pl_PL.UTF-8', 'en']), 'Ustaw uprawnienia');
-    assert.equal(permissionsLabel(['en_GB', 'pl']), 'Set permissions');
+    assert.equal(permissionsLabel(['en_GB', 'pl']), 'Set Permissions');
     assert.equal(permissionsLabel(['xx', 'pt_BR']), 'Definir permissões');
     assert.equal(permissionsLabel(['zh-TW']), '設定權限');
     assert.equal(permissionsLabel(['sr_RS.UTF-8@latin']), 'Podesi dozvole');
-    assert.equal(permissionsLabel(['C']), 'Set permissions');
+    assert.equal(permissionsLabel(['C']), 'Set Permissions');
     for (const lang of ['de', 'fr', 'es', 'it', 'pt', 'nl', 'cs', 'uk', 'sv', 'tr', 'ja'])
-        assert.notEqual(permissionsLabel([lang]), 'Set permissions');
+        assert.notEqual(permissionsLabel([lang]), 'Set Permissions');
 });

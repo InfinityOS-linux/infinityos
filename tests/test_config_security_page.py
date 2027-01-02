@@ -71,7 +71,7 @@ class SecurityPageTests(unittest.TestCase):
         state = dict(automatic_state='power', automatic_pending=True, lockscreen_scanning=True,
                      paused=True, percent=35, last_automatic=1800000000)
         with patch.object(self.sec, 'read_json', return_value=state), \
-                patch.object(self.i18n.locale, 'getlocale', return_value=('en_US', 'UTF-8')):
+                patch.dict('os.environ', LANGUAGE='en_US'):
             self.page._sync_state_from_disk()
             self.assertEqual(self.page.status_badge.get_text(), 'Waiting for external power')
             self.assertIn('35%', self.page.progress.get_text())
@@ -85,7 +85,7 @@ class SecurityPageTests(unittest.TestCase):
             self.assertIn('Next eligible', self.page.schedule_label.get_text())
             self.assertFalse(self.page.active_controls.get_visible())
             self.assertEqual(self.page.progress.get_parent(), self.page.scan_card)
-            with patch.object(self.i18n.locale, 'getlocale', return_value=('pl_PL','UTF-8')):
+            with patch.dict('os.environ', LANGUAGE='pl_PL'):
                 self.page._sync_state_from_disk()
                 self.assertIn('najwcześniej', self.page.schedule_label.get_text())
 
@@ -130,7 +130,7 @@ class SecurityPageTests(unittest.TestCase):
 
     def test_polish_update_feedback_and_busy_close_guard(self):
         from config import InfinityConfig
-        with patch.object(self.i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.page._finish_update(
                 'clamav', True, '',
                 {'installed': True, 'display_version': 'v27482'},

@@ -81,7 +81,7 @@ class AiPageTests(unittest.TestCase):
         children = list(descendants(nav))
         self.assertEqual([type(w) for w in children], [Gtk.Label] + [Gtk.Separator, Gtk.Label] * 3)
         self.assertTrue(all(not w.get_focusable() for w in children))
-        with patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             self.assertEqual(config_ai_i18n.tr('Local models'), 'Modele lokalne')
             self.assertEqual(config_ai_i18n.tr('Online models'), 'Modele online')
 
@@ -127,7 +127,7 @@ class AiPageTests(unittest.TestCase):
         page = object.__new__(ModelsPage)
         page.current = dict(title='Qwen')
         page.body = card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        with patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+        with patch.dict('os.environ', LANGUAGE='pl_PL'):
             page.show_settings(dict(context=4096, output=1024, temperature=0.8))
         labels = [child.get_label() for child in descendants(card)
                   if isinstance(child, (Gtk.Label, Gtk.Button))]
@@ -146,7 +146,7 @@ class AiPageTests(unittest.TestCase):
                  if isinstance(w, Gtk.Button) and w.get_label() == title).emit('clicked')
 
         with tempfile.TemporaryDirectory() as directory, \
-             patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')), \
+             patch.dict('os.environ', LANGUAGE='pl_PL'), \
              patch.object(self.ui.access, 'save_and_restart', return_value=True) as restart:
             page.chooser = lambda title, action, callback: callback(directory)
             page.codex_folders(card, {'/offline': 1}, {'/offline': False})

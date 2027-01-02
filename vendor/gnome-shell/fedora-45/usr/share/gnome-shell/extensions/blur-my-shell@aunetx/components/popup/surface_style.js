@@ -23,6 +23,15 @@ export const PopupBlurSurfaceStyle = class PopupBlurSurfaceStyle {
         )
             return;
 
+        // Tint only the banner that owns a blur, independent of the global
+        // popup color scheme and the notification's source application.
+        if (this.surface.is_notification_surface()) {
+            if (this.surface.settings.popup.PRESERVE_SHELL_THEME)
+                this.surface.target.add_style_class_name('bms-notification-blur');
+            else
+                this.surface.target.remove_style_class_name('bms-notification-blur');
+        }
+
         const base_style = this.original_target_style ?? '';
         const separator = base_style.trim() && !base_style.trim().endsWith(';') ? '; ' : '';
 
@@ -36,6 +45,8 @@ export const PopupBlurSurfaceStyle = class PopupBlurSurfaceStyle {
         if (!this.target_style_set || !this.surface.target.set_style)
             return;
 
+        if (this.surface.is_notification_surface())
+            this.surface.target.remove_style_class_name('bms-notification-blur');
         this.surface.target.set_style(this.original_target_style);
         this.target_style_set = false;
     }

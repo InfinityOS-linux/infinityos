@@ -37,7 +37,7 @@ export default class InfinityTerminal extends Extension {
         this._resizeGrab = null;
         this._resizeTick = 0;
         this._resizeHandle = new St.Widget({reactive: true, visible: false,
-            accessible_name: 'Resize InfinityTerminal', can_focus: false});
+            accessible_name: GLib.dgettext('infinity-terminal', 'Resize InfinityTerminal'), can_focus: false});
         Main.layoutManager.addChrome(this._resizeHandle);
         this._drawerBackdrop = new PanelBackdrop({exportReadiness: false});
         this._hardware = new HardwareMonitor(this, () => {

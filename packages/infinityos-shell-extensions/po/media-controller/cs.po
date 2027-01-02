@@ -1,0 +1,394 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1 file"
+msgstr "1 soubor"
+
+msgid "A button beside the settings button shows the words of the current song. Timed lyrics follow along line by line, and clicking a line plays from there. Shown for music players only — not for browsers, nor for films in video players."
+msgstr "Tlačítko vedle tlačítka nastavení zobrazuje text aktuální skladby. Načasované texty následují řádek po řádku a kliknutím na řádek se hraje odtud. Zobrazeno pouze pro hudební přehrávače — ne pro prohlížeče, ani pro filmy ve video přehrávačích."
+
+msgid "A button beside the volume bar names the player on screen, and lists every running player, with what each is playing, for choosing which one the card and panel follow."
+msgstr "Tlačítko vedle hlasitosti bar jmenuje hráče na obrazovce, a seznam všech běžící hráče, s tím, co každý hraje, pro výběr, který z nich karta a panel následuje."
+
+msgid "Album art"
+msgstr "Obal alba"
+
+msgid "Album art cache"
+msgstr "Album art cache"
+
+msgid "Album art size"
+msgstr "Velikost obrázku alba"
+
+msgid "Appearance"
+msgstr "Vzhled"
+
+msgid "Artist"
+msgstr "Umělec"
+
+msgid "Artwork downloaded from players that publish it over the web is stored on disk so it is not fetched again. Removing it is safe; anything still needed is downloaded once more."
+msgstr "Umělecká díla stažená z přehrávačů, které je publikují na webu, jsou uložena na disku, takže nejsou znovu načítána. Odstranění je bezpečné; vše, co je stále potřeba, se stáhne znovu."
+
+msgid "Built-in"
+msgstr "Vestavěný"
+
+msgid "Cached artwork"
+msgstr "Uložené kresby"
+
+msgid "Cancel"
+msgstr "Zrušit"
+
+msgid "Card"
+msgstr "Karta"
+
+msgid "Card width"
+msgstr "Šířka karty"
+
+msgid "Center"
+msgstr "Střed"
+
+msgid "Clear"
+msgstr "Vymazat"
+
+msgid "Clear Cache…"
+msgstr "Vymazat mezipaměť…"
+
+msgid "Clear the album art cache?"
+msgstr "Vymazat mezipaměť obalu alba?"
+
+msgid "Clearing…"
+msgstr "Clearing…"
+
+msgid "Colors from album art"
+msgstr "Barvy z obalu alba"
+
+msgid "Cycles between off, the whole queue, and one track. Requires a player that supports looping."
+msgstr "Cyklus mezi vypnutím, celou frontou a jednou stopou. Vyžaduje přehrávač, který podporuje smyčky."
+
+msgid "Direction"
+msgstr "Směr"
+
+msgid "Every downloaded cover is deleted from disk. Artwork for the tracks you play next is downloaded again."
+msgstr "Každý stažený obal je odstraněn z disku. Obrázky skladeb, které přehrajete později, se stáhnou znovu."
+
+msgid "Every option returns to its default. This cannot be undone."
+msgstr "Každá volba se vrátí do výchozího nastavení. To nelze vrátit zpět."
+
+msgid "Falls back to the player icon when the track has no artwork."
+msgstr "Pokud skladba nemá žádné obrázky, vrátí se zpět na ikonu přehrávače."
+
+msgid "Far left"
+msgstr "Úplně vlevo"
+
+msgid "Far right"
+msgstr "Úplně vpravo"
+
+msgid "Fill the card with a dark frosted-glass backdrop blurred from the album art, in both the light and the dark style. When off, or for tracks without artwork, the card keeps its plain background."
+msgstr "Vyplňte přání s tmavým matným skleněným pozadím rozostřeným z obalu alba, ve světlém i tmavém stylu. Když je vypnuto nebo u skladeb bez grafiky, karta si zachová své prosté pozadí."
+
+msgid "Hide GNOME media controls"
+msgstr "Skrýt ovládací prvky GNOME media"
+
+msgid "Hide when playback stops"
+msgstr "Skrýt, když se přehrávání zastaví"
+
+msgid "How far the skip buttons jump, in seconds. Shared with the panel skip buttons."
+msgstr "Jak daleko přeskočí tlačítka přeskakování, v sekundách. Sdíleno s tlačítky přeskočení panelu."
+
+msgid "Instrumental"
+msgstr "Instrumentální hudba"
+
+msgid "Keep paused media in the panel. Hide the indicator when playback stops or the player closes."
+msgstr "Udržujte pozastavená média v panelu. Skrýt indikátor při zastavení přehrávání nebo zavření přehrávače."
+
+msgid "Large"
+msgstr "Velký"
+
+msgid "Left"
+msgstr "Levé"
+
+msgid "Left to right"
+msgstr "Zleva doprava"
+
+msgid "Long titles scroll back and forth. When off, text that does not fit is shortened with an ellipsis."
+msgstr "Dlouhé titulky se posouvají tam a zpět. Pokud je vypnutá, text, který se nevejde, se zkrátí třemi tečkami."
+
+msgid "Look up lyrics online"
+msgstr "Vyhledat texty online"
+
+msgid "Loop"
+msgstr "Smyčka"
+
+msgid "Loop button"
+msgstr "Tlačítko smyčky"
+
+msgid "Lyrics"
+msgstr "Texty písní"
+
+msgid "Lyrics button"
+msgstr "Tlačítko textu písně"
+
+msgid "Lyrics height"
+msgstr "Výška textu"
+
+msgid "Maintenance"
+msgstr "Údržba"
+
+msgid "Measured in pixels."
+msgstr "Měřeno v pixelech."
+
+msgid "Measured in pixels. Made shorter on screens too small for it, so the card always fits."
+msgstr "Měřeno v pixelech. Vyrobeno kratší na obrazovkách příliš malé pro to, takže karta vždy sedí."
+
+msgid "Measuring…"
+msgstr "Měření…"
+
+msgid "Medium"
+msgstr "Střední"
+
+msgid "Multiple players"
+msgstr "Hra pro více hráčů"
+
+msgid "Next"
+msgstr "Další"
+
+msgid "Next track"
+msgstr "Následující stopa"
+
+msgid "No lyrics found for this track"
+msgstr "Nebyly nalezeny žádné texty k této skladbě"
+
+msgid "No lyrics found. Online lookup is turned off in the settings."
+msgstr "Nebyly nalezeny žádné texty. Online vyhledávání je vypnuto v nastavení."
+
+msgid "Nothing cached."
+msgstr "Nic v mezipaměti."
+
+msgid "Nothing playing"
+msgstr "Nic se nehraje"
+
+msgid "Notification list"
+msgstr "Seznam oznámení"
+
+msgid "Optional controls the card offers alongside play, pause and track switching."
+msgstr "Volitelné ovládací prvky karty nabízí vedle přehrávání, pozastavení a přepínání skladeb."
+
+msgid "Panel"
+msgstr "Panel"
+
+msgid "Pause"
+msgstr "Pozastavit"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Pixels per second."
+msgstr "Pixelů za sekundu."
+
+msgid "Place the playback buttons to the left of the player icon and text."
+msgstr "Tlačítka přehrávání umístěte vlevo od ikony přehrávače a textu."
+
+msgid "Placement"
+msgstr "Umístění"
+
+msgid "Play"
+msgstr "Přehrát"
+
+msgid "Play and pause"
+msgstr "Přehrávání a pozastavení"
+
+msgid "Play one player at a time"
+msgstr "Hrajte s jedním hráčem najednou"
+
+msgid "Playback"
+msgstr "Přehrávání"
+
+msgid "Playback controls"
+msgstr "Ovládací prvky přehrávání"
+
+msgid "Player icon"
+msgstr "Ikona hráče"
+
+msgid "Player switcher"
+msgstr "Přepínač hráčů"
+
+msgid "Players"
+msgstr "Hráči"
+
+msgid "Position"
+msgstr "Pozice"
+
+msgid "Previous"
+msgstr "Předchozí"
+
+msgid "Previous track"
+msgstr "Předchozí stopa"
+
+msgid "Remove the player GNOME shows in the notification list under the clock, which repeats this indicator and its card. It comes back when this is off or the extension is disabled."
+msgstr "Odstraňte přehrávač GNOME ukazuje v seznamu oznámení pod hodinami, který opakuje tento indikátor a jeho karty. To se vrátí, když je to vypnuto nebo rozšíření je zakázáno."
+
+msgid "Requires a player that reports the track length."
+msgstr "Vyžaduje hráče, který hlásí délku stopy."
+
+msgid "Requires a player that supports seeking."
+msgstr "Vyžaduje přehrávač, který podporuje hledání."
+
+msgid "Requires a player that supports shuffle."
+msgstr "Vyžaduje přehrávač, který podporuje náhodné hraní."
+
+msgid "Reset"
+msgstr "Původní"
+
+msgid "Reset All Settings…"
+msgstr "Resetovat všechna nastavení…"
+
+msgid "Reset all settings?"
+msgstr "Resetovat všechna nastavení?"
+
+msgid "Return every setting on the Panel and Card pages to the value it shipped with."
+msgstr "Vraťte každé nastavení na stránkách Panel a Karta na hodnotu, se kterou bylo dodáno."
+
+msgid "Right"
+msgstr "Pravé"
+
+msgid "Right to left"
+msgstr "Zprava doleva"
+
+msgid "Scroll over the indicator to turn the player up or down. Sets the volume of the player itself, not of the whole system."
+msgstr "Posuňte ukazatel nahoru nebo dolů a přehrávač se zapne. Nastaví hlasitost samotného přehrávače, nikoli hlasitost celého systému."
+
+msgid "Scroll the text"
+msgstr "Posunout text"
+
+msgid "Scroll to change volume"
+msgstr "Posuňte pro změnu hlasitosti"
+
+msgid "Scrolling text"
+msgstr "Posuv textu"
+
+msgid "Seek bar"
+msgstr "Vyhledávací lišta"
+
+msgid "Show controls before track information"
+msgstr "Zobrazení ovládacích prvků před informacemi o stopě"
+
+msgid "Shown at the bottom right of the card while more than one output is available, such as speakers and headphones. Switches the output of the whole system, as the sound menu does, so every app moves to it."
+msgstr "Zobrazuje se v pravém dolním rohu karty, pokud je k dispozici více než jeden výstup, například reproduktory a sluchátka. Přepne výstup celého systému, stejně jako zvukové menu, takže se na něj přesune každá aplikace."
+
+msgid "Shown at the left edge of the controls. Requires a player that supports shuffle."
+msgstr "Zobrazeno na levém okraji ovládacích prvků. Vyžaduje přehrávač, který podporuje náhodné hraní."
+
+msgid "Shown at the right edge of the controls. Cycles between off, the whole queue, and one track."
+msgstr "Zobrazeno na pravém okraji ovládacích prvků. Cyklus mezi vypnutím, celou frontou a jednou stopou."
+
+msgid "Shown under the controls. Sets the volume of the player itself, not of the whole system. For browsers it works while they play, and is dimmed when they are not."
+msgstr "Zobrazeno pod ovládacími prvky. Nastaví hlasitost samotného přehrávače, nikoli hlasitost celého systému. U prohlížečů to funguje, když hrají, a je šedá, když nejsou."
+
+msgid "Shuffle"
+msgstr "Shuffle"
+
+msgid "Shuffle button"
+msgstr "Tlačítko Shuffle"
+
+msgid "Skip amount"
+msgstr "Přeskočit částku"
+
+msgid "Skip backward"
+msgstr "Přeskočit zpět"
+
+msgid "Skip buttons"
+msgstr "Tlačítka pro přeskočení"
+
+msgid "Skip forward"
+msgstr "Přeskočit vpřed"
+
+msgid "Small"
+msgstr "Nízký"
+
+msgid "Sound Output"
+msgstr "Zvukový výstup"
+
+msgid "Sound output"
+msgstr "Zvukový výstup"
+
+msgid "Sound output button"
+msgstr "Tlačítko zvukového výstupu"
+
+msgid "Sound output: %s"
+msgstr "Zvukový výstup: %s"
+
+msgid "Speed"
+msgstr "Rychlost"
+
+msgid "Switch player"
+msgstr "Přepnout přehrávač"
+
+msgid "Text width"
+msgstr "Šířka textu"
+
+msgid "The card is shown when you click the panel indicator."
+msgstr "Karta se zobrazí po klepnutí na indikátor panelu."
+
+msgid "The card stays easy to read with the Openbar extension’s light menus."
+msgstr "Karta zůstává snadno čitelná díky světlým nabídkám rozšíření Openbar."
+
+msgid "The lyrics could not be loaded"
+msgstr "Texty nebyly nalezeny."
+
+msgid "The volume bar can be hidden under Card in the preferences."
+msgstr "Hlasitost bar může být skryt v části karty v předvolbách."
+
+msgid "The volume bar on the card now works for browsers like Chrome and Firefox too. It dims while the browser isn’t playing."
+msgstr "Hlasitost bar na kartě nyní pracuje pro prohlížeče, jako je Chrome a Firefox také. Stmívá se, když prohlížeč nehraje."
+
+msgid "This PC"
+msgstr "Tento počítač"
+
+msgid "Track information"
+msgstr "Informace o stopě"
+
+msgid "Track title"
+msgstr "Název skladby"
+
+msgid "Unknown title"
+msgstr "Neznámý název"
+
+msgid "Volume"
+msgstr "Hlasitost"
+
+msgid "Volume bar"
+msgstr "Hlasitost"
+
+msgid "What happens when more than one media player is running."
+msgstr "Co se stane, když je spuštěno více než jeden přehrávač médií."
+
+msgid "What happens when the track text is wider than the reserved width."
+msgstr "Co se stane, když je text stopy širší než rezervovaná šířka."
+
+msgid "What the indicator shows about the current track."
+msgstr "Co indikátor ukazuje o aktuální skladbě."
+
+msgid "What’s new in %s"
+msgstr "Co je nového v %s"
+
+msgid "When a player starts playing, pause whichever other player was playing. Players already running when the extension starts are left alone."
+msgstr "Když hráč začne hrát, pozastavte přehrávání jakéhokoli jiného hráče. Hráči, kteří již běží, když se rozšíření spustí, jsou ponecháni na pokoji."
+
+msgid "When the player has none and there is no .lrc file beside the track, search LRCLIB (lrclib.net). The title, artist, album and length of the track are sent, and only while the lyrics are open."
+msgstr "Pokud přehrávač žádný nemá a vedle skladby není žádný .lrc soubor, vyhledejte LRCLIB (lrclib.net). Název, umělec, album a délka skladby jsou odeslány, a to pouze v případě, že texty jsou otevřeny."
+
+msgid "Where the indicator appears in the top panel."
+msgstr "Kde se zobrazí indikátor v horním panelu."
+
+msgid "Which buttons appear in the panel."
+msgstr "Která tlačítka se zobrazí v panelu."
+
+msgid "Width reserved for the track text, in pixels. The indicator keeps this width whatever is playing."
+msgstr "Šířka vyhrazená pro text stopy, v pixelech. Indikátor udržuje tuto šířku bez ohledu na to, co se hraje."
+
+msgid "files"
+msgstr "Soubory"

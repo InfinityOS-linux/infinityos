@@ -22,7 +22,7 @@ function startup(username, initial = 0, fail = false) {
         TerminalPullHandle: class {},
         Atk: {Role: {}}, St: {Icon: Widget, Button: Widget, Widget}, PanelMenu: {Button: Widget},
         Clutter: {ClickGesture: Widget}, Meta: {KeyBindingFlags: {}},
-        GLib: {get_user_name: () => username},
+        GLib: {dgettext: (_, text) => text, get_user_name: () => username},
         Gio: {icon_new_for_string: path => ({path}), Settings: class {}, Subprocess: {new() { starts++; return {wait_check_async(_cancel, done) {done({wait_check_finish() {if (fail) throw new Error("service failed");}}, {});}}; }}, SubprocessFlags: {}},
         Shell: {App: class {}, AppSystem, ActionMode: {}}, Workspace: {Workspace},
         Main: {notifyError() {errors++;}, layoutManager: {addChrome() {}, addTopChrome() {}, screenShieldGroup: new Widget()},

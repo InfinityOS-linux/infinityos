@@ -1,0 +1,907 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InfinityOS 2.1\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%A, %b %-d"
+msgstr "%A, %-d %b"
+
+msgid "100%"
+msgstr "100%"
+
+msgid "25%"
+msgstr "25%"
+
+msgid "50%"
+msgstr "50%"
+
+msgid "About InfinityOS"
+msgstr "Про InfinityOS"
+
+msgid "Add a dynamic Trash icon which changes with its state and which has access to Empty Trash action."
+msgstr "Додати динамічну піктограму смітника, яка змінюється відповідно до стану смітника і має доступ до дії Спорожнити смітник."
+
+msgid "Add background blur with current wallpaper. Requires imagemagick installed."
+msgstr "Додати розмивання тла з поточним шпалерою. Потрібно встановити imagemagick."
+
+msgid "Add background blur with current wallpaper. Requires the [blur-my-shell@aunetx] extension. WARNING! This feature is UNSTABLE."
+msgstr "Додати розмивання тла з поточним шпалерою. Потрібне розширення [blur-my-shell@aunetx]. Попередження! Ця можливість є нестабільною."
+
+msgid "Add bounce animation on dash icons when opening new apps."
+msgstr "Додати анімацію відскоку на піктограмах стрілки під час відкриття нових програм."
+
+msgid "Add genie on a lamp animation on minimizing windows. Requires the [compiz-alike-magic-lamp-effect@hermes83.github.com] extension. WARNING! This feature is UNSTABLE. Changing this setting may require extension restart."
+msgstr "Додати анімацію genie на лампі під час мінімізації вікон. Потрібне розширення [compiz-alike-magic-lamp-effect@hermes83.github.com]. Попередження! Ця можливість є нестабільною. Зміна цього параметра може вимагати перезапуску додатка."
+
+msgid "Add icon shadow effect."
+msgstr "Додати ефект тіні піктограми."
+
+msgid "Add icons that change according to system state."
+msgstr "Додати піктограми, які змінюються відповідно до стану системи."
+
+msgid "Adjust dock distance from edge of screen."
+msgstr "Встановити відстань від краю екрана до місця для стикування."
+
+msgid "Adjust icon sizes with custom scale. Set to zero for default scale."
+msgstr "Змінити розміри піктограм за допомогою нетипового масштабування. Встановити нуль для типового масштабу."
+
+msgid "Adjust icons spacing."
+msgstr "Змінити інтервал між піктограмами."
+
+msgid "Always"
+msgstr "Завжди"
+
+msgid "Animate Icons"
+msgstr "Анімація піктограм"
+
+msgid "Animate the dash icons the pointer enters and moves over the dock."
+msgstr "Анімувати піктограми стрілок, коли вказівник вводиться і пересувається над док- станцією."
+
+msgid "Animation"
+msgstr "Анімація"
+
+msgid "App Indicators"
+msgstr "Індикатори програм"
+
+msgid "Applications"
+msgstr "Програми"
+
+msgid "Apps Icon"
+msgstr "Піктограма програм"
+
+msgid "Apps Icon at Front"
+msgstr "Піктограма програм на передньому плані"
+
+msgid "Autohide"
+msgstr "Автоховати"
+
+msgid "Autohide Icons"
+msgstr "Автоматично ховати піктограми"
+
+msgid "Autohide Speed"
+msgstr "Швидкість автосхування"
+
+msgid "Automatic scans off"
+msgstr "Автоперевірку вимкнено"
+
+msgid "Background Blur"
+msgstr "Розмивання тла"
+
+msgid "Background Color"
+msgstr "Колір тла"
+
+msgid "Badge Color"
+msgstr "Колір значка"
+
+msgid "Behavior"
+msgstr "Поведінка"
+
+msgid "Binary"
+msgstr "Двійковий"
+
+msgid "Blur Background"
+msgstr "Розмивання тла"
+
+msgid "Blur Quality"
+msgstr "Якість розмивання"
+
+msgid "Border Color"
+msgstr "Колір рамки"
+
+msgid "Border Radius"
+msgstr "Радіус межі"
+
+msgid "Border Thickness"
+msgstr "Товщина рамки"
+
+msgid "Bottom"
+msgstr "Внизу"
+
+msgid "Bounce"
+msgstr "Відскок"
+
+msgid "Bounce Frequency"
+msgstr "Частота відскоку"
+
+msgid "Bounce Height"
+msgstr "Висота відбиття"
+
+msgid "Build details"
+msgstr "Відомості про збірку"
+
+msgid "Build {number}"
+msgstr "Збірка {number}"
+
+msgid "Buy me a coffee"
+msgstr "Приготуй мені кави."
+
+msgid "Calendar"
+msgstr "Календар"
+
+msgid "Calendar Style"
+msgstr "Стиль календаря"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Cannot open link"
+msgstr "Не вдалося відкрити посилання"
+
+msgid "Clear Menu"
+msgstr "Очистити меню"
+
+msgid "Clear all"
+msgstr "Очистити все"
+
+msgid "Click on icon to minimze windows. Press SHIFT and click to maximize."
+msgstr "Клацніть на піктограмі, щоб мінімізувати вікна. Натисніть SHIFT і клацніть, щоб максимізувати."
+
+msgid "Clock"
+msgstr "Годинник"
+
+msgid "Clock Style"
+msgstr "Стиль годинника"
+
+msgid "Close"
+msgstr "Закрити"
+
+msgid "Connected"
+msgstr "Підключено"
+
+msgid "Could not launch application."
+msgstr "Не вдалося запустити програму."
+
+msgid "Could not open item."
+msgstr "Не вдалося відкрити елемент."
+
+msgid "Cubic Ease Out"
+msgstr "Кубічна гладкість"
+
+msgid "Custom Drawn Icons"
+msgstr "Нетипові малюнки піктограм"
+
+msgid "Customize"
+msgstr "Налаштувати"
+
+msgid "Customize the notification badge style."
+msgstr "Налаштування стилю значка сповіщення."
+
+msgid "Customize the running app indicator style."
+msgstr "Налаштування стилю індикатора запущеної програми."
+
+msgid "Cycle Windows"
+msgstr "Послідовне вікно"
+
+msgid "Dash"
+msgstr "Риска"
+
+msgid "Dashes"
+msgstr "Дієслова"
+
+msgid "Debug"
+msgstr "Зневадження"
+
+msgid "Default"
+msgstr "Типово"
+
+msgid "Desktop build"
+msgstr "Збірка стільниці"
+
+msgid "Desktop revision"
+msgstr "Ревізія стільниці"
+
+msgid "Diamond"
+msgstr "Ромб"
+
+msgid "Diamonds"
+msgstr "Руби"
+
+msgid "Disable at Overview"
+msgstr "Вимкнути при огляді"
+
+msgid "Disable bluring at overview"
+msgstr "Вимкнути розмивання при перегляді"
+
+msgid "Do Not Disturb"
+msgstr "Не турбувати"
+
+msgid "Do not show dock icon labels."
+msgstr "Не показувати мітки піктограм док- станції."
+
+msgid "Dock"
+msgstr "Прикріпити"
+
+msgid "Dock padding"
+msgstr "Заповнити щит"
+
+msgid "Dock the dash on a full-width panel."
+msgstr "Пришвартувати позначку на панелі повної ширини."
+
+msgid "Documents"
+msgstr "Документи"
+
+msgid "Dodge Only"
+msgstr "Лише змикання"
+
+msgid "Dot"
+msgstr "Крапка"
+
+msgid "Dots"
+msgstr "Точки"
+
+msgid "Downloads"
+msgstr "Отримання"
+
+msgid "Dynamic Icons"
+msgstr "Динамічні піктограми"
+
+msgid "Edge Distance"
+msgstr "Відстань до краю"
+
+msgid "Edit your exported style at /tmp/theme.json and copy them to {HOME}/.config/d2da/themes/."
+msgstr "Редагуйте ваш експортований стиль у /tmp/theme. json і скопіюйте його до {HOME} /. config/d2da/themes /."
+
+msgid "Empty Trash"
+msgstr "Очистити смітник"
+
+msgid "Enable label customization."
+msgstr "Увімкнути налаштування міток."
+
+msgid "Enable settings for experimental features. These features may likely still contain bugs."
+msgstr "Увімкнути параметри для експериментальних можливостей. Ці можливості, ймовірно, все ще містять вади."
+
+msgid "Enable topbar customization."
+msgstr "Увімкнути налаштування верхньої панелі."
+
+msgid "Enter Steam mode"
+msgstr "Ввести режим Steam"
+
+msgid "Enter emulation mode"
+msgstr "Ввести режим емулювання"
+
+msgid "Expand notifications"
+msgstr "Розгорнути сповіщення"
+
+msgid "Experimental Features"
+msgstr "Експериментальні можливості"
+
+msgid "Favorite Apps Only"
+msgstr "Тільки улюблені програми"
+
+msgid "Files in RAMDrive"
+msgstr "Файли у RAMDrive"
+
+msgid "Filter actions to current monitor."
+msgstr "Дії фільтра для поточного монітора."
+
+msgid "Focused Icon Background"
+msgstr "Тло піктограми фокусу"
+
+msgid "Force Quit"
+msgstr "Примусово закрити"
+
+msgid "Force Quit…"
+msgstr "Примусово закрити…"
+
+msgid "Force quit this application?"
+msgstr "Примусово завершити цю програму?"
+
+msgid "Force quit {name}?"
+msgstr "Примусово завершити {name}?"
+
+msgid "Foreground Color"
+msgstr "Колір переднього плану"
+
+msgid "Framerate"
+msgstr "Частота кадрів"
+
+msgid "General"
+msgstr "Загальне"
+
+msgid "Hide Labels"
+msgstr "Сховати мітки"
+
+msgid "Hide the dock only when it overlaps with windows or when at fullscreen mode."
+msgstr "Ховати док- зону лише у разі, якщо вона перекриває вікна або перебуває у повноекранному режимі."
+
+msgid "Hide the dock when it overlaps with windows or when at fullscreen mode."
+msgstr "Ховати док, якщо він перекриває вікна або перебуває у повноекранному режимі."
+
+msgid "High"
+msgstr "Високий"
+
+msgid "Hold"
+msgstr "Тримати"
+
+msgid "Hold 1 s"
+msgstr "Тримати 1 с"
+
+msgid "Hold any button to close"
+msgstr "Натисніть будь- яку кнопку, щоб закрити"
+
+msgid "Hold for 1s for mouse mode"
+msgstr "Тримайте на 1 секунду для режиму миші"
+
+msgid "Icon Effect"
+msgstr "Ефект піктограми"
+
+msgid "Icon Effect Color"
+msgstr "Колір ефекту піктограми"
+
+msgid "Icon Quality"
+msgstr "Якість піктограм"
+
+msgid "Icon Shadow"
+msgstr "Тінь піктограм"
+
+msgid "Icon Size"
+msgstr "Розмір піктограм"
+
+msgid "Icon Visiblity and Location"
+msgstr "Видимий і розташування піктограм"
+
+msgid "Icons"
+msgstr "Піктограми"
+
+msgid "Icons Spacing"
+msgstr "Інтервал між піктограмами"
+
+msgid "Indicator Color"
+msgstr "Колір індикатора"
+
+msgid "Infinity Launcher is starting…"
+msgstr "Запуск Infinity Launcher…"
+
+msgid "Items Angle"
+msgstr "Кут елементів"
+
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+msgid "Label"
+msgstr "Мітка"
+
+msgid "Lamp Animation"
+msgstr "Анімація лампи"
+
+msgid "Launch new instance"
+msgstr "Запустити новий екземпляр"
+
+msgid "Left"
+msgstr "Ліворуч"
+
+msgid "License"
+msgstr "Ліцензія"
+
+msgid "Linux kernel"
+msgstr "Ядро Linux"
+
+msgid "Low"
+msgstr "Низький"
+
+msgid "Magnification"
+msgstr "Збільшення"
+
+msgid "Maximize/Minimize Windows"
+msgstr "Максимізувати/ мінімізувати вікна"
+
+msgid "Maximum Recent Items"
+msgstr "Максимальна кількість останніх елементів"
+
+msgid "Medium"
+msgstr "Середній"
+
+msgid "Monitor Filter"
+msgstr "Фільтр монітора"
+
+msgid "Monochrome"
+msgstr "Чорно- білий"
+
+msgid "Mounted Devices"
+msgstr "Змонтовані пристрої"
+
+msgid "Mouse mode"
+msgstr "Режим миші"
+
+msgid "Mouse mode off"
+msgstr "Вимкнено режим миші"
+
+msgid "Move pointer down to force dash visiblity."
+msgstr "Пересунути вказівник вниз, щоб вимусити показувати позначку."
+
+msgid "Move your files to Saved Files on the desktop or remove them before powering off. Press Esc to cancel."
+msgstr "Пересунути файли до теки “Saved Files” на вашій стільниці або вилучити їх перед вимкненням комп’ютера. Натисніть клавішу Esc, щоб скасувати."
+
+msgid "Move your files to Saved Files on the desktop or remove them before restarting. Press Esc to cancel."
+msgstr "Пересунути файли до теки “Saved Files” на вашій стільниці або вилучити їх перед перезапуском. Натисніть клавішу Esc, щоб скасувати."
+
+msgid "Multi-Monitor Strategy"
+msgstr "Стратегія з декількома екранами"
+
+msgid "No filter"
+msgstr "Без фільтра"
+
+msgid "No recent items"
+msgstr "Немає останніх елементів"
+
+msgid "None"
+msgstr "Немає"
+
+msgid "Notice"
+msgstr "Повідомлення"
+
+msgid "Notification Badge Size"
+msgstr "Розмір значка сповіщення"
+
+msgid "Notification Badge Style"
+msgstr "Стиль значка сповіщення"
+
+msgid "Notifications"
+msgstr "Сповіщення"
+
+msgid "Open"
+msgstr "Відкрити"
+
+msgid "Open Downloads"
+msgstr "Відкрити завантаження"
+
+msgid "Open launcher"
+msgstr "Відкрити меню"
+
+msgid "Opening Animation"
+msgstr "Анімація відкриття"
+
+msgid "Original image"
+msgstr "Інсталяційний образ"
+
+msgid "Override icon look with custom drawing and animation."
+msgstr "Перезаписувати вигляд піктограми за допомогою нетипового малювання і анімації."
+
+msgid "Panel Mode"
+msgstr "Режим панелі"
+
+msgid "Partially show icons when the dash is not hovered or hidden."
+msgstr "Частково показувати піктограми, якщо курсор не знаходиться над смужкою або вона не схована."
+
+msgid "Paused"
+msgstr "Призупинено"
+
+msgid "Peek Icons"
+msgstr "Переглянути піктограми"
+
+msgid "Performance"
+msgstr "Швидкодіія"
+
+msgid "Position the Overview Apps icon at the front."
+msgstr "Розташувати піктограму програми Огляд на передньому плані."
+
+msgid "Power off stopped. "
+msgstr "Вимкнення зупинено. "
+
+msgid "Preferred Dock Location"
+msgstr "Найкраще розташування док- станції"
+
+msgid "Preferred Monitor"
+msgstr "Найкращий монітор"
+
+msgid "Press CTRL and click on icon to launch a new app instance."
+msgstr "Натисніть клавіші CTRL і клацніть піктограму, щоб запустити новий екземпляр програми."
+
+msgid "Press both to toggle keyboard"
+msgstr "Натисніть обидва, щоб перемикати клавіатуру"
+
+msgid "Pressure Sense"
+msgstr "Відчуття тиску"
+
+msgid "Pressure Sense-sitivity"
+msgstr "Відчуття тиску"
+
+msgid "Project page"
+msgstr "Сторінка проекту"
+
+msgid "Quadratic Ease Out"
+msgstr "Квадратичне зменшення"
+
+msgid "RAMDrive contains files. Save or remove them before powering off or restarting. Cancel to return to the desktop."
+msgstr "RAMDrive містить файли. Зберегти або вилучити їх перед вимиканням або перезапуском. Скасувати, щоб повернутися до стільниці."
+
+msgid "RAMDrive still contains files. Check them and try again."
+msgstr "RAMDrive все ще містить файли. Перевірте їх і спробуйте знову."
+
+msgid "Recent Files"
+msgstr "Нещодавні файли"
+
+msgid "Recent Items"
+msgstr "Недавні елементи"
+
+msgid "Remove & Power Off"
+msgstr "Видалити й вимкнути"
+
+msgid "Remove & Restart"
+msgstr "Видалити й перезапустити"
+
+msgid "Remove background on overview."
+msgstr "Вилучити тло з перегляду."
+
+msgid "Removing files…"
+msgstr "Вилучення файлів…"
+
+msgid "Report a Bug"
+msgstr "Звіт про помилку"
+
+msgid "Reset"
+msgstr "Скинути"
+
+msgid "Reset Settings"
+msgstr "Скинути параметри"
+
+msgid "Restart stopped. "
+msgstr "Перезапуск зупинено. "
+
+msgid "Right"
+msgstr "Праворуч"
+
+msgid "Rise"
+msgstr "Підняти"
+
+msgid "Rise Curve"
+msgstr "Крива підйому"
+
+msgid "Rise curve function."
+msgstr "Функція кривої підйому."
+
+msgid "Rotate labels"
+msgstr "Обернути мітки"
+
+msgid "Rotate labels with downloaded file icons."
+msgstr "Повертати мітки з піктограмами звантажених файлів."
+
+msgid "Run"
+msgstr "Запустити"
+
+msgid "Run self-test. Messages will be logged at the terminal running journalctl -f. WARNING: This takes a few minutes to finish."
+msgstr "Запустити самоперевірку. Повідомлення буде записано до журналу у терміналі за допомогою команди journalctl - f. ПОПЕРЕДЖЕННЯ: Завершення цієї операції займе декілька хвилин."
+
+msgid "Running Indicator Size"
+msgstr "Розмір індикатора виконання"
+
+msgid "Running Indicator Style"
+msgstr "Стиль індикатора виконання"
+
+msgid "Save files"
+msgstr "Зберегти файли"
+
+msgid "Saving files…"
+msgstr "Збереження файлів…"
+
+msgid "Scan incomplete"
+msgstr "Сканування незавершене"
+
+msgid "Scan pending"
+msgstr "Перевірка очікує"
+
+msgid "Scanning"
+msgstr "Перевірка"
+
+msgid "Scroll over dock icons. Press CTRL to affect only windows in current workspace."
+msgstr "Прокрутити по піктограмах док- станції. Натисніть CTRL, щоб впливати лише на вікна поточного робочого простору."
+
+msgid "Secured"
+msgstr "Безпечний"
+
+msgid "Security alert"
+msgstr "Попередження безпеки"
+
+msgid "Segmented"
+msgstr "Сегментований"
+
+msgid "Select a theme or Export current settings."
+msgstr "Виберіть тему або експортуйте поточні параметри."
+
+msgid "Select an application window first."
+msgstr "Спочатку оберіть вікно програми."
+
+msgid "Select border color."
+msgstr "Виберіть колір рамки."
+
+msgid "Select downloads folder to monitor.(optional)"
+msgstr "Виберіть теку звантаження для спостереження. (необов’язкове)"
+
+msgid "Select icon effect color."
+msgstr "Виберіть колір ефекту піктограми."
+
+msgid "Select indicator color."
+msgstr "Виберіть колір індикатора."
+
+msgid "Select separator color."
+msgstr "Виберіть колір роздільника."
+
+msgid "Sensitivity"
+msgstr "Чутливість"
+
+msgid "Separator Color"
+msgstr "Колір роздільника"
+
+msgid "Separator Thickness"
+msgstr "Товщина роздільника"
+
+msgid "Set animation framerate. High setting shows smooth animations at the expense of high cpu resource."
+msgstr "Встановити частоту кадрів анімації. Висока оцінка показує плавну анімацію за рахунок високої витрати ресурсів процесора."
+
+msgid "Set autohide animation speed."
+msgstr "Встановити швидкість анімації автоховати."
+
+msgid "Set blur resolution quality (affects startup time)."
+msgstr "Встановити якість роздільної здатності розмивання (вплине на час запуску)."
+
+msgid "Set border thickness."
+msgstr "Встановити товщину рамки."
+
+msgid "Set calendar style."
+msgstr "Встановити стиль календаря."
+
+msgid "Set clock style."
+msgstr "Встановити стиль годинника."
+
+msgid "Set dash background border radius."
+msgstr "Встановити радіус рамки тла стрілки."
+
+msgid "Set dash padding size."
+msgstr "Встановити розмір заповнення тире."
+
+msgid "Set dock background color."
+msgstr "Встановити колір тла док- станції."
+
+msgid "Set dock position on the screen."
+msgstr "Встановити позицію док- станції на екрані."
+
+msgid "Set dock positions on multi-monitor mode."
+msgstr "Встановити позицію док- станції у режимі декількох екранів."
+
+msgid "Set folder items pullout angle."
+msgstr "Встановити кут витягування елементів теки."
+
+msgid "Set icon background color for focused app."
+msgstr "Встановити колір тла піктограми для фокусованої програми."
+
+msgid "Set icon border radius."
+msgstr "Встановити радіус рамки піктограми."
+
+msgid "Set icon rendering effect."
+msgstr "Встановити ефект відтворення піктограм."
+
+msgid "Set icon resolution to improve rendering quality."
+msgstr "Встановити роздільну здатність піктограм для покращення якості відтворення."
+
+msgid "Set icons bounce frequency when clicked and animated."
+msgstr "Встановити частоту відбиття піктограм під час клацання і анімації."
+
+msgid "Set icons bounce height when clicked and animated."
+msgstr "Встановити висоту відбиття піктограм під час клацання і анімації."
+
+msgid "Set icons rise height when zoomed and animated."
+msgstr "Встановити підвищення висоти піктограм під час збільшення і анімації."
+
+msgid "Set icons spread radius when zoomed and animated."
+msgstr "Встановити радіус розширення піктограм під час масштабування та анімації."
+
+msgid "Set label border radius."
+msgstr "Встановити радіус рамки мітки."
+
+msgid "Set label panel background color."
+msgstr "Встановити колір тла панелі міток."
+
+msgid "Set label panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Встановити колір переднього плану панелі міток. Встановити непрозорість до нуля, щоб підлаштуватися під тло."
+
+msgid "Set maximum icon size when zoomed and animated."
+msgstr "Встановити максимальний розмір піктограми під час масштабування та анімації."
+
+msgid "Set maximum recent items to show."
+msgstr "Встановити максимальну кількість останніх елементів, які слід показувати."
+
+msgid "Set pressure sense sensitivity."
+msgstr "Встановити чутливість до тиску."
+
+msgid "Set running app indicator size."
+msgstr "Встановити розмір індикатора запущеної програми."
+
+msgid "Set scroll sensitivity."
+msgstr "Встановити чутливість прокрутки."
+
+msgid "Set separator thickness."
+msgstr "Встановити товщину роздільника."
+
+msgid "Set the notification badge size."
+msgstr "Встановити розмір значка сповіщення."
+
+msgid "Set topbar panel background color."
+msgstr "Встановити колір тла панелі верхньої панелі."
+
+msgid "Set topbar panel foreground color. Set opacity to zero to adapt to background."
+msgstr "Встановити колір тексту панелі верхньої панелі. Встановити непрозорість до нуля, щоб підлаштуватися під тло."
+
+msgid "Show All Windows"
+msgstr "Показати всі вікна"
+
+msgid "Show Desktop"
+msgstr "Показати стільницю"
+
+msgid "Show an analog clock widget. Requires Clocks app (gnome-clocks) pinned to the dash."
+msgstr "Показати віджет аналогового годинника. Потрібна програма Годинники (gnome-clocks), прикріплена до панелі інструментів."
+
+msgid "Show an calendar widget. Requires Calendar app (gnome-calendar) pinned to the dash."
+msgstr "Показати віджет календаря. Потрібна програма Календар (gnome-calendar), прикріплена до панелі інструментів."
+
+msgid "Show dock on selected monitor."
+msgstr "Показувати док на вибраному екрані."
+
+msgid "Show downloads folder to access recent download."
+msgstr "Показати теку звантажень для доступу до останніх звантажень."
+
+msgid "Show mounted device icons to quickly open or unmount volumes."
+msgstr "Показувати піктограми змонтованих пристроїв для швидкого відкриття або демонтування томів."
+
+msgid "Show on all monitors"
+msgstr "Показувати на всіх екранах"
+
+msgid "Show only icons of favorite apps. Hide icons of other running apps."
+msgstr "Показувати тільки піктограми улюблених програм. Сховати піктограми інших запущених програм."
+
+msgid "Show only one dock"
+msgstr "Показувати лише одну док"
+
+msgid "Show or hide certain icons."
+msgstr "Показувати або ховати певні піктограми."
+
+msgid "Show recently accessed files."
+msgstr "Показувати файли, до яких недавно було здійснено доступ."
+
+msgid "Show the Overview Apps icon."
+msgstr "Показувати піктограму Перегляд програм."
+
+msgid "Show visual indicators when animations are running."
+msgstr "Показувати візуальні індикатори, коли виконуються анімації."
+
+msgid "Shrink Icons"
+msgstr "Зменшити піктограми"
+
+msgid "Shrink the dash icons size."
+msgstr "Зменшити розмір піктограм стрілки."
+
+msgid "Solid"
+msgstr "Суцільна"
+
+msgid "Special thanks to:"
+msgstr "Особлива подяка:"
+
+msgid "Spread"
+msgstr "Розклад"
+
+msgid "Square"
+msgstr "Квадрат"
+
+msgid "Squares"
+msgstr "Квадрат"
+
+msgid "Stable"
+msgstr "Стабільна"
+
+msgid "Style"
+msgstr "Стиль"
+
+msgid "System Settings"
+msgstr "Параметри системи"
+
+msgid "System base"
+msgstr "Системний базис"
+
+msgid "Test"
+msgstr "Перевірка"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "This application is not installed."
+msgstr "Цю програму не встановлено."
+
+msgid "Threat found"
+msgstr "Знайдено загрозу"
+
+msgid "Threats were detected during lock-screen scan. Open InfinityConfig → Security to review."
+msgstr "Під час сканування блокувального екрану було виявлено загрозу. Відкрити InfinityConfig → Безпека для перегляду."
+
+msgid "Tint"
+msgstr "Відтінок"
+
+msgid "Today"
+msgstr "Сьогодні"
+
+msgid "Top"
+msgstr "Вгорі"
+
+msgid "Topbar"
+msgstr "Верхня панель"
+
+msgid "Transparent Background on Overview"
+msgstr "Прозоре тло на обзорі"
+
+msgid "Trash"
+msgstr "Смітник"
+
+msgid "Triangle"
+msgstr "Трикутник"
+
+msgid "Triangles"
+msgstr "Трикутники"
+
+msgid "Tweak"
+msgstr "Виправлення"
+
+msgid "Tweak animation settings for performance or quality."
+msgstr "Зміна параметрів анімації для підвищення швидкодії або якості."
+
+msgid "Tweak autohide settings."
+msgstr "Влаштування параметрів автоховати."
+
+msgid "Tweak icon behavior when clicked or scrolled over."
+msgstr "Влаштувати поведінку піктограми під час клацання або прокрутки."
+
+msgid "Unavailable"
+msgstr "Недоступне"
+
+msgid "Unmount"
+msgstr "Відмонтувати"
+
+msgid "Unsaved changes in this application will be lost."
+msgstr "Незбережені зміни у цій програмі буде втрачено."
+
+msgid "Visual Indicators"
+msgstr "Візуальні індикатори"
+
+msgid "WARNING: This will revert all user settings to default values."
+msgstr "ПОПЕРЕДЖЕННЯ: Цей пункт поверне всі параметри користувача до типових значень."
+
+msgid "Waiting for power"
+msgstr "Очікування живлення"
+
+msgid "Website"
+msgstr "Сайт"
+
+msgid "Whenever applicable"
+msgstr "Якщо це можливо"
+
+msgid "x1"
+msgstr "x1"
+
+msgid "x2"
+msgstr "x2"
+
+msgid "x3"
+msgstr "x3"
+
+msgid "x4"
+msgstr "x4"

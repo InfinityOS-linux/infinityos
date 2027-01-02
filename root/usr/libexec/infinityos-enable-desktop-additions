@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Enable bundled desktop additions once without resetting existing preferences."""
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -42,6 +43,39 @@ def configure_preview(user_data, *, use_gl, service):
 
 def app_folder(Gio, folder_id):
     return Gio.Settings.new_with_path(f'{APP_FOLDERS_SCHEMA}.folder', f'{APP_FOLDER_PATH}{folder_id}/')
+
+def restore_grid_folders(Gio, shell, saved=()):
+    """Relink custom folders still present in the user's saved grid layout."""
+    # GNOME resets a deleted folder's keys. Never scan abandoned dconf
+    # directories, which can include older copies of the same folder.
+    layout = shell.get_value('app-picker-layout').unpack()
+    ids = dict.fromkeys(key for page in [*layout, saved] for key in page
+                        if re.fullmatch(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', key))
+    if not ids:
+        return False
+    folders = Gio.Settings.new(APP_FOLDERS_SCHEMA)
+    current = folders.get_strv('folder-children')
+    missing = [key for key in ids if key not in current]
+    if not missing:
+        return False
+
+    def members(folder):
+        return set(folder.get_strv('apps')) - set(folder.get_strv('excluded-apps'))
+
+    placed = set()
+    for key in current:
+        placed.update(members(app_folder(Gio, key)))
+    recovered = []
+    for key in missing:
+        folder = app_folder(Gio, key)
+        apps = members(folder)
+        if folder.get_string('name') and apps and apps.isdisjoint(placed):
+            recovered.append(key)
+            placed.update(apps)
+    # A simultaneous edit wins. Leave all folder contents and positions intact.
+    if not recovered or folders.get_strv('folder-children') != current:
+        return False
+    return folders.set_strv('folder-children', current + recovered)
 
 def migrate_folder_apps(Gio, target, candidates):
     """Extend custom app lists once. Unmodified folders inherit the new defaults."""
@@ -155,6 +189,13 @@ def main():
     lact_marker = state / 'lact-folder-v1'
     flatseal_marker = state / 'flatseal-folder-v1'
     shell = Gio.Settings.new('org.gnome.shell')
+    snapshot = state / 'grid-folders-before-update'
+    try:
+        saved = snapshot.read_text(encoding='utf-8').splitlines() if snapshot.is_file() else []
+    except (OSError, UnicodeError) as error:
+        print(f'Could not read app grid folder IDs: {error}', file=sys.stderr)
+        saved = []
+    restored = restore_grid_folders(Gio, shell, saved)
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
     user_data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
@@ -257,8 +298,13 @@ def main():
         (flatseal_marker, migrate_flatseal),
         (recent_windows_marker, migrate_recent_windows),
     ) if migrated]
-    if completed_markers or updated != enabled:
+    if restored or completed_markers or updated != enabled:
         Gio.Settings.sync()
+    if saved:
+        try:
+            snapshot.unlink(missing_ok=True)
+        except OSError as error:
+            print(f'Could not retire app grid snapshot: {error}', file=sys.stderr)
     if completed_markers:
         state.mkdir(parents=True, exist_ok=True)
         for path in completed_markers:

@@ -53,7 +53,7 @@ function setup(apps = {}) {
     let now = 10000000;
     const sessionMode = {currentMode:'user', connectObject(){}, disconnectObject(){}};
     const global = {display:{connectObject(){},disconnectObject(){},get_current_monitor:()=>2},get_window_actors:()=> windows};
-    const GLib = {getenv:()=>null, FileTest:{IS_EXECUTABLE:1}, file_test:()=>true,
+    const GLib = {dgettext: (_, text) => text, getenv:()=>null, FileTest:{IS_EXECUTABLE:1}, file_test:()=>true,
         get_monotonic_time:()=>now, timeout_add_seconds:()=>1, Source:{remove:id=>timers.delete(id)},
         timeout_add(_, ms, callback){
             timers.set(2, () => {

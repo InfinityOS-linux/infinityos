@@ -91,6 +91,8 @@ export let Dock = GObject.registerClass(
       });
 
       this.extension = params.extension;
+      // Shell can destroy the stage before the extension stops its timers.
+      this.connect('destroy', () => { this._undocking = true; });
 
       this._alignment = DockAlignment.CENTER;
       this._monitorIndex = Main.layoutManager.primaryIndex;
@@ -1249,6 +1251,9 @@ export let Dock = GObject.registerClass(
 
     animate(dt = 15) {
       if (this._undocking || !this.get_stage()) return;
+      // Setup hides the entire actor. Its child positions are unreliable
+      // until _checkHide() shows the dock and requests a fresh frame.
+      if (this.autohider?._setupHidden && !this.visible) return;
       if (this._preview) {
         let p = null;
 
@@ -1316,6 +1321,12 @@ export let Dock = GObject.registerClass(
         items.some((item, i) => item !== this._boxChildren[i]);
       const lostFavorites = !items.some(item => item.child?.app && !item.animatingOut) &&
         Fav.getAppFavorites().getFavorites().some(app => !excludeFromDock(app, true));
+      // A stale allocation can leave every texture visible but stacked at
+      // the same point. Only compare along the dock, so sliding is harmless.
+      const positions = (this.animator._renderers ?? []).filter(r => r.visible)
+        .map(r => this.isVertical() ? r.y : r.x);
+      const stacked = positions.length > 1 &&
+        positions.every(position => Math.abs(position - positions[0]) < 1);
       const missing = lostFavorites || items.some(item => {
         if (!item.child?.app || item.animatingOut || item._filteredFromDock ||
             (this.extension.favorites_only && !this._favorite_ids?.includes(item.child.app.get_id())))
@@ -1325,7 +1336,7 @@ export let Dock = GObject.registerClass(
           paint.get_parent?.() === null || paint.get_first_child?.() === null ||
           (!paint.gicon && !paint.icon_name) || (!paint.opacity && !item._image?.visible);
       });
-      if (!stale && !missing && !this._failedFrame && this.opacity && this.renderArea.opacity) {
+      if (!stale && !missing && !stacked && !this._failedFrame && this.opacity && this.renderArea.opacity) {
         this._repairAttempts = 0;
         return;
       }

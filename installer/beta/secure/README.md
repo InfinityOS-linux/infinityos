@@ -10,7 +10,7 @@ On an x64 InfinityOS or Fedora host, keep the ISO, checksum file and `run-secure
 bash run-secure-vm install
 ```
 
-The launcher checks the ISO against its checksum file, copies the stock pre-enrolled OVMF variables into a new guest directory and starts the VM. Wait for the default selection to start InfinityOS. Complete the wizard, shut down, then boot the installed disk without the ISO.
+The launcher checks the ISO against its checksum file, copies the stock pre-enrolled OVMF variables into a new guest directory and starts the VM. Wait for the default selection to start InfinityOS. Complete the wizard and select **Restart** to boot the installed disk. To start the VM again later, run the following command.
 
 ```bash
 bash run-secure-vm boot

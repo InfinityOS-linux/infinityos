@@ -1,5 +1,8 @@
 """AI settings translations follow the desktop locale."""
-import locale
+from pathlib import Path
+from launcher_i18n import messages
+
+CATALOGS = Path(__file__).with_name("config-locales")
 
 POLISH = {
     'New': 'Nowy',
@@ -197,4 +200,4 @@ POLISH = {
 
 
 def tr(message):
-    return POLISH.get(message, message) if (locale.getlocale()[0] or '').split('_')[0] == 'pl' else message
+    return messages(CATALOGS, POLISH).get(message, message)

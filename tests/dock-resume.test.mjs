@@ -123,7 +123,7 @@ test('suspending or removing events cancels a queued reconfiguration', () => {
   assert.equal(pending.size, 0);
 });
 
-test('wake clears stale fullscreen visibility but respects fullscreen and InfinityApps', () => {
+test('wake clears stale fullscreen visibility but respects fullscreen and Welcome', () => {
   const {ext, monitor, login, flush} = fixture();
   const dock = ext.dock;
   dock.visible = false;

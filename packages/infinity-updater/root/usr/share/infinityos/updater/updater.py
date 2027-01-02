@@ -18,6 +18,20 @@ from github_update import install_github_update
 import managed_tools
 
 
+def save_grid_folders(Gio, GLib):
+    """Keep the signed-in user's active folder IDs across an offline update."""
+    try:
+        schema = Gio.SettingsSchemaSource.get_default().lookup('org.gnome.desktop.app-folders', True)
+        if not schema:
+            return
+        folders = Gio.Settings.new_full(schema, None, None).get_strv('folder-children')
+        path = Path(GLib.get_user_state_dir()) / 'infinityos' / 'grid-folders-before-update'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        GLib.file_set_contents(str(path), '\n'.join(folders).encode())
+    except (OSError, GLib.Error) as error:
+        print(f'Could not save app grid folder IDs: {error}', file=sys.stderr)
+
+
 def pending_rpm_names(before, after):
     requested = {item['name'] for item in before if item['kind'] == 'RPM'}
     return sorted(requested & {item['name'] for item in after if item['kind'] == 'RPM' and not item.get('deferred')})
@@ -729,6 +743,7 @@ def main():
                 try:
                     args = ['pkexec', '/usr/libexec/infinityos-upgrade-system',
                             '--beta-on' if enable else '--beta-off']
+                    save_grid_folders(Gio, GLib)
                     result = apply_command(tr('Beta Updates'), args, self.report_progress)
                     if result.returncode:
                         raise RuntimeError(result.stderr.strip() or result.stdout.strip()
@@ -1084,6 +1099,7 @@ def main():
                 completed = 0
                 if any(label == 'System packages' for label, _ in commands):
                     # Run as the signed-in user before the offline transaction.
+                    save_grid_folders(Gio, GLib)
                     try:
                         from config_ai_cleanup import try_cleanup
                     except ImportError:
@@ -1185,6 +1201,7 @@ def main():
                         notice = blocker if state.get('release') == release else tr('The available release has changed. Check the update list again.')
                         GLib.idle_add(self.finish_refresh, state, notice)
                         return
+                    save_grid_folders(Gio, GLib)
                     installed = run_update_command(f'Infinity OS {version}',
                                                    ['pkexec', '/usr/libexec/infinityos-upgrade-release',
                                                     version, str(fedora)], self.report_progress)

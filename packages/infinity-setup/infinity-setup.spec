@@ -5,8 +5,9 @@ Summary:        InfinityOS Welcome and InfinityApps application chooser
 License:        GPL-3.0-or-later
 URL:            https://github.com/InfinityOS-linux/infinityos
 Source0:        infinity-setup-%{version}.tar.gz
+Provides:       infinityos-message-catalogs = 1
 BuildArch:      noarch
-Provides:       infinityos-launcher-surface = 1
+Provides:       infinityos-launcher-surface = 2
 Provides:       infinityos-loq-sleep-menu
 Provides:       infinity-launcher = %{version}-%{release}
 Provides:       infinityos-flatpak-ref-update
@@ -100,6 +101,7 @@ if [ -f /etc/infinityos/refind-installed ] && mountpoint -q /boot/efi; then
 fi
 
 %files
+/usr/share/infinityos/setup-locales/
 /usr/lib/modules-load.d/infinityos-ntsync.conf
 %dir /etc/gamescope
 %dir /etc/gamescope/scripts
@@ -116,6 +118,7 @@ fi
 /usr/bin/__pycache__/infinity-local-ai*.pyc
 /usr/share/infinityos/launcher.py
 /usr/share/infinityos/launcher_surface.py
+/usr/share/infinityos/launcher_window.py
 /usr/share/infinityos/crystal-apps.svg
 /usr/share/infinityos/launcher_i18n.py
 /usr/share/infinityos/launcher_backend.py

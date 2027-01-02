@@ -11,7 +11,7 @@ if [[ $arch == x86_64 ]]; then
         packages/build-rpm.sh "$name"
     done
     docker run --rm -e GITHUB_RUN_NUMBER -v "$PWD:/work" -w /work fedora:45 bash -ec '
-        dnf -qy install rpm-build python3 python3-gobject librsvg2 bsdtar
+        dnf -qy install rpm-build python3 python3-gobject librsvg2 bsdtar gettext
         packages/beta/build-noarch.sh
     '
     packages/build-gamescope-rpm.sh

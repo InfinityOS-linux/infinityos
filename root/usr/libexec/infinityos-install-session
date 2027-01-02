@@ -60,7 +60,7 @@ def allowed(command):
         catalog_flatpaks = {
             'com.valvesoftware.Steam', 'com.discordapp.Discord',
             'org.mozilla.Thunderbird', 'org.mozilla.thunderbird_esr',
-            'com.google.Chrome', 'org.chromium.Chromium', 'app.zen_browser.zen',
+            'com.google.Chrome', 'app.zen_browser.zen',
             'com.opera.Opera', 'com.opera.opera-gx', 'com.brave.Browser',
             'org.videolan.VLC', 'com.spotify.Client', 'org.qbittorrent.qBittorrent',
             'com.transmissionbt.Transmission', 'org.jdownloader.JDownloader',
@@ -118,7 +118,9 @@ def main():
             command = json.loads(request)
             if not allowed(command):
                 raise ValueError('Installation command is not allowed.')
-            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            # Only this loop may read the privileged session's request pipe.
+            with subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True, encoding='utf-8', errors='replace', bufsize=1) as process:
                 for line in process.stdout:
                     print(json.dumps({'output': line.rstrip('\n')[:4096]}), flush=True)

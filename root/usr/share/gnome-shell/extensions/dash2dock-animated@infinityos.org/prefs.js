@@ -160,7 +160,7 @@ export default class Preferences extends ExtensionPreferences {
 
   fillPreferencesWindow(window) {
     // console.log(`>>${window.get_content()}`);
-    let builder = new Gtk.Builder();
+    let builder = new Gtk.Builder({translation_domain: 'infinityos-shell'});
     this._builder = builder;
 
     let UIFolderPath = `${this.path}/ui`;

@@ -73,6 +73,46 @@ class SetupPageTests(unittest.TestCase):
             app._installer_opened(Gtk.Button(), Gtk.Label(), '')
             self.assertFalse(app.save_button.get_sensitive())
 
+    def test_failed_xbox_apply_survives_refresh_and_can_be_retried(self):
+        if not Gtk.init_check():
+            self.skipTest('GTK needs a display')
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-setup/root/usr/share/infinityos'))
+        import launcher
+        from launcher_backend import CONTROLLER_MOK
+        app = launcher.InfinityApps()
+        app.window = Gtk.Window()
+        self.addCleanup(app.window.destroy)
+        app.overlay, app.card, app.stack = Gtk.Overlay(), Gtk.Box(), Gtk.Stack()
+        app.window.set_child(app.overlay)
+        app.overlay.set_child(app.card)
+        app._build_toolbar()
+        app.catalog_status = {}
+        with patch.object(app, '_animate'), patch.object(app, '_refresh_ai'), \
+                patch.object(launcher, 'tv_enabled', return_value=False):
+            app._build_catalog()
+        xbox = next(a for a in app.switches if a.source == 'xone')
+        app.switches[xbox].set_active(True)
+        with patch.object(launcher.shared, 'notify_changed'), \
+                patch.object(launcher, 'install', side_effect=[RuntimeError(CONTROLLER_MOK), None]) as install, \
+                patch.object(launcher.GLib, 'idle_add', side_effect=lambda fn, *args: fn(*args)), \
+                patch.object(launcher.threading, 'Thread') as worker:
+            worker.side_effect = lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))
+            app.save_button.emit('clicked')
+            app.active_modal.response(Gtk.ResponseType.ACCEPT)
+            self.assertFalse(app.busy)
+            self.assertIn('Enroll MOK', app.last_errors[0])
+            app.error_dialog.response(Gtk.ResponseType.CLOSE)
+            app._shared_state_changed({}, {}, {})
+            self.assertTrue(app.card.get_sensitive())
+            self.assertTrue(app.save_button.get_sensitive())
+            self.assertEqual(app.save_button.get_label(), launcher.tr('Retry pending changes'))
+            app.save_button.emit('clicked')
+            app.active_modal.response(Gtk.ResponseType.ACCEPT)
+            self.assertEqual(install.call_count, 2)
+            self.assertFalse(app.busy)
+            self.assertTrue(app.initial_active[xbox])
+            self.assertFalse(app.save_button.get_sensitive())
+
     def test_review_groups_changes_and_shows_the_migration_note(self):
         if not Gtk.init_check():
             self.skipTest('GTK needs a display')
@@ -171,16 +211,11 @@ class SetupPageTests(unittest.TestCase):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/infinity-setup/root/usr/share/infinityos'))
         import launcher
         app = launcher.InfinityApps()
-        app.window = Gtk.Window()
+        from launcher_window import ChromaWindow
+        app.window = ChromaWindow(width=1020, compact_width=950)
         self.addCleanup(app.window.destroy)
-        app.window.add_css_class('shell-backdrop')
-        app.overlay = Gtk.Overlay()
+        app.overlay, app.card = app.window.overlay, app.window.card
         app.stack = Gtk.Stack()
-        app.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        app.shade = Gtk.Box()
-        app.overlay.set_child(app.shade)
-        app.overlay.add_overlay(app.card)
-        app.window.set_child(app.overlay)
         app._build_toolbar()
         self.assertEqual(app.surface.toolbar.get_last_child().get_icon_name(),
                          'window-close-symbolic')
@@ -340,7 +375,7 @@ class SetupPageTests(unittest.TestCase):
         self.assertEqual(action_box.get_halign(), Gtk.Align.FILL)
         self.assertIs(app.error_dialog.scrim.get_parent(), app.overlay)
         self.assertFalse(app.card.get_sensitive())
-        self.assertTrue(app.window.has_css_class('shell-backdrop'))
+        self.assertFalse(app.window.has_css_class('shell-backdrop'))
 
         scrollers = []
         pending = [app.error_dialog.get_content_area()]
@@ -358,7 +393,7 @@ class SetupPageTests(unittest.TestCase):
         app.error_dialog.response(Gtk.ResponseType.CLOSE)
         self.assertIsNone(app.error_dialog)
         self.assertTrue(app.card.get_sensitive())
-        self.assertTrue(app.window.has_css_class('shell-backdrop'))
+        self.assertFalse(app.window.has_css_class('shell-backdrop'))
         self.assertFalse(app.save_button.get_sensitive())
         self.assertTrue(app.search.get_sensitive())
         self.assertGreaterEqual(app.stack.get_height() or app.stack.get_size_request()[1], 280)

@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 import slides
 from pad import Gamepad
 from music import Music
-from locale_data import LANGUAGES, KEYS, zones
+from locale_data import LANGUAGES, KEYS, catalog, initial_language, zones
 
 
 try:
@@ -127,7 +127,8 @@ class Wizard(Gtk.ApplicationWindow):
         Gtk.StyleContext.add_provider_for_display(self.get_display(), css, 801)
         self.fullscreen()
         self.version = platform.freedesktop_os_release().get('INFINITYOS_VERSION_ID','')
-        self.lang, self.key, self.zone = 'English (US)', 'us', 'America/New_York'
+        self.lang = initial_language(GLib.get_language_names())
+        self.key, self.zone = LANGUAGES[self.lang][1:3]
         self.extra = True
         self.suggestion = ''
         self.editing = False
@@ -193,8 +194,10 @@ class Wizard(Gtk.ApplicationWindow):
         if GLib.MainContext.default().find_source_by_id(self.poll_timer):
             GLib.source_remove(self.poll_timer)
 
-    def tr(self, en, pl):
-        return pl if self.lang == 'Polski' else en
+    def tr(self, en, pl=None):
+        if self.lang == 'Polski' and pl is not None:
+            return pl
+        return catalog(self.lang).get(en, en)
 
     def update_music(self):
         off = self.music.muted or self.music.failed
@@ -291,6 +294,7 @@ class Wizard(Gtk.ApplicationWindow):
             self.profile.clear()
         t = self.tr
         self.pad.reset(old != step)
+        self.set_title(t('InfinityOS Installer', 'Instalator InfinityOS'))
         self.header()
         if Horizon:
             self.horizon.set_opacity(1 if step == 1 else .8)
@@ -402,8 +406,8 @@ class Wizard(Gtk.ApplicationWindow):
                         ctl = button(title, lambda key=drive['key']: self.choose_drive(key), 'mode')
                         panel.append(self.pad.add(ctl))
                     drives = 'SATA, NVMe, VirtIO' if platform.machine() == 'aarch64' else 'SATA, NVMe'
-                    panel.append(label(t(f'Only eligible internal drives are shown ({drives}).',
-                                         f'Wyświetlamy tylko obsługiwane dyski wewnętrzne ({drives}).'), 'hint'))
+                    panel.append(label(t('Only eligible internal drives are shown ({drives}).',
+                                         'Wyświetlamy tylko obsługiwane dyski wewnętrzne ({drives}).').format(drives=drives), 'hint'))
                 elif self.status['phase'] == 'ready':
                     if not self.editor or self.editor.token != self.disk_token:
                         self.editor = DiskEditor(self.disk_token, self.status['disk'])
@@ -428,8 +432,8 @@ class Wizard(Gtk.ApplicationWindow):
                 self.profile.review(self, panel)
                 if self.reviewed['mode'] == 'erase':
                     device = self.editor.device
-                    self.erase_check = Gtk.CheckButton(label=t(f'Erase everything on {device}',
-                                                               f'Usuń wszystko z dysku {device}'))
+                    self.erase_check = Gtk.CheckButton(label=t('Erase everything on {device}',
+                                                               'Usuń wszystko z dysku {device}').format(device=device))
                     self.erase_check.connect('toggled', lambda _: self.refresh())
                     panel.append(self.erase_check)
             else:
@@ -437,11 +441,12 @@ class Wizard(Gtk.ApplicationWindow):
                 panel.append(label(t('InfinityOS is ready','InfinityOS jest gotowy') if success else
                                    t('Installation stopped','Instalacja zatrzymana'), 'title'))
                 if success:
-                    panel.append(label(t('Shut down, remove the installation media and start InfinityOS.',
-                                         'Wyłącz komputer, usuń nośnik instalacyjny i uruchom InfinityOS.')))
-                    panel.append(button(t('Shut down','Wyłącz'),lambda: subprocess.Popen(['systemctl','poweroff']), 'primary'))
+                    panel.append(label(t('Remove the installation media when the startup logo appears again.',
+                                         'Gdy ponownie pojawi się logo startowe, wyjmij nośnik instalacyjny.')))
+                    panel.append(button(t('Restart', 'Uruchom ponownie'),
+                                        lambda: subprocess.Popen(['systemctl', 'reboot']), 'primary'))
                 else:
-                    panel.append(label(self.status.get('message',''), 'warning'))
+                    panel.append(label(t(self.status.get('message','')), 'warning'))
                     panel.append(label('/run/infinityos-chroma/install.log','muted'))
                     panel.append(button(t('Return to desktop','Wróć do pulpitu'),self.close))
             if step <= 5:
@@ -493,7 +498,7 @@ class Wizard(Gtk.ApplicationWindow):
         column.append(self.stories)
         self.pages = []
         for i, translations in enumerate(slides.STORIES):
-            title, lead, copy = t(*translations)
+            title, lead, copy = (t(en, pl) for en, pl in zip(*translations))
             page = box(gap=12)
             page.set_valign(Gtk.Align.CENTER)
             heading = box(False, 14)
@@ -620,14 +625,14 @@ class Wizard(Gtk.ApplicationWindow):
         settings = box(gap=10)
         panel.append(settings)
 
-        def field(icon, name, value, options, fn):
+        def field(icon, name, value, options, fn, *, display=str):
             row = box(False, 10)
             row.append(Gtk.Image(icon_name=icon))
             caption = label(name, 'muted')
             caption.set_hexpand(True)
             row.append(caption)
             if self.editing:
-                control = dropdown(options, value, fn)
+                control = dropdown(options, value, fn, display=display)
                 control.update_property([Gtk.AccessibleProperty.LABEL], [name])
                 row.append(self.pad.add(control))
             else:
@@ -636,7 +641,7 @@ class Wizard(Gtk.ApplicationWindow):
 
         field('input-keyboard-symbolic', t('Keyboard','Klawiatura'), KEYS[self.key], KEYS.values(), self.keyboard)
         field('preferences-system-time-symbolic', t('Time zone','Strefa czasowa'), self.zone,
-              sorted(zones()),lambda z:self.manual(zone=z))
+              sorted(zones()), lambda z:self.manual(zone=z), display=lambda z:z.replace('_', ' '))
         if not self.lang.startswith('English'):
             extra = Gtk.CheckButton(label=t('Also keep English (US)', 'Zachowaj też angielski (USA)'), active=self.extra)
             extra.connect('toggled',lambda w:setattr(self,'extra',w.get_active()))
@@ -702,7 +707,7 @@ class Wizard(Gtk.ApplicationWindow):
                 return
             self.next.set_sensitive(phase == 'ready' and self.editor.valid())
             if phase not in ('ready','select'):
-                info = self.status.get('message', phase)
+                info = self.tr(self.status.get('message', phase))
                 if 'progress' in self.status:
                     info = self.tr('Checking installation files','Sprawdzanie plików') + f" · {self.status['progress']:.0%}"
                 self.info.set_text(info)
