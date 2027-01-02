@@ -153,6 +153,7 @@ def main():
     chromium_marker = state / 'chromium-folder-v1'
     utilities_marker = state / 'utilities-launchers-v1'
     lact_marker = state / 'lact-folder-v1'
+    flatseal_marker = state / 'flatseal-folder-v1'
     shell = Gio.Settings.new('org.gnome.shell')
     enabled = list(shell.get_strv('enabled-extensions'))
     updated = [uuid for uuid in enabled if uuid != RETIRED_MEDIA]
@@ -237,9 +238,12 @@ def main():
 
     migrate_utility_apps = not utilities_marker.exists()
     migrate_lact = not lact_marker.exists()
+    migrate_flatseal = not flatseal_marker.exists()
     utility_apps = list(UTILITIES_APPS) if migrate_utility_apps else []
     if migrate_lact:
         utility_apps.append('io.github.ilya_zlobintsev.LACT.desktop')
+    if migrate_flatseal:
+        utility_apps.append('com.github.tchx84.Flatseal.desktop')
     if utility_apps and not migrate_folder_apps(Gio, 'Utilities', utility_apps):
         return 1
 
@@ -250,6 +254,7 @@ def main():
         (marker, first_run), (media_marker, migrate_media), (phone_panel_marker, migrate_phone_panel),
         (security_marker, migrate_security), (welcome_marker, migrate_welcome),
         (utilities_marker, migrate_utility_apps), (lact_marker, migrate_lact),
+        (flatseal_marker, migrate_flatseal),
         (recent_windows_marker, migrate_recent_windows),
     ) if migrated]
     if completed_markers or updated != enabled:

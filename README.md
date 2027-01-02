@@ -43,10 +43,12 @@ Choose **Android**, **Windows**, or both in **InfinityOS Welcome**, then start t
 | Base | Fedora 45 packages, DNF, Fedora Updates, RPM Fusion Free and Nonfree |
 | Desktop | GNOME 51 with Orchis Purple Dark Compact by default and an optional Light mode, InfinityIcons in graphite and soft violet, a Bibata-based cursor theme with Infinity OS hand cursors, Infinity OS artwork, IBM Plex Sans, and a dark lock screen |
 | Storage | Writable Btrfs root, rEFInd, and offline Snapper recovery points covering the system and `/var` |
-| Applications | Firefox, GNOME Software, Flatpak with Flathub, mpv, Proview, InfinityApps, InfinityConfig, InfinityUpdater, and InfinityTerminal |
+| Applications | Firefox, GNOME Software, Flatpak with Flathub, Flatseal, mpv, Proview, InfinityApps, InfinityConfig, InfinityUpdater, and InfinityTerminal |
 | Development | Zsh with Oh My Zsh and a compact purple Powerlevel10k prompt, Iosevka Term in InfinityTerminal |
 | Gaming | [Infinity GameHub](#infinity-gamehub) (**Ctrl+Shift+G**), GameMode, MangoHud, Gamescope and gamepad support. Steam and Lutris are available through InfinityApps. |
 | Hardware | Fedora Intel and AMD graphics support. NVIDIA setup selects the matching RPM Fusion driver and `nvidia-smi` from the GPU's PCI ID. |
+
+Right-click a Flatpak in the application grid or inside a folder and choose **Set permissions** to open its page in Flatseal. You can also find Flatseal under **Utilities**. Opening the page leaves permissions unchanged.
 
 ## Screenshots and screen recording
 

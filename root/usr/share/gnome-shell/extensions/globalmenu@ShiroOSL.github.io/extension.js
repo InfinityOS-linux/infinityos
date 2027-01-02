@@ -6,6 +6,7 @@ import {QuickSettingsTrimmer, QUICK_SETTINGS_KEYS} from './quickSettings.js';
 import {SystemMenuButton} from './systemMenu.js';
 import {setDebug} from './utils.js';
 import {needsRightSide} from './panelLayout.mjs';
+import {FlatpakPermissions} from './flatpakPermissions.js';
 
 // systemInfoPanel.js is a GTK4 script that systemMenu.js starts as its own
 // `gjs -m` process. Never import it here.
@@ -36,9 +37,12 @@ export default class GlobalMenuExtension extends Extension {
         this._syncMenus();
         this._syncCenterPosition();
         this._trimmer.sync();
+        this._permissions = new FlatpakPermissions();
     }
 
     disable() {
+        this._permissions?.destroy();
+        this._permissions = null;
         global.display.disconnectObject(this);
         this._settings.disconnectObject(this);
         Main.panel._leftBox.disconnectObject(this);

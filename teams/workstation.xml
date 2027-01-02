@@ -70,6 +70,7 @@
 		<ignore name="yelp"/>
 		<ignore name="mediawriter"/>
 		<package name="flatpak"/>
+		<package name="flatseal"/>
 		<package name="fuse"/>
 		<package name="fuse-libs"/>
 		<package name="python3-gobject"/>

@@ -78,6 +78,9 @@ warp = root / f'var/lib/flatpak/app/app.drey.Warp/{warp_arch}/stable/active'
 assert warp.is_dir(), 'Warp Flatpak is missing from the image'
 assert (warp / 'files/share/applications/app.drey.Warp.desktop').is_file()
 print('Verified preinstalled Warp application')
+assert (root / 'usr/share/applications/com.github.tchx84.Flatseal.desktop').is_file()
+assert (root / 'usr/share/dbus-1/services/com.github.tchx84.Flatseal.service').is_file()
+assert (root / 'usr/bin/com.github.tchx84.Flatseal').stat().st_mode & 0o111
 # The live welcome and early boot use different Horizon sequences.
 from struct import unpack
 for frame in range(90):

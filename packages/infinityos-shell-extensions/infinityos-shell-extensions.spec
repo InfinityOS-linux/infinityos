@@ -20,6 +20,8 @@ Requires:       pulseaudio-utils
 Requires:       SDL3
 # Install alongside GameHelper on the first desktop upgrade. Keep it removable.
 Recommends:     infinity-game-launcher-beta(x86-64)
+# Offer Flatseal on desktop upgrades without making it mandatory for the Shell.
+Recommends:     flatseal
 Requires:       polkit
 Requires:       librsvg2
 Requires:       gettext
