@@ -35,7 +35,7 @@ class AiPageTests(unittest.TestCase):
         if not Gtk.init_check():
             raise unittest.SkipTest("GTK tests need a display (use xvfb-run)")
 
-    def test_tab_tracks_setup_and_restores_desktop_after_removal(self):
+    def test_online_tab_tracks_setup_without_losing_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / '.config/infinityos/local-ai-model'
             marker.parent.mkdir(parents=True)
@@ -57,11 +57,42 @@ class AiPageTests(unittest.TestCase):
                 selected.return_value = ("local",)
                 marker.unlink()
                 page.poll()
-                self.assertFalse(page.tab.get_visible())
-                self.assertEqual(stack.get_visible_child_name(), 'Desktop')
+                self.assertTrue(page.tab.get_visible())
+                self.assertEqual(stack.get_visible_child_name(), 'AI')
                 self.assertEqual(page.selection, ())
+                launch = page.page.get_last_child()
+                self.assertEqual(launch.get_label(), 'Open InfinityApps')
+                with patch.object(self.ui.subprocess, 'Popen') as start:
+                    launch.emit('clicked')
+                    start.assert_called_once_with(['infinity-setup'], start_new_session=True)
+                selected.return_value = ('claude',)
+                page.poll()
+                self.assertEqual(page.selection, ('claude',))
+                self.assertIsNone(launch.get_parent())
                 page.close()
             window.destroy()
+
+    def test_nav_sections_and_model_labels(self):
+        import config
+        import config_ai_i18n
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for title in ('Desktop', 'Tools', 'AI', 'System'):
+            config.nav_section(nav, title)
+        children = list(descendants(nav))
+        self.assertEqual([type(w) for w in children], [Gtk.Label] + [Gtk.Separator, Gtk.Label] * 3)
+        self.assertTrue(all(not w.get_focusable() for w in children))
+        with patch.object(config_ai_i18n.locale, 'getlocale', return_value=('pl_PL', 'UTF-8')):
+            self.assertEqual(config_ai_i18n.tr('Local models'), 'Modele lokalne')
+            self.assertEqual(config_ai_i18n.tr('Online models'), 'Modele online')
+
+    def test_provider_read_error_recovers(self):
+        app = SimpleNamespace(stack=Gtk.Stack(), status=Gtk.Label(), _select_tab=lambda *_: None)
+        with patch.object(self.ui, 'selected_ai', side_effect=[OSError(), ()]):
+            page = self.ui.AiPage(app, Gtk.Box(), Gtk.ToggleButton())
+            self.assertEqual(page.page.get_first_child().get_text(), 'Could not check installed providers.')
+            page.poll()
+            self.assertEqual(page.page.get_last_child().get_label(), 'Open InfinityApps')
+            page.close()
 
     def test_blocked_close_keeps_both_pages_alive(self):
         from config import InfinityConfig

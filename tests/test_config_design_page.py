@@ -128,6 +128,12 @@ class DesignPageTests(unittest.TestCase):
         bg.set_string(keys[0], "file:///some/other/wallpaper.jpg")
         bg.reset(keys[1])
         old = [bg.get_user_value(key) for key in keys]
+        self.control(1).get_first_child().get_next_sibling().emit("clicked")
+        self.assertEqual(tuple(bg.get_string(k) for k in keys), tuple(
+            f"file:///usr/share/backgrounds/infinityos/{mode}-chroma-parallax.png"
+            for mode in ("light", "dark")))
+        self.page.undo.emit("clicked")
+        self.assertEqual([bg.get_user_value(key) for key in keys], old)
         self.control(1).get_last_child().emit("clicked")
         self.assertEqual(tuple(bg.get_string(k) for k in keys), self.ui.WALLS["Glass"])
         self.page.undo.emit("clicked")

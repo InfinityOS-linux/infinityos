@@ -114,9 +114,9 @@ GameMode, MangoHud, Gamescope, TLP, and the existing bounded `vm.max_map_count` 
 On ARM64, the Steam choice installs Valve's native public beta client; game compatibility depends on the machine's graphics stack and any needed FEX or Proton setup.
 Steam TV Mode reserves tty1 exclusively, including on systems using KMSCon, and drops inherited PAM capabilities before starting its session bus and compositor. Seat access uses systemd-logind. On x86_64, Steam uses RPM Fusion's native RPM with 64-bit and 32-bit graphics libraries; see [Steam packaging](#steam-packaging). The first Steam launch may take longer while the client downloads and installs its updates.
 
-**InfinityConfig** opens from the application grid when needed. Its Design tab lets you resize the cursor and dock from 20% to 200%, with the shipped sizes at 100%. You can also set natural scrolling independently for the mouse and touchpad. Tweaks opens system tools and diagnostics. The AI, Gaming, and Backups pages manage their respective settings. It uses the same visual language as InfinityApps and is packaged in [`packages/infinity-config`](packages/infinity-config).
+**InfinityConfig** opens from the application grid when needed. Its Design tab lets you resize the cursor and dock from 20% to 200%, with the shipped sizes at 100%. You can also set natural scrolling independently for the mouse and touchpad. Tweaks opens system tools and diagnostics. The AI section separates Local models and Online models. Tools includes Proton and Overclocking. System groups Backups and Security. It uses the same visual language as InfinityApps and is packaged in [`packages/infinity-config`](packages/infinity-config).
 
-**Local Models** lets you choose Ollama or llama.cpp for InfinityTerminal. Both share the Ollama library and keep separate settings. llama.cpp reads supported text GGUF files directly and adds CPU thread and GPU offload controls. Use **Download Center** to browse the suggested Qwen and Gemma repositories or search Hugging Face for public, single-file GGUF models. Recommendations estimate memory use from file size, RAM and reported GPU memory. Ollama must support the model architecture. The download is staged in `~/.cache/infinityos/gguf` and verified against the file checksum before import. Choose a custom download folder to retain GGUF files after import. Paused downloads resume in their original folder. [Local model settings and cleanup](docs/infinityconfig-ai.md#local-models). Allow space for both copies during import. First use sets up Ollama and OpenCode if necessary.
+**Local models** lets you choose Ollama or llama.cpp for InfinityTerminal. Both share the Ollama library and keep separate settings. llama.cpp reads supported text GGUF files directly and adds CPU thread and GPU offload controls. Use **Download Center** to browse the suggested Qwen and Gemma repositories or search Hugging Face for public, single-file GGUF models. Recommendations estimate memory use from file size, RAM and reported GPU memory. Ollama must support the model architecture. The download is staged in `~/.cache/infinityos/gguf` and verified against the file checksum before import. Choose a custom download folder to retain GGUF files after import. Paused downloads resume in their original folder. [Local model settings and cleanup](docs/infinityconfig-ai.md#local-models). Allow space for both copies during import. First use sets up Ollama and OpenCode if necessary.
 
 Under **My Models**, import a GGUF file or choose **Set active**. Downloading, importing and deactivating keep the other files. Adjust context, response length and temperature under **Settings**. New Infinity AI sessions use the selection. Existing tabs stay open. Turn off **Pin Infinity AI in InfinityTerminal** to launch manually from **Open in Terminal**. Removing an inactive model deletes its listed variants from the shared Ollama service for all users.
 
@@ -157,6 +157,19 @@ InfinityUpdater downloads system RPM updates during the desktop session and inst
 Packages explicitly skipped by DNF because of dependency compatibility appear in a separate **Waiting for compatibility** group. They are excluded from the available-update count until they become installable. Failed repository downloads receive one metadata refresh and retry; failures remain visible and preserve the existing pending update. See [Updater recovery](docs/updater-recovery.md) for manual recovery commands.
 
 Fedora and Fedora Updates provide the base system. RPM Fusion provides multimedia codecs and nonfree hardware packages. The desktop includes GNOME Software for applications, mpv as the default video player, Proview as the default PDF and image viewer, and InfinityUpdater for periodic RPM and Flatpak update checks. GNOME Software's own update checks are disabled to avoid duplicate notifications. It also includes FFmpeg, GNOME Files archive integration, UnRAR, 7-Zip, TLP, and animated InfinityIcons folders and Bin. IBM Plex Sans is the default from the installer and login screen through the desktop. Microsoft Core Fonts are downloaded and checksum-verified on the installed machine after network access is available; their font files are not distributed in the image. Infinity OS builds `infinity-setup` and `infinity-terminal` as signed RPMs and publishes them through its own DNF repository. See [`packages/README.md`](packages/README.md) for the build, signing, and release flow. Docker CE uses Docker's official Fedora repository when selected in InfinityApps.
+
+### mpv Chroma controls
+
+Opening a video from Files or the app grid shows a floating Chroma panel.
+Move the pointer to reveal it. Drag the timeline to seek and use the audio,
+subtitle and playlist buttons to open mpv's own selectors. Right-click the
+speed control to return to normal speed. Delete cycles controller visibility.
+
+The original InfinityOS Lua controller follows the [ModernX](https://github.com/cyl0/ModernX)
+layout. Command-line playback keeps the stock controller. To use the stock
+controller in desktop launches too, set `enabled=no` in
+`~/.config/mpv/script-opts/infinity-chroma.conf`. Explicit `--osc` choices,
+`osc=no` and an existing `script-opts/osc.conf` take precedence.
 
 ### Firefox appearance
 

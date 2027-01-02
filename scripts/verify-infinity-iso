@@ -400,6 +400,8 @@ test -x "$rootpoint/usr/libexec/infinityos/terminal-tab"
 test -f "$rootpoint/usr/share/applications/com.infinityos.GhosTTY.Script.desktop"
 grep -Fxq 'text/x-shellscript=com.infinityos.GhosTTY.Script.desktop' "$rootpoint/etc/xdg/mimeapps.list"
 grep -qx 'video/mp4=mpv.desktop' "$rootpoint/etc/xdg/mimeapps.list"
+test -s "$rootpoint/etc/mpv/scripts/infinity-chroma.lua"
+grep -q -- '--player-operation-mode=pseudo-gui' "$rootpoint/usr/share/applications/mpv.desktop"
 grep -qx "exec='infinity-terminal'" "$defaults"
 for unit in infinityos-drm-browser.timer infinityos-bazaar-install.timer; do
     if [[ -e "$rootpoint/usr/lib/systemd/system/$unit" ||

@@ -1,8 +1,9 @@
 # AI in InfinityConfig
 
-**Local Models** is always available under Tools. **AI** shows hosted accounts
-installed in InfinityApps. It checks for provider changes every two seconds.
-Removing the last hosted account hides that tab without affecting local models.
+The **AI** section has two pages. **Local models** manages on-device models.
+**Online models** shows hosted accounts installed through InfinityApps. It
+checks for provider changes every two seconds. If no provider is installed,
+the page offers to open InfinityApps and keeps the current selection.
 
 Account controls use the provider CLI, without reading or storing credentials.
 Login opens Infinity Terminal; Refresh retrieves the resulting account status.
@@ -17,7 +18,7 @@ there is no documented equivalent quota endpoint in its CLI.
 
 ### Codex filesystem access
 
-In **AI > Codex > Filesystem access**, choose a project folder or a mounted
+In **AI > Online models > Codex > Filesystem access**, choose a project folder or a mounted
 drive. Review the list, then choose **Save and restart InfinityTerminal**.
 This closes every terminal tab and stops running commands. The user service
 starts in the background with the pinned Codex tab selected. InfinityConfig

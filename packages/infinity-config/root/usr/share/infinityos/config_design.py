@@ -23,8 +23,10 @@ EXTENSIONS = {
     PANEL: "wack-shell@rinzler69-wastaken.github.com",
 }
 WALL_DIR = Path("/usr/share/backgrounds/infinityos")
-WALLS = {name: tuple((WALL_DIR / f"infinityos-{name.lower()}-{mode}.{ext}").as_uri()
-                     for mode in ("light", "dark")) for name, ext in (("Flow", "png"), ("Glass", "jpg"))}
+WALLS = {name: tuple((WALL_DIR / pattern.format(mode=mode)).as_uri() for mode in ("light", "dark"))
+         for name, pattern in (("Chroma", "{mode}-chroma-parallax.png"),
+                               ("Flow", "infinityos-flow-{mode}.png"),
+                               ("Glass", "infinityos-glass-{mode}.jpg"))}
 CATEGORIES = {
     "Appearance": "color-select-symbolic",
     "App grid": "view-app-grid-symbolic",
@@ -529,7 +531,11 @@ class DesktopPreview(Gtk.Overlay):
             if path:
                 try:
                     image = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 640, 320, True)
-                    self.wall.set_paintable(Gdk.Texture.new_for_pixbuf(image))
+                    fmt = (Gdk.MemoryFormat.R8G8B8A8 if image.get_has_alpha()
+                           else Gdk.MemoryFormat.R8G8B8)
+                    self.wall.set_paintable(Gdk.MemoryTexture.new(
+                        image.get_width(), image.get_height(), fmt,
+                        image.read_pixel_bytes(), image.get_rowstride()))
                 except GLib.Error:
                     pass
         clock = "16:40" if value(CURSOR_SCHEMA,"clock-format") == "24h" else "4:40"

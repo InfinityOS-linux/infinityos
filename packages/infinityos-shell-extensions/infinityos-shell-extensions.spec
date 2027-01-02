@@ -97,6 +97,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/libexec/infinityos-bin-label || :
 
 %files
+%config(noreplace) /etc/mpv/scripts/infinity-chroma.lua
 /usr/share/infinityos/zsh-runtime/
 /usr/share/gnome-shell/extensions/launcher@infinityos.eu/
 /usr/libexec/infinityos-game-overlay/

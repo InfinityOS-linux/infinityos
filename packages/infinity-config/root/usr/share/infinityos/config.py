@@ -34,6 +34,13 @@ except ImportError:
 
 
 CSS = b"""
+window.infinity-window box.infinity-nav separator.config-divider {
+    background: rgba(222,207,250,.22); min-height: 1px; border: 0;
+}
+window.infinity-window.light-mode box.infinity-nav separator.config-divider {
+    background: rgba(55,30,87,.19);
+}
+window.infinity-window box.infinity-nav label.crystal-caption { margin-top: 3px; }
 window.infinity-window:not(.light-mode) box.oc-page scale,
 window.infinity-window:not(.light-mode) box.oc-page scale label,
 window.infinity-window:not(.light-mode) box.oc-page spinbutton,
@@ -224,6 +231,16 @@ def label(text, style=None):
     return widget
 
 
+def nav_section(nav, title):
+    if nav.get_first_child() is not None:
+        divider = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL,
+                                margin_start=10, margin_end=10, margin_top=7)
+        divider.add_css_class("config-divider")
+        nav.append(divider)
+    caption(nav, title)
+    nav.get_last_child().set_margin_top(2)
+
+
 class InfinityConfig(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="org.infinityos.Config",
@@ -238,6 +255,9 @@ class InfinityConfig(Gtk.Application):
         parser.add_argument("--focus", choices=("clamav", "yara"))
         parser.add_argument("--quick-scan", action="store_true")
         parsed, _unknown = parser.parse_known_args(command_line.get_arguments()[1:])
+        # Existing launchers use the stable stack IDs "AI" and "Local Models".
+        parsed.tab = {"Local models": "Local Models", "Online models": "AI",
+                      "Online Models": "AI"}.get(parsed.tab, parsed.tab)
         if parsed.review_threats:
             # Login and unlock can both reach the same running application.
             if not has_unseen_threats():
@@ -301,7 +321,7 @@ class InfinityConfig(Gtk.Application):
             self.surface.menu.add_css_class("config-menu")
         self.heading = label("Design", "infinity-setting-name")
         self.surface.controls.append(self.heading)
-        caption(nav, "Desktop")
+        nav_section(nav, "Desktop")
         self.stack = Gtk.Stack()
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
@@ -315,7 +335,7 @@ class InfinityConfig(Gtk.Application):
             ("Tweaks", "preferences-system-symbolic", "System tools and diagnostics"),
         ):
             if name == "Tweaks":
-                caption(nav, "Tools")
+                nav_section(nav, "Tools")
             button = Gtk.ToggleButton()
             tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             tab_content.set_halign(Gtk.Align.CENTER)
@@ -367,9 +387,10 @@ class InfinityConfig(Gtk.Application):
         card.append(footer)
         self.proton_page = ProtonPage(self, nav, group)
         self.overclocking = OverclockingPage(self, nav, group, compact=geometry.width < 720)
+        nav_section(nav, "AI")
         self.models_page = ModelsPage(self, nav, group, compact=geometry.width < 850)
         self.ai_page = AiPage(self, nav, group)
-        caption(nav, "System")
+        nav_section(nav, "System")
         self.backups_page = BackupsPage(self, nav, group)
         self.security_page = SecurityPage(self, nav, group)
         self.tabs.update({
@@ -446,6 +467,7 @@ class InfinityConfig(Gtk.Application):
                 self.status.get_parent().set_visible(name != "Overclocking")
                 hints = {
                     "Local Models": "Model settings apply to new sessions.",
+                    "AI": "Model settings apply to new sessions.",
                     "Proton": "Install custom versions for native Steam and Flatpak.",
                     "Tweaks": "Some changes require administrator authentication.",
                 }

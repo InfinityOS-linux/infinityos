@@ -92,7 +92,7 @@ class ModelsPage:
         self.nav_spinner = Gtk.Spinner(visible=False)
         title.append(self.nav_icon)
         title.append(self.nav_spinner)
-        title.append(Gtk.Label(label=tr('Local Models')))
+        title.append(Gtk.Label(label=tr('Local models')))
         self.tab.set_child(title)
         nav.append(self.tab)
         self.tab.connect('toggled', app._select_tab, 'Local Models')

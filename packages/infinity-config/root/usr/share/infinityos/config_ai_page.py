@@ -1,4 +1,4 @@
-"""Conditional AI page for InfinityConfig."""
+"""Online model providers in InfinityConfig."""
 from datetime import datetime
 from pathlib import Path
 import subprocess
@@ -37,13 +37,12 @@ class AiPage:
         self.tab = Gtk.ToggleButton(hexpand=True)
         tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         tab_content.set_halign(Gtk.Align.CENTER)
-        tab_content.append(Gtk.Image.new_from_icon_name('utilities-terminal-symbolic'))
-        tab_content.append(Gtk.Label(label='AI'))
+        tab_content.append(Gtk.Image.new_from_icon_name('network-server-symbolic'))
+        tab_content.append(Gtk.Label(label=tr('Online models')))
         self.tab.set_child(tab_content)
         self.tab.add_css_class('infinity-tab')
         self.tab.set_group(group)
         self.tab.connect('toggled', app._select_tab, 'AI')
-        self.group = group
         nav.append(self.tab)
         self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.page.add_css_class('config-tools')
@@ -66,10 +65,9 @@ class AiPage:
         try:
             selection = tuple(provider for provider in selected_ai() if provider != 'local')
         except OSError:
+            if self.selection is None and not self.page.get_first_child():
+                self.page.append(copy(tr('Could not check installed providers.')))
             return True
-        self.tab.set_visible(bool(selection))
-        if not selection and self.tab.get_active():
-            self.group.set_active(True)
         if selection != self.selection and not self.busy:
             self.selection = selection
             self.refresh()
@@ -103,6 +101,12 @@ class AiPage:
                 GLib.idle_add(finish, result, False)
         threading.Thread(target=worker, daemon=True).start()
 
+    def open_apps(self):
+        try:
+            subprocess.Popen(['infinity-setup'], start_new_session=True)
+        except OSError:
+            self.app.status.set_text(tr('Could not open InfinityApps.'))
+
     def refresh(self):
         if self.busy:
             return
@@ -110,7 +114,14 @@ class AiPage:
         generation = self.generation
         while self.page.get_first_child():
             self.page.remove(self.page.get_first_child())
-        self.page.append(banner('ai', tr('Accounts'), tr('Provider usage')))
+        self.page.append(banner('ai', tr('Online models'), tr('Provider usage')))
+        if not self.selection:
+            self.page.append(copy(tr('Install Codex or Claude in InfinityApps to manage online models here.')))
+            launch = button('Open InfinityApps', self.open_apps)
+            launch.set_halign(Gtk.Align.START)
+            launch.add_css_class('config-primary')
+            self.page.append(launch)
+            return
         self.page.append(section(tr('Accounts'), button('Refresh', self.refresh)))
         for provider in self.selection:
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)

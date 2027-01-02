@@ -106,6 +106,8 @@ elif [[ "$package" == infinityos-ramdrive ]]; then
     "$work/source/$package-$version/usr/share/licenses/infinityos-ramdrive/COPYING"
 elif [[ "$package" == infinityos-shell-extensions ]]; then
   source_root="$work/source/$package-$version"
+  install -Dm0644 "$repo/root/etc/mpv/scripts/infinity-chroma.lua" \
+    "$source_root/etc/mpv/scripts/infinity-chroma.lua"
   fedora_snapshot="$repo/vendor/gnome-shell/fedora-45/usr/share"
   install -d "$source_root/usr/bin" \
     "$source_root/usr/libexec" \
