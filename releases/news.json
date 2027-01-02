@@ -1,5 +1,70 @@
 [
   {
+    "id": "2027-01-02-chroma-desktop",
+    "date": "2027-01-02",
+    "title": "Glass window previews and setup in 13 languages",
+    "summary": "See where a window will snap, keep your app folders through updates and open Flatpak permissions straight from the grid. Chroma now follows your live session language and offers Restart when installation finishes.",
+    "buildSha": "9b8f18dce796bbcb86c264ae46c9c442d38149e3",
+    "changes": [
+      {
+        "title": "Use InfinityOS in your language",
+        "text": "Chroma offers 15 regional choices across 13 languages. Offline translations now cover more of Welcome, InfinityApps, InfinityConfig, InfinityUpdater, InfinityTerminal, desktop menus, Files, Settings and authorization prompts. To switch languages after installation, change the language in Settings, then sign out and back in. Some diagnostics still appear in English."
+      },
+      {
+        "title": "Find your keyboard and time zone",
+        "text": "Chroma starts in the live session’s language and suggests a keyboard layout and time zone. Search now filters the lists as you type. Try part of a city name, such as New York. After installation, choose Restart and remove the installation media when the startup logo returns."
+      },
+      {
+        "title": "Preview a window before you snap it",
+        "text": "Drag a window to an edge or corner to see a frosted preview of where it will land. The preview updates as the content behind it changes. Notification banners in the top-right corner also use a frosted background and switch to a solid surface when blur is off."
+      },
+      {
+        "title": "Keep the desktop in view",
+        "text": "InfinityApps and InfinityConfig open as movable windows. The wallpaper stays sharp and the dock stays available. A soft, slowly shifting Chroma shadow fades when you switch windows and respects reduced motion. The dock also handles pinned and minimized windows more reliably."
+      },
+      {
+        "title": "Keep your app folders after updates",
+        "text": "Desktop updates preserve your custom app folders and can reconnect folders that disappeared from the grid if their saved contents are still available."
+      },
+      {
+        "title": "Manage Flatpak permissions from the app grid",
+        "text": "Right-click a Flatpak in the grid or inside a folder and choose Set Permissions to open its page in Flatseal. You can also find Flatseal in Utilities. Chromium and Flatseal are protected against accidental removal."
+      },
+      {
+        "title": "Retry Xbox controller setup",
+        "text": "InfinityApps checks the USB, wireless adapter and Bluetooth drivers and verifies the adapter firmware. If Secure Boot needs the driver signing key, the app explains how to enroll it. If setup fails, you can use Apply again without reopening InfinityApps."
+      },
+      {
+        "title": "Control video playback in mpv",
+        "text": "Open a video from Files and move the pointer to reveal the floating Chroma controls. Drag the timeline to seek, choose audio tracks, subtitles or playlists, and right-click the speed control to return to normal speed. Terminal launches keep the standard mpv controls."
+      },
+      {
+        "title": "Find settings in InfinityConfig",
+        "text": "Local and online models now share the AI section, with clearer feedback when a provider is unavailable. Find Proton and Overclocking under Tools, and Backups and Security under System. The Chroma wallpaper is available again."
+      },
+      {
+        "title": "Recognize your apps",
+        "text": "InfinityConfig has a new sliders icon. Eleven full-color app icons now match the graphite and lavender folders. InfinityLauncher and the live installer keep their original artwork."
+      },
+      {
+        "title": "Start Firefox with uBlock Origin",
+        "text": "On new installations, Firefox adds uBlock Origin from a local copy on first launch. The live session leaves it inactive. Existing Firefox profiles and extensions stay as they are."
+      },
+      {
+        "title": "Installer and release checks",
+        "text": "Chroma now carries its own assets. We removed the old Anaconda overlay and the extra recovery image, and kept the report collector for older media. Build checks now cover the installer, icon theme and mpv controls. GTK apps and desktop lock and focus tests run in separate sessions."
+      },
+      {
+        "title": "Guidance for independent releases",
+        "text": "The project documentation now explains artwork licenses, credits and how to use a distinct name and logo when distributing a modified InfinityOS image."
+      },
+      {
+        "title": "Update an existing installation",
+        "text": "On InfinityOS 2.1, open InfinityUpdater, select System packages and restart. You can get the desktop changes without reinstalling."
+      }
+    ]
+  },
+  {
     "id": "2027-01-02-power-and-gamehub",
     "date": "2027-01-02",
     "title": "Saved power modes and live GameHub readings",
