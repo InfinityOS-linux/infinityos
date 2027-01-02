@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="front" x2="0.68" y2="0.94">
+      <stop offset="0" stop-color="#a09fb7"/>
+      <stop offset="0.3333" stop-color="#7e7e94"/>
+      <stop offset="0.6667" stop-color="#6e6887"/>
+      <stop offset="1" stop-color="#776b98"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0.18" y2="1">
+      <stop offset="0" stop-color="#d1cfe5"/>
+      <stop offset="0.5" stop-color="#9090a8"/>
+      <stop offset="1" stop-color="#777091"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".94" cy="1.16" r=".83">
+      <stop stop-color="#a79aca" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#b7a0ec" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.5" flood-color="#1a1235" flood-opacity=".46"/>
+    </filter>
+    <linearGradient id="ic-sky">
+      <stop stop-color="#71caff"/>
+      <stop offset=".45" stop-color="#b0aeff"/>
+      <stop offset="1" stop-color="#f3a5ff"/>
+    </linearGradient>
+    <linearGradient id="ic-flame" x1=".15" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fff5c3"/>
+      <stop offset=".45" stop-color="#ffb190"/>
+      <stop offset="1" stop-color="#ff7fb9"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="12.8" width="108" height="108" rx="28" fill="#47455b"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#front)" stroke="url(#rim)" stroke-width="1.5"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#glow)"/>
+  <g filter="url(#lift)">
+    <g id="ic-scan" fill="none" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M31 49V38Q31 31 38 31H49M79 31H90Q97 31 97 38V49M97 79V90Q97 97 90 97H79M49 97H38Q31 97 31 90V79" stroke="url(#ic-sky)"/>
+      <path d="M30 65H48L57 49L69 81L78 65H98" stroke="#10062b" stroke-width="9" transform="translate(0 2)"/>
+      <path d="M30 65H48L57 49L69 81L78 65H98" stroke="url(#ic-flame)"/>
+    </g>
+  </g>
+</svg>

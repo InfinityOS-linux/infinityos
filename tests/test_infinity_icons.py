@@ -24,7 +24,7 @@ class InfinityIconsTests(unittest.TestCase):
             for icon in directory.glob('*.svg'):
                 self.assertEqual(icon.read_bytes(), (ROOT / 'root/usr/share/infinityos/folder-icons' / icon.name).read_bytes())
 
-    def test_graphite_launchers_and_navigation(self):
+    def test_violet_launchers_and_graphite_navigation(self):
         launcher = (ROOT / 'packages/infinity-setup/root/usr/share/infinityos/launcher.py').read_text()
         self.assertIn('if theme.has_icon(graphite):', launcher)
         with tempfile.TemporaryDirectory() as tmp:
@@ -33,14 +33,31 @@ class InfinityIconsTests(unittest.TestCase):
             for name in ICONS['NAV_MARKS']:
                 self.assertIn(f'"{name}-symbolic"', launcher)
                 ET.parse(directory / ('infinityapps-' + name + '.svg'))
-            for name in ICONS['APP_MARKS']:
-                ET.parse(directory / (name + '.svg'))
+            for name in ICONS['APP_NAMES']:
+                asset = directory / (name + '.svg')
+                self.assertEqual(asset.read_bytes(), (ICONS['APP_ICONS'] / asset.name).read_bytes())
+                tree = ET.parse(asset)
+                self.assertEqual(tree.getroot().get('viewBox'), '0 0 128 128')
+                ids = {node.get('id') for node in tree.iter() if node.get('id')}
+                for node in tree.iter():
+                    for attr, value in node.attrib.items():
+                        if attr.endswith('href'):
+                            self.assertTrue(value.startswith('#') and value[1:] in ids, asset)
+                        elif value.startswith('url(#'):
+                            self.assertIn(value[5:-1], ids, asset)
             self.assertEqual((directory / 'infinity-setup.svg').read_bytes(),
                              (directory / 'org.infinityos.Setup.svg').read_bytes())
-            config = (ROOT / 'packages/infinityos-shell-extensions/infinity-config.svg').read_bytes()
+            config = (ICONS['APP_ICONS'] / 'infinity-config.svg').read_bytes()
             for name in ('infinity-config', 'org.infinityos.Config'):
                 self.assertEqual((directory / (name + '.svg')).read_bytes(), config)
             self.assertNotEqual((directory / 'infinityapps-preferences-system.svg').read_bytes(), config)
+            self.assertEqual((directory / 'infinity-installer.svg').read_bytes(),
+                             (ROOT / 'installer/beta/install-os.svg').read_bytes())
+            # The legacy infinity-launcher alias means InfinityApps. The game
+            # launcher must keep using its own icon from the hicolor theme.
+            self.assertFalse((directory / 'eu.infinityos.InfinityLauncher.svg').exists())
+            self.assertEqual((directory / 'infinity-launcher.svg').read_bytes(),
+                             (directory / 'infinity-setup.svg').read_bytes())
 
     @unittest.skipUnless(importlib.util.find_spec('gi') and shutil.which('bsdtar'), 'requires librsvg and bsdtar')
     def test_full_build(self):
@@ -52,6 +69,7 @@ class InfinityIconsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             theme = Path(tmp) / 'InfinityIcons'
             ICONS['build'](ROOT / 'root/usr', theme)
+            self.assertFalse(list(theme.rglob('eu.infinityos.InfinityLauncher.*')))
             self.assertGreater(len(list(theme.rglob('*.svg'))), 23000)
             self.assertNotIn('kora', (theme / 'index.theme').read_text().lower())
             self.assertTrue((theme / 'COPYING').is_file())

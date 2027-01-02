@@ -336,7 +336,7 @@ export class GameOverlay {
         const header = box(this._panel, 'igo-header');
         const handle = box(header, 'igo-header', false, {reactive: true, x_expand: true});
         handle.accessible_name = 'Move Infinity GameHub';
-        text(handle, '∞', 'igo-brand');
+        add(handle, new St.Icon({icon_name: 'infinity-gamehub', icon_size: 36, y_align: center}));
         text(handle, TITLE, 'igo-title', true);
         add(handle, new St.Icon({icon_name: 'list-drag-handle-symbolic', style_class: 'igo-icon',
             opacity: 160, y_align: center, x_expand: true}));

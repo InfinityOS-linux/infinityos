@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="front" x2="0.68" y2="0.94">
+      <stop offset="0" stop-color="#a09fb7"/>
+      <stop offset="0.3333" stop-color="#7e7e94"/>
+      <stop offset="0.6667" stop-color="#6e6887"/>
+      <stop offset="1" stop-color="#776b98"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0.18" y2="1">
+      <stop offset="0" stop-color="#d1cfe5"/>
+      <stop offset="0.5" stop-color="#9090a8"/>
+      <stop offset="1" stop-color="#777091"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".94" cy="1.16" r=".83">
+      <stop stop-color="#a79aca" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#b7a0ec" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.5" flood-color="#1a1235" flood-opacity=".46"/>
+    </filter>
+    <linearGradient id="ic-sky">
+      <stop stop-color="#71caff"/>
+      <stop offset=".45" stop-color="#b0aeff"/>
+      <stop offset="1" stop-color="#f3a5ff"/>
+    </linearGradient>
+    <linearGradient id="ic-flame" x1=".15" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fff5c3"/>
+      <stop offset=".45" stop-color="#ffb190"/>
+      <stop offset="1" stop-color="#ff7fb9"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="12.8" width="108" height="108" rx="28" fill="#47455b"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#front)" stroke="url(#rim)" stroke-width="1.5"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#glow)"/>
+  <g filter="url(#lift)">
+    <g id="ic-game">
+      <path d="M31 74L55 64Q64 61 73 64L97 74Q103 77 103 83V86Q103 91 96 94L71 104Q64 107 57 104L32 94Q25 91 25 86V83Q25 77 31 74Z" fill="#13072e"/>
+      <path d="M29 76L57 65Q64 62 71 65L99 76Q105 80 99 84L70 96Q64 98 58 96L29 84Q23 80 29 76Z" fill="url(#ic-sky)" stroke="#f8e3ff" stroke-width="1.4"/>
+      <ellipse cx="57" cy="79" rx="13" ry="5.8" fill="#331651"/>
+      <path d="M57 77V50" stroke="#f5eaff" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="57" cy="43" r="17" fill="#3c1460"/>
+      <circle cx="57" cy="41" r="16" stroke="#ffcadd" fill="url(#ic-flame)"/>
+      <path d="M48 39Q49 34 54 33" fill="none" stroke="#fff7dc" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="84" cy="78" rx="6.5" ry="3.8" fill="#50215f"/>
+      <ellipse cx="84" cy="75" rx="6.5" ry="3.8" fill="#ffebb4"/>
+    </g>
+  </g>
+</svg>

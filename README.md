@@ -158,6 +158,14 @@ Packages explicitly skipped by DNF because of dependency compatibility appear in
 
 Fedora and Fedora Updates provide the base system. RPM Fusion provides multimedia codecs and nonfree hardware packages. The desktop includes GNOME Software for applications, mpv as the default video player, Proview as the default PDF and image viewer, and InfinityUpdater for periodic RPM and Flatpak update checks. GNOME Software's own update checks are disabled to avoid duplicate notifications. It also includes FFmpeg, GNOME Files archive integration, UnRAR, 7-Zip, TLP, and animated InfinityIcons folders and Bin. IBM Plex Sans is the default from the installer and login screen through the desktop. Microsoft Core Fonts are downloaded and checksum-verified on the installed machine after network access is available; their font files are not distributed in the image. Infinity OS builds `infinity-setup` and `infinity-terminal` as signed RPMs and publishes them through its own DNF repository. See [`packages/README.md`](packages/README.md) for the build, signing, and release flow. Docker CE uses Docker's official Fedora repository when selected in InfinityApps.
 
+### InfinityIcons app artwork
+
+The [app artwork](packages/infinityos-shell-extensions/app-icons) pairs the
+graphite and lavender folder finish with full-color symbols. InfinityLauncher
+keeps its own gamepad artwork. To regenerate the raster sizes
+and live installer icon from the same artwork, run
+`python3 packages/infinityos-shell-extensions/infinity_icons.py root/usr`.
+
 ### mpv Chroma controls
 
 Opening a video from Files or the app grid shows a floating Chroma panel.

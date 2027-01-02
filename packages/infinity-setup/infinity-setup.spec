@@ -111,6 +111,7 @@ fi
 /usr/share/infinityos/welcome/
 /usr/share/applications/org.infinityos.Welcome.desktop
 /usr/share/applications/org.infinityos.AndroidPhoneConnect.desktop
+/usr/share/icons/hicolor/scalable/apps/org.infinityos.AndroidPhoneConnect.svg
 /usr/bin/infinity-local-ai
 /usr/bin/__pycache__/infinity-local-ai*.pyc
 /usr/share/infinityos/launcher.py

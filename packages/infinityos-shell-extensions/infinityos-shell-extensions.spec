@@ -139,6 +139,7 @@ gtk-update-icon-cache -f -q /usr/share/icons/hicolor || :
 /usr/share/infinityos/folder-icons/
 /usr/share/infinityos/bin.desktop
 /usr/share/icons/InfinityIcons/
+/usr/share/icons/hicolor/scalable/apps/infinity-gamehub.svg
 /usr/share/icons/hicolor/scalable/apps/infinityos-logo.svg
 /usr/share/icons/hicolor/scalable/apps/infinityos-panel-mark.svg
 /usr/share/icons/hicolor/scalable/apps/infinityos-panel-mark-v2.svg

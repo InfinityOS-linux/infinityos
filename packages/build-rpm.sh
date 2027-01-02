@@ -127,8 +127,10 @@ elif [[ "$package" == infinityos-shell-extensions ]]; then
   cp -a "$repo/root/usr/share/infinityos/folder-icons" \
     "$source_root/usr/share/infinityos/"
   install -m 0644 "$repo/root/usr/share/infinityos/kora-v2.0.6.tar.gz" "$source_root/usr/share/infinityos/"
-  install -m 0644 "$repo/packages/$package/infinity_icons.py" \
-    "$repo/packages/$package/infinity-config.svg" "$source_root/"
+  install -m 0644 "$repo/packages/$package/infinity_icons.py" "$source_root/"
+  cp -a "$repo/packages/$package/app-icons" "$source_root/"
+  install -m 0644 "$source_root/app-icons/infinity-gamehub.svg" \
+    "$source_root/usr/share/icons/hicolor/scalable/apps/"
   install -m 0755 "$repo/root/usr/bin/infinityos-shell-recover" \
     "$source_root/usr/bin/infinityos-shell-recover"
   install -m 0755 "$repo/root/usr/libexec/infinityos-enable-desktop-additions" "$source_root/usr/libexec/"
@@ -233,6 +235,8 @@ elif [[ "$package" == infinity-setup ]]; then
   # Launcher catalog icons stay private; InfinityTerminal owns its tab icons.
   install -m 0644 "$repo/packages/infinity-setup/root/usr/share/infinityos/launcher-icons/infinity-setup.png" \
     "$work/source/$package-$version/usr/share/icons/hicolor/512x512/apps/infinity-setup.png"
+  install -m 0644 "$repo/packages/infinityos-shell-extensions/app-icons/org.infinityos.AndroidPhoneConnect.svg" \
+    "$work/source/$package-$version/usr/share/icons/hicolor/scalable/apps/"
   install -m 0755 "$repo/packages/infinity-setup/root/usr/bin/infinity-setup" \
     "$work/source/$package-$version/usr/bin/infinity-setup"
   install -m 0644 "$repo/packages/infinity-setup/root/usr/share/infinityos/launcher.desktop" \

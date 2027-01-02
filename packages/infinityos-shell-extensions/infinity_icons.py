@@ -146,24 +146,19 @@ def drive():
 '''
 
 
-# Desktop launchers and the smaller InfinityApps navigation symbols share
-# the same light source and optical centre. Preserve vendor catalog logos.
-APP_MARKS = {
-    'infinity-setup': 'M-12 -11H-3V-2H-12ZM-12 3H-3V12H-12ZM3 3H12V12H3Z',
-    'infinity-config': 'M-13 -7H-8M0 -7H13M-8 -7a4 4 0 1 1 8 0 4 4 0 1 1 -8 0M-13 7H0M8 7H13M0 7a4 4 0 1 1 8 0 4 4 0 1 1 -8 0',
-    'infinity-clamav': 'M0 -13Q5 -10 11 -9V-2Q11 8 0 13Q-11 8 -11 -2V-9Q-5 -10 0 -13ZM-5 0 -1 4 6 -4',
-    'infinity-yara': 'M-12 -5V-12H-5M5 -12H12V-5M12 5V12H5M-5 12H-12V5M-7 0H7M0 -6V6',
-    'org.infinityos.Updater': 'M0 -13A13 13 0 1 1 0 13 13 13 0 1 1 0 -13ZM0 -6V6M-5.5 .5 0 6 5.5 .5',
-    'com.infinityos.GhosTTY': 'M-12 -9 -3 0 -12 9M1 9H12',
-    'org.infinityos.Welcome': MARKS['infinity'],
-    'proview': 'M-14 0Q0 -20 14 0Q0 20 -14 0ZM-4 0a4 4 0 1 0 8 0 4 4 0 1 0 -8 0',
-    'infinity-installer': MARKS['download'],
-    'org.infinityos.AndroidPhoneConnect': 'M-7 -12H7V12H-7ZM-1 8H1M-12 -5Q-14 0 -12 5M12 -5Q14 0 12 5',
-}
+# Use the same scalable artwork for the theme and the package-owned PNGs.
+# Keep navigation glyphs neutral and leave vendor catalog artwork alone.
+APP_ICONS = Path(__file__).with_name('app-icons')
+APP_NAMES = (
+    'infinity-setup', 'infinity-config',
+    'com.infinityos.GhosTTY', 'org.infinityos.Updater', 'org.infinityos.Welcome',
+    'infinity-gamehub', 'proview', 'org.infinityos.AndroidPhoneConnect',
+    'infinity-clamav', 'infinity-yara', 'infinity-installer',
+)
 NAV_MARKS = {
     'folder': 'M-13 10V-10H-4L0 -6H13V10Z',
     'system-search': MARKS['saved-search'],
-    'preferences-system': APP_MARKS['infinity-config'],
+    'preferences-system': 'M-13 -7H-8M0 -7H13M-8 -7a4 4 0 1 1 8 0 4 4 0 1 1 -8 0M-13 7H0M8 7H13M0 7a4 4 0 1 1 8 0 4 4 0 1 1 -8 0',
     'computer': 'M-12 -10H3V7H-12ZM-5 7V11M-9 11H-1M7 -4H14V11H7Z',
     'applications-multimedia': 'M-8 -12 12 0 -8 12Z',
     'applications-games': MARKS['games'],
@@ -175,36 +170,30 @@ NAV_MARKS = {
 }
 
 
-def launcher(name, mark, compact=False):
-    if name == 'infinity-config' and not compact:
-        return Path(__file__).with_name('infinity-config.svg').read_text()
-    motif = ('<rect x="2.5" y="-12" width="10" height="10" rx="2.3" transform="rotate(18 7.5 -7)" '
-             'fill="#ddd0ff" stroke="none"/>') if name == 'infinity-setup' else ''
-    x, w, radius = (2, 60, 16) if compact else (5, 54, 14)
-    tile = f'<rect x="{x}" y="{x}" width="{w}" height="{w}" rx="{radius}"'
+def navigation_icon(mark):
+    tile = '<rect x="2" y="2" width="60" height="60" rx="16"'
     return f'''{SVG}
   <defs>{FRONT}{RIM}{GLOW}</defs>
   {tile} transform="translate(0 1.4)" fill="#47455b"/>
   {tile} fill="url(#front)" stroke="url(#rim)" stroke-width=".75"/>
   {tile} fill="url(#glow)"/>
-  <g transform="translate(32 32) scale({1.55 if compact else 1.22})" fill="none" stroke="#fcfbff" stroke-width="{3.3 if compact else 2.45}" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(32 32) scale(1.55)" fill="none" stroke="#fcfbff" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round">
     <path d="{mark}"/>
-    {motif}
   </g>
 </svg>
 '''
 
 
 def launchers(destination):
-    for name, mark in APP_MARKS.items():
-        write(destination / (name + '.svg'), launcher(name, mark))
+    for name in APP_NAMES:
+        write(destination / (name + '.svg'), (APP_ICONS / (name + '.svg')).read_text())
     for alias, name in [('org.infinityos.Setup', 'infinity-setup'), ('org.infinityos.Launcher', 'infinity-setup'),
                         ('infinity-launcher', 'infinity-setup'), ('org.infinityos.Config', 'infinity-config'),
                         ('org.infinityos.ClamAV', 'infinity-clamav'), ('org.infinityos.Yara', 'infinity-yara'),
                         ('org.infinityos.Proview', 'proview'), ('com.infinityos.GhosTTY.Script', 'com.infinityos.GhosTTY')]:
-        write(destination / (alias + '.svg'), launcher(name, APP_MARKS[name]))
+        write(destination / (alias + '.svg'), (APP_ICONS / (name + '.svg')).read_text())
     for name, mark in NAV_MARKS.items():
-        write(destination / ('infinityapps-' + name + '.svg'), launcher(name, mark, True))
+        write(destination / ('infinityapps-' + name + '.svg'), navigation_icon(mark))
 
 
 def export_package_icons(repo):
@@ -213,17 +202,30 @@ def export_package_icons(repo):
     import gi
     gi.require_version('Rsvg', '2.0')
     from gi.repository import Rsvg
+
+    def render(name, target, size):
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+        handle = Rsvg.Handle.new_from_file(str(APP_ICONS / (name + '.svg')))
+        box = Rsvg.Rectangle()
+        box.width = box.height = size
+        handle.render_document(cairo.Context(surface), box)
+        surface.write_to_png(str(target / (name + '.png')))
+
     for name, package in [('infinity-setup', 'infinity-setup'), ('infinity-config', 'infinity-config'),
                           ('infinity-clamav', 'infinity-config'), ('infinity-yara', 'infinity-config'),
                           ('com.infinityos.GhosTTY', 'infinity-terminal'), ('org.infinityos.Updater', 'infinity-updater')]:
         share = repo / 'packages' / package / 'root/usr/share'
         directory = share / ('infinityos/launcher-icons' if package == 'infinity-setup' else 'icons/hicolor/512x512/apps')
-        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 512, 512)
-        handle = Rsvg.Handle.new_from_data(launcher(name, APP_MARKS[name]).encode())
-        box = Rsvg.Rectangle()
-        box.width = box.height = 512
-        handle.render_document(cairo.Context(surface), box)
-        surface.write_to_png(str(directory / (name + '.png')))
+        render(name, directory, 512)
+
+    setup = repo / 'packages/infinity-setup/root/usr/share'
+    # The hicolor Welcome entry is a symlink to the wizard's image.
+    render('org.infinityos.Welcome', setup / 'infinityos/welcome/assets', 256)
+    fallback = repo / 'root/usr/share/icons/hicolor'
+    render('proview', fallback / '256x256/apps', 256)
+    for size in (32, 48, 64, 128, 256, 512):
+        render('infinity-installer', fallback / f'{size}x{size}/apps', size)
+    shutil.copyfile(APP_ICONS / 'infinity-installer.svg', repo / 'installer/beta/install-os.svg')
 
 
 def write(path, content):

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="front" x2="0.68" y2="0.94">
+      <stop offset="0" stop-color="#a09fb7"/>
+      <stop offset="0.3333" stop-color="#7e7e94"/>
+      <stop offset="0.6667" stop-color="#6e6887"/>
+      <stop offset="1" stop-color="#776b98"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0.18" y2="1">
+      <stop offset="0" stop-color="#d1cfe5"/>
+      <stop offset="0.5" stop-color="#9090a8"/>
+      <stop offset="1" stop-color="#777091"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".94" cy="1.16" r=".83">
+      <stop stop-color="#a79aca" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#b7a0ec" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.7" stdDeviation="1.5" flood-color="#1a1235" flood-opacity=".46"/>
+    </filter>
+    <linearGradient id="ic-frost" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#f8ffff"/>
+      <stop offset=".46" stop-color="#adf3ff"/>
+      <stop offset="1" stop-color="#7fa3ff"/>
+    </linearGradient>
+    <linearGradient id="ic-mint" x1=".2" y1=".1" x2=".83" y2="1">
+      <stop stop-color="#88f9ff"/>
+      <stop offset=".53" stop-color="#82ffd9"/>
+      <stop offset="1" stop-color="#e2ff99"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="12.8" width="108" height="108" rx="28" fill="#47455b"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#front)" stroke="url(#rim)" stroke-width="1.5"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#glow)"/>
+  <g filter="url(#lift)">
+    <g id="ic-shield">
+      <path d="M64 26Q79 35 96 38V61Q96 88 64 103Q32 88 32 61V38Q49 35 64 26Z" stroke="url(#ic-frost)" stroke-width="6.8" stroke-linejoin="round" fill="#6a86e5" fill-opacity=".29"/>
+      <path d="M64 30Q77 38 92 41V61Q92 84 64 98Z" fill="#1a0948" opacity=".43"/>
+      <path d="M48 62L59 73L81 51" fill="none" stroke="url(#ic-mint)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
