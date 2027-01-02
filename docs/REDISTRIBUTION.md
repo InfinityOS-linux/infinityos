@@ -2,6 +2,10 @@
 
 Reviewed 15 October 2026 against the `Infinity-GNOME-Live` and `Infinity-GNOME-Disk` image definitions. This is a release checklist based on the cited primary sources; the licenses and contents of the **built** ISO/RAW still need to be checked before publication.
 
+## InfinityOS identity
+
+For modified distributions, review the [name and logo guidance](../TRADEMARKS.md), [artwork sources](../ARTWORK-LICENSE.md) and [fork checklist](FORKING.md). Check the installer, desktop and update channels for accurate maintainer and support information. Keep upstream license notices and credits.
+
 ## Fedora identity
 
 Infinity OS combines Fedora packages with third-party software, so it is a Fedora Remix, not an official Fedora Spin. Fedora permits an independently branded remix. Its [Remix guide](https://fedoraproject.org/wiki/Remix) and [trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademarks/#_distributing_combinations_of_fedora_materials_with_non_fedora_or_modified_fedora_materials) require removal of `fedora-logos`, `fedora-release`, and `fedora-release-notes` for a mixed image, and a prominent notice that Fedora Project neither provides nor supports the image, with a link to [official Fedora](https://fedoraproject.org/). Do not imply Fedora or Red Hat endorsement. `teams/workstation.xml` requests `generic-logos`, `generic-release`, and `generic-release-notes` for the Infinity profiles and ignores the three Fedora packages plus `fedora-release-workstation`; verify the actual RPM manifest from **each** finished image because inherited package collections may differ. If using the exact “Fedora Remix” mark, follow its trademark conditions; “based on Fedora Linux” is a factual description of origin, not a claim of affiliation. [Sources: Fedora Remix](https://fedoraproject.org/wiki/Remix), [Fedora trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademarks/).

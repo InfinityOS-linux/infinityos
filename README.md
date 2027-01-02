@@ -15,6 +15,7 @@ This repository is the source for the Infinity OS KIWI images, desktop configura
 - [Download InfinityOS _02.1](https://infinityos.eu/download).
 - [Join the InfinityOS Discord community](https://discord.gg/QA8N3XKsH8) for help, ideas, and release discussion.
 - [Build an image](#build-an-image) from a committed source revision.
+- [Fork and rebrand a distribution](docs/FORKING.md) or check the [InfinityOS name and logo guidance](TRADEMARKS.md).
 - [Package and RPM repository guide](packages/README.md) for application builds and signing.
 - [Third-party components](THIRD_PARTY.md) and [redistribution review](docs/REDISTRIBUTION.md) for sources, font licenses, codecs, and driver obligations.
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
@@ -266,7 +267,15 @@ The [Chroma installer](installer/beta/pc/README.md) shares one read-only system 
 - [`packages/`](packages) contains the Infinity OS application, repository, wallpaper, RAMDrive, and desktop extension RPMs.
 - [`tests/`](tests) contains source, application, native GNOME, GTK, package compatibility, ISO, and Btrfs recovery checks.
 
-## Sources and licensing
+## Legal overview
+
+### Protecting the InfinityOS identity
+
+The InfinityOS name and infinity logo help people recognize our official images, updates and support channels. We welcome forks, including commercial distributions. If you publish a modified release, please give it a distinct name and logo and say who maintains it. You can describe it as “based on InfinityOS”. Avoid presenting your build as an official release or implying our endorsement.
+
+Reviews, screenshots and tutorials can refer to InfinityOS by name. When mirroring an unchanged image, identify the mirror and link to our [official downloads and checksums](https://www.infinityos.eu/download). Our [name and logo guidance](TRADEMARKS.md) leaves the software and artwork licenses unchanged. See the [branding map](BRANDING.md), [artwork licenses and credits](ARTWORK-LICENSE.md) and [fork checklist](docs/FORKING.md).
+
+### Sources and licensing
 
 Infinity OS is based on Fedora's [KIWI descriptions](https://forge.fedoraproject.org/releng/kiwi-descriptions) from the `f44` branch, ported to Fedora 45 in this branch. Project-authored and Fedora-derived build code follows GPL-3.0-or-later in [`LICENSE`](LICENSE); bundled software, fonts, icons, and artwork retain their own licenses. See [`THIRD_PARTY.md`](THIRD_PARTY.md) for component attribution. The image definition requests `generic-release`, `generic-logos`, and `generic-release-notes` in place of Fedora's identity packages. Review the finished image's package manifest for each new release. The [redistribution review](docs/REDISTRIBUTION.md) records the Fedora Remix, RPM Fusion, codec, NVIDIA, font, and Proview conditions relevant to a release from Poland.
 

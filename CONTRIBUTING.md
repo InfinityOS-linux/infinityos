@@ -13,6 +13,10 @@ The image wrapper accepts only a clean commit and checks that all Infinity OS RP
 
 Report security issues through the private route described in [SECURITY.md](SECURITY.md).
 
+## Artwork and branding
+
+For new or changed graphics, include [source and license details](ARTWORK-LICENSE.md#recording-new-artwork) with your contribution. Update the [branding map](BRANDING.md) when a logo or its packaging moves. Local test builds and pull requests can keep the existing branding. For an independent release, see [forking](docs/FORKING.md) and [name and logo guidance](TRADEMARKS.md).
+
 # Preserving desktop behavior across updates
 
 Infinity OS changes to a bundled GNOME extension need an Infinity OS UUID when

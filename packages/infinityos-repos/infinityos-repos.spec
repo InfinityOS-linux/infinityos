@@ -29,6 +29,7 @@ fi
 
 %files
 %license /usr/share/licenses/infinityos-repos/COPYING
+%doc /usr/share/doc/infinityos-repos/TRADEMARKS.md
 /usr/share/infinityos/build-revisions/infinityos-repos
 %config(noreplace) /etc/yum.repos.d/infinityos.repo
 /etc/pki/rpm-gpg/RPM-GPG-KEY-infinityos

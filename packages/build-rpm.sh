@@ -84,6 +84,8 @@ elif [[ "$package" == infinityos-repos ]]; then
     "$work/source/$package-$version/usr/share/dnf5/vendors.d/40-infinityos.conf"
   install -m 0644 "$repo/COPYING" \
     "$work/source/$package-$version/usr/share/licenses/infinityos-repos/COPYING"
+  install -Dm 0644 "$repo/TRADEMARKS.md" \
+    "$work/source/$package-$version/usr/share/doc/infinityos-repos/TRADEMARKS.md"
 elif [[ "$package" == infinityos-ramdrive ]]; then
   install -d "$work/source/$package-$version/usr/libexec" \
     "$work/source/$package-$version/usr/lib/systemd/system" \
